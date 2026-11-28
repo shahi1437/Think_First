@@ -1,7 +1,9 @@
 {
   "dataset_version": "public_curated_quixbugs_v1",
   "source_repository": "https://github.com/jkoppel/QuixBugs",
+  "source_commit_sha": "4257f44b0ff1181dedaedee6a447e133219fcebf",
   "spdx_license": "MIT",
+  "license_notice_file": "public_curated_quixbugs_v1.LICENSE.txt",
   "data_origin": "public_curated",
   "validated_samples": 28,
   "skipped_samples": 0,

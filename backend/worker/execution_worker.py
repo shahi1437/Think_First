@@ -37,7 +37,11 @@ from app.core.errors import AppError  # noqa: E402
 from app.core.logging import configure_logging, get_logger  # noqa: E402
 from app.integrations.execution.router import ResilientExecutionClient  # noqa: E402
 from app.integrations.judge0.client import HttpJudge0Client, Judge0Client  # noqa: E402
-from app.integrations.piston.client import HttpPistonClient, is_piston_configured  # noqa: E402
+from app.integrations.piston.client import (  # noqa: E402
+    _LANGUAGE_SPECS_BY_SLUG,
+    HttpPistonClient,
+    is_piston_configured,
+)
 
 logger = get_logger("thinkfirst.execution_worker")
 
@@ -216,6 +220,31 @@ class OutboundExecutionWorker:
             runtimes = resp.json()
             if not isinstance(runtimes, list) or not runtimes:
                 raise RuntimeError("Local Piston returned no installed runtimes.")
+            available_names: set[str] = set()
+            for rt in runtimes:
+                if not isinstance(rt, dict):
+                    continue
+                lang = str(rt.get("language", "")).strip().lower()
+                if lang:
+                    available_names.add(lang)
+                for alias in rt.get("aliases") or []:
+                    a = str(alias).strip().lower()
+                    if a:
+                        available_names.add(a)
+            missing: list[str] = []
+            for slug in SUPPORTED_SLUGS:
+                spec = _LANGUAGE_SPECS_BY_SLUG.get(slug)
+                candidates = (
+                    {spec.piston_language.lower(), *(a.lower() for a in spec.aliases)}
+                    if spec is not None
+                    else {slug}
+                )
+                if not (candidates & available_names):
+                    missing.append(slug)
+            if missing:
+                raise RuntimeError(
+                    f"Local Piston is missing required runtimes for: {', '.join(missing)}"
+                )
             version = f"piston-fallback ({len(runtimes)} runtimes)"
             self._judge0_version = version
             return version

@@ -84,14 +84,12 @@ def resolve_embedded_upstream_settings(settings: Settings) -> Settings | None:
     embedded_url = (settings.execution_embedded_judge0_base_url or "").strip()
 
     chosen_url = ""
-    from_primary = False
     if primary_url:
         parsed_primary = _safe_urlparse(primary_url)
         if parsed_primary is None:
             logger.warning("embedded_worker_invalid_primary_url")
         elif not _is_loopback_url(primary_url):
             chosen_url = primary_url
-            from_primary = True
     if not chosen_url and embedded_url:
         chosen_url = embedded_url
 
@@ -117,7 +115,7 @@ def resolve_embedded_upstream_settings(settings: Settings) -> Settings | None:
     )
     effective_auth_token = (
         (settings.judge0_auth_token or "").strip()
-        if (not is_rapidapi_host and (from_primary or not is_public_ce_host))
+        if (not is_rapidapi_host and not is_public_ce_host)
         else ""
     )
 

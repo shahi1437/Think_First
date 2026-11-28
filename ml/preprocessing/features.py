@@ -7,6 +7,7 @@ train/serve skew between `ml/training/train.py` and FastAPI inference.
 from __future__ import annotations
 
 import ast
+import math
 import re
 from dataclasses import dataclass
 
@@ -86,13 +87,13 @@ def _extract_if_cues(
                     and not has_lower_call
                 ):
                     cues.append("if_str_membership_case_sensitive")
-                if any(k in comp_src or k in left_src for k in _MAX_NAMES) and isinstance(
-                    op, (ast.Lt, ast.LtE)
-                ):
+                if any(
+                    k in comp_src or k in left_src for k in _MAX_NAMES
+                ) and isinstance(op, (ast.Lt, ast.LtE)):
                     cues.append("if_max_var_uses_lt")
-                if any(k in comp_src or k in left_src for k in _MIN_NAMES) and isinstance(
-                    op, (ast.Gt, ast.GtE)
-                ):
+                if any(
+                    k in comp_src or k in left_src for k in _MIN_NAMES
+                ) and isinstance(op, (ast.Gt, ast.GtE)):
                     cues.append("if_min_var_uses_gt")
 
     for stmt in if_node.body:
@@ -265,8 +266,7 @@ def _extract_ast_cues(source_code: str) -> list[str]:
                         cues.append("init_zero_prod")
                         cues.append("init_zero_extremum_or_prod")
                     elif val == 0 and any(
-                        k in name_l
-                        for k in (*_MAX_NAMES, *_MIN_NAMES, "res", "ans")
+                        k in name_l for k in (*_MAX_NAMES, *_MIN_NAMES, "res", "ans")
                     ):
                         cues.append("init_zero_extremum_or_prod")
                     elif val == 1 and any(k in name_l for k in _ACCUM_NAMES):
@@ -335,23 +335,28 @@ def _extract_output_cues(actual: str, expected: str) -> list[str]:
         try:
             a_num = float(act)
             e_num = float(exp)
-            diff = a_num - e_num
-            if abs(diff) == 1.0:
-                cues.append("numeric_off_by_one")
-            elif a_num < e_num:
-                cues.append("numeric_actual_smaller")
-            elif a_num > e_num:
-                cues.append("numeric_actual_larger")
-            if a_num == 0 and e_num < 0:
-                cues.append("actual_zero_expected_negative")
-            if a_num == 0 and e_num > 0:
-                cues.append("actual_zero_expected_positive")
-            if e_num != 0 and abs(a_num) == abs(e_num) and a_num == -e_num:
-                cues.append("numeric_sign_flipped")
-            if a_num != 0 and e_num != 0 and abs(e_num) >= 2 and abs(a_num) >= 2:
-                ratio = max(abs(a_num), abs(e_num)) / min(abs(a_num), abs(e_num))
-                if abs(ratio - round(ratio)) < 1e-6 and round(ratio) >= 2:
-                    cues.append("numeric_ratio_exact_multiple")
+            if math.isfinite(a_num) and math.isfinite(e_num):
+                diff = a_num - e_num
+                if abs(diff) == 1.0:
+                    cues.append("numeric_off_by_one")
+                elif a_num < e_num:
+                    cues.append("numeric_actual_smaller")
+                elif a_num > e_num:
+                    cues.append("numeric_actual_larger")
+                if a_num == 0 and e_num < 0:
+                    cues.append("actual_zero_expected_negative")
+                if a_num == 0 and e_num > 0:
+                    cues.append("actual_zero_expected_positive")
+                if e_num != 0 and abs(a_num) == abs(e_num) and a_num == -e_num:
+                    cues.append("numeric_sign_flipped")
+                if a_num != 0 and e_num != 0 and abs(e_num) >= 2 and abs(a_num) >= 2:
+                    ratio = max(abs(a_num), abs(e_num)) / min(abs(a_num), abs(e_num))
+                    if (
+                        math.isfinite(ratio)
+                        and abs(ratio - round(ratio)) < 1e-6
+                        and round(ratio) >= 2
+                    ):
+                        cues.append("numeric_ratio_exact_multiple")
         except ValueError:
             a_lines = act.splitlines()
             e_lines = exp.splitlines()

@@ -329,10 +329,12 @@ def train_and_evaluate(repo_root: Path) -> dict[str, Any]:
     labels = [str(r["label"]) for r in records]
     groups = [str(r["program_family"]) for r in records]
 
-    # Strict 5-fold StratifiedGroupKFold: fold 0 is held-out test (~20% of program families)
-    sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)
-    splits = list(sgkf.split(docs, labels, groups))
-    train_idx, test_idx = splits[0]
+    # Strict Nested Group CV:
+    # 1. Outer split: reserve `test_families` (fold 0, ~20% unseen families) EXCLUSIVELY
+    #    for unbiased final evaluation — never used in model selection or tie-breaking.
+    outer_sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)
+    outer_splits = list(outer_sgkf.split(docs, labels, groups))
+    train_idx, test_idx = outer_splits[0]
 
     train_families = {groups[i] for i in train_idx}
     test_families = {groups[i] for i in test_idx}
@@ -340,27 +342,36 @@ def train_and_evaluate(repo_root: Path) -> dict[str, Any]:
 
     x_train = [docs[i] for i in train_idx]
     y_train = [labels[i] for i in train_idx]
+    g_train = [groups[i] for i in train_idx]
+    train_samples = [samples[i] for i in train_idx]
     x_test = [docs[i] for i in test_idx]
     y_test = [labels[i] for i in test_idx]
     test_samples = [samples[i] for i in test_idx]
 
+    # 2. Inner split: 4-fold StratifiedGroupKFold strictly inside `train_families` ONLY
+    inner_sgkf = StratifiedGroupKFold(n_splits=4, shuffle=True, random_state=42)
+    inner_splits = list(inner_sgkf.split(x_train, y_train, g_train))
+    for tr_i, va_i in inner_splits:
+        assert {g_train[i] for i in tr_i}.isdisjoint({g_train[i] for i in va_i})
+        assert {g_train[i] for i in va_i}.isdisjoint(test_families)
+
     models_report: dict[str, Any] = {}
     cv_summary: dict[str, dict[str, Any]] = {}
 
-    # 1. Rule-Based Heuristic Baseline (held-out + 5-fold CV)
+    # 1. Rule-Based Heuristic Baseline (inner CV on train_families + unbiased holdout)
     rule_clf = RuleBasedErrorClassifier()
     rule_preds = rule_clf.predict(test_samples)
     rule_metrics = _compute_metrics(y_test, rule_preds)
     rule_cv = [
         float(
             f1_score(
-                [labels[i] for i in va_i],
-                rule_clf.predict([samples[i] for i in va_i]),
+                [y_train[i] for i in va_i],
+                rule_clf.predict([train_samples[i] for i in va_i]),
                 average="macro",
                 zero_division=0,
             )
         )
-        for _, va_i in splits
+        for _, va_i in inner_splits
     ]
     rule_metrics["display_name"] = "Rule-Based Heuristic Baseline"
     rule_metrics["cv_macro_f1_mean"] = round(float(np.mean(rule_cv)), 4)
@@ -372,27 +383,35 @@ def train_and_evaluate(repo_root: Path) -> dict[str, Any]:
         "std": round(float(np.std(rule_cv)), 4),
     }
 
-    # 2. Evaluate all 5 lightweight CPU scikit-learn candidates
+    # 2. Candidate selection strictly via inner 4-fold CV on train_families ONLY
     factories = _candidate_factories()
     best_key = ""
-    best_score_tuple = (-1.0, -1.0, -1.0)
+    best_inner_score = (-1.0, -1.0)
 
     for key, (display_name, build_fn) in factories.items():
-        pipe = build_fn()
-        pipe.fit(x_train, y_train)
-        preds = list(pipe.predict(x_test))
-        metrics = _compute_metrics(y_test, preds)
-
         fold_scores: list[float] = []
-        for tr_i, va_i in splits:
+        fold_cond_f1: list[float] = []
+        for tr_i, va_i in inner_splits:
             fold_pipe = build_fn()
-            fold_pipe.fit([docs[i] for i in tr_i], [labels[i] for i in tr_i])
-            fold_preds = list(fold_pipe.predict([docs[i] for i in va_i]))
+            fold_pipe.fit([x_train[i] for i in tr_i], [y_train[i] for i in tr_i])
+            va_y = [y_train[i] for i in va_i]
+            fold_preds = list(fold_pipe.predict([x_train[i] for i in va_i]))
             fold_scores.append(
                 float(
                     f1_score(
-                        [labels[i] for i in va_i],
+                        va_y,
                         fold_preds,
+                        average="macro",
+                        zero_division=0,
+                    )
+                )
+            )
+            fold_cond_f1.append(
+                float(
+                    f1_score(
+                        va_y,
+                        fold_preds,
+                        labels=["condition_error"],
                         average="macro",
                         zero_division=0,
                     )
@@ -401,6 +420,13 @@ def train_and_evaluate(repo_root: Path) -> dict[str, Any]:
 
         cv_mean = round(float(np.mean(fold_scores)), 4)
         cv_std = round(float(np.std(fold_scores)), 4)
+        cond_cv_mean = round(float(np.mean(fold_cond_f1)), 4)
+
+        # Fit once on train_families and score on reserved unseen holdout families
+        pipe = build_fn()
+        pipe.fit(x_train, y_train)
+        preds = list(pipe.predict(x_test))
+        metrics = _compute_metrics(y_test, preds)
         metrics["display_name"] = display_name
         metrics["cv_macro_f1_mean"] = cv_mean
         metrics["cv_macro_f1_std"] = cv_std
@@ -411,10 +437,10 @@ def train_and_evaluate(repo_root: Path) -> dict[str, Any]:
             "std": cv_std,
         }
 
-        cond_f1 = float(metrics["per_class"]["condition_error"]["f1"])
-        score_tuple = (cv_mean, float(metrics["macro_f1"]), cond_f1)
-        if score_tuple > best_score_tuple:
-            best_score_tuple = score_tuple
+        # Selection uses ONLY inner CV metrics on train_families — zero holdout leakage!
+        inner_tuple = (cv_mean, cond_cv_mean)
+        if inner_tuple > best_inner_score:
+            best_inner_score = inner_tuple
             best_key = key
 
     # Fit selected production artifact on full validated controlled-synthetic dataset
@@ -456,7 +482,7 @@ def train_and_evaluate(repo_root: Path) -> dict[str, Any]:
         "dataset_version": DATASET_VERSION,
         "data_origin": "controlled_synthetic",
         "trained_at": trained_at,
-        "split_strategy": "StratifiedGroupKFold(n_splits=5, grouped by program_family)",
+        "split_strategy": "Nested StratifiedGroupKFold (outer 20% unseen holdout families; inner 4-fold CV strictly inside train families)",
         "total_samples": len(df),
         "total_program_families": len(set(groups)),
         "train_samples": len(train_idx),
@@ -577,18 +603,18 @@ def _write_markdown_report(path: Path, report: dict[str, Any]) -> None:
             "",
             "```bash",
             "# 1. Regenerate & validate execution-verified controlled synthetic dataset",
-            "backend/.venv/Scripts/python.exe -m ml.preprocessing.generate_dataset",
-            "backend/.venv/Scripts/python.exe -m ml.tools.validate_and_label validate ml/datasets/python_errors_v1.csv",
+            "python -m ml.preprocessing.generate_dataset",
+            "python -m ml.tools.validate_and_label validate ml/datasets/python_errors_v1.csv",
             "",
             "# 2. Import & validate independent MIT-licensed public benchmark (QuixBugs)",
-            "backend/.venv/Scripts/python.exe -m ml.tools.import_public_quixbugs",
-            "backend/.venv/Scripts/python.exe -m ml.tools.validate_and_label validate ml/datasets/public_curated_quixbugs_v1.csv --allow-subset",
+            "python -m ml.tools.import_public_quixbugs",
+            "python -m ml.tools.validate_and_label validate ml/datasets/public_curated_quixbugs_v1.csv --allow-subset",
             "",
-            "# 3. Train, cross-validate 6 candidates, and evaluate external benchmark",
-            "backend/.venv/Scripts/python.exe -m ml.training.train",
+            "# 3. Train with strict nested group CV and evaluate external benchmark",
+            "python -m ml.training.train",
             "",
             "# 4. Export opt-in consented student events for human review (strictly separated)",
-            "backend/.venv/Scripts/python.exe -m ml.tools.export_consented_student_dataset",
+            "python -m ml.tools.export_consented_student_dataset",
             "```",
             "",
             "## 6. Documented Limitations",

@@ -2,8 +2,8 @@
   "model_version": "error-clf-v1.1.0",
   "dataset_version": "python_errors_v1",
   "data_origin": "controlled_synthetic",
-  "trained_at": "2026-11-28T17:14:03.535313+00:00",
-  "split_strategy": "StratifiedGroupKFold(n_splits=5, grouped by program_family)",
+  "trained_at": "2026-11-28T18:32:13.344086+00:00",
+  "split_strategy": "Nested StratifiedGroupKFold (outer 20% unseen holdout families; inner 4-fold CV strictly inside train families)",
   "total_samples": 399,
   "total_program_families": 58,
   "train_samples": 319,
@@ -13,81 +13,74 @@
   "family_leakage_count": 0,
   "cv_5fold_selected_macro_f1": {
     "folds": [
-      0.8936,
-      0.8786,
-      0.7482,
-      0.8035,
-      0.7718
+      0.7516,
+      0.8265,
+      0.8348,
+      0.7832
     ],
-    "mean": 0.8191,
-    "std": 0.0576
+    "mean": 0.799,
+    "std": 0.0337
   },
   "cv_5fold_all_models": {
     "rule_based_baseline": {
       "folds": [
-        0.688,
-        0.6143,
-        0.634,
-        0.6014,
-        0.6895
+        0.5779,
+        0.6686,
+        0.6721,
+        0.6266
       ],
-      "mean": 0.6454,
-      "std": 0.0368
+      "mean": 0.6363,
+      "std": 0.0382
     },
     "tfidf_logistic_regression": {
       "folds": [
-        0.8597,
-        0.8356,
-        0.7396,
-        0.7649,
-        0.8249
+        0.7261,
+        0.8005,
+        0.8404,
+        0.7968
       ],
-      "mean": 0.8049,
-      "std": 0.0452
+      "mean": 0.7909,
+      "std": 0.0412
     },
     "tfidf_calibrated_linear_svc": {
       "folds": [
-        0.8936,
-        0.8786,
-        0.7482,
-        0.8035,
-        0.7718
+        0.7516,
+        0.8265,
+        0.8348,
+        0.7832
       ],
-      "mean": 0.8191,
-      "std": 0.0576
+      "mean": 0.799,
+      "std": 0.0337
     },
     "tfidf_random_forest": {
       "folds": [
-        0.8129,
-        0.8171,
-        0.7796,
-        0.7881,
-        0.7434
+        0.7071,
+        0.8309,
+        0.8531,
+        0.7007
       ],
-      "mean": 0.7882,
-      "std": 0.0265
+      "mean": 0.7729,
+      "std": 0.0695
     },
     "tfidf_extra_trees": {
       "folds": [
-        0.8503,
-        0.8662,
-        0.7953,
-        0.8097,
-        0.7712
+        0.7359,
+        0.8179,
+        0.831,
+        0.725
       ],
-      "mean": 0.8185,
-      "std": 0.0351
+      "mean": 0.7774,
+      "std": 0.0474
     },
     "tfidf_complement_nb": {
       "folds": [
-        0.8341,
-        0.7904,
-        0.7676,
-        0.7867,
-        0.7896
+        0.7209,
+        0.7739,
+        0.8307,
+        0.7339
       ],
-      "mean": 0.7937,
-      "std": 0.0219
+      "mean": 0.7648,
+      "std": 0.0427
     }
   },
   "models": {
@@ -240,8 +233,8 @@
         ]
       ],
       "display_name": "Rule-Based Heuristic Baseline",
-      "cv_macro_f1_mean": 0.6454,
-      "cv_macro_f1_std": 0.0368
+      "cv_macro_f1_mean": 0.6363,
+      "cv_macro_f1_std": 0.0382
     },
     "tfidf_logistic_regression": {
       "accuracy": 0.85,
@@ -392,8 +385,8 @@
         ]
       ],
       "display_name": "TF-IDF + Logistic Regression",
-      "cv_macro_f1_mean": 0.8049,
-      "cv_macro_f1_std": 0.0452
+      "cv_macro_f1_mean": 0.7909,
+      "cv_macro_f1_std": 0.0412
     },
     "tfidf_calibrated_linear_svc": {
       "accuracy": 0.8875,
@@ -544,8 +537,8 @@
         ]
       ],
       "display_name": "TF-IDF + Calibrated LinearSVC",
-      "cv_macro_f1_mean": 0.8191,
-      "cv_macro_f1_std": 0.0576
+      "cv_macro_f1_mean": 0.799,
+      "cv_macro_f1_std": 0.0337
     },
     "tfidf_random_forest": {
       "accuracy": 0.8,
@@ -696,8 +689,8 @@
         ]
       ],
       "display_name": "TF-IDF + Random Forest",
-      "cv_macro_f1_mean": 0.7882,
-      "cv_macro_f1_std": 0.0265
+      "cv_macro_f1_mean": 0.7729,
+      "cv_macro_f1_std": 0.0695
     },
     "tfidf_extra_trees": {
       "accuracy": 0.8375,
@@ -848,8 +841,8 @@
         ]
       ],
       "display_name": "TF-IDF + Extra Trees",
-      "cv_macro_f1_mean": 0.8185,
-      "cv_macro_f1_std": 0.0351
+      "cv_macro_f1_mean": 0.7774,
+      "cv_macro_f1_std": 0.0474
     },
     "tfidf_complement_nb": {
       "accuracy": 0.825,
@@ -1000,8 +993,8 @@
         ]
       ],
       "display_name": "TF-IDF + Complement Naive Bayes",
-      "cv_macro_f1_mean": 0.7937,
-      "cv_macro_f1_std": 0.0219
+      "cv_macro_f1_mean": 0.7648,
+      "cv_macro_f1_std": 0.0427
     }
   },
   "selected_model": "tfidf_calibrated_linear_svc",

@@ -17,7 +17,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import sys
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -133,19 +135,30 @@ def validate_dataset(
 
     # 5. Cross-family leakage verification under StratifiedGroupKFold
     unique_families = int(df["program_family"].nunique())
+    class_counts_series = df["label"].value_counts()
+    min_class_count = (
+        int(class_counts_series.min()) if len(class_counts_series) > 0 else 0
+    )
     leakage_count = 0
     if unique_families >= min_families_for_cv and len(df) >= min_families_for_cv:
-        n_splits = min(5, unique_families)
-        sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=42)
-        groups = df["program_family"].astype(str).tolist()
-        labels = df["label"].astype(str).tolist()
-        for tr_idx, te_idx in sgkf.split(df, labels, groups):
-            tr_fams = {groups[i] for i in tr_idx}
-            te_fams = {groups[i] for i in te_idx}
-            leakage_count += len(tr_fams.intersection(te_fams))
-        if leakage_count > 0:
-            errors.append(
-                f"Program family leakage detected across CV folds: {leakage_count}"
+        n_splits = min(5, unique_families, min_class_count)
+        if n_splits >= 2:
+            sgkf = StratifiedGroupKFold(
+                n_splits=n_splits, shuffle=True, random_state=42
+            )
+            groups = df["program_family"].astype(str).tolist()
+            labels = df["label"].astype(str).tolist()
+            for tr_idx, te_idx in sgkf.split(df, labels, groups):
+                tr_fams = {groups[i] for i in tr_idx}
+                te_fams = {groups[i] for i in te_idx}
+                leakage_count += len(tr_fams.intersection(te_fams))
+            if leakage_count > 0:
+                errors.append(
+                    f"Program family leakage detected across CV folds: {leakage_count}"
+                )
+        else:
+            warnings.append(
+                f"Skipped StratifiedGroupKFold check: minimum class count ({min_class_count}) < 2."
             )
 
     class_counts = {
@@ -211,7 +224,8 @@ def relabel_sample(
     if not csv_path.exists():
         raise FileNotFoundError(f"Dataset CSV not found: {csv_path}")
 
-    df = pd.read_csv(csv_path)
+    # Preserve literal execution strings such as "NULL" or "NA" without NA coercion
+    df = pd.read_csv(csv_path, dtype=str, keep_default_na=False)
     mask = df["sample_id"].astype(str) == sample_id
     if not bool(mask.any()):
         raise KeyError(f"sample_id {sample_id!r} not found in {csv_path}")
@@ -228,7 +242,24 @@ def relabel_sample(
 
     target = output_path or csv_path
     target.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(target, index=False)
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="",
+            dir=str(target.parent),
+            prefix=f".{target.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp_fh:
+            tmp_path = Path(tmp_fh.name)
+            df.to_csv(tmp_fh, index=False)
+        os.replace(tmp_path, target)
+    except Exception:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+        raise
     return {
         "updated": True,
         "sample_id": sample_id,

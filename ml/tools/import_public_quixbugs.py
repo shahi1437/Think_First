@@ -1,9 +1,11 @@
 """Automated public MIT-licensed Python bug benchmark importer (QuixBugs).
 
-Verifies SPDX license (`MIT`) from `jkoppel/QuixBugs` via GitHub API, downloads
-curated buggy Python programs and their official JSON test cases, validates every
-sample via isolated `-I` subprocess execution with strict timeouts, and saves an
-independent external evaluation benchmark (`ml/datasets/public_curated_quixbugs_v1.csv`).
+Verifies SPDX license (`MIT`) and pins a single immutable commit SHA from
+`jkoppel/QuixBugs` via GitHub API, downloads curated buggy Python programs,
+official JSON test cases, and the verbatim MIT LICENSE notice from that exact
+commit, validates every sample via isolated `-I` subprocess execution with strict
+timeouts, and saves an independent external evaluation benchmark
+(`ml/datasets/public_curated_quixbugs_v1.csv`).
 
 Strictly separated from controlled synthetic data (`data_origin = 'public_curated'`).
 """
@@ -11,6 +13,8 @@ Strictly separated from controlled synthetic data (`data_origin = 'public_curate
 from __future__ import annotations
 
 import json
+import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -25,10 +29,10 @@ from ml.preprocessing.features import ERROR_TAXONOMY, extract_exception_name
 REPO_OWNER = "jkoppel"
 REPO_NAME = "QuixBugs"
 ALLOWED_SPDX_LICENSES = frozenset({"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause"})
+_FILE_PATH_RE = re.compile(r'File "[^"]+"')
 
 # Curated, human-verified taxonomy labels for QuixBugs Python single-line defects
 # whose official JSON testcases have deterministic scalar/list inputs & outputs.
-# Each label reflects the documented root cause of the single-line bug in jkoppel/QuixBugs.
 QUIXBUGS_CURATED_LABELS: dict[str, tuple[str, str]] = {
     "bucketsort": ("logic_error", "sorting"),
     "find_first_in_sorted": ("loop_boundary_error", "searching"),
@@ -61,15 +65,33 @@ QUIXBUGS_CURATED_LABELS: dict[str, tuple[str, str]] = {
 }
 
 
-def verify_github_license(client: httpx.Client) -> str:
-    resp = client.get(f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/license")
-    resp.raise_for_status()
-    spdx_id = str(resp.json().get("license", {}).get("spdx_id", "")).strip()
+def resolve_pinned_commit_and_license(client: httpx.Client) -> tuple[str, str, str]:
+    """Resolve one immutable commit SHA, verified SPDX license, and verbatim LICENSE text."""
+    lic_resp = client.get(
+        f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/license"
+    )
+    lic_resp.raise_for_status()
+    spdx_id = str(lic_resp.json().get("license", {}).get("spdx_id", "")).strip()
     if spdx_id not in ALLOWED_SPDX_LICENSES:
         raise RuntimeError(
             f"Refusing to import {REPO_OWNER}/{REPO_NAME}: unsupported license {spdx_id!r}"
         )
-    return spdx_id
+
+    commit_resp = client.get(
+        f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/commits/master"
+    )
+    commit_resp.raise_for_status()
+    commit_sha = str(commit_resp.json()["sha"]).strip()
+
+    raw_lic = client.get(
+        f"https://raw.githubusercontent.com/{REPO_OWNER}/{REPO_NAME}/{commit_sha}/LICENSE"
+    )
+    raw_lic.raise_for_status()
+    return commit_sha, spdx_id, raw_lic.text
+
+
+def _sanitize_traceback(stderr: str) -> str:
+    return _FILE_PATH_RE.sub('File "<quixbugs_harness>"', stderr)
 
 
 def _execute_quixbugs_program(
@@ -79,14 +101,19 @@ def _execute_quixbugs_program(
 ) -> tuple[str, str, str, str, int, int]:
     """Run QuixBugs buggy function against official JSON testcases in an isolated subprocess."""
     harness = (
-        "import json, sys\n"
+        "import inspect, json, sys\n"
         f"{source_code}\n"
         "payload = json.loads(sys.stdin.read())\n"
         "args = payload['args']\n"
         "if not isinstance(args, list):\n"
         "    args = [args]\n"
         f"res = {func_name}(*args)\n"
-        "print(json.dumps(res, default=str))\n"
+        "if inspect.isgenerator(res):\n"
+        "    res = list(res)\n"
+        "try:\n"
+        "    print(json.dumps(res))\n"
+        "except TypeError:\n"
+        "    print(json.dumps({'__non_json_type__': type(res).__name__}))\n"
     )
     passed = 0
     first_verdict = "accepted"
@@ -94,13 +121,15 @@ def _execute_quixbugs_program(
     first_actual = ""
     first_expected = ""
 
-    with tempfile.NamedTemporaryFile(
-        mode="w", suffix=".py", encoding="utf-8", delete=False
-    ) as tmp:
-        tmp.write(harness)
-        tmp_path = Path(tmp.name)
+    # Run inside a clean environment without parent secrets
+    clean_env = {
+        "PATH": os.environ.get("PATH", ""),
+        "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
+    }
+    with tempfile.TemporaryDirectory(prefix="quixbugs_eval_") as tmp_dir:
+        tmp_path = Path(tmp_dir) / "harness.py"
+        tmp_path.write_text(harness, encoding="utf-8")
 
-    try:
         for args, expected in test_cases:
             stdin_payload = json.dumps({"args": args})
             try:
@@ -111,6 +140,8 @@ def _execute_quixbugs_program(
                     capture_output=True,
                     timeout=1.5,
                     check=False,
+                    cwd=tmp_dir,
+                    env=clean_env,
                 )
             except subprocess.TimeoutExpired:
                 if first_verdict == "accepted":
@@ -119,7 +150,7 @@ def _execute_quixbugs_program(
                 continue
 
             if proc.returncode != 0:
-                stderr = proc.stderr.strip()
+                stderr = _sanitize_traceback(proc.stderr.strip())
                 if first_verdict == "accepted":
                     if "SyntaxError:" in stderr or "IndentationError:" in stderr:
                         first_verdict = "compilation_error"
@@ -142,8 +173,6 @@ def _execute_quixbugs_program(
                 first_verdict = "wrong_answer"
                 first_actual = actual_raw[:300]
                 first_expected = expected_raw[:300]
-    finally:
-        tmp_path.unlink(missing_ok=True)
 
     return (
         first_verdict,
@@ -157,13 +186,16 @@ def _execute_quixbugs_program(
 
 def import_quixbugs_benchmark(output_dir: Path) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
-    raw_base = f"https://raw.githubusercontent.com/{REPO_OWNER}/{REPO_NAME}/master"
-
     rows: list[dict[str, Any]] = []
     skipped: list[dict[str, str]] = []
 
     with httpx.Client(timeout=20.0) as client:
-        spdx_license = verify_github_license(client)
+        commit_sha, spdx_license, license_text = resolve_pinned_commit_and_license(
+            client
+        )
+        raw_base = (
+            f"https://raw.githubusercontent.com/{REPO_OWNER}/{REPO_NAME}/{commit_sha}"
+        )
 
         for prog_name, (label, topic) in sorted(QUIXBUGS_CURATED_LABELS.items()):
             if label not in ERROR_TAXONOMY:
@@ -209,7 +241,6 @@ def import_quixbugs_benchmark(output_dir: Path) -> dict[str, Any]:
                 continue
 
             exc_name = extract_exception_name(stderr, "")
-            # Refine observable runtime exceptions honestly when QuixBugs triggers IndexError/RecursionError
             effective_label = label
             if exc_name == "IndexError" and label not in (
                 "indexing_error",
@@ -236,27 +267,36 @@ def import_quixbugs_benchmark(output_dir: Path) -> dict[str, Any]:
                     "passed_tests": passed,
                     "total_tests": total,
                     "data_origin": "public_curated",
-                    "license": f"{spdx_license} ({REPO_OWNER}/{REPO_NAME})",
+                    "license": f"{spdx_license} ({REPO_OWNER}/{REPO_NAME}@{commit_sha[:12]})",
                     "review_status": "execution_validated",
                 }
             )
+
+    if not rows:
+        raise RuntimeError(
+            f"QuixBugs import produced 0 validated samples; preserving existing artifacts. Skipped: {skipped}"
+        )
 
     df = pd.DataFrame(rows)
     csv_path = output_dir / "public_curated_quixbugs_v1.csv"
     df.to_csv(csv_path, index=False)
 
+    # Distribute verbatim upstream MIT copyright and permission notice alongside the dataset
+    license_path = output_dir / "public_curated_quixbugs_v1.LICENSE.txt"
+    license_path.write_text(license_text, encoding="utf-8")
+
     summary = {
         "dataset_version": "public_curated_quixbugs_v1",
         "source_repository": f"https://github.com/{REPO_OWNER}/{REPO_NAME}",
+        "source_commit_sha": commit_sha,
         "spdx_license": spdx_license,
+        "license_notice_file": license_path.name,
         "data_origin": "public_curated",
         "validated_samples": len(df),
         "skipped_samples": len(skipped),
-        "class_distribution": (
-            {str(k): int(v) for k, v in df["label"].value_counts().sort_index().items()}
-            if len(df) > 0
-            else {}
-        ),
+        "class_distribution": {
+            str(k): int(v) for k, v in df["label"].value_counts().sort_index().items()
+        },
         "skipped_details": skipped,
     }
     meta_path = output_dir / "public_curated_quixbugs_v1_metadata.json"

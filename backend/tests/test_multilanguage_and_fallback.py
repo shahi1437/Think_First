@@ -480,12 +480,21 @@ def test_production_readiness_guards_unisolated_piston_fallback() -> None:
     assert is_piston_configured(disabled_piston) is False
     assert disabled_piston.validate_production_readiness() == []
 
-    # Safe option 2: Dedicated isolated VM host explicitly verified
-    isolated_vm = Settings(
+    # Safe option 2: Dedicated isolated VM host explicitly verified over HTTPS
+    plaintext_vm = Settings(
         **base_prod_kwargs,
         execution_fallback_enabled=True,
         piston_enabled=True,
         piston_base_url="http://10.42.0.15:2000",
+        piston_isolated_host_verified=True,
+    )
+    assert is_piston_configured(plaintext_vm) is False
+
+    isolated_vm = Settings(
+        **base_prod_kwargs,
+        execution_fallback_enabled=True,
+        piston_enabled=True,
+        piston_base_url="https://10.42.0.15:2000",
         piston_isolated_host_verified=True,
     )
     assert is_piston_configured(isolated_vm) is True
