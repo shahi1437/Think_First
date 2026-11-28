@@ -66,5 +66,5 @@
 
 ## 5. Reproduction
 ```bash
-backend/.venv/Scripts/python.exe -m ml.evaluation.evaluate_rag
+python -m ml.evaluation.evaluate_rag
 ```

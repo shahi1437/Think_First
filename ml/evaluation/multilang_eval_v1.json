@@ -1,0 +1,182 @@
+{
+  "trained_at": "2026-11-28T18:33:27.882293+00:00",
+  "split_strategy": "Strict Nested StratifiedGroupKFold (outer 25% unseen holdout families; inner 3-fold CV strictly on train families)",
+  "languages": {
+    "javascript": {
+      "language_slug": "javascript",
+      "dataset_version": "javascript_errors_v1",
+      "data_origin": "controlled_synthetic",
+      "total_samples": 45,
+      "total_families": 8,
+      "train_families": 6,
+      "test_families": 2,
+      "family_leakage_count": 0,
+      "selected_candidate": "tfidf_logistic_regression",
+      "selected_candidate_name": "TF-IDF + Logistic Regression",
+      "beats_rule_based_on_synthetic_holdout": true,
+      "production_deployment_status": "retained_rule_based_until_real_student_validation",
+      "candidate_artifact": "ml/artifacts/candidates/javascript_error_classifier_v1.joblib",
+      "models": {
+        "production_rule_based": {
+          "display_name": "Production Rule-Based Baseline",
+          "inner_cv_macro_f1_mean": null,
+          "holdout_macro_f1": 0.5298,
+          "holdout_accuracy": 0.6364
+        },
+        "tfidf_logistic_regression": {
+          "display_name": "TF-IDF + Logistic Regression",
+          "inner_cv_macro_f1_mean": 0.6397,
+          "inner_cv_macro_f1_std": 0.0564,
+          "holdout_macro_f1": 0.6458,
+          "holdout_accuracy": 0.6364
+        },
+        "tfidf_calibrated_linear_svc": {
+          "display_name": "TF-IDF + Calibrated LinearSVC",
+          "inner_cv_macro_f1_mean": 0.621,
+          "inner_cv_macro_f1_std": 0.0619,
+          "holdout_macro_f1": 0.6458,
+          "holdout_accuracy": 0.6364
+        },
+        "tfidf_complement_nb": {
+          "display_name": "TF-IDF + Complement Naive Bayes",
+          "inner_cv_macro_f1_mean": 0.5169,
+          "inner_cv_macro_f1_std": 0.0395,
+          "holdout_macro_f1": 0.55,
+          "holdout_accuracy": 0.5455
+        }
+      }
+    },
+    "c": {
+      "language_slug": "c",
+      "dataset_version": "c_errors_v1",
+      "data_origin": "controlled_synthetic",
+      "total_samples": 41,
+      "total_families": 8,
+      "train_families": 6,
+      "test_families": 2,
+      "family_leakage_count": 0,
+      "selected_candidate": "tfidf_calibrated_linear_svc",
+      "selected_candidate_name": "TF-IDF + Calibrated LinearSVC",
+      "beats_rule_based_on_synthetic_holdout": true,
+      "production_deployment_status": "retained_rule_based_until_real_student_validation",
+      "candidate_artifact": "ml/artifacts/candidates/c_error_classifier_v1.joblib",
+      "models": {
+        "production_rule_based": {
+          "display_name": "Production Rule-Based Baseline",
+          "inner_cv_macro_f1_mean": null,
+          "holdout_macro_f1": 0.5208,
+          "holdout_accuracy": 0.6
+        },
+        "tfidf_logistic_regression": {
+          "display_name": "TF-IDF + Logistic Regression",
+          "inner_cv_macro_f1_mean": 0.6111,
+          "inner_cv_macro_f1_std": 0.1323,
+          "holdout_macro_f1": 0.725,
+          "holdout_accuracy": 0.7
+        },
+        "tfidf_calibrated_linear_svc": {
+          "display_name": "TF-IDF + Calibrated LinearSVC",
+          "inner_cv_macro_f1_mean": 0.6272,
+          "inner_cv_macro_f1_std": 0.0931,
+          "holdout_macro_f1": 0.6667,
+          "holdout_accuracy": 0.6
+        },
+        "tfidf_complement_nb": {
+          "display_name": "TF-IDF + Complement Naive Bayes",
+          "inner_cv_macro_f1_mean": 0.5639,
+          "inner_cv_macro_f1_std": 0.1011,
+          "holdout_macro_f1": 0.725,
+          "holdout_accuracy": 0.7
+        }
+      }
+    },
+    "cpp": {
+      "language_slug": "cpp",
+      "dataset_version": "cpp_errors_v1",
+      "data_origin": "controlled_synthetic",
+      "total_samples": 41,
+      "total_families": 8,
+      "train_families": 6,
+      "test_families": 2,
+      "family_leakage_count": 0,
+      "selected_candidate": "tfidf_logistic_regression",
+      "selected_candidate_name": "TF-IDF + Logistic Regression",
+      "beats_rule_based_on_synthetic_holdout": true,
+      "production_deployment_status": "retained_rule_based_until_real_student_validation",
+      "candidate_artifact": "ml/artifacts/candidates/cpp_error_classifier_v1.joblib",
+      "models": {
+        "production_rule_based": {
+          "display_name": "Production Rule-Based Baseline",
+          "inner_cv_macro_f1_mean": null,
+          "holdout_macro_f1": 0.4444,
+          "holdout_accuracy": 0.5
+        },
+        "tfidf_logistic_regression": {
+          "display_name": "TF-IDF + Logistic Regression",
+          "inner_cv_macro_f1_mean": 0.6236,
+          "inner_cv_macro_f1_std": 0.0651,
+          "holdout_macro_f1": 0.5102,
+          "holdout_accuracy": 0.6
+        },
+        "tfidf_calibrated_linear_svc": {
+          "display_name": "TF-IDF + Calibrated LinearSVC",
+          "inner_cv_macro_f1_mean": 0.5661,
+          "inner_cv_macro_f1_std": 0.0333,
+          "holdout_macro_f1": 0.4816,
+          "holdout_accuracy": 0.6
+        },
+        "tfidf_complement_nb": {
+          "display_name": "TF-IDF + Complement Naive Bayes",
+          "inner_cv_macro_f1_mean": 0.5911,
+          "inner_cv_macro_f1_std": 0.0395,
+          "holdout_macro_f1": 0.4626,
+          "holdout_accuracy": 0.5
+        }
+      }
+    },
+    "java": {
+      "language_slug": "java",
+      "dataset_version": "java_errors_v1",
+      "data_origin": "controlled_synthetic",
+      "total_samples": 41,
+      "total_families": 8,
+      "train_families": 6,
+      "test_families": 2,
+      "family_leakage_count": 0,
+      "selected_candidate": "tfidf_logistic_regression",
+      "selected_candidate_name": "TF-IDF + Logistic Regression",
+      "beats_rule_based_on_synthetic_holdout": false,
+      "production_deployment_status": "retained_rule_based_until_real_student_validation",
+      "candidate_artifact": "ml/artifacts/candidates/java_error_classifier_v1.joblib",
+      "models": {
+        "production_rule_based": {
+          "display_name": "Production Rule-Based Baseline",
+          "inner_cv_macro_f1_mean": null,
+          "holdout_macro_f1": 0.581,
+          "holdout_accuracy": 0.6
+        },
+        "tfidf_logistic_regression": {
+          "display_name": "TF-IDF + Logistic Regression",
+          "inner_cv_macro_f1_mean": 0.5959,
+          "inner_cv_macro_f1_std": 0.0816,
+          "holdout_macro_f1": 0.3095,
+          "holdout_accuracy": 0.3
+        },
+        "tfidf_calibrated_linear_svc": {
+          "display_name": "TF-IDF + Calibrated LinearSVC",
+          "inner_cv_macro_f1_mean": 0.5456,
+          "inner_cv_macro_f1_std": 0.0895,
+          "holdout_macro_f1": 0.3095,
+          "holdout_accuracy": 0.3
+        },
+        "tfidf_complement_nb": {
+          "display_name": "TF-IDF + Complement Naive Bayes",
+          "inner_cv_macro_f1_mean": 0.4887,
+          "inner_cv_macro_f1_std": 0.0493,
+          "holdout_macro_f1": 0.1146,
+          "holdout_accuracy": 0.2
+        }
+      }
+    }
+  }
+}

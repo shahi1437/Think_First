@@ -24,14 +24,14 @@ export default async function StudentRetentionPage() {
   return (
     <div className="space-y-6">
       <LanguageSelector
-        key={languageOverview.active_language_slug}
+        key={`lang-selector-${languageOverview.active_language_slug}`}
         accessToken={accessToken}
         initialOverview={languageOverview}
         explanationLanguage={explanationLang}
         compact
       />
       <RetentionClient
-        key={languageOverview.active_language_slug}
+        key={`retention-${languageOverview.active_language_slug}`}
         accessToken={accessToken}
         initialOverview={overview}
         initialLanguage={explanationLang}

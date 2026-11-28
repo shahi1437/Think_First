@@ -1,9 +1,9 @@
 # ML Error Classifier Evaluation Report (`error-clf-v1.1.0`)
 
 - **Dataset Version:** `python_errors_v1` (`data_origin = controlled_synthetic`)
-- **Trained At (UTC):** `2026-11-28T17:14:03.535313+00:00`
+- **Trained At (UTC):** `2026-11-28T18:32:13.344086+00:00`
 - **Total Execution-Validated Samples:** `399` across `58` original Python program families
-- **Split Strategy:** `StratifiedGroupKFold(n_splits=5, grouped by program_family)` (Train: `319` samples / `46` families; Held-Out Test: `80` samples / `12` families; Family Leakage: `0`)
+- **Split Strategy:** `Nested StratifiedGroupKFold (outer 20% unseen holdout families; inner 4-fold CV strictly inside train families)` (Train: `319` samples / `46` families; Held-Out Test: `80` samples / `12` families; Family Leakage: `0`)
 - **Selected Model:** `TF-IDF + Calibrated LinearSVC` (Low-confidence threshold: `0.55`, top-2 ambiguity margin `< 0.12`)
 
 > **Honesty & Data Provenance Notice:** Supervised training uses strictly separated execution-validated `controlled_synthetic` program mutations (`python_errors_v1.csv`). Real-world student generalization MUST NOT be claimed from synthetic metrics alone. Consent-gated real student debugging events are exported separately via `ml/tools/export_consented_student_dataset.py` and require human verification via `ml/tools/validate_and_label.py` before supervised retraining.
@@ -12,14 +12,14 @@
 
 | Model | 5-Fold CV Macro F1 | Holdout Macro F1 | Holdout Weighted F1 | `condition_error` F1 |
 | :--- | :---: | :---: | :---: | :---: |
-| Rule-Based Heuristic Baseline | 0.6454 ± 0.0368 | 0.6880 | 0.6694 | 0.3333 |
-| TF-IDF + Logistic Regression | 0.8049 ± 0.0452 | 0.8597 | 0.8483 | 0.6087 |
-| **TF-IDF + Calibrated LinearSVC (Selected)** | **0.8191 ± 0.0576** | **0.8936** | **0.8888** | **0.7692** |
-| TF-IDF + Random Forest | 0.7882 ± 0.0265 | 0.8129 | 0.8043 | 0.6364 |
-| TF-IDF + Extra Trees | 0.8185 ± 0.0351 | 0.8503 | 0.8438 | 0.7200 |
-| TF-IDF + Complement Naive Bayes | 0.7937 ± 0.0219 | 0.8341 | 0.8302 | 0.7333 |
+| Rule-Based Heuristic Baseline | 0.6363 ± 0.0382 | 0.6880 | 0.6694 | 0.3333 |
+| TF-IDF + Logistic Regression | 0.7909 ± 0.0412 | 0.8597 | 0.8483 | 0.6087 |
+| **TF-IDF + Calibrated LinearSVC (Selected)** | **0.7990 ± 0.0337** | **0.8936** | **0.8888** | **0.7692** |
+| TF-IDF + Random Forest | 0.7729 ± 0.0695 | 0.8129 | 0.8043 | 0.6364 |
+| TF-IDF + Extra Trees | 0.7774 ± 0.0474 | 0.8503 | 0.8438 | 0.7200 |
+| TF-IDF + Complement Naive Bayes | 0.7648 ± 0.0427 | 0.8341 | 0.8302 | 0.7333 |
 
-- **Selected Model 5-Fold CV Folds:** `[0.8936, 0.8786, 0.7482, 0.8035, 0.7718]` (Mean `0.8191` ± `0.0576`)
+- **Selected Model 5-Fold CV Folds:** `[0.7516, 0.8265, 0.8348, 0.7832]` (Mean `0.799` ± `0.0337`)
 
 ## 2. Per-Class Performance (TF-IDF + Calibrated LinearSVC, Held-Out Unseen Families)
 
@@ -61,18 +61,18 @@
 
 ```bash
 # 1. Regenerate & validate execution-verified controlled synthetic dataset
-backend/.venv/Scripts/python.exe -m ml.preprocessing.generate_dataset
-backend/.venv/Scripts/python.exe -m ml.tools.validate_and_label validate ml/datasets/python_errors_v1.csv
+python -m ml.preprocessing.generate_dataset
+python -m ml.tools.validate_and_label validate ml/datasets/python_errors_v1.csv
 
 # 2. Import & validate independent MIT-licensed public benchmark (QuixBugs)
-backend/.venv/Scripts/python.exe -m ml.tools.import_public_quixbugs
-backend/.venv/Scripts/python.exe -m ml.tools.validate_and_label validate ml/datasets/public_curated_quixbugs_v1.csv --allow-subset
+python -m ml.tools.import_public_quixbugs
+python -m ml.tools.validate_and_label validate ml/datasets/public_curated_quixbugs_v1.csv --allow-subset
 
-# 3. Train, cross-validate 6 candidates, and evaluate external benchmark
-backend/.venv/Scripts/python.exe -m ml.training.train
+# 3. Train with strict nested group CV and evaluate external benchmark
+python -m ml.training.train
 
 # 4. Export opt-in consented student events for human review (strictly separated)
-backend/.venv/Scripts/python.exe -m ml.tools.export_consented_student_dataset
+python -m ml.tools.export_consented_student_dataset
 ```
 
 ## 6. Documented Limitations

@@ -1,0 +1,172 @@
+sample_id,program_family,language_slug,topic,mutation,label,source_code,verdict,stderr,compile_output,stdout_actual,stdout_expected,passed_tests,total_tests,data_origin,license,review_status
+c_01_range_sum__excl_upper,c_01_range_sum,c,loops,excl_upper,loop_boundary_error,"#include <stdio.h>
+long long solve(int a,int b){long long s=0;for(int i=a;i<b;i++)s+=i;return s;}
+int main(void){int a,b;scanf(""%d %d"",&a,&b);printf(""%lld\n"",solve(a,b));return 0;}
+",wrong_answer,,,7,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_01_range_sum__init_one,c_01_range_sum,c,loops,init_one,initialization_error,"#include <stdio.h>
+long long solve(int a,int b){long long s=1;for(int i=a;i<=b;i++)s+=i;return s;}
+int main(void){int a,b;scanf(""%d %d"",&a,&b);printf(""%lld\n"",solve(a,b));return 0;}
+",wrong_answer,,,13,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_01_range_sum__early_ret,c_01_range_sum,c,loops,early_ret,function_return_error,"#include <stdio.h>
+long long solve(int a,int b){long long s=0;for(int i=a;i<=b;i++){s+=i;return s;}return s;}
+int main(void){int a,b;scanf(""%d %d"",&a,&b);printf(""%lld\n"",solve(a,b));return 0;}
+",wrong_answer,,,3,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_01_range_sum__sub_logic,c_01_range_sum,c,loops,sub_logic,logic_error,"#include <stdio.h>
+long long solve(int a,int b){long long s=0;for(int i=a;i<=b;i++)s-=i;return s;}
+int main(void){int a,b;scanf(""%d %d"",&a,&b);printf(""%lld\n"",solve(a,b));return 0;}
+",wrong_answer,,,-12,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_01_range_sum__missing_semi,c_01_range_sum,c,loops,missing_semi,syntax_error,"#include <stdio.h>
+int main(void){int x=5 printf(""%d\n"",x);return 0;}
+",compilation_error,,"main.c: In function ‘main’:
+main.c:2:24: error: expected ‘,’ or ‘;’ before ‘printf’
+    2 | int main(void){int x=5 printf(""%d\n"",x);return 0;}
+      |                        ^~~~~~",,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_01_range_sum__div_zero,c_01_range_sum,c,loops,div_zero,runtime_error,"#include <stdio.h>
+int main(void){int a,b;scanf(""%d %d"",&a,&b);int z=0;printf(""%d\n"",a/z);return 0;}
+",runtime_error,run: line 1:     3 Floating point exception(core dumped) ./a.out,,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_02_max_arr__init_zero,c_02_max_arr,c,lists,init_zero,initialization_error,"#include <stdio.h>
+int find_max(int a[],int n){int best=0;for(int i=0;i<n;i++)if(a[i]>best)best=a[i];return best;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%d\n"",find_max(a,n));return 0;}
+",wrong_answer,,,0,-3,1,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_02_max_arr__inv_cond,c_02_max_arr,c,lists,inv_cond,condition_error,"#include <stdio.h>
+int find_max(int a[],int n){int best=a[0];for(int i=1;i<n;i++)if(a[i]<best)best=a[i];return best;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%d\n"",find_max(a,n));return 0;}
+",wrong_answer,,,-25,-3,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_02_max_arr__skip_last,c_02_max_arr,c,lists,skip_last,loop_boundary_error,"#include <stdio.h>
+int find_max(int a[],int n){int best=a[0];for(int i=1;i<n-1;i++)if(a[i]>best)best=a[i];return best;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%d\n"",find_max(a,n));return 0;}
+",wrong_answer,,,9,15,1,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_02_max_arr__oob_segv,c_02_max_arr,c,lists,oob_segv,indexing_error,"#include <stdio.h>
+int main(void){int *p=NULL;printf(""%d\n"",p[10]);return 0;}
+",runtime_error,run: line 1:     3 Segmentation fault      (core dumped) ./a.out,,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_02_max_arr__early_ret,c_02_max_arr,c,lists,early_ret,function_return_error,"#include <stdio.h>
+int find_max(int a[],int n){int best=a[0];for(int i=1;i<n;i++){if(a[i]>best)best=a[i];return best;}return best;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%d\n"",find_max(a,n));return 0;}
+",wrong_answer,,,9,15,1,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_03_sum_even__odd_cond,c_03_sum_even,c,conditionals,odd_cond,condition_error,"#include <stdio.h>
+int sum_even(int a[],int n){int total=0;for(int i=0;i<n;i++)if(a[i]%2!=0)total+=a[i];return total;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%d\n"",sum_even(a,n));return 0;}
+",wrong_answer,,,9,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_03_sum_even__count_logic,c_03_sum_even,c,conditionals,count_logic,logic_error,"#include <stdio.h>
+int sum_even(int a[],int n){int total=0;for(int i=0;i<n;i++)if(a[i]%2==0)total+=1;return total;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%d\n"",sum_even(a,n));return 0;}
+",wrong_answer,,,3,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_03_sum_even__skip_last,c_03_sum_even,c,conditionals,skip_last,loop_boundary_error,"#include <stdio.h>
+int sum_even(int a[],int n){int total=0;for(int i=0;i<n-1;i++)if(a[i]%2==0)total+=a[i];return total;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%d\n"",sum_even(a,n));return 0;}
+",wrong_answer,,,6,12,1,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_03_sum_even__syntax_err,c_03_sum_even,c,conditionals,syntax_err,syntax_error,"#include <stdio.h>
+int main(void){int a=1;if(a==1) printf(""ok"") return 0;}
+",compilation_error,,"main.c: In function ‘main’:
+main.c:2:45: error: expected ‘;’ before ‘return’
+    2 | int main(void){int a=1;if(a==1) printf(""ok"") return 0;}
+      |                                             ^~~~~~~
+      |                                             ;",,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_03_sum_even__mod_zero,c_03_sum_even,c,conditionals,mod_zero,runtime_error,"#include <stdio.h>
+int main(void){int n,z=0;scanf(""%d"",&n);printf(""%d\n"",n%z);return 0;}
+",runtime_error,run: line 1:     3 Floating point exception(core dumped) ./a.out,,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_04_product__init_zero,c_04_product,c,loops,init_zero,initialization_error,"#include <stdio.h>
+long long prod_arr(int a[],int n){long long prod=0;for(int i=0;i<n;i++)prod*=a[i];return prod;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%lld\n"",prod_arr(a,n));return 0;}
+",wrong_answer,,,0,24,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_04_product__add_logic,c_04_product,c,loops,add_logic,logic_error,"#include <stdio.h>
+long long prod_arr(int a[],int n){long long prod=1;for(int i=0;i<n;i++)prod+=a[i];return prod;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%lld\n"",prod_arr(a,n));return 0;}
+",wrong_answer,,,10,24,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_04_product__skip_last,c_04_product,c,loops,skip_last,loop_boundary_error,"#include <stdio.h>
+long long prod_arr(int a[],int n){long long prod=1;for(int i=0;i<n-1;i++)prod*=a[i];return prod;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%lld\n"",prod_arr(a,n));return 0;}
+",wrong_answer,,,6,24,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_04_product__early_ret,c_04_product,c,loops,early_ret,function_return_error,"#include <stdio.h>
+long long prod_arr(int a[],int n){long long prod=1;for(int i=0;i<n;i++){prod*=a[i];return prod;}return prod;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%lld\n"",prod_arr(a,n));return 0;}
+",wrong_answer,,,2,24,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_04_product__oob_segv,c_04_product,c,loops,oob_segv,indexing_error,"#include <stdio.h>
+int main(void){int a[2]={1,2};printf(""%d\n"",a[1000000]);return 0;}
+",runtime_error,run: line 1:     3 Segmentation fault      (core dumped) ./a.out,,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_05_count_pos__gte_zero_cond,c_05_count_pos,c,conditionals,gte_zero_cond,condition_error,"#include <stdio.h>
+int count_pos(int a[],int n){int c=0;for(int i=0;i<n;i++)if(a[i]>=0)c+=1;return c;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%d\n"",count_pos(a,n));return 0;}
+",wrong_answer,,,3,2,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_05_count_pos__init_one,c_05_count_pos,c,conditionals,init_one,initialization_error,"#include <stdio.h>
+int count_pos(int a[],int n){int c=1;for(int i=0;i<n;i++)if(a[i]>0)c+=1;return c;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%d\n"",count_pos(a,n));return 0;}
+",wrong_answer,,,3,2,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_05_count_pos__skip_last,c_05_count_pos,c,conditionals,skip_last,loop_boundary_error,"#include <stdio.h>
+int count_pos(int a[],int n){int c=0;for(int i=0;i<n-1;i++)if(a[i]>0)c+=1;return c;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%d\n"",count_pos(a,n));return 0;}
+",wrong_answer,,,1,2,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_05_count_pos__sum_logic,c_05_count_pos,c,conditionals,sum_logic,logic_error,"#include <stdio.h>
+int count_pos(int a[],int n){int c=0;for(int i=0;i<n;i++)if(a[i]>0)c+=a[i];return c;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%d\n"",count_pos(a,n));return 0;}
+",wrong_answer,,,8,2,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_05_count_pos__undeclared_syntax,c_05_count_pos,c,conditionals,undeclared_syntax,syntax_error,"#include <stdio.h>
+int main(void){printf(""%d\n"",missing_var);return 0;}
+",compilation_error,,"main.c: In function ‘main’:
+main.c:2:30: error: ‘missing_var’ undeclared (first use in this function)
+    2 | int main(void){printf(""%d\n"",missing_var);return 0;}
+      |                              ^~~~~~~~~~~
+main.c:2:30: note: each undeclared identifier is reported only once for each function it appears in",,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_06_factorial__init_zero,c_06_factorial,c,loops,init_zero,initialization_error,"#include <stdio.h>
+long long fact(int n){long long ans=0;for(int i=1;i<=n;i++)ans*=i;return ans;}
+int main(void){int n;scanf(""%d"",&n);printf(""%lld\n"",fact(n));return 0;}
+",wrong_answer,,,0,120,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_06_factorial__excl_n,c_06_factorial,c,loops,excl_n,loop_boundary_error,"#include <stdio.h>
+long long fact(int n){long long ans=1;for(int i=1;i<n;i++)ans*=i;return ans;}
+int main(void){int n;scanf(""%d"",&n);printf(""%lld\n"",fact(n));return 0;}
+",wrong_answer,,,24,120,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_06_factorial__add_logic,c_06_factorial,c,loops,add_logic,logic_error,"#include <stdio.h>
+long long fact(int n){long long ans=1;for(int i=1;i<=n;i++)ans+=i;return ans;}
+int main(void){int n;scanf(""%d"",&n);printf(""%lld\n"",fact(n));return 0;}
+",wrong_answer,,,16,120,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_06_factorial__early_ret,c_06_factorial,c,loops,early_ret,function_return_error,"#include <stdio.h>
+long long fact(int n){long long ans=1;for(int i=1;i<=n;i++){ans*=i;return ans;}return ans;}
+int main(void){int n;scanf(""%d"",&n);printf(""%lld\n"",fact(n));return 0;}
+",wrong_answer,,,1,120,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_06_factorial__div_zero,c_06_factorial,c,loops,div_zero,runtime_error,"#include <stdio.h>
+int main(void){int n,z=0;scanf(""%d"",&n);printf(""%d\n"",n/z);return 0;}
+",runtime_error,run: line 1:     3 Floating point exception(core dumped) ./a.out,,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_07_grade_tier__strict_gt_cond,c_07_grade_tier,c,conditionals,strict_gt_cond,condition_error,"#include <stdio.h>
+char grade(int s){if(s>90)return 'A';if(s>=80)return 'B';if(s>=60)return 'C';return 'F';}
+int main(void){int s;scanf(""%d"",&s);printf(""%c\n"",grade(s));return 0;}
+",wrong_answer,,,B,A,2,3,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_07_grade_tier__wrong_order_cond,c_07_grade_tier,c,conditionals,wrong_order_cond,condition_error,"#include <stdio.h>
+char grade(int s){if(s>=60)return 'C';if(s>=80)return 'B';if(s>=90)return 'A';return 'F';}
+int main(void){int s;scanf(""%d"",&s);printf(""%c\n"",grade(s));return 0;}
+",wrong_answer,,,C,A,1,3,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_07_grade_tier__swapped_logic,c_07_grade_tier,c,conditionals,swapped_logic,logic_error,"#include <stdio.h>
+char grade(int s){if(s>=90)return 'B';if(s>=80)return 'A';if(s>=60)return 'C';return 'F';}
+int main(void){int s;scanf(""%d"",&s);printf(""%c\n"",grade(s));return 0;}
+",wrong_answer,,,B,A,1,3,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_07_grade_tier__syntax_err,c_07_grade_tier,c,conditionals,syntax_err,syntax_error,"#include <stdio.h>
+char grade(int s){if(s>=90 return 'A';}
+int main(void){return 0;}
+",compilation_error,,"main.c: In function ‘grade’:
+main.c:2:27: error: expected ‘)’ before ‘return’
+    2 | char grade(int s){if(s>=90 return 'A';}
+      |                     ~     ^~~~~~~
+      |                           )
+main.c:2:39: error: expected expression before ‘}’ token
+    2 | char grade(int s){if(s>=90 return 'A';}
+      |                                       ^",,,0,3,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_07_grade_tier__oob_segv,c_07_grade_tier,c,conditionals,oob_segv,indexing_error,"#include <stdio.h>
+int main(void){int *p=NULL;printf(""%d\n"",p[0]);return 0;}
+",runtime_error,run: line 1:     3 Segmentation fault      (core dumped) ./a.out,,,,0,3,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_08_adj_pairs__neq_cond,c_08_adj_pairs,c,indexing,neq_cond,condition_error,"#include <stdio.h>
+int adj_eq(int a[],int n){int cnt=0;for(int i=0;i<n-1;i++)if(a[i]!=a[i+1])cnt+=1;return cnt;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%d\n"",adj_eq(a,n));return 0;}
+",wrong_answer,,,1,3,1,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_08_adj_pairs__skip_last_pair,c_08_adj_pairs,c,indexing,skip_last_pair,loop_boundary_error,"#include <stdio.h>
+int adj_eq(int a[],int n){int cnt=0;for(int i=0;i<n-2;i++)if(a[i]==a[i+1])cnt+=1;return cnt;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%d\n"",adj_eq(a,n));return 0;}
+",wrong_answer,,,2,3,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_08_adj_pairs__init_one,c_08_adj_pairs,c,indexing,init_one,initialization_error,"#include <stdio.h>
+int adj_eq(int a[],int n){int cnt=1;for(int i=0;i<n-1;i++)if(a[i]==a[i+1])cnt+=1;return cnt;}
+int main(void){int n,a[64];scanf(""%d"",&n);for(int i=0;i<n;i++)scanf(""%d"",&a[i]);printf(""%d\n"",adj_eq(a,n));return 0;}
+",wrong_answer,,,4,3,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_08_adj_pairs__oob_segv,c_08_adj_pairs,c,indexing,oob_segv,indexing_error,"#include <stdio.h>
+int main(void){int a[3]={1,2,3};int *p=NULL;printf(""%d\n"",a[0]+p[5]);return 0;}
+",runtime_error,run: line 1:     3 Segmentation fault      (core dumped) ./a.out,,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+c_08_adj_pairs__div_zero,c_08_adj_pairs,c,indexing,div_zero,runtime_error,"#include <stdio.h>
+int main(void){int n,z=0;scanf(""%d"",&n);printf(""%d\n"",10/z);return 0;}
+",runtime_error,run: line 1:     3 Floating point exception(core dumped) ./a.out,,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ipaddress
 import time
 import uuid
 from dataclasses import dataclass
@@ -103,14 +102,6 @@ class PistonClient(Protocol):
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
-def _is_private_non_loopback_ip(host: str) -> bool:
-    try:
-        addr = ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    return addr.is_private and not addr.is_loopback and not addr.is_link_local
-
-
 def is_piston_configured(settings: Settings) -> bool:
     """Return True only when self-hosted Piston fallback is safely enabled and configured."""
     base_url = (settings.piston_base_url or "").strip()
@@ -124,9 +115,11 @@ def is_piston_configured(settings: Settings) -> bool:
         return False
     if settings.app_env == "production":
         host = (parsed.hostname or "").strip().lower()
-        if not settings.piston_isolated_host_verified or host in _LOOPBACK_HOSTS:
-            return False
-        if parsed.scheme != "https" and not _is_private_non_loopback_ip(host):
+        if (
+            not settings.piston_isolated_host_verified
+            or parsed.scheme != "https"
+            or host in _LOOPBACK_HOSTS
+        ):
             return False
     return True
 

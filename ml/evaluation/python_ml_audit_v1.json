@@ -1,0 +1,82 @@
+{
+  "model_version": "error-clf-v1.1.0",
+  "selected_algorithm": "tfidf_calibrated_linear_svc",
+  "taxonomy_size": 8,
+  "holdout_samples": 80,
+  "holdout_accuracy": 0.8875,
+  "holdout_mean_confidence": 0.7132,
+  "holdout_ece": 0.1743,
+  "holdout_brier_score": 0.2495,
+  "selective_accuracy_curve": [
+    {
+      "threshold": 0.45,
+      "coverage": 0.9,
+      "accepted_samples": 72,
+      "selective_accuracy": 0.8889
+    },
+    {
+      "threshold": 0.55,
+      "coverage": 0.725,
+      "accepted_samples": 58,
+      "selective_accuracy": 0.9138
+    },
+    {
+      "threshold": 0.65,
+      "coverage": 0.6375,
+      "accepted_samples": 51,
+      "selective_accuracy": 0.9216
+    },
+    {
+      "threshold": 0.75,
+      "coverage": 0.5,
+      "accepted_samples": 40,
+      "selective_accuracy": 1.0
+    }
+  ],
+  "top_misclassifications": [
+    {
+      "pair": "condition_error -> logic_error",
+      "count": 2
+    },
+    {
+      "pair": "condition_error -> loop_boundary_error",
+      "count": 1
+    },
+    {
+      "pair": "loop_boundary_error -> logic_error",
+      "count": 1
+    },
+    {
+      "pair": "logic_error -> loop_boundary_error",
+      "count": 1
+    },
+    {
+      "pair": "indexing_error -> logic_error",
+      "count": 1
+    },
+    {
+      "pair": "condition_error -> initialization_error",
+      "count": 1
+    },
+    {
+      "pair": "initialization_error -> condition_error",
+      "count": 1
+    },
+    {
+      "pair": "logic_error -> condition_error",
+      "count": 1
+    }
+  ],
+  "external_quixbugs_calibration": {
+    "samples": 28,
+    "accuracy": 0.4286,
+    "mean_confidence": 0.5177,
+    "ece": 0.2153,
+    "brier_score": 0.7831
+  },
+  "real_student_consented_status": {
+    "exported_rows": 0,
+    "human_verified_rows": 0,
+    "ready_for_supervised_real_retraining": false
+  }
+}

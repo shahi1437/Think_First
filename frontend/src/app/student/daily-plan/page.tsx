@@ -24,14 +24,14 @@ export default async function StudentDailyPlanPage() {
   return (
     <div className="space-y-6">
       <LanguageSelector
-        key={languageOverview.active_language_slug}
+        key={`lang-selector-${languageOverview.active_language_slug}`}
         accessToken={accessToken}
         initialOverview={languageOverview}
         explanationLanguage={explanationLang}
         compact
       />
       <DailyPlanClient
-        key={languageOverview.active_language_slug}
+        key={`daily-plan-${languageOverview.active_language_slug}`}
         accessToken={accessToken}
         initialWorkspace={workspace}
         initialLanguage={explanationLang}

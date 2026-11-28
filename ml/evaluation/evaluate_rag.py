@@ -472,7 +472,7 @@ def write_markdown_report(report: dict[str, Any], out_md: Path) -> None:
             "",
             "## 5. Reproduction",
             "```bash",
-            "backend/.venv/Scripts/python.exe -m ml.evaluation.evaluate_rag",
+            "python -m ml.evaluation.evaluate_rag",
             "```",
             "",
         ]

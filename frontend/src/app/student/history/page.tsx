@@ -26,14 +26,14 @@ export default async function StudentLearningHistoryPage() {
   return (
     <div className="space-y-6">
       <LanguageSelector
-        key={languageOverview.active_language_slug}
+        key={`lang-selector-${languageOverview.active_language_slug}`}
         accessToken={accessToken}
         initialOverview={languageOverview}
         explanationLanguage={explanationLang}
         compact
       />
       <LearningHistoryClient
-        key={languageOverview.active_language_slug}
+        key={`history-${languageOverview.active_language_slug}`}
         accessToken={accessToken}
         initialHistory={history}
         initialDebuggingTimeline={debuggingTimeline}

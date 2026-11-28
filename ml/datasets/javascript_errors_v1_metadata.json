@@ -1,0 +1,21 @@
+{
+  "dataset_version": "javascript_errors_v1",
+  "language_slug": "javascript",
+  "data_origin": "controlled_synthetic",
+  "license": "MIT-ThinkFirst-Internal",
+  "execution_sandbox": "isolated_docker_judge0_ce",
+  "total_families": 8,
+  "validated_samples": 45,
+  "dropped_samples": 0,
+  "class_distribution": {
+    "condition_error": 6,
+    "function_return_error": 6,
+    "indexing_error": 4,
+    "initialization_error": 6,
+    "logic_error": 6,
+    "loop_boundary_error": 7,
+    "runtime_error": 5,
+    "syntax_error": 5
+  },
+  "dropped_details": []
+}

@@ -38,14 +38,14 @@ export default async function StudentDiagnosticPage({
   return (
     <div className="tf-animate-enter space-y-6">
       <LanguageSelector
-        key={languageOverview.active_language_slug}
+        key={`lang-selector-${languageOverview.active_language_slug}`}
         accessToken={accessToken}
         initialOverview={languageOverview}
         explanationLanguage={explanationLang}
         compact
       />
       <DiagnosticWorkspace
-        key={languageOverview.active_language_slug}
+        key={`diagnostic-${languageOverview.active_language_slug}`}
         accessToken={accessToken}
         initialHistory={history}
         activeLanguageSlug={languageOverview.active_language_slug}

@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from ml.preprocessing.features import ERROR_TAXONOMY, extract_exception_name
 
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-_URL_RE = re.compile(r"https?://\S+")
+_URL_RE = re.compile(r"https?://[^\s'\"`<>()\[\]{},;]+")
 
 CONSENT_EVENT_TYPE = "ml_data_consent_updated"
 DEFAULT_OUTPUT_PATH = (
@@ -180,8 +180,10 @@ async def export_consented_student_events(
         proposed = str(item["proposed_label"])
         if proposed not in ERROR_TAXONOMY:
             proposed = "logic_error"
-        stderr_str = str(item["stderr"] or "")
-        compile_str = str(item["compile_output"] or "")
+        stderr_str = sanitize_source_code(str(item["stderr"] or ""))
+        compile_str = sanitize_source_code(str(item["compile_output"] or ""))
+        stdout_act = sanitize_source_code(str(item["stdout_actual"] or ""))
+        stdout_exp = sanitize_source_code(str(item["stdout_expected"] or ""))
         rows.append(
             {
                 "sample_id": f"stu_sub_{str(item['submission_id'])[:12]}",
@@ -194,8 +196,8 @@ async def export_consented_student_events(
                 "exception_name": extract_exception_name(stderr_str, compile_str),
                 "stderr": stderr_str[:800],
                 "compile_output": compile_str[:800],
-                "stdout_actual": str(item["stdout_actual"] or "")[:400],
-                "stdout_expected": str(item["stdout_expected"] or "")[:400],
+                "stdout_actual": stdout_act[:400],
+                "stdout_expected": stdout_exp[:400],
                 "passed_tests": int(item["passed_tests"] or 0),
                 "total_tests": int(item["total_tests"] or 1),
                 "data_origin": "real_student_consented",
