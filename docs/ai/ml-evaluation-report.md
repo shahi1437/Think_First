@@ -8,9 +8,9 @@
 
 > **Honesty & Data Provenance Notice:** Supervised training uses strictly separated execution-validated `controlled_synthetic` program mutations (`python_errors_v1.csv`). Real-world student generalization MUST NOT be claimed from synthetic metrics alone. Consent-gated real student debugging events are exported separately via `ml/tools/export_consented_student_dataset.py` and require human verification via `ml/tools/validate_and_label.py` before supervised retraining.
 
-## 1. Multi-Algorithm Comparison (5-Fold Grouped CV + Held-Out Unseen Families)
+## 1. Multi-Algorithm Comparison (4-Fold Inner Grouped CV + Outer 5-Fold Unseen Holdout Split)
 
-| Model | 5-Fold CV Macro F1 | Holdout Macro F1 | Holdout Weighted F1 | `condition_error` F1 |
+| Model | 4-Fold Inner Grouped CV Macro F1 | Holdout Macro F1 | Holdout Weighted F1 | `condition_error` F1 |
 | :--- | :---: | :---: | :---: | :---: |
 | Rule-Based Heuristic Baseline | 0.6363 ± 0.0382 | 0.6880 | 0.6694 | 0.3333 |
 | TF-IDF + Logistic Regression | 0.7909 ± 0.0412 | 0.8597 | 0.8483 | 0.6087 |
@@ -19,7 +19,7 @@
 | TF-IDF + Extra Trees | 0.7774 ± 0.0474 | 0.8503 | 0.8438 | 0.7200 |
 | TF-IDF + Complement Naive Bayes | 0.7648 ± 0.0427 | 0.8341 | 0.8302 | 0.7333 |
 
-- **Selected Model 5-Fold CV Folds:** `[0.7516, 0.8265, 0.8348, 0.7832]` (Mean `0.799` ± `0.0337`)
+- **Selected Model 4-Fold Inner Grouped CV Folds:** `[0.7516, 0.8265, 0.8348, 0.7832]` (Mean `0.799` ± `0.0337`)
 
 ## 2. Per-Class Performance (TF-IDF + Calibrated LinearSVC, Held-Out Unseen Families)
 

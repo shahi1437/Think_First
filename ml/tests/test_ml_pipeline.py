@@ -226,3 +226,186 @@ def test_quixbugs_license_python_audit_recommendations_and_multilang_eval() -> N
         assert (repo_root / info["candidate_artifact"]).exists(), (
             f"Missing candidate for {lang}"
         )
+
+
+def test_judge0_connection_security_and_status_classification() -> None:
+    import pytest
+
+    from ml.multilang.generate_multilang_datasets import (
+        classify_judge0_status,
+        resolve_judge0_connection,
+    )
+
+    # 1. Loopback HTTP allowed with self-hosted token
+    url, hdrs = resolve_judge0_connection("http://127.0.0.1:2359/", "local-secret")
+    assert url == "http://127.0.0.1:2359"
+    assert hdrs == {"X-Auth-Token": "local-secret"}
+
+    url2, hdrs2 = resolve_judge0_connection("http://localhost:2359", "local-secret")
+    assert url2 == "http://localhost:2359"
+    assert hdrs2 == {"X-Auth-Token": "local-secret"}
+
+    # 2. Remote self-hosted HTTPS allowed with token
+    url3, hdrs3 = resolve_judge0_connection("https://judge0.internal.example", "tok123")
+    assert url3 == "https://judge0.internal.example"
+    assert hdrs3 == {"X-Auth-Token": "tok123"}
+
+    # 3. Public ce.judge0.com MUST NEVER receive self-hosted auth token
+    url4, hdrs4 = resolve_judge0_connection("https://ce.judge0.com", "leaked-token")
+    assert url4 == "https://ce.judge0.com"
+    assert hdrs4 == {}
+
+    # 4. Non-loopback HTTP MUST be rejected (and error message must NOT leak token)
+    with pytest.raises(ValueError) as exc_info:
+        resolve_judge0_connection("http://judge0.example:2359", "super-secret-tok")
+    assert "super-secret-tok" not in str(exc_info.value)
+
+    with pytest.raises(ValueError):
+        resolve_judge0_connection("http://ce.judge0.com", "super-secret-tok")
+
+    with pytest.raises(ValueError):
+        resolve_judge0_connection("ftp://127.0.0.1:2359", "")
+
+    # 5. Judge0 status classification: 13 (Internal Error) & 14 MUST be infrastructure_error
+    assert classify_judge0_status(1) == "in_progress"
+    assert classify_judge0_status(2) == "in_progress"
+    assert classify_judge0_status(3) == "ok"
+    assert classify_judge0_status(4) == "wrong_answer"
+    assert classify_judge0_status(5) == "time_limit_exceeded"
+    assert classify_judge0_status(6) == "compilation_error"
+    for rt_id in (7, 8, 9, 10, 11, 12):
+        assert classify_judge0_status(rt_id) == "runtime_error"
+    assert classify_judge0_status(13) == "infrastructure_error"
+    assert classify_judge0_status(14) == "infrastructure_error"
+    assert classify_judge0_status(99) == "infrastructure_error"
+
+
+def test_student_privacy_ipv6_semicolon_urls_and_secret_redaction() -> None:
+    samples = [
+        'const u1 = "https://[2001:db8::1]/reset?token=secret123";',
+        'const u2 = "https://[2001:db8::1]:8443/api;session=abc?x=1";',
+        'const u3 = "https://example.test/reset;token=secret123";',
+        'const u4 = "http://192.168.1.5:8080/login?user=alice";',
+        'const auth = "Bearer eyJhbGciOiJIUzI1NiJ9.payload12345.sig67890";',
+        'api_key = "sk-live-secretvalue1234567890"',
+    ]
+    joined = "\n".join(samples)
+    cleaned = sanitize_source_code(joined)
+    for leaked in (
+        "secret123",
+        "2001:db8::1",
+        "session=abc",
+        "192.168.1.5",
+        "eyJhbGciOiJIUzI1NiJ9",
+        "sk-live-secretvalue1234567890",
+    ):
+        assert leaked not in cleaned, f"Sensitive data leaked: {leaked} in {cleaned}"
+    assert '"<redacted-url>";' in cleaned
+    assert "<redacted-secret>" in cleaned
+
+
+def test_quixbugs_uses_pinned_commit_without_master_lookup() -> None:
+    import httpx
+
+    from ml.tools.import_public_quixbugs import (
+        PINNED_COMMIT_SHA,
+        resolve_pinned_commit_and_license,
+    )
+
+    requested_urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        requested_urls.append(url)
+        if url.endswith("/license"):
+            return httpx.Response(200, json={"license": {"spdx_id": "MIT"}})
+        if f"/{PINNED_COMMIT_SHA}/LICENSE" in url:
+            return httpx.Response(200, text="MIT License\n")
+        return httpx.Response(404)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        sha, spdx, lic = resolve_pinned_commit_and_license(client)
+
+    assert sha == PINNED_COMMIT_SHA
+    assert spdx == "MIT"
+    assert "MIT" in lic
+    assert not any("/commits/master" in u for u in requested_urls)
+
+
+def test_multilang_csv_preserves_literal_nan_null_and_empty_outputs(
+    tmp_path: Path,
+) -> None:
+    from ml.multilang.features import build_multilang_feature_document
+    from ml.multilang.train_multilang import _row_to_sample
+
+    csv_file = tmp_path / "js_nan_check.csv"
+    pd.DataFrame(
+        [
+            {
+                "source_code": "console.log([1][2] + 1);",
+                "verdict": "wrong_answer",
+                "stderr": "",
+                "compile_output": "",
+                "stdout_actual": "NaN",
+                "stdout_expected": "2",
+                "passed_tests": 0,
+                "total_tests": 2,
+            },
+            {
+                "source_code": "console.log(null);",
+                "verdict": "wrong_answer",
+                "stderr": "",
+                "compile_output": "",
+                "stdout_actual": "null",
+                "stdout_expected": "2",
+                "passed_tests": 0,
+                "total_tests": 2,
+            },
+            {
+                "source_code": "function f() {}",
+                "verdict": "wrong_answer",
+                "stderr": "",
+                "compile_output": "",
+                "stdout_actual": "",
+                "stdout_expected": "2",
+                "passed_tests": 0,
+                "total_tests": 2,
+            },
+        ]
+    ).to_csv(csv_file, index=False)
+
+    reloaded = pd.read_csv(csv_file, dtype=str, keep_default_na=False)
+    samples = [_row_to_sample(r) for r in reloaded.to_dict(orient="records")]
+    assert samples[0].stdout_actual == "NaN"
+    assert samples[1].stdout_actual == "null"
+    assert samples[2].stdout_actual == ""
+
+    doc_nan = build_multilang_feature_document(samples[0], "javascript")
+    doc_empty = build_multilang_feature_document(samples[2], "javascript")
+    assert "output_is_nan" in doc_nan
+    assert "output_empty" not in doc_nan
+    assert "output_empty" in doc_empty
+
+
+def test_production_recommendation_evaluation_uses_daily_plan_service() -> None:
+    from ml.evaluation.evaluate_recommendations import run_recommendation_evaluation
+
+    report = run_recommendation_evaluation(write_reports=False)
+    assert report["evaluation_engine"] == "production_DailyPlanService._build_tasks"
+    assert report["cohorts_evaluated"] >= 7
+    assert report["entry_track_accuracy"] == 1.0
+    assert report["title_cleanliness_rate"] == 1.0
+    assert report["priority_ordering_accuracy"] == 1.0
+    assert report["time_budget_adherence_rate"] == 1.0
+    assert report["language_scoping_isolation_rate"] == 1.0
+    assert report["mean_skill_targeting_precision"] >= 0.9
+
+
+def test_ml_evaluation_report_uses_accurate_4fold_inner_cv_labels() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    md = (repo_root / "docs" / "ai" / "ml-evaluation-report.md").read_text(
+        encoding="utf-8"
+    )
+    assert "4-Fold Inner Grouped CV Macro F1" in md
+    assert "Selected Model 4-Fold Inner Grouped CV Folds:" in md
+    assert "5-Fold CV Macro F1" not in md

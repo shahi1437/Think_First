@@ -356,7 +356,9 @@ class DailyPlanService:
             added_lessons += 1
 
         # Priority 4: Unlocked Transfer Challenges or Debugging/Coding Problems from Problem Bank
-        problems, _ = await self._problem_repo.list_published_problems(limit=20, offset=0)
+        problems, _ = await self._problem_repo.list_published_problems(
+            language=language_slug, limit=20, offset=0
+        )
         for prob, ver in problems:
             if used_minutes >= available_minutes or len(tasks) >= 5:
                 break

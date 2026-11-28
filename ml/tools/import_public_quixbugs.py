@@ -28,6 +28,7 @@ from ml.preprocessing.features import ERROR_TAXONOMY, extract_exception_name
 
 REPO_OWNER = "jkoppel"
 REPO_NAME = "QuixBugs"
+PINNED_COMMIT_SHA = "4257f44b0ff1181dedaedee6a447e133219fcebf"
 ALLOWED_SPDX_LICENSES = frozenset({"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause"})
 _FILE_PATH_RE = re.compile(r'File "[^"]+"')
 
@@ -66,7 +67,7 @@ QUIXBUGS_CURATED_LABELS: dict[str, tuple[str, str]] = {
 
 
 def resolve_pinned_commit_and_license(client: httpx.Client) -> tuple[str, str, str]:
-    """Resolve one immutable commit SHA, verified SPDX license, and verbatim LICENSE text."""
+    """Return the fixed immutable QuixBugs commit SHA, verified SPDX license, and verbatim LICENSE."""
     lic_resp = client.get(
         f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/license"
     )
@@ -77,12 +78,7 @@ def resolve_pinned_commit_and_license(client: httpx.Client) -> tuple[str, str, s
             f"Refusing to import {REPO_OWNER}/{REPO_NAME}: unsupported license {spdx_id!r}"
         )
 
-    commit_resp = client.get(
-        f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/commits/master"
-    )
-    commit_resp.raise_for_status()
-    commit_sha = str(commit_resp.json()["sha"]).strip()
-
+    commit_sha = PINNED_COMMIT_SHA
     raw_lic = client.get(
         f"https://raw.githubusercontent.com/{REPO_OWNER}/{REPO_NAME}/{commit_sha}/LICENSE"
     )

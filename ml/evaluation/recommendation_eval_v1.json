@@ -1,17 +1,38 @@
 {
+  "evaluation_engine": "production_DailyPlanService._build_tasks",
   "entry_track_scenarios": 8,
   "entry_track_accuracy": 1.0,
   "title_normalization_cases": 5,
   "title_cleanliness_rate": 1.0,
-  "cohorts_evaluated": 5,
+  "cohorts_evaluated": 7,
   "priority_ordering_accuracy": 1.0,
   "time_budget_adherence_rate": 1.0,
   "language_scoping_isolation_rate": 1.0,
   "mean_skill_targeting_precision": 1.0,
+  "limitations": "Evaluates deterministic production DailyPlanService ranking, budget caps, and cross-language distractor isolation against realistic fixture cohorts; online student engagement uplift requires live production telemetry.",
   "cohorts": [
     {
-      "cohort_id": "novice_python_no_diagnostic",
+      "cohort_id": "novice_python_guided_before_readiness",
       "language": "python",
+      "task_types": [
+        "lesson",
+        "lesson"
+      ],
+      "task_count": 2,
+      "total_minutes": 30,
+      "budget_minutes": 30,
+      "first_priority_ok": true,
+      "within_budget": true,
+      "language_isolated": true,
+      "targeting_precision": 1.0
+    },
+    {
+      "cohort_id": "experienced_python_no_diagnostic",
+      "language": "python",
+      "task_types": [
+        "diagnostic",
+        "lesson"
+      ],
       "task_count": 2,
       "total_minutes": 30,
       "budget_minutes": 30,
@@ -23,6 +44,11 @@
     {
       "cohort_id": "overdue_retention_priority_js",
       "language": "javascript",
+      "task_types": [
+        "retention",
+        "lesson",
+        "lesson"
+      ],
       "task_count": 3,
       "total_minutes": 45,
       "budget_minutes": 45,
@@ -32,22 +58,30 @@
       "targeting_precision": 1.0
     },
     {
-      "cohort_id": "weak_debugging_focus_c",
+      "cohort_id": "diagnostic_gap_and_debugging_c",
       "language": "c",
+      "task_types": [
+        "lesson",
+        "debugging"
+      ],
       "task_count": 2,
-      "total_minutes": 30,
-      "budget_minutes": 30,
+      "total_minutes": 35,
+      "budget_minutes": 35,
       "first_priority_ok": true,
       "within_budget": true,
       "language_isolated": true,
       "targeting_precision": 1.0
     },
     {
-      "cohort_id": "intermediate_transfer_cpp",
+      "cohort_id": "unlocked_transfer_priority_cpp",
       "language": "cpp",
-      "task_count": 1,
-      "total_minutes": 15,
-      "budget_minutes": 60,
+      "task_types": [
+        "transfer",
+        "debugging"
+      ],
+      "task_count": 2,
+      "total_minutes": 40,
+      "budget_minutes": 45,
       "first_priority_ok": true,
       "within_budget": true,
       "language_isolated": true,
@@ -56,9 +90,28 @@
     {
       "cohort_id": "retention_and_weak_java",
       "language": "java",
-      "task_count": 2,
-      "total_minutes": 30,
+      "task_types": [
+        "retention",
+        "lesson",
+        "problem"
+      ],
+      "task_count": 3,
+      "total_minutes": 45,
       "budget_minutes": 45,
+      "first_priority_ok": true,
+      "within_budget": true,
+      "language_isolated": true,
+      "targeting_precision": 1.0
+    },
+    {
+      "cohort_id": "tight_15m_budget_edge_case_python",
+      "language": "python",
+      "task_types": [
+        "retention"
+      ],
+      "task_count": 1,
+      "total_minutes": 15,
+      "budget_minutes": 15,
       "first_priority_ok": true,
       "within_budget": true,
       "language_isolated": true,

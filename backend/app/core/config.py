@@ -246,11 +246,22 @@ class Settings(BaseSettings):
                     issues.append("JUDGE0_BASE_URL must use HTTPS for RapidAPI Judge0 mode")
 
         if self.execution_fallback_enabled and self.piston_enabled:
-            piston_url = self.piston_base_url.strip().lower()
-            if not piston_url or "127.0.0.1" in piston_url or "localhost" in piston_url:
+            piston_url = self.piston_base_url.strip()
+            piston_lower = piston_url.lower()
+            if (
+                not piston_url
+                or "127.0.0.1" in piston_lower
+                or "localhost" in piston_lower
+                or "::1" in piston_lower
+            ):
                 issues.append(
                     "PISTON_BASE_URL points to local loopback in production; disable Piston "
                     "(PISTON_ENABLED=false) or host Piston on a dedicated isolated VM"
+                )
+            elif not piston_lower.startswith("https://"):
+                issues.append(
+                    "PISTON_BASE_URL must use HTTPS in production; disable Piston "
+                    "(PISTON_ENABLED=false) or configure an HTTPS isolated endpoint"
                 )
             if not self.piston_isolated_host_verified:
                 issues.append(

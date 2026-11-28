@@ -61,7 +61,7 @@ services:
     restart: unless-stopped
     environment:
       REDISCLI_AUTH: ${JUDGE0_REDIS_PASSWORD:-judge0_dev_redis}
-    command: [ "sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDISCLI_AUTH\"" ]
+    command: [ "sh", "-c", "exec docker-entrypoint.sh redis-server --appendonly yes --requirepass \"$$REDISCLI_AUTH\"" ]
     volumes:
       - judge0_redis_data:/data
     healthcheck:
