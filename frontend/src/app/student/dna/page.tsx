@@ -24,14 +24,14 @@ export default async function StudentLearningDnaPage() {
   return (
     <div className="space-y-6">
       <LanguageSelector
-        key={languageOverview.active_language_slug}
+        key={`lang-selector-${languageOverview.active_language_slug}`}
         accessToken={accessToken}
         initialOverview={languageOverview}
         explanationLanguage={explanationLang}
         compact
       />
       <LearningDnaClient
-        key={languageOverview.active_language_slug}
+        key={`dna-${languageOverview.active_language_slug}`}
         accessToken={accessToken}
         initialProfile={profile}
         initialLanguage={explanationLang}

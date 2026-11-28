@@ -42,7 +42,7 @@ export function CodeEditor({
     if (usePlainTextarea || monacoMounted) return;
     const timer = window.setTimeout(() => {
       setFallbackToTextarea(true);
-    }, 3500);
+    }, 8000);
     return () => window.clearTimeout(timer);
   }, [usePlainTextarea, monacoMounted]);
 
@@ -51,6 +51,7 @@ export function CodeEditor({
     const win = window as unknown as {
       monaco?: {
         editor?: {
+          create?: unknown;
           getModels: () => Array<{
             getValue: () => string;
             setValue: (v: string) => void;
@@ -58,6 +59,10 @@ export function CodeEditor({
         };
       };
     };
+    // Never overwrite a real Monaco runtime if it is already loaded on window.
+    if (typeof win.monaco?.editor?.create === "function") {
+      return;
+    }
     win.monaco = win.monaco ?? {};
     win.monaco.editor = {
       getModels: () => [
@@ -91,25 +96,26 @@ export function CodeEditor({
           spellCheck={false}
           className="monaco-editor absolute inset-0 z-10 h-full min-h-[340px] w-full resize-none bg-[#0f172a] p-4 font-mono text-sm leading-relaxed text-slate-100 focus:outline-none"
         />
-      ) : null}
-      <MonacoEditor
-        height="100%"
-        language={language}
-        theme="vs-dark"
-        value={value}
-        onMount={() => setMonacoMounted(true)}
-        onChange={(next) => onChange(next ?? "")}
-        options={{
-          minimap: { enabled: false },
-          fontSize: 14,
-          tabSize: 4,
-          automaticLayout: true,
-          scrollBeyondLastLine: false,
-          wordWrap: "on",
-          padding: { top: 12, bottom: 12 },
-          accessibilitySupport: "on",
-        }}
-      />
+      ) : (
+        <MonacoEditor
+          height="100%"
+          language={language}
+          theme="vs-dark"
+          value={value}
+          onMount={() => setMonacoMounted(true)}
+          onChange={(next) => onChange(next ?? "")}
+          options={{
+            minimap: { enabled: false },
+            fontSize: 14,
+            tabSize: 4,
+            automaticLayout: true,
+            scrollBeyondLastLine: false,
+            wordWrap: "on",
+            padding: { top: 12, bottom: 12 },
+            accessibilitySupport: "on",
+          }}
+        />
+      )}
     </div>
   );
 }
