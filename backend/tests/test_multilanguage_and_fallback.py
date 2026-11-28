@@ -489,6 +489,8 @@ def test_production_readiness_guards_unisolated_piston_fallback() -> None:
         piston_isolated_host_verified=True,
     )
     assert is_piston_configured(plaintext_vm) is False
+    plaintext_issues = plaintext_vm.validate_production_readiness()
+    assert any("PISTON_BASE_URL" in issue and "HTTPS" in issue for issue in plaintext_issues)
 
     isolated_vm = Settings(
         **base_prod_kwargs,
