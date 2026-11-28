@@ -33,7 +33,18 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from ml.preprocessing.features import ERROR_TAXONOMY, extract_exception_name
 
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-_URL_RE = re.compile(r"https?://[^\s'\"`<>()\[\]{},;]+")
+# Recognizes IPv4, domain, and bracketed IPv6 URLs including semicolon-delimited
+# path/query parameters while stopping at surrounding quotes/brackets/whitespace.
+_URL_RE = re.compile(
+    r"https?://(?:\[[0-9A-Fa-f:.]+\]|[^\s'\"`<>()\[\]{},;]+)(?::\d+)?(?:[/?#;][^\s'\"`<>()\[\]{},]*)?"
+)
+_BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._\-~+/]+=*", re.IGNORECASE)
+_TOKEN_PREFIX_RE = re.compile(
+    r"\b(?:sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b"
+)
+_SECRET_ASSIGN_RE = re.compile(
+    r"(?i)(\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret[_-]?key|password|passwd)\b\s*[:=]\s*)(['\"]?)([^\s'\"`<>()\[\]{},;]{4,})\2"
+)
 
 CONSENT_EVENT_TYPE = "ml_data_consent_updated"
 DEFAULT_OUTPUT_PATH = (
@@ -64,10 +75,22 @@ _EXPORT_COLUMNS = [
 ]
 
 
+def _redact_url_match(match: re.Match[str]) -> str:
+    raw = match.group(0)
+    trailing = ""
+    while raw and raw[-1] in ";.:,":
+        trailing = raw[-1] + trailing
+        raw = raw[:-1]
+    return f"<redacted-url>{trailing}"
+
+
 def sanitize_source_code(source_code: str) -> str:
-    """Redact potential PII (emails, URLs) from student comments/strings."""
-    cleaned = _EMAIL_RE.sub("<redacted-email>", source_code)
-    cleaned = _URL_RE.sub("<redacted-url>", cleaned)
+    """Redact potential PII (emails, URLs incl. IPv6/semicolon params) and credentials."""
+    cleaned = _URL_RE.sub(_redact_url_match, source_code)
+    cleaned = _EMAIL_RE.sub("<redacted-email>", cleaned)
+    cleaned = _BEARER_RE.sub("Bearer <redacted-secret>", cleaned)
+    cleaned = _TOKEN_PREFIX_RE.sub("<redacted-secret>", cleaned)
+    cleaned = _SECRET_ASSIGN_RE.sub(r"\1\2<redacted-secret>\2", cleaned)
     return cleaned
 
 

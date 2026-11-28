@@ -48,21 +48,20 @@ LANGUAGES = ("javascript", "c", "cpp", "java")
 
 
 def _row_to_sample(row: dict[str, Any]) -> ExecutionSample:
+    def _clean_text(val: Any) -> str:
+        if val is None or (isinstance(val, float) and np.isnan(val)):
+            return ""
+        return str(val)
+
     return ExecutionSample(
-        source_code=str(row["source_code"]),
-        verdict=str(row["verdict"]),
-        stderr="" if pd.isna(row.get("stderr")) else str(row["stderr"]),
-        compile_output=""
-        if pd.isna(row.get("compile_output"))
-        else str(row["compile_output"]),
-        stdout_actual=""
-        if pd.isna(row.get("stdout_actual"))
-        else str(row["stdout_actual"]),
-        stdout_expected=""
-        if pd.isna(row.get("stdout_expected"))
-        else str(row["stdout_expected"]),
-        passed_tests=int(row["passed_tests"]),
-        total_tests=int(row["total_tests"]),
+        source_code=_clean_text(row.get("source_code")),
+        verdict=_clean_text(row.get("verdict")),
+        stderr=_clean_text(row.get("stderr")),
+        compile_output=_clean_text(row.get("compile_output")),
+        stdout_actual=_clean_text(row.get("stdout_actual")),
+        stdout_expected=_clean_text(row.get("stdout_expected")),
+        passed_tests=int(str(row["passed_tests"]).strip()),
+        total_tests=int(str(row["total_tests"]).strip()),
     )
 
 
@@ -147,7 +146,8 @@ def train_and_evaluate_language(repo_root: Path, language_slug: str) -> dict[str
             f"Missing dataset {csv_path}. Run python -m ml.multilang.generate_multilang_datasets first."
         )
 
-    df = pd.read_csv(csv_path)
+    # Preserve literal strings such as JavaScript "NaN", "null", and "NA"
+    df = pd.read_csv(csv_path, dtype=str, keep_default_na=False)
     records = df.to_dict(orient="records")
     samples = [_row_to_sample(r) for r in records]
     docs = [build_multilang_feature_document(s, language_slug) for s in samples]

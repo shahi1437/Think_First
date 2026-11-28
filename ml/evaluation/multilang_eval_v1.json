@@ -1,5 +1,5 @@
 {
-  "trained_at": "2026-11-28T18:33:27.882293+00:00",
+  "trained_at": "2026-11-28T19:43:54.151368+00:00",
   "split_strategy": "Strict Nested StratifiedGroupKFold (outer 25% unseen holdout families; inner 3-fold CV strictly on train families)",
   "languages": {
     "javascript": {
@@ -32,8 +32,8 @@
         },
         "tfidf_calibrated_linear_svc": {
           "display_name": "TF-IDF + Calibrated LinearSVC",
-          "inner_cv_macro_f1_mean": 0.621,
-          "inner_cv_macro_f1_std": 0.0619,
+          "inner_cv_macro_f1_mean": 0.5794,
+          "inner_cv_macro_f1_std": 0.1022,
           "holdout_macro_f1": 0.6458,
           "holdout_accuracy": 0.6364
         },

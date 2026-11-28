@@ -22,6 +22,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 import pandas as pd
@@ -72,6 +73,63 @@ def _unb64(val: str | None) -> str:
     )
 
 
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+_PUBLIC_JUDGE0_HOSTS = frozenset({"ce.judge0.com"})
+# Documented Judge0 CE program runtime error status IDs (7..12):
+# 7=SIGSEGV, 8=SIGXFSZ, 9=SIGFPE, 10=SIGABRT, 11=NZEC, 12=Other
+_JUDGE0_RUNTIME_ERROR_IDS = frozenset({7, 8, 9, 10, 11, 12})
+
+
+def resolve_judge0_connection(
+    base_url: str, auth_token: str = ""
+) -> tuple[str, dict[str, str]]:
+    """Validate Judge0 endpoint transport security and build safe request headers.
+
+    Security invariants:
+    - Rejects malformed URLs or unsupported schemes.
+    - Rejects non-loopback HTTP endpoints (requires HTTPS for remote connections).
+    - Never forwards self-hosted `X-Auth-Token` to public `ce.judge0.com`.
+    - Never logs or embeds raw authentication tokens in errors.
+    """
+    cleaned_url = (base_url or "").strip().rstrip("/")
+    parsed = urlparse(cleaned_url)
+    host = (parsed.hostname or "").strip().lower()
+    if parsed.scheme not in ("http", "https") or not parsed.netloc or not host:
+        raise ValueError(f"Invalid Judge0 base URL: {cleaned_url!r}")
+
+    is_loopback = host in _LOOPBACK_HOSTS
+    is_public_ce = host in _PUBLIC_JUDGE0_HOSTS or host.endswith(".ce.judge0.com")
+
+    if not is_loopback and parsed.scheme != "https":
+        raise ValueError(
+            f"Refusing insecure HTTP Judge0 endpoint for non-loopback host {host!r}; "
+            "use HTTPS for remote Judge0 connections."
+        )
+
+    cleaned_token = (auth_token or "").strip()
+    if cleaned_token and not is_public_ce:
+        return cleaned_url, {"X-Auth-Token": cleaned_token}
+    return cleaned_url, {}
+
+
+def classify_judge0_status(status_id: int) -> str:
+    """Map Judge0 CE status IDs accurately without misclassifying internal errors."""
+    if status_id in (1, 2):
+        return "in_progress"
+    if status_id == 3:
+        return "ok"
+    if status_id == 4:
+        return "wrong_answer"
+    if status_id == 5:
+        return "time_limit_exceeded"
+    if status_id == 6:
+        return "compilation_error"
+    if status_id in _JUDGE0_RUNTIME_ERROR_IDS:
+        return "runtime_error"
+    # Status 13 (Internal Error), 14 (Exec Format Error), or any unrecognized status
+    return "infrastructure_error"
+
+
 async def _run_judge0_case(
     client: httpx.AsyncClient,
     sem: asyncio.Semaphore,
@@ -91,36 +149,47 @@ async def _run_judge0_case(
             "cpu_time_limit": 4.0,
             "wall_time_limit": 8.0,
         }
-        r = await client.post(
-            f"{base_url}/submissions?base64_encoded=true&wait=false",
-            headers=headers,
-            json=payload,
-        )
-        r.raise_for_status()
-        token = r.json()["token"]
-        for _ in range(40):
-            await asyncio.sleep(0.25)
-            poll = await client.get(
-                f"{base_url}/submissions/{token}?base64_encoded=true"
-                "&fields=status,stdout,stderr,compile_output",
+        last_infra_detail = "Judge0 internal error"
+        for attempt in range(2):
+            r = await client.post(
+                f"{base_url}/submissions?base64_encoded=true&wait=false",
                 headers=headers,
+                json=payload,
             )
-            poll.raise_for_status()
-            data = poll.json()
-            sid = int(data.get("status", {}).get("id", 0))
-            if sid in (1, 2):
+            r.raise_for_status()
+            token = r.json()["token"]
+            infra_failed = False
+            for _ in range(40):
+                await asyncio.sleep(0.25)
+                poll = await client.get(
+                    f"{base_url}/submissions/{token}?base64_encoded=true"
+                    "&fields=status,stdout,stderr,compile_output,message",
+                    headers=headers,
+                )
+                poll.raise_for_status()
+                data = poll.json()
+                sid = int(data.get("status", {}).get("id", 0))
+                mapped = classify_judge0_status(sid)
+                if mapped == "in_progress":
+                    continue
+                stdout = _unb64(data.get("stdout"))
+                stderr = _unb64(data.get("stderr"))
+                comp = _unb64(data.get("compile_output"))
+                if mapped == "infrastructure_error":
+                    msg = _unb64(data.get("message")) or str(
+                        data.get("status", {}).get("description", "Internal Error")
+                    )
+                    last_infra_detail = f"status={sid}: {msg}"
+                    infra_failed = True
+                    break
+                return mapped, stdout, stderr, comp
+            if infra_failed and attempt == 0:
+                await asyncio.sleep(0.5)
                 continue
-            stdout = _unb64(data.get("stdout"))
-            stderr = _unb64(data.get("stderr"))
-            comp = _unb64(data.get("compile_output"))
-            if sid == 3:
-                return "ok", stdout, stderr, comp
-            if sid == 6:
-                return "compilation_error", stdout, stderr, comp
-            if sid == 5:
-                return "time_limit_exceeded", stdout, stderr, comp
-            return "runtime_error", stdout, stderr, comp
-        return "time_limit_exceeded", "", "Poll timeout", ""
+            if infra_failed:
+                return "infrastructure_error", "", last_infra_detail, ""
+            return "time_limit_exceeded", "", "Poll timeout", ""
+        return "infrastructure_error", "", last_infra_detail, ""
 
 
 def _build_js_families() -> list[MultiLangFamily]:
@@ -1334,6 +1403,12 @@ async def _validate_language_families(
                         source_code=buggy_code,
                         stdin_data=stdin_data,
                     )
+                    if st == "infrastructure_error":
+                        return None, {
+                            "family_id": target_fam.family_id,
+                            "mutation": mut_name,
+                            "reason": f"infrastructure_error: {err or 'Judge0 internal failure'}",
+                        }
                     if st == "ok" and out == expected.strip():
                         passed += 1
                         continue
@@ -1399,15 +1474,15 @@ async def _validate_language_families(
 
 async def generate_all_multilang_datasets(output_dir: Path) -> dict[str, Any]:
     env_vals = _read_backend_env()
-    base_url = (
+    raw_base_url = (
         os.environ.get("JUDGE0_BASE_URL")
         or env_vals.get("JUDGE0_BASE_URL")
         or "http://127.0.0.1:2359"
-    ).rstrip("/")
+    )
     auth_token = (
         os.environ.get("JUDGE0_AUTH_TOKEN") or env_vals.get("JUDGE0_AUTH_TOKEN") or ""
     ).strip()
-    headers = {"X-Auth-Token": auth_token} if auth_token else {}
+    base_url, headers = resolve_judge0_connection(raw_base_url, auth_token)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     builders = {

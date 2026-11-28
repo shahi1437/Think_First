@@ -527,9 +527,9 @@ def _write_markdown_report(path: Path, report: dict[str, Any]) -> None:
         "",
         "> **Honesty & Data Provenance Notice:** Supervised training uses strictly separated execution-validated `controlled_synthetic` program mutations (`python_errors_v1.csv`). Real-world student generalization MUST NOT be claimed from synthetic metrics alone. Consent-gated real student debugging events are exported separately via `ml/tools/export_consented_student_dataset.py` and require human verification via `ml/tools/validate_and_label.py` before supervised retraining.",
         "",
-        "## 1. Multi-Algorithm Comparison (5-Fold Grouped CV + Held-Out Unseen Families)",
+        "## 1. Multi-Algorithm Comparison (4-Fold Inner Grouped CV + Outer 5-Fold Unseen Holdout Split)",
         "",
-        "| Model | 5-Fold CV Macro F1 | Holdout Macro F1 | Holdout Weighted F1 | `condition_error` F1 |",
+        "| Model | 4-Fold Inner Grouped CV Macro F1 | Holdout Macro F1 | Holdout Weighted F1 | `condition_error` F1 |",
         "| :--- | :---: | :---: | :---: | :---: |",
     ]
     for key, m in report["models"].items():
@@ -548,7 +548,7 @@ def _write_markdown_report(path: Path, report: dict[str, Any]) -> None:
     lines.extend(
         [
             "",
-            f"- **Selected Model 5-Fold CV Folds:** `{cv['folds']}` (Mean `{cv['mean']}` ± `{cv['std']}`)",
+            f"- **Selected Model 4-Fold Inner Grouped CV Folds:** `{cv['folds']}` (Mean `{cv['mean']}` ± `{cv['std']}`)",
             "",
             f"## 2. Per-Class Performance ({report['selected_model_name']}, Held-Out Unseen Families)",
             "",

@@ -1,6 +1,6 @@
 # Multi-Language ML Training Pipelines Evaluation Report (JS, C, C++, Java)
 
-- **Evaluated At (UTC):** `2026-11-28T18:33:27.882293+00:00`
+- **Evaluated At (UTC):** `2026-11-28T19:43:54.151368+00:00`
 - **Split Strategy:** `Strict Nested StratifiedGroupKFold (outer 25% unseen holdout families; inner 3-fold CV strictly on train families)`
 - **Validation Engine:** All reference solutions and mutations were execution-validated inside isolated local Docker Judge0 CE (`data_origin = controlled_synthetic`).
 - **Deployment Policy:** Candidate artifacts are stored in `ml/artifacts/candidates/` and **NOT** deployed into production inference yet. Non-Python production diagnosis honestly retains deterministic `rule_based` diagnostics until real opt-in student submissions validate real-world generalization.
