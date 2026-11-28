@@ -71,7 +71,7 @@ def _is_loopback_url(url: str) -> bool:
     parsed = _safe_urlparse(url)
     if parsed is None:
         return False
-    host = (parsed.hostname or "").strip().lower()
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
     return host in _LOOPBACK_HOSTS
 
 
@@ -101,9 +101,9 @@ def resolve_embedded_upstream_settings(settings: Settings) -> Settings | None:
         logger.warning("embedded_worker_invalid_upstream_url")
         return None
 
-    chosen_host = (parsed.hostname or "").strip().lower()
+    chosen_host = (parsed.hostname or "").strip().lower().rstrip(".")
     is_rapidapi_host = chosen_host == "rapidapi.com" or chosen_host.endswith(".rapidapi.com")
-    is_public_ce_host = chosen_host == "ce.judge0.com"
+    is_public_ce_host = chosen_host == "ce.judge0.com" or chosen_host.endswith(".ce.judge0.com")
 
     # Never forward RapidAPI keys to non-RapidAPI hosts, and never forward local
     # self-hosted auth tokens to the public ce.judge0.com fallback endpoint.

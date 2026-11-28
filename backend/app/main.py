@@ -30,7 +30,7 @@ _MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 logger = get_logger(__name__)
 
 
-def _apply_security_headers(response: Response, *, path: str) -> None:
+def _apply_security_headers(response: Response, *, path: str, is_production: bool = False) -> None:
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -38,6 +38,10 @@ def _apply_security_headers(response: Response, *, path: str) -> None:
         "Permissions-Policy",
         "camera=(), microphone=(), geolocation=()",
     )
+    if is_production:
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+        )
     if path.startswith("/api/"):
         response.headers.setdefault("Cache-Control", "no-store")
 
@@ -186,7 +190,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         content=payload.model_dump(),
                     )
                     resp.headers["X-Request-ID"] = request_id
-                    _apply_security_headers(resp, path=path)
+                    _apply_security_headers(
+                        resp,
+                        path=path,
+                        is_production=resolved_settings.app_env == "production",
+                    )
                     return resp
             except ValueError:
                 pass
@@ -237,7 +245,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         duration_ms = round((time.perf_counter() - start) * 1000, 2)
 
         response.headers["X-Request-ID"] = request_id
-        _apply_security_headers(response, path=path)
+        _apply_security_headers(
+            response,
+            path=path,
+            is_production=resolved_settings.app_env == "production",
+        )
         logger.info(
             "http_request",
             method=request.method,

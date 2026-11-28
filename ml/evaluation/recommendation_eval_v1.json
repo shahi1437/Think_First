@@ -8,7 +8,7 @@
   "priority_ordering_accuracy": 1.0,
   "time_budget_adherence_rate": 1.0,
   "language_scoping_isolation_rate": 1.0,
-  "mean_skill_targeting_precision": 1.0,
+  "mean_skill_targeting_precision": 0.8095,
   "limitations": "Evaluates deterministic production DailyPlanService ranking, budget caps, and cross-language distractor isolation against realistic fixture cohorts; online student engagement uplift requires live production telemetry.",
   "cohorts": [
     {
@@ -24,6 +24,13 @@
       "first_priority_ok": true,
       "within_budget": true,
       "language_isolated": true,
+      "diagnostic_alignment_ok": true,
+      "evidence_backed_skills": [
+        "conditions",
+        "variables"
+      ],
+      "evidence_targeted_non_diag_tasks": 2,
+      "non_diag_tasks_count": 2,
       "targeting_precision": 1.0
     },
     {
@@ -39,6 +46,12 @@
       "first_priority_ok": true,
       "within_budget": true,
       "language_isolated": true,
+      "diagnostic_alignment_ok": true,
+      "evidence_backed_skills": [
+        "loops"
+      ],
+      "evidence_targeted_non_diag_tasks": 1,
+      "non_diag_tasks_count": 1,
       "targeting_precision": 1.0
     },
     {
@@ -55,6 +68,14 @@
       "first_priority_ok": true,
       "within_budget": true,
       "language_isolated": true,
+      "diagnostic_alignment_ok": true,
+      "evidence_backed_skills": [
+        "conditions",
+        "lists",
+        "loops"
+      ],
+      "evidence_targeted_non_diag_tasks": 3,
+      "non_diag_tasks_count": 3,
       "targeting_precision": 1.0
     },
     {
@@ -70,7 +91,13 @@
       "first_priority_ok": true,
       "within_budget": true,
       "language_isolated": true,
-      "targeting_precision": 1.0
+      "diagnostic_alignment_ok": true,
+      "evidence_backed_skills": [
+        "loops"
+      ],
+      "evidence_targeted_non_diag_tasks": 1,
+      "non_diag_tasks_count": 2,
+      "targeting_precision": 0.5
     },
     {
       "cohort_id": "unlocked_transfer_priority_cpp",
@@ -85,7 +112,13 @@
       "first_priority_ok": true,
       "within_budget": true,
       "language_isolated": true,
-      "targeting_precision": 1.0
+      "diagnostic_alignment_ok": true,
+      "evidence_backed_skills": [
+        "loops"
+      ],
+      "evidence_targeted_non_diag_tasks": 1,
+      "non_diag_tasks_count": 2,
+      "targeting_precision": 0.5
     },
     {
       "cohort_id": "retention_and_weak_java",
@@ -101,7 +134,14 @@
       "first_priority_ok": true,
       "within_budget": true,
       "language_isolated": true,
-      "targeting_precision": 1.0
+      "diagnostic_alignment_ok": true,
+      "evidence_backed_skills": [
+        "functions",
+        "indexing"
+      ],
+      "evidence_targeted_non_diag_tasks": 2,
+      "non_diag_tasks_count": 3,
+      "targeting_precision": 0.6667
     },
     {
       "cohort_id": "tight_15m_budget_edge_case_python",
@@ -115,6 +155,14 @@
       "first_priority_ok": true,
       "within_budget": true,
       "language_isolated": true,
+      "diagnostic_alignment_ok": true,
+      "evidence_backed_skills": [
+        "conditions",
+        "loops",
+        "variables"
+      ],
+      "evidence_targeted_non_diag_tasks": 1,
+      "non_diag_tasks_count": 1,
       "targeting_precision": 1.0
     }
   ]

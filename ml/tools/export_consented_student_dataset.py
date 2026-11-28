@@ -43,8 +43,19 @@ _TOKEN_PREFIX_RE = re.compile(
     r"\b(?:sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b"
 )
 _SECRET_ASSIGN_RE = re.compile(
-    r"(?i)(\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret[_-]?key|password|passwd)\b\s*[:=]\s*)(['\"]?)([^\s'\"`<>()\[\]{},;]{4,})\2"
+    r"(?i)(([\"']?)\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret[_-]?key|password|passwd|client[_-]?secret|private[_-]?key)\b\2\s*[:=]\s*)"
+    r"(?:\"((?:[^\"\\]|\\.)*)\"|'((?:[^'\\]|\\.)*)'|([^\s'\"`<>()\[\]{},;]{4,}))"
 )
+
+
+def _redact_secret_assign(match: re.Match[str]) -> str:
+    prefix = match.group(1)
+    if match.group(3) is not None:
+        return f'{prefix}"<redacted-secret>"'
+    if match.group(4) is not None:
+        return f"{prefix}'<redacted-secret>'"
+    return f"{prefix}<redacted-secret>"
+
 
 CONSENT_EVENT_TYPE = "ml_data_consent_updated"
 DEFAULT_OUTPUT_PATH = (
@@ -90,7 +101,7 @@ def sanitize_source_code(source_code: str) -> str:
     cleaned = _EMAIL_RE.sub("<redacted-email>", cleaned)
     cleaned = _BEARER_RE.sub("Bearer <redacted-secret>", cleaned)
     cleaned = _TOKEN_PREFIX_RE.sub("<redacted-secret>", cleaned)
-    cleaned = _SECRET_ASSIGN_RE.sub(r"\1\2<redacted-secret>\2", cleaned)
+    cleaned = _SECRET_ASSIGN_RE.sub(_redact_secret_assign, cleaned)
     return cleaned
 
 

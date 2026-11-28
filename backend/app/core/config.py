@@ -2,12 +2,33 @@ import ipaddress
 import json
 from functools import lru_cache
 from typing import Annotated, Literal
+from urllib.parse import urlparse
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
 _ALLOWED_PROXY_IP_HEADERS = frozenset({"cf-connecting-ip", "true-client-ip", "x-real-ip"})
+
+
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def _parse_endpoint_scheme_and_host(raw_url: str) -> tuple[str, str]:
+    """Return normalized (scheme, host_without_trailing_dot) or ('', '') if invalid."""
+    cleaned = (raw_url or "").strip()
+    if not cleaned:
+        return "", ""
+    try:
+        parsed = urlparse(cleaned)
+    except ValueError:
+        return "", ""
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    return (parsed.scheme or "").lower(), host
+
+
+def _is_loopback_host(host: str) -> bool:
+    return host in _LOOPBACK_HOSTS
 
 
 class Settings(BaseSettings):
@@ -209,7 +230,6 @@ class Settings(BaseSettings):
         ):
             issues.append("CORS_ORIGINS allows wildcard or localhost in production")
 
-        j0 = self.judge0_base_url.strip().lower()
         j0_mode = (self.judge0_auth_mode or "auto").strip().lower()
         if j0_mode == "disabled":
             issues.append("JUDGE0_AUTH_MODE is disabled (code execution unavailable)")
@@ -220,13 +240,10 @@ class Settings(BaseSettings):
                     "for worker_queue mode"
                 )
             if self.execution_embedded_worker_enabled:
-                emb_url = self.execution_embedded_judge0_base_url.strip().lower()
-                if (
-                    not emb_url
-                    or not emb_url.startswith("https://")
-                    or "127.0.0.1" in emb_url
-                    or "localhost" in emb_url
-                ):
+                emb_scheme, emb_host = _parse_endpoint_scheme_and_host(
+                    self.execution_embedded_judge0_base_url
+                )
+                if not emb_host or emb_scheme != "https" or _is_loopback_host(emb_host):
                     issues.append(
                         "EXECUTION_EMBEDDED_JUDGE0_BASE_URL must be a non-loopback HTTPS URL "
                         "in production when embedded worker is enabled"
@@ -237,28 +254,26 @@ class Settings(BaseSettings):
                 "worker_queue, disabled"
             )
         else:
-            if not j0 or "127.0.0.1" in j0 or "localhost" in j0:
+            j0_scheme, j0_host = _parse_endpoint_scheme_and_host(self.judge0_base_url)
+            if not j0_host or _is_loopback_host(j0_host):
                 issues.append("JUDGE0_BASE_URL points to local loopback in production")
-            if j0_mode == "rapidapi" or (j0_mode == "auto" and "rapidapi.com" in j0):
+            if j0_mode == "rapidapi" or (
+                j0_mode == "auto"
+                and (j0_host == "rapidapi.com" or j0_host.endswith(".rapidapi.com"))
+            ):
                 if not (self.judge0_rapidapi_key or "").strip():
                     issues.append("JUDGE0_RAPIDAPI_KEY is missing for RapidAPI Judge0 mode")
-                if j0 and not j0.startswith("https://"):
+                if j0_host and j0_scheme != "https":
                     issues.append("JUDGE0_BASE_URL must use HTTPS for RapidAPI Judge0 mode")
 
         if self.execution_fallback_enabled and self.piston_enabled:
-            piston_url = self.piston_base_url.strip()
-            piston_lower = piston_url.lower()
-            if (
-                not piston_url
-                or "127.0.0.1" in piston_lower
-                or "localhost" in piston_lower
-                or "::1" in piston_lower
-            ):
+            piston_scheme, piston_host = _parse_endpoint_scheme_and_host(self.piston_base_url)
+            if not piston_host or _is_loopback_host(piston_host):
                 issues.append(
                     "PISTON_BASE_URL points to local loopback in production; disable Piston "
                     "(PISTON_ENABLED=false) or host Piston on a dedicated isolated VM"
                 )
-            elif not piston_lower.startswith("https://"):
+            elif piston_scheme != "https":
                 issues.append(
                     "PISTON_BASE_URL must use HTTPS in production; disable Piston "
                     "(PISTON_ENABLED=false) or configure an HTTPS isolated endpoint"

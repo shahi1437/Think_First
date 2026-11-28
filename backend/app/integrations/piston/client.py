@@ -114,7 +114,7 @@ def is_piston_configured(settings: Settings) -> bool:
     if parsed.scheme not in ("https", "http") or not parsed.netloc:
         return False
     if settings.app_env == "production":
-        host = (parsed.hostname or "").strip().lower()
+        host = (parsed.hostname or "").strip().lower().rstrip(".")
         if (
             not settings.piston_isolated_host_verified
             or parsed.scheme != "https"

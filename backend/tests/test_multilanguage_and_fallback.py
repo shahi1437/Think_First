@@ -502,6 +502,44 @@ def test_production_readiness_guards_unisolated_piston_fallback() -> None:
     assert is_piston_configured(isolated_vm) is True
     assert isolated_vm.validate_production_readiness() == []
 
+    # Non-loopback IPv6 host containing '::1' substring (e.g. fd42::10) MUST be allowed
+    isolated_ipv6 = Settings(
+        **base_prod_kwargs,
+        execution_fallback_enabled=True,
+        piston_enabled=True,
+        piston_base_url="https://[fd42::10]:2000",
+        piston_isolated_host_verified=True,
+    )
+    assert is_piston_configured(isolated_ipv6) is True
+    assert isolated_ipv6.validate_production_readiness() == []
+
+    # IPv6 loopback [::1] and trailing-dot localhost. MUST still be rejected
+    for bad_loopback in ("https://[::1]:2000", "https://localhost.:2000"):
+        bad_cfg = Settings(
+            **base_prod_kwargs,
+            execution_fallback_enabled=True,
+            piston_enabled=True,
+            piston_base_url=bad_loopback,
+            piston_isolated_host_verified=True,
+        )
+        assert is_piston_configured(bad_cfg) is False
+        assert any("PISTON_BASE_URL" in issue for issue in bad_cfg.validate_production_readiness())
+
+    # Embedded worker trailing-dot public host MUST NOT receive self-hosted token
+    from app.services.execution.embedded_worker import resolve_embedded_upstream_settings
+
+    dotted_ce = resolve_embedded_upstream_settings(
+        Settings(
+            **{
+                **base_prod_kwargs,
+                "judge0_base_url": "https://ce.judge0.com.",
+                "judge0_auth_token": "self-hosted-secret-token",
+            }
+        )
+    )
+    assert dotted_ce is not None
+    assert dotted_ce.judge0_auth_token == ""
+
 
 @pytest.mark.asyncio
 async def test_piston_client_never_sends_negative_memory_limits(

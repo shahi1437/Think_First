@@ -69,7 +69,8 @@ QUIXBUGS_CURATED_LABELS: dict[str, tuple[str, str]] = {
 def resolve_pinned_commit_and_license(client: httpx.Client) -> tuple[str, str, str]:
     """Return the fixed immutable QuixBugs commit SHA, verified SPDX license, and verbatim LICENSE."""
     lic_resp = client.get(
-        f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/license"
+        f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/license",
+        params={"ref": PINNED_COMMIT_SHA},
     )
     lic_resp.raise_for_status()
     spdx_id = str(lic_resp.json().get("license", {}).get("spdx_id", "")).strip()
