@@ -137,3 +137,92 @@ def test_rag_evaluation_default_threshold_022_and_multilanguage_ood_rejection() 
     assert report["hit_at_3"] == 1.0
     assert report["mrr"] == 1.0
     assert report["no_match_rejection_rate"] == 1.0
+
+
+def test_non_finite_numeric_stdout_and_delimiter_preserving_pii_redaction(
+    tmp_path: Path,
+) -> None:
+    # Non-finite float outputs ("inf", "nan") must not crash feature extraction
+    sample = ExecutionSample(
+        source_code="print(float('inf'))\n",
+        verdict="wrong_answer",
+        stdout_actual="inf",
+        stdout_expected="nan",
+        passed_tests=0,
+        total_tests=1,
+    )
+    doc = build_feature_document(sample)
+    assert "verdict_wrong_answer" in doc
+
+    # Delimiter-preserving URL redaction keeps surrounding quotes/parens intact
+    cleaned = sanitize_source_code(
+        'url = ("https://example.com/path"), email = "a@b.org"'
+    )
+    assert '"<redacted-url>"' in cleaned
+    assert '"<redacted-email>"' in cleaned
+    assert "(" in cleaned and ")" in cleaned
+
+    # Atomic relabel preserves literal "NULL" strings instead of coercing to NaN
+    csv_file = tmp_path / "null_literal.csv"
+    pd.DataFrame(
+        [
+            {
+                "sample_id": "s1",
+                "program_family": "fam1",
+                "label": "logic_error",
+                "source_code": "print('NULL')",
+                "verdict": "wrong_answer",
+                "stdout_actual": "NULL",
+                "passed_tests": 0,
+                "total_tests": 1,
+                "data_origin": "real_student_consented",
+                "license": "ThinkFirst-Consented-Student-Data-v1",
+                "review_status": "pending_human_label",
+            }
+        ]
+    ).to_csv(csv_file, index=False)
+    relabel_sample(
+        csv_file, sample_id="s1", new_label="condition_error", reviewer="rev"
+    )
+    reloaded = pd.read_csv(csv_file, dtype=str, keep_default_na=False)
+    assert reloaded.loc[0, "stdout_actual"] == "NULL"
+    assert reloaded.loc[0, "label"] == "condition_error"
+
+
+def test_quixbugs_license_python_audit_recommendations_and_multilang_eval() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    assert (
+        repo_root / "ml" / "datasets" / "public_curated_quixbugs_v1.LICENSE.txt"
+    ).exists()
+
+    audit_path = repo_root / "ml" / "evaluation" / "python_ml_audit_v1.json"
+    assert audit_path.exists()
+    audit = json.loads(audit_path.read_text(encoding="utf-8"))
+    assert audit["holdout_accuracy"] >= 0.85
+    assert (
+        audit["real_student_consented_status"]["ready_for_supervised_real_retraining"]
+        is False
+    )
+
+    rec_path = repo_root / "ml" / "evaluation" / "recommendation_eval_v1.json"
+    assert rec_path.exists()
+    rec = json.loads(rec_path.read_text(encoding="utf-8"))
+    assert rec["entry_track_accuracy"] == 1.0
+    assert rec["title_cleanliness_rate"] == 1.0
+    assert rec["priority_ordering_accuracy"] == 1.0
+    assert rec["time_budget_adherence_rate"] == 1.0
+    assert rec["language_scoping_isolation_rate"] == 1.0
+
+    ml_path = repo_root / "ml" / "evaluation" / "multilang_eval_v1.json"
+    assert ml_path.exists()
+    ml_eval = json.loads(ml_path.read_text(encoding="utf-8"))
+    assert set(ml_eval["languages"].keys()) == {"javascript", "c", "cpp", "java"}
+    for lang, info in ml_eval["languages"].items():
+        assert info["family_leakage_count"] == 0
+        assert (
+            info["production_deployment_status"]
+            == "retained_rule_based_until_real_student_validation"
+        )
+        assert (repo_root / info["candidate_artifact"]).exists(), (
+            f"Missing candidate for {lang}"
+        )

@@ -1,0 +1,68 @@
+{
+  "entry_track_scenarios": 8,
+  "entry_track_accuracy": 1.0,
+  "title_normalization_cases": 5,
+  "title_cleanliness_rate": 1.0,
+  "cohorts_evaluated": 5,
+  "priority_ordering_accuracy": 1.0,
+  "time_budget_adherence_rate": 1.0,
+  "language_scoping_isolation_rate": 1.0,
+  "mean_skill_targeting_precision": 1.0,
+  "cohorts": [
+    {
+      "cohort_id": "novice_python_no_diagnostic",
+      "language": "python",
+      "task_count": 2,
+      "total_minutes": 30,
+      "budget_minutes": 30,
+      "first_priority_ok": true,
+      "within_budget": true,
+      "language_isolated": true,
+      "targeting_precision": 1.0
+    },
+    {
+      "cohort_id": "overdue_retention_priority_js",
+      "language": "javascript",
+      "task_count": 3,
+      "total_minutes": 45,
+      "budget_minutes": 45,
+      "first_priority_ok": true,
+      "within_budget": true,
+      "language_isolated": true,
+      "targeting_precision": 1.0
+    },
+    {
+      "cohort_id": "weak_debugging_focus_c",
+      "language": "c",
+      "task_count": 2,
+      "total_minutes": 30,
+      "budget_minutes": 30,
+      "first_priority_ok": true,
+      "within_budget": true,
+      "language_isolated": true,
+      "targeting_precision": 1.0
+    },
+    {
+      "cohort_id": "intermediate_transfer_cpp",
+      "language": "cpp",
+      "task_count": 1,
+      "total_minutes": 15,
+      "budget_minutes": 60,
+      "first_priority_ok": true,
+      "within_budget": true,
+      "language_isolated": true,
+      "targeting_precision": 1.0
+    },
+    {
+      "cohort_id": "retention_and_weak_java",
+      "language": "java",
+      "task_count": 2,
+      "total_minutes": 30,
+      "budget_minutes": 45,
+      "first_priority_ok": true,
+      "within_budget": true,
+      "language_isolated": true,
+      "targeting_precision": 1.0
+    }
+  ]
+}

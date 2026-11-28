@@ -1,0 +1,282 @@
+sample_id,program_family,language_slug,topic,mutation,label,source_code,verdict,stderr,compile_output,stdout_actual,stdout_expected,passed_tests,total_tests,data_origin,license,review_status
+js_01_range_sum__excl_upper,js_01_range_sum,javascript,loops,excl_upper,loop_boundary_error,"function solve(a,b){let s=0;for(let i=a;i<b;i++)s+=i;return s;}
+const fs=require('fs');const [a,b]=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(solve(a,b));
+",wrong_answer,,,7,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_01_range_sum__init_one,js_01_range_sum,javascript,loops,init_one,initialization_error,"function solve(a,b){let s=1;for(let i=a;i<=b;i++)s+=i;return s;}
+const fs=require('fs');const [a,b]=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(solve(a,b));
+",wrong_answer,,,13,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_01_range_sum__no_return,js_01_range_sum,javascript,loops,no_return,function_return_error,"function solve(a,b){let s=0;for(let i=a;i<=b;i++)s+=i;}
+const fs=require('fs');const [a,b]=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(solve(a,b));
+",wrong_answer,,,undefined,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_01_range_sum__sub_logic,js_01_range_sum,javascript,loops,sub_logic,logic_error,"function solve(a,b){let s=0;for(let i=a;i<=b;i++)s-=i;return s;}
+const fs=require('fs');const [a,b]=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(solve(a,b));
+",wrong_answer,,,-12,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_01_range_sum__syntax_err,js_01_range_sum,javascript,loops,syntax_err,syntax_error,"function solve(a,b){let s=0;for(let i=a;i<=b;i++ s+=i;return s;}
+console.log(solve(1,2));
+",runtime_error,"/box/script.js:1
+function solve(a,b){let s=0;for(let i=a;i<=b;i++ s+=i;return s;}
+                                                 ^
+
+SyntaxError: Unexpected identifier
+    at Module._compile (internal/modules/cjs/loader.js:895:18)
+    at Object.Module._extensions..js (internal/modules/cjs/loader.js:995:10)
+    at Module.load (internal/modules/cjs/loader.js:815:32)
+    at Function.Module._load (internal/modules/cjs/loader.js:727:14)
+    at Function.Module.runMain (internal/modules/cjs/loader.js:1047:10)
+    at internal/main/run_main_module.js:17:11",,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_01_range_sum__ref_err,js_01_range_sum,javascript,loops,ref_err,runtime_error,"function solve(a,b){let s=0;for(let i=a;i<=b;i++)tot+=i;return s;}
+const fs=require('fs');const [a,b]=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(solve(a,b));
+",runtime_error,"/box/script.js:1
+function solve(a,b){let s=0;for(let i=a;i<=b;i++)tot+=i;return s;}
+                                                 ^
+
+ReferenceError: tot is not defined
+    at solve (/box/script.js:1:50)
+    at Object.<anonymous> (/box/script.js:3:13)
+    at Module._compile (internal/modules/cjs/loader.js:959:30)
+    at Object.Module._extensions..js (internal/modules/cjs/loader.js:995:10)
+    at Module.load (internal/modules/cjs/loader.js:815:32)
+    at Function.Module._load (internal/modules/cjs/loader.js:727:14)
+    at Function.Module.runMain (internal/modules/cjs/loader.js:1047:10)
+    at internal/main/run_main_module.js:17:11",,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_02_max_list__init_zero,js_02_max_list,javascript,lists,init_zero,initialization_error,"function findMax(a){let best=0;for(let i=0;i<a.length;i++)if(a[i]>best)best=a[i];return best;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(findMax(nums));
+",wrong_answer,,,0,-3,1,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_02_max_list__inv_cond,js_02_max_list,javascript,lists,inv_cond,condition_error,"function findMax(a){let best=a[0];for(let i=1;i<a.length;i++)if(a[i]<best)best=a[i];return best;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(findMax(nums));
+",wrong_answer,,,-25,-3,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_02_max_list__skip_last,js_02_max_list,javascript,lists,skip_last,loop_boundary_error,"function findMax(a){let best=a[0];for(let i=1;i<a.length-1;i++)if(a[i]>best)best=a[i];return best;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(findMax(nums));
+",wrong_answer,,,9,15,1,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_02_max_list__oob_len,js_02_max_list,javascript,lists,oob_len,indexing_error,"function findMax(a){let best=a[0];for(let i=0;i<=a.length;i++)best+=a[i];return best;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(findMax(nums));
+",wrong_answer,,,NaN,-3,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_02_max_list__early_ret,js_02_max_list,javascript,lists,early_ret,function_return_error,"function findMax(a){let best=a[0];for(let i=1;i<a.length;i++){if(a[i]>best)best=a[i];return best;}return best;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(findMax(nums));
+",wrong_answer,,,9,15,1,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_02_max_list__const_reassign,js_02_max_list,javascript,lists,const_reassign,runtime_error,"function findMax(a){const best=a[0];for(let i=1;i<a.length;i++)if(a[i]>best)best=a[i];return best;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(findMax(nums));
+",runtime_error,"/box/script.js:1
+function findMax(a){const best=a[0];for(let i=1;i<a.length;i++)if(a[i]>best)best=a[i];return best;}
+                                                                                ^
+
+TypeError: Assignment to constant variable.
+    at findMax (/box/script.js:1:81)
+    at Object.<anonymous> (/box/script.js:3:13)
+    at Module._compile (internal/modules/cjs/loader.js:959:30)
+    at Object.Module._extensions..js (internal/modules/cjs/loader.js:995:10)
+    at Module.load (internal/modules/cjs/loader.js:815:32)
+    at Function.Module._load (internal/modules/cjs/loader.js:727:14)
+    at Function.Module.runMain (internal/modules/cjs/loader.js:1047:10)
+    at internal/main/run_main_module.js:17:11",,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_03_sum_even__odd_cond,js_03_sum_even,javascript,conditionals,odd_cond,condition_error,"function sumEven(a){let total=0;for(let i=0;i<a.length;i++)if(a[i]%2!==0)total+=a[i];return total;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(sumEven(nums));
+",wrong_answer,,,9,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_03_sum_even__count_logic,js_03_sum_even,javascript,conditionals,count_logic,logic_error,"function sumEven(a){let total=0;for(let i=0;i<a.length;i++)if(a[i]%2===0)total+=1;return total;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(sumEven(nums));
+",wrong_answer,,,3,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_03_sum_even__skip_last,js_03_sum_even,javascript,conditionals,skip_last,loop_boundary_error,"function sumEven(a){let total=0;for(let i=0;i<a.length-1;i++)if(a[i]%2===0)total+=a[i];return total;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(sumEven(nums));
+",wrong_answer,,,6,12,1,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_03_sum_even__oob_nan,js_03_sum_even,javascript,conditionals,oob_nan,indexing_error,"function sumEven(a){let total=0;for(let i=0;i<=a.length;i++)total+=a[i];return total;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(sumEven(nums));
+",wrong_answer,,,NaN,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_03_sum_even__no_ret,js_03_sum_even,javascript,conditionals,no_ret,function_return_error,"function sumEven(a){let total=0;for(let i=0;i<a.length;i++)if(a[i]%2===0)total+=a[i];}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(sumEven(nums));
+",wrong_answer,,,undefined,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_03_sum_even__syntax_err,js_03_sum_even,javascript,conditionals,syntax_err,syntax_error,"function sumEven(a){if(a[0]%2===0 total+=a[0];}
+",runtime_error,"/box/script.js:1
+function sumEven(a){if(a[0]%2===0 total+=a[0];}
+                                  ^^^^^
+
+SyntaxError: Unexpected identifier
+    at Module._compile (internal/modules/cjs/loader.js:895:18)
+    at Object.Module._extensions..js (internal/modules/cjs/loader.js:995:10)
+    at Module.load (internal/modules/cjs/loader.js:815:32)
+    at Function.Module._load (internal/modules/cjs/loader.js:727:14)
+    at Function.Module.runMain (internal/modules/cjs/loader.js:1047:10)
+    at internal/main/run_main_module.js:17:11",,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_04_product__init_zero,js_04_product,javascript,loops,init_zero,initialization_error,"function prodAll(a){let prod=0;for(let i=0;i<a.length;i++)prod*=a[i];return prod;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(prodAll(nums));
+",wrong_answer,,,0,24,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_04_product__add_logic,js_04_product,javascript,loops,add_logic,logic_error,"function prodAll(a){let prod=1;for(let i=0;i<a.length;i++)prod+=a[i];return prod;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(prodAll(nums));
+",wrong_answer,,,10,24,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_04_product__skip_last,js_04_product,javascript,loops,skip_last,loop_boundary_error,"function prodAll(a){let prod=1;for(let i=0;i<a.length-1;i++)prod*=a[i];return prod;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(prodAll(nums));
+",wrong_answer,,,6,24,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_04_product__oob_idx,js_04_product,javascript,loops,oob_idx,indexing_error,"function prodAll(a){let prod=1;for(let i=0;i<=a.length;i++)prod*=a[i];return prod;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(prodAll(nums));
+",wrong_answer,,,NaN,24,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_04_product__early_ret,js_04_product,javascript,loops,early_ret,function_return_error,"function prodAll(a){let prod=1;for(let i=0;i<a.length;i++){prod*=a[i];return prod;}return prod;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(prodAll(nums));
+",wrong_answer,,,2,24,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_04_product__syntax_err,js_04_product,javascript,loops,syntax_err,syntax_error,"function prodAll(a){let prod=1;for(let i=0;i<a.length;i++ prod*=a[i];}
+",runtime_error,"/box/script.js:1
+function prodAll(a){let prod=1;for(let i=0;i<a.length;i++ prod*=a[i];}
+                                                          ^^^^
+
+SyntaxError: Unexpected identifier
+    at Module._compile (internal/modules/cjs/loader.js:895:18)
+    at Object.Module._extensions..js (internal/modules/cjs/loader.js:995:10)
+    at Module.load (internal/modules/cjs/loader.js:815:32)
+    at Function.Module._load (internal/modules/cjs/loader.js:727:14)
+    at Function.Module.runMain (internal/modules/cjs/loader.js:1047:10)
+    at internal/main/run_main_module.js:17:11",,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_05_count_pos__gte_zero_cond,js_05_count_pos,javascript,conditionals,gte_zero_cond,condition_error,"function countPos(a){let c=0;for(let i=0;i<a.length;i++)if(a[i]>=0)c+=1;return c;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(countPos(nums));
+",wrong_answer,,,3,2,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_05_count_pos__init_one,js_05_count_pos,javascript,conditionals,init_one,initialization_error,"function countPos(a){let c=1;for(let i=0;i<a.length;i++)if(a[i]>0)c+=1;return c;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(countPos(nums));
+",wrong_answer,,,3,2,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_05_count_pos__skip_last,js_05_count_pos,javascript,conditionals,skip_last,loop_boundary_error,"function countPos(a){let c=0;for(let i=0;i<a.length-1;i++)if(a[i]>0)c+=1;return c;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(countPos(nums));
+",wrong_answer,,,1,2,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_05_count_pos__sum_logic,js_05_count_pos,javascript,conditionals,sum_logic,logic_error,"function countPos(a){let c=0;for(let i=0;i<a.length;i++)if(a[i]>0)c+=a[i];return c;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(countPos(nums));
+",wrong_answer,,,8,2,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_05_count_pos__null_runtime,js_05_count_pos,javascript,conditionals,null_runtime,runtime_error,"function countPos(a){let z=null;return z.length;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(countPos(nums));
+",runtime_error,"/box/script.js:1
+function countPos(a){let z=null;return z.length;}
+                                         ^
+
+TypeError: Cannot read property 'length' of null
+    at countPos (/box/script.js:1:42)
+    at Object.<anonymous> (/box/script.js:3:13)
+    at Module._compile (internal/modules/cjs/loader.js:959:30)
+    at Object.Module._extensions..js (internal/modules/cjs/loader.js:995:10)
+    at Module.load (internal/modules/cjs/loader.js:815:32)
+    at Function.Module._load (internal/modules/cjs/loader.js:727:14)
+    at Function.Module.runMain (internal/modules/cjs/loader.js:1047:10)
+    at internal/main/run_main_module.js:17:11",,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_06_factorial__init_zero,js_06_factorial,javascript,loops,init_zero,initialization_error,"function fact(n){let ans=0;for(let i=1;i<=n;i++)ans*=i;return ans;}
+const fs=require('fs');const n=Number(fs.readFileSync(0,'utf8').trim());
+console.log(fact(n));
+",wrong_answer,,,0,120,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_06_factorial__excl_n,js_06_factorial,javascript,loops,excl_n,loop_boundary_error,"function fact(n){let ans=1;for(let i=1;i<n;i++)ans*=i;return ans;}
+const fs=require('fs');const n=Number(fs.readFileSync(0,'utf8').trim());
+console.log(fact(n));
+",wrong_answer,,,24,120,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_06_factorial__add_logic,js_06_factorial,javascript,loops,add_logic,logic_error,"function fact(n){let ans=1;for(let i=1;i<=n;i++)ans+=i;return ans;}
+const fs=require('fs');const n=Number(fs.readFileSync(0,'utf8').trim());
+console.log(fact(n));
+",wrong_answer,,,16,120,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_06_factorial__no_ret,js_06_factorial,javascript,loops,no_ret,function_return_error,"function fact(n){let ans=1;for(let i=1;i<=n;i++)ans*=i;}
+const fs=require('fs');const n=Number(fs.readFileSync(0,'utf8').trim());
+console.log(fact(n));
+",wrong_answer,,,undefined,120,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_06_factorial__syntax_err,js_06_factorial,javascript,loops,syntax_err,syntax_error,"function fact(n){return n * ;}
+",runtime_error,"/box/script.js:1
+function fact(n){return n * ;}
+                            ^
+
+SyntaxError: Unexpected token ';'
+    at Module._compile (internal/modules/cjs/loader.js:895:18)
+    at Object.Module._extensions..js (internal/modules/cjs/loader.js:995:10)
+    at Module.load (internal/modules/cjs/loader.js:815:32)
+    at Function.Module._load (internal/modules/cjs/loader.js:727:14)
+    at Function.Module.runMain (internal/modules/cjs/loader.js:1047:10)
+    at internal/main/run_main_module.js:17:11",,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_06_factorial__ref_err,js_06_factorial,javascript,loops,ref_err,runtime_error,"function fact(n){return unknownVar*n;}
+const fs=require('fs');const n=Number(fs.readFileSync(0,'utf8').trim());
+console.log(fact(n));
+",runtime_error,"/box/script.js:1
+function fact(n){return unknownVar*n;}
+                 ^
+
+ReferenceError: unknownVar is not defined
+    at fact (/box/script.js:1:18)
+    at Object.<anonymous> (/box/script.js:3:13)
+    at Module._compile (internal/modules/cjs/loader.js:959:30)
+    at Object.Module._extensions..js (internal/modules/cjs/loader.js:995:10)
+    at Module.load (internal/modules/cjs/loader.js:815:32)
+    at Function.Module._load (internal/modules/cjs/loader.js:727:14)
+    at Function.Module.runMain (internal/modules/cjs/loader.js:1047:10)
+    at internal/main/run_main_module.js:17:11",,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_07_grade_tier__strict_gt_cond,js_07_grade_tier,javascript,conditionals,strict_gt_cond,condition_error,"function grade(s){if(s>90)return 'A';if(s>=80)return 'B';if(s>=60)return 'C';return 'F';}
+const fs=require('fs');const n=Number(fs.readFileSync(0,'utf8').trim());
+console.log(grade(n));
+",wrong_answer,,,B,A,2,3,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_07_grade_tier__wrong_order_cond,js_07_grade_tier,javascript,conditionals,wrong_order_cond,condition_error,"function grade(s){if(s>=60)return 'C';if(s>=80)return 'B';if(s>=90)return 'A';return 'F';}
+const fs=require('fs');const n=Number(fs.readFileSync(0,'utf8').trim());
+console.log(grade(n));
+",wrong_answer,,,C,A,1,3,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_07_grade_tier__missing_ret_f,js_07_grade_tier,javascript,conditionals,missing_ret_f,function_return_error,"function grade(s){if(s>=90)return 'A';if(s>=80)return 'B';if(s>=60)return 'C';}
+const fs=require('fs');const n=Number(fs.readFileSync(0,'utf8').trim());
+console.log(grade(n));
+",wrong_answer,,,undefined,F,2,3,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_07_grade_tier__swapped_logic,js_07_grade_tier,javascript,conditionals,swapped_logic,logic_error,"function grade(s){if(s>=90)return 'B';if(s>=80)return 'A';if(s>=60)return 'C';return 'F';}
+const fs=require('fs');const n=Number(fs.readFileSync(0,'utf8').trim());
+console.log(grade(n));
+",wrong_answer,,,B,A,1,3,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_07_grade_tier__syntax_err,js_07_grade_tier,javascript,conditionals,syntax_err,syntax_error,"function grade(s){if(s>=90 return 'A';}
+",runtime_error,"/box/script.js:1
+function grade(s){if(s>=90 return 'A';}
+                           ^^^^^^
+
+SyntaxError: Unexpected token 'return'
+    at Module._compile (internal/modules/cjs/loader.js:895:18)
+    at Object.Module._extensions..js (internal/modules/cjs/loader.js:995:10)
+    at Module.load (internal/modules/cjs/loader.js:815:32)
+    at Function.Module._load (internal/modules/cjs/loader.js:727:14)
+    at Function.Module.runMain (internal/modules/cjs/loader.js:1047:10)
+    at internal/main/run_main_module.js:17:11",,,,0,3,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_08_adj_pairs__neq_cond,js_08_adj_pairs,javascript,indexing,neq_cond,condition_error,"function adjEq(a){let cnt=0;for(let i=0;i<a.length-1;i++)if(a[i]!==a[i+1])cnt+=1;return cnt;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(adjEq(nums));
+",wrong_answer,,,1,3,1,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_08_adj_pairs__oob_plus_one,js_08_adj_pairs,javascript,indexing,oob_plus_one,indexing_error,"function adjEq(a){let cnt=0;for(let i=0;i<=a.length;i++)cnt+=a[i+1];return cnt;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(adjEq(nums));
+",wrong_answer,,,NaN,3,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_08_adj_pairs__skip_last_pair,js_08_adj_pairs,javascript,indexing,skip_last_pair,loop_boundary_error,"function adjEq(a){let cnt=0;for(let i=0;i<a.length-2;i++)if(a[i]===a[i+1])cnt+=1;return cnt;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(adjEq(nums));
+",wrong_answer,,,2,3,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_08_adj_pairs__init_one,js_08_adj_pairs,javascript,indexing,init_one,initialization_error,"function adjEq(a){let cnt=1;for(let i=0;i<a.length-1;i++)if(a[i]===a[i+1])cnt+=1;return cnt;}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(adjEq(nums));
+",wrong_answer,,,4,3,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+js_08_adj_pairs__type_err,js_08_adj_pairs,javascript,indexing,type_err,runtime_error,"function adjEq(a){return a.nonExistentMethod();}
+const fs=require('fs');const nums=fs.readFileSync(0,'utf8').trim().split(/\s+/).map(Number);
+console.log(adjEq(nums));
+",runtime_error,"/box/script.js:1
+function adjEq(a){return a.nonExistentMethod();}
+                           ^
+
+TypeError: a.nonExistentMethod is not a function
+    at adjEq (/box/script.js:1:28)
+    at Object.<anonymous> (/box/script.js:3:13)
+    at Module._compile (internal/modules/cjs/loader.js:959:30)
+    at Object.Module._extensions..js (internal/modules/cjs/loader.js:995:10)
+    at Module.load (internal/modules/cjs/loader.js:815:32)
+    at Function.Module._load (internal/modules/cjs/loader.js:727:14)
+    at Function.Module.runMain (internal/modules/cjs/loader.js:1047:10)
+    at internal/main/run_main_module.js:17:11",,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated

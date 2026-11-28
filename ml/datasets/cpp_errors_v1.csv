@@ -1,0 +1,219 @@
+sample_id,program_family,language_slug,topic,mutation,label,source_code,verdict,stderr,compile_output,stdout_actual,stdout_expected,passed_tests,total_tests,data_origin,license,review_status
+cpp_01_range_sum__excl_upper,cpp_01_range_sum,cpp,loops,excl_upper,loop_boundary_error,"#include <iostream>
+long long solve(int a,int b){long long s=0;for(int i=a;i<b;i++)s+=i;return s;}
+int main(){int a,b;std::cin>>a>>b;std::cout<<solve(a,b)<<'\n';return 0;}
+",wrong_answer,,,7,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_01_range_sum__init_one,cpp_01_range_sum,cpp,loops,init_one,initialization_error,"#include <iostream>
+long long solve(int a,int b){long long s=1;for(int i=a;i<=b;i++)s+=i;return s;}
+int main(){int a,b;std::cin>>a>>b;std::cout<<solve(a,b)<<'\n';return 0;}
+",wrong_answer,,,13,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_01_range_sum__early_ret,cpp_01_range_sum,cpp,loops,early_ret,function_return_error,"#include <iostream>
+long long solve(int a,int b){long long s=0;for(int i=a;i<=b;i++){s+=i;return s;}return s;}
+int main(){int a,b;std::cin>>a>>b;std::cout<<solve(a,b)<<'\n';return 0;}
+",wrong_answer,,,3,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_01_range_sum__sub_logic,cpp_01_range_sum,cpp,loops,sub_logic,logic_error,"#include <iostream>
+long long solve(int a,int b){long long s=0;for(int i=a;i<=b;i++)s-=i;return s;}
+int main(){int a,b;std::cin>>a>>b;std::cout<<solve(a,b)<<'\n';return 0;}
+",wrong_answer,,,-12,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_01_range_sum__missing_semi,cpp_01_range_sum,cpp,loops,missing_semi,syntax_error,"#include <iostream>
+int main(){int x=5 std::cout<<x;return 0;}
+",compilation_error,,"main.cpp: In function ‘int main()’:
+main.cpp:2:20: error: expected ‘,’ or ‘;’ before ‘std’
+    2 | int main(){int x=5 std::cout<<x;return 0;}
+      |                    ^~~",,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_01_range_sum__div_zero,cpp_01_range_sum,cpp,loops,div_zero,runtime_error,"#include <iostream>
+int main(){int a,b,z=0;std::cin>>a>>b;std::cout<<(a/z)<<'\n';return 0;}
+",runtime_error,run: line 1:     3 Floating point exception(core dumped) LD_LIBRARY_PATH=/usr/local/gcc-9.2.0/lib64 ./a.out,,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_02_max_vec__init_zero,cpp_02_max_vec,cpp,lists,init_zero,initialization_error,"#include <iostream>
+#include <vector>
+int find_max(const std::vector<int>& a){int best=0;for(size_t i=0;i<a.size();i++)if(a[i]>best)best=a[i];return best;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<find_max(a)<<'\n';return 0;}
+",wrong_answer,,,0,-3,1,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_02_max_vec__inv_cond,cpp_02_max_vec,cpp,lists,inv_cond,condition_error,"#include <iostream>
+#include <vector>
+int find_max(const std::vector<int>& a){int best=a[0];for(size_t i=1;i<a.size();i++)if(a[i]<best)best=a[i];return best;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<find_max(a)<<'\n';return 0;}
+",wrong_answer,,,-25,-3,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_02_max_vec__skip_last,cpp_02_max_vec,cpp,lists,skip_last,loop_boundary_error,"#include <iostream>
+#include <vector>
+int find_max(const std::vector<int>& a){int best=a[0];for(size_t i=1;i<a.size()-1;i++)if(a[i]>best)best=a[i];return best;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<find_max(a)<<'\n';return 0;}
+",wrong_answer,,,9,15,1,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_02_max_vec__oob_at,cpp_02_max_vec,cpp,lists,oob_at,indexing_error,"#include <iostream>
+#include <vector>
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<a.at(n)<<'\n';return 0;}
+",runtime_error,"terminate called after throwing an instance of 'std::out_of_range'
+  what():  vector::_M_range_check: __n (which is 3) >= this->size() (which is 3)
+run: line 1:     3 Aborted                 (core dumped) LD_LIBRARY_PATH=/usr/local/gcc-9.2.0/lib64 ./a.out",,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_02_max_vec__early_ret,cpp_02_max_vec,cpp,lists,early_ret,function_return_error,"#include <iostream>
+#include <vector>
+int find_max(const std::vector<int>& a){int best=a[0];for(size_t i=1;i<a.size();i++){if(a[i]>best)best=a[i];return best;}return best;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<find_max(a)<<'\n';return 0;}
+",wrong_answer,,,9,15,1,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_03_sum_even__odd_cond,cpp_03_sum_even,cpp,conditionals,odd_cond,condition_error,"#include <iostream>
+#include <vector>
+int sum_even(const std::vector<int>& a){int total=0;for(int x:a)if(x%2!=0)total+=x;return total;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<sum_even(a)<<'\n';return 0;}
+",wrong_answer,,,9,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_03_sum_even__count_logic,cpp_03_sum_even,cpp,conditionals,count_logic,logic_error,"#include <iostream>
+#include <vector>
+int sum_even(const std::vector<int>& a){int total=0;for(int x:a)if(x%2==0)total+=1;return total;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<sum_even(a)<<'\n';return 0;}
+",wrong_answer,,,3,12,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_03_sum_even__skip_last,cpp_03_sum_even,cpp,conditionals,skip_last,loop_boundary_error,"#include <iostream>
+#include <vector>
+int sum_even(const std::vector<int>& a){int total=0;for(size_t i=0;i<a.size()-1;i++)if(a[i]%2==0)total+=a[i];return total;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<sum_even(a)<<'\n';return 0;}
+",wrong_answer,,,6,12,1,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_03_sum_even__oob_at,cpp_03_sum_even,cpp,conditionals,oob_at,indexing_error,"#include <iostream>
+#include <vector>
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];int s=0;for(int i=0;i<=n;i++)s+=a.at(i);std::cout<<s<<'\n';return 0;}
+",runtime_error,"terminate called after throwing an instance of 'std::out_of_range'
+  what():  vector::_M_range_check: __n (which is 6) >= this->size() (which is 6)
+run: line 1:     3 Aborted                 (core dumped) LD_LIBRARY_PATH=/usr/local/gcc-9.2.0/lib64 ./a.out",,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_03_sum_even__syntax_err,cpp_03_sum_even,cpp,conditionals,syntax_err,syntax_error,"#include <iostream>
+int main(){std::cout<<undeclared_x<<'\n';return 0;}
+",compilation_error,,"main.cpp: In function ‘int main()’:
+main.cpp:2:23: error: ‘undeclared_x’ was not declared in this scope
+    2 | int main(){std::cout<<undeclared_x<<'\n';return 0;}
+      |                       ^~~~~~~~~~~~",,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_04_product__init_zero,cpp_04_product,cpp,loops,init_zero,initialization_error,"#include <iostream>
+#include <vector>
+long long prod_vec(const std::vector<int>& a){long long prod=0;for(int x:a)prod*=x;return prod;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<prod_vec(a)<<'\n';return 0;}
+",wrong_answer,,,0,24,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_04_product__add_logic,cpp_04_product,cpp,loops,add_logic,logic_error,"#include <iostream>
+#include <vector>
+long long prod_vec(const std::vector<int>& a){long long prod=1;for(int x:a)prod+=x;return prod;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<prod_vec(a)<<'\n';return 0;}
+",wrong_answer,,,10,24,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_04_product__skip_last,cpp_04_product,cpp,loops,skip_last,loop_boundary_error,"#include <iostream>
+#include <vector>
+long long prod_vec(const std::vector<int>& a){long long prod=1;for(size_t i=0;i<a.size()-1;i++)prod*=a[i];return prod;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<prod_vec(a)<<'\n';return 0;}
+",wrong_answer,,,6,24,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_04_product__early_ret,cpp_04_product,cpp,loops,early_ret,function_return_error,"#include <iostream>
+#include <vector>
+long long prod_vec(const std::vector<int>& a){long long prod=1;for(int x:a){prod*=x;return prod;}return prod;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<prod_vec(a)<<'\n';return 0;}
+",wrong_answer,,,2,24,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_04_product__div_zero,cpp_04_product,cpp,loops,div_zero,runtime_error,"#include <iostream>
+int main(){int n,z=0;std::cin>>n;std::cout<<(n/z)<<'\n';return 0;}
+",runtime_error,run: line 1:     3 Floating point exception(core dumped) LD_LIBRARY_PATH=/usr/local/gcc-9.2.0/lib64 ./a.out,,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_05_count_pos__gte_zero_cond,cpp_05_count_pos,cpp,conditionals,gte_zero_cond,condition_error,"#include <iostream>
+#include <vector>
+int count_pos(const std::vector<int>& a){int c=0;for(int x:a)if(x>=0)c+=1;return c;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<count_pos(a)<<'\n';return 0;}
+",wrong_answer,,,3,2,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_05_count_pos__init_one,cpp_05_count_pos,cpp,conditionals,init_one,initialization_error,"#include <iostream>
+#include <vector>
+int count_pos(const std::vector<int>& a){int c=1;for(int x:a)if(x>0)c+=1;return c;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<count_pos(a)<<'\n';return 0;}
+",wrong_answer,,,3,2,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_05_count_pos__skip_last,cpp_05_count_pos,cpp,conditionals,skip_last,loop_boundary_error,"#include <iostream>
+#include <vector>
+int count_pos(const std::vector<int>& a){int c=0;for(size_t i=0;i<a.size()-1;i++)if(a[i]>0)c+=1;return c;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<count_pos(a)<<'\n';return 0;}
+",wrong_answer,,,1,2,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_05_count_pos__sum_logic,cpp_05_count_pos,cpp,conditionals,sum_logic,logic_error,"#include <iostream>
+#include <vector>
+int count_pos(const std::vector<int>& a){int c=0;for(int x:a)if(x>0)c+=x;return c;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<count_pos(a)<<'\n';return 0;}
+",wrong_answer,,,8,2,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_05_count_pos__syntax_err,cpp_05_count_pos,cpp,conditionals,syntax_err,syntax_error,"#include <iostream>
+int main(){if(1==1 std::cout<<1;return 0;}
+",compilation_error,,"main.cpp: In function ‘int main()’:
+main.cpp:2:15: warning: init-statement in selection statements only available with ‘-std=c++17’ or ‘-std=gnu++17’
+    2 | int main(){if(1==1 std::cout<<1;return 0;}
+      |               ^
+main.cpp:2:19: error: expected ‘;’ before ‘std’
+    2 | int main(){if(1==1 std::cout<<1;return 0;}
+      |                   ^~~~
+      |                   ;
+main.cpp:2:33: error: expected primary-expression before ‘return’
+    2 | int main(){if(1==1 std::cout<<1;return 0;}
+      |                                 ^~~~~~
+main.cpp:2:33: error: expected ‘)’ before ‘return’
+    2 | int main(){if(1==1 std::cout<<1;return 0;}
+      |              ~                  ^~~~~~
+      |                                 )",,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_06_factorial__init_zero,cpp_06_factorial,cpp,loops,init_zero,initialization_error,"#include <iostream>
+long long fact(int n){long long ans=0;for(int i=1;i<=n;i++)ans*=i;return ans;}
+int main(){int n;std::cin>>n;std::cout<<fact(n)<<'\n';return 0;}
+",wrong_answer,,,0,120,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_06_factorial__excl_n,cpp_06_factorial,cpp,loops,excl_n,loop_boundary_error,"#include <iostream>
+long long fact(int n){long long ans=1;for(int i=1;i<n;i++)ans*=i;return ans;}
+int main(){int n;std::cin>>n;std::cout<<fact(n)<<'\n';return 0;}
+",wrong_answer,,,24,120,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_06_factorial__add_logic,cpp_06_factorial,cpp,loops,add_logic,logic_error,"#include <iostream>
+long long fact(int n){long long ans=1;for(int i=1;i<=n;i++)ans+=i;return ans;}
+int main(){int n;std::cin>>n;std::cout<<fact(n)<<'\n';return 0;}
+",wrong_answer,,,16,120,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_06_factorial__early_ret,cpp_06_factorial,cpp,loops,early_ret,function_return_error,"#include <iostream>
+long long fact(int n){long long ans=1;for(int i=1;i<=n;i++){ans*=i;return ans;}return ans;}
+int main(){int n;std::cin>>n;std::cout<<fact(n)<<'\n';return 0;}
+",wrong_answer,,,1,120,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_06_factorial__div_zero,cpp_06_factorial,cpp,loops,div_zero,runtime_error,"#include <iostream>
+int main(){int n,z=0;std::cin>>n;std::cout<<(n%z)<<'\n';return 0;}
+",runtime_error,run: line 1:     3 Floating point exception(core dumped) LD_LIBRARY_PATH=/usr/local/gcc-9.2.0/lib64 ./a.out,,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_07_grade_tier__strict_gt_cond,cpp_07_grade_tier,cpp,conditionals,strict_gt_cond,condition_error,"#include <iostream>
+char grade(int s){if(s>90)return 'A';if(s>=80)return 'B';if(s>=60)return 'C';return 'F';}
+int main(){int s;std::cin>>s;std::cout<<grade(s)<<'\n';return 0;}
+",wrong_answer,,,B,A,2,3,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_07_grade_tier__wrong_order_cond,cpp_07_grade_tier,cpp,conditionals,wrong_order_cond,condition_error,"#include <iostream>
+char grade(int s){if(s>=60)return 'C';if(s>=80)return 'B';if(s>=90)return 'A';return 'F';}
+int main(){int s;std::cin>>s;std::cout<<grade(s)<<'\n';return 0;}
+",wrong_answer,,,C,A,1,3,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_07_grade_tier__swapped_logic,cpp_07_grade_tier,cpp,conditionals,swapped_logic,logic_error,"#include <iostream>
+char grade(int s){if(s>=90)return 'B';if(s>=80)return 'A';if(s>=60)return 'C';return 'F';}
+int main(){int s;std::cin>>s;std::cout<<grade(s)<<'\n';return 0;}
+",wrong_answer,,,B,A,1,3,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_07_grade_tier__syntax_err,cpp_07_grade_tier,cpp,conditionals,syntax_err,syntax_error,"#include <iostream>
+char grade(int s){if(s>=90 return 'A';}
+int main(){return 0;}
+",compilation_error,,"main.cpp: In function ‘char grade(int)’:
+main.cpp:2:22: warning: init-statement in selection statements only available with ‘-std=c++17’ or ‘-std=gnu++17’
+    2 | char grade(int s){if(s>=90 return 'A';}
+      |                      ^
+main.cpp:2:27: error: expected ‘;’ before ‘return’
+    2 | char grade(int s){if(s>=90 return 'A';}
+      |                           ^~~~~~~
+      |                           ;
+main.cpp:2:39: error: expected primary-expression before ‘}’ token
+    2 | char grade(int s){if(s>=90 return 'A';}
+      |                                       ^
+main.cpp:2:39: error: expected ‘)’ before ‘}’ token
+    2 | char grade(int s){if(s>=90 return 'A';}
+      |                     ~                 ^
+      |                                       )
+main.cpp:2:39: error: expected",,,0,3,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_07_grade_tier__oob_at,cpp_07_grade_tier,cpp,conditionals,oob_at,indexing_error,"#include <iostream>
+#include <vector>
+int main(){std::vector<int> v={1,2};std::cout<<v.at(5)<<'\n';return 0;}
+",runtime_error,"terminate called after throwing an instance of 'std::out_of_range'
+  what():  vector::_M_range_check: __n (which is 5) >= this->size() (which is 2)
+run: line 1:     3 Aborted                 (core dumped) LD_LIBRARY_PATH=/usr/local/gcc-9.2.0/lib64 ./a.out",,,,0,3,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_08_adj_pairs__neq_cond,cpp_08_adj_pairs,cpp,indexing,neq_cond,condition_error,"#include <iostream>
+#include <vector>
+int adj_eq(const std::vector<int>& a){int cnt=0;for(size_t i=0;i+1<a.size();i++)if(a[i]!=a[i+1])cnt+=1;return cnt;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<adj_eq(a)<<'\n';return 0;}
+",wrong_answer,,,1,3,1,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_08_adj_pairs__skip_last_pair,cpp_08_adj_pairs,cpp,indexing,skip_last_pair,loop_boundary_error,"#include <iostream>
+#include <vector>
+int adj_eq(const std::vector<int>& a){int cnt=0;for(size_t i=0;i+2<a.size();i++)if(a[i]==a[i+1])cnt+=1;return cnt;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<adj_eq(a)<<'\n';return 0;}
+",wrong_answer,,,2,3,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_08_adj_pairs__init_one,cpp_08_adj_pairs,cpp,indexing,init_one,initialization_error,"#include <iostream>
+#include <vector>
+int adj_eq(const std::vector<int>& a){int cnt=1;for(size_t i=0;i+1<a.size();i++)if(a[i]==a[i+1])cnt+=1;return cnt;}
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];std::cout<<adj_eq(a)<<'\n';return 0;}
+",wrong_answer,,,4,3,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_08_adj_pairs__oob_at,cpp_08_adj_pairs,cpp,indexing,oob_at,indexing_error,"#include <iostream>
+#include <vector>
+int main(){int n;std::cin>>n;std::vector<int> a(n);for(int i=0;i<n;i++)std::cin>>a[i];int c=0;for(int i=0;i<n;i++)if(a.at(i)==a.at(i+1))c++;std::cout<<c<<'\n';return 0;}
+",runtime_error,"terminate called after throwing an instance of 'std::out_of_range'
+  what():  vector::_M_range_check: __n (which is 5) >= this->size() (which is 5)
+run: line 1:     3 Aborted                 (core dumped) LD_LIBRARY_PATH=/usr/local/gcc-9.2.0/lib64 ./a.out",,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
+cpp_08_adj_pairs__div_zero,cpp_08_adj_pairs,cpp,indexing,div_zero,runtime_error,"#include <iostream>
+int main(){int z=0;std::cout<<(10/z)<<'\n';return 0;}
+",runtime_error,run: line 1:     3 Floating point exception(core dumped) LD_LIBRARY_PATH=/usr/local/gcc-9.2.0/lib64 ./a.out,,,,0,2,controlled_synthetic,MIT-ThinkFirst-Internal,execution_validated
