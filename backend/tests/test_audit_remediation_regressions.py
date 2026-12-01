@@ -521,10 +521,7 @@ def test_prepare_production_content_slugs_and_migration_0012_invariants() -> Non
     assert "uq_diagnostic_responses_session_question" not in sql
 
     mig13_path = (
-        repo_root
-        / "supabase"
-        / "migrations"
-        / "20261129000013_validate_hardened_constraints.sql"
+        repo_root / "supabase" / "migrations" / "20261129000013_validate_hardened_constraints.sql"
     )
     sql13 = mig13_path.read_text(encoding="utf-8")
     assert "VALIDATE CONSTRAINT fk_assignment_submissions_assignment_course;" in sql13
