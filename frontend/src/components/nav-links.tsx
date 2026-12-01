@@ -117,17 +117,17 @@ export function NavLinks({
     return (
       <>
         {/* Desktop Sidebar Navigation */}
-        <div className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r md:border-slate-200 md:bg-white">
+        <div className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r md:border-slate-200 md:bg-white dark:md:border-slate-800 dark:md:bg-[#0b1221]">
           <div className="sticky top-16 flex max-h-[calc(100vh-4rem)] flex-col overflow-y-auto px-3.5 py-5">
             {showPortalSwitcher ? (
               <div className="mb-5">
-                <p className="mb-2 px-2 text-xs font-medium text-slate-500">
+                <p className="mb-2 px-2 text-xs font-medium text-slate-500 dark:text-slate-400">
                   Authorized Portals
                 </p>
                 <div
                   role="group"
                   aria-label="Portal switcher"
-                  className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-100/80 p-1"
+                  className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-100/80 p-1 dark:border-slate-800 dark:bg-slate-900"
                 >
                   {portals.map((portal) => {
                     const isActivePortal = activeRole === portal;
@@ -140,11 +140,11 @@ export function NavLinks({
                         className={`rounded-md px-2 py-1.5 text-center text-xs font-semibold transition-colors ${
                           isActivePortal
                             ? portal === "admin"
-                              ? "bg-slate-900 text-white shadow-xs"
+                              ? "bg-slate-900 text-white shadow-xs dark:bg-slate-100 dark:text-slate-950"
                               : portal === "teacher"
-                                ? "bg-teal-700 text-white shadow-xs"
-                                : "bg-[#0b1221] text-white shadow-xs"
-                            : "text-slate-600 hover:bg-white hover:text-slate-900"
+                                ? "bg-indigo-600 text-white shadow-xs"
+                                : "bg-blue-600 text-white shadow-xs"
+                            : "text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
                         }`}
                       >
                         {PORTAL_LABELS[portal]}
@@ -155,7 +155,7 @@ export function NavLinks({
               </div>
             ) : null}
 
-            <p className="mb-2 px-2 text-xs font-medium text-slate-500">
+            <p className="mb-2 px-2 text-xs font-medium text-slate-500 dark:text-slate-400">
               {PORTAL_LABELS[activeRole]} Workspace
             </p>
             <nav
@@ -175,9 +175,9 @@ export function NavLinks({
                     aria-busy={isPending || undefined}
                     className={`group flex items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                       active
-                        ? "bg-teal-50/90 text-teal-950 ring-1 ring-inset ring-teal-200"
+                        ? "bg-indigo-50/90 text-indigo-950 ring-1 ring-inset ring-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-200 dark:ring-indigo-800/70"
                         : isPending
-                          ? "bg-slate-100 text-slate-900"
+                          ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white"
                           : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-950"
                     }`}
                   >

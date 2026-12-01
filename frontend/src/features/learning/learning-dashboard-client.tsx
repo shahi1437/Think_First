@@ -156,13 +156,13 @@ export function LearningDashboardClient({
   }
 
   return (
-    <div className="tf-animate-enter space-y-6" lang={lang}>
+    <div className="space-y-6" lang={lang}>
       {/* Editorial Workspace Header + Authoritative Continue Learning Card */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-7">
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7">
         <div className="space-y-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold text-teal-700">
+              <p className="text-xs font-semibold text-blue-700 dark:text-blue-400">
                 {isBn
                   ? "অ্যাডাপ্টিভ লার্নিং ড্যাশবোর্ড"
                   : "Student Learning Workspace"}{" "}
@@ -231,7 +231,7 @@ export function LearningDashboardClient({
           {/* Primary Authoritative Action: CONTINUE LEARNING */}
           <div
             data-testid="continue-learning-card"
-            className={`tf-scale-in rounded-xl border p-5 sm:p-6 ${
+            className={`rounded-xl border p-5 sm:p-6 ${
               primaryAction?.urgency === "urgent"
                 ? "border-amber-300 bg-amber-50/70"
                 : "border-slate-800 bg-[#0b1221] text-white"
@@ -244,7 +244,7 @@ export function LearningDashboardClient({
                     className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-semibold ${
                       primaryAction?.urgency === "urgent"
                         ? "bg-amber-600 text-white"
-                        : "border border-teal-400/30 bg-teal-400/15 text-teal-300"
+                        : "border border-blue-400/30 bg-blue-500/15 text-blue-300"
                     }`}
                   >
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -313,7 +313,7 @@ export function LearningDashboardClient({
                   className={`tf-btn-press inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors ${
                     primaryAction?.urgency === "urgent"
                       ? "bg-amber-700 text-white hover:bg-amber-800"
-                      : "bg-teal-400 text-slate-950 hover:bg-teal-300"
+                      : "bg-blue-600 text-white hover:bg-blue-500"
                   }`}
                 >
                   <span>{continueCtaLabel}</span>

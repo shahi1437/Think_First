@@ -1,12 +1,41 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  variable: "--font-sans",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+  variable: "--font-mono",
+});
+
 export const metadata: Metadata = {
-  title: "CodeMentor AI — Think First. Code Better.",
+  title: {
+    default: "Think_First (CodeMentor AI) — Think First. Code Better.",
+    template: "%s · Think_First",
+  },
   description:
-    "Adaptive programming and debugging learning platform powered by real code execution, ML error diagnosis, and Socratic AI mentoring.",
+    "Multi-language programming and debugging learning platform (Python, JavaScript, C, C++, Java) powered by isolated code execution, ML error diagnosis, Socratic AI mentoring, and verified independent mastery.",
+  applicationName: "Think_First · CodeMentor AI",
 };
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
+    { media: "(prefers-color-scheme: dark)", color: "#070d1a" },
+  ],
+};
+
+// Synchronously restores stored theme before hydration to prevent light/dark flash
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("tf-theme");if(t==="dark"){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -14,7 +43,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-screen antialiased">
         <Providers>{children}</Providers>
       </body>

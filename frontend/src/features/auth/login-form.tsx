@@ -364,10 +364,10 @@ export function LoginForm({
       {!configured && !onAuthenticate ? (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200"
         >
           <AlertCircle
-            className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
+            className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400"
             aria-hidden="true"
           />
           <span>
@@ -380,11 +380,11 @@ export function LoginForm({
       {serverError ? (
         <div
           role="alert"
-          className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-900"
+          className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-900 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200"
         >
           <div className="flex items-start gap-2.5">
             <AlertCircle
-              className="mt-0.5 h-4 w-4 shrink-0 text-rose-600"
+              className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
               aria-hidden="true"
             />
             <span>{serverError}</span>
@@ -393,7 +393,7 @@ export function LoginForm({
             <div className="pl-6">
               <Link
                 href={PORTAL_LOGIN_PATHS[suggestedPortal]}
-                className="text-xs font-semibold text-rose-800 underline hover:text-rose-950"
+                className="text-xs font-semibold text-rose-800 underline hover:text-rose-950 dark:text-rose-300 dark:hover:text-rose-100"
               >
                 Open {PORTAL_LABELS[suggestedPortal]} Login →
               </Link>
@@ -407,7 +407,7 @@ export function LoginForm({
                 onClick={() => {
                   void handleResendConfirmation();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-900 transition hover:bg-rose-100/60 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-900 transition hover:bg-rose-100/60 disabled:opacity-60 dark:border-rose-500/40 dark:bg-slate-900 dark:text-rose-200 dark:hover:bg-rose-950/60"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${resendingConfirmation ? "animate-spin" : ""}`}
@@ -418,7 +418,9 @@ export function LoginForm({
                   : "Resend confirmation email"}
               </button>
               {resendFeedback ? (
-                <p className="text-xs text-slate-700">{resendFeedback}</p>
+                <p className="text-xs text-slate-700 dark:text-slate-300">
+                  {resendFeedback}
+                </p>
               ) : null}
             </div>
           ) : null}
@@ -426,7 +428,7 @@ export function LoginForm({
       ) : null}
 
       {secondsLeft > 0 ? (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
           Login temporarily paused for {secondsLeft}s due to repeated failed
           attempts.
         </p>
@@ -435,7 +437,7 @@ export function LoginForm({
       <div>
         <label
           htmlFor="login-email"
-          className="block text-sm font-medium text-slate-800"
+          className="block text-sm font-medium text-slate-800 dark:text-slate-200"
         >
           Email address
         </label>
@@ -444,11 +446,13 @@ export function LoginForm({
           type="email"
           autoComplete="email"
           {...register("email")}
-          className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none sm:text-sm"
+          className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 dark:focus:ring-blue-400/20 sm:text-sm"
           placeholder={emailPlaceholder}
         />
         {errors.email ? (
-          <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>
+          <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+            {errors.email.message}
+          </p>
         ) : null}
       </div>
 
@@ -456,7 +460,7 @@ export function LoginForm({
         <div className="flex items-center justify-between">
           <label
             htmlFor="login-password"
-            className="block text-sm font-medium text-slate-800"
+            className="block text-sm font-medium text-slate-800 dark:text-slate-200"
           >
             Password
           </label>
@@ -464,7 +468,7 @@ export function LoginForm({
             href={
               portal ? `/forgot-password?portal=${portal}` : "/forgot-password"
             }
-            className="text-xs font-medium text-indigo-700 hover:underline"
+            className="text-xs font-medium text-blue-700 hover:underline dark:text-blue-400"
           >
             Forgot password?
           </Link>
@@ -475,7 +479,7 @@ export function LoginForm({
             type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             {...register("password")}
-            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-11 text-base text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none sm:text-sm"
+            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-11 text-base text-slate-900 placeholder:text-slate-400 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 dark:focus:ring-blue-400/20 sm:text-sm"
             placeholder="Enter your password"
           />
           <button
@@ -484,7 +488,7 @@ export function LoginForm({
             aria-label="Toggle visibility"
             aria-pressed={showPassword}
             title={showPassword ? "Hide password" : "Show password"}
-            className="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 transition hover:text-slate-800"
+            className="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           >
             {showPassword ? (
               <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -494,7 +498,7 @@ export function LoginForm({
           </button>
         </div>
         {errors.password ? (
-          <p className="mt-1 text-xs text-rose-600">
+          <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
             {errors.password.message}
           </p>
         ) : null}
@@ -503,7 +507,7 @@ export function LoginForm({
       <button
         type="submit"
         disabled={isSubmitting || secondsLeft > 0}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0b1221] px-5 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+        className="tf-btn-press inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500 sm:text-sm"
       >
         {isSubmitting ? (
           <>
@@ -516,23 +520,23 @@ export function LoginForm({
       </button>
 
       {!portal || portal === "student" ? (
-        <p className="text-center text-sm text-slate-600">
+        <p className="text-center text-sm text-slate-600 dark:text-slate-400">
           New to Think_First?{" "}
           <Link
             href="/register"
-            className="font-semibold text-teal-700 hover:underline"
+            className="font-semibold text-blue-700 hover:underline dark:text-blue-400"
           >
             Create student account
           </Link>
         </p>
       ) : portal === "teacher" ? (
-        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600">
+        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
           Teacher accounts are provisioned and approved by an authorized
           platform administrator. Public self-registration is disabled for
           instructor roles.
         </p>
       ) : (
-        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600">
+        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
           Restricted institutional portal. Only accounts with verified Admin
           privileges are permitted to sign in here.
         </p>

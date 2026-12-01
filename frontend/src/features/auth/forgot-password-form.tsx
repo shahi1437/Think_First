@@ -195,10 +195,10 @@ export function ForgotPasswordForm({ portal }: ForgotPasswordFormProps) {
       {serverError ? (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-900"
+          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-900 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200"
         >
           <AlertCircle
-            className="mt-0.5 h-4 w-4 shrink-0 text-rose-600"
+            className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
             aria-hidden="true"
           />
           <span>{serverError}</span>
@@ -208,7 +208,7 @@ export function ForgotPasswordForm({ portal }: ForgotPasswordFormProps) {
       <div>
         <label
           htmlFor="reset-email"
-          className="block text-sm font-medium text-slate-800"
+          className="block text-sm font-medium text-slate-800 dark:text-slate-200"
         >
           Account email
         </label>
@@ -217,18 +217,20 @@ export function ForgotPasswordForm({ portal }: ForgotPasswordFormProps) {
           type="email"
           autoComplete="email"
           {...register("email")}
-          className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none sm:text-sm"
+          className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 dark:focus:ring-blue-400/20 sm:text-sm"
           placeholder="you@university.edu"
         />
         {errors.email ? (
-          <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>
+          <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+            {errors.email.message}
+          </p>
         ) : null}
       </div>
 
       <button
         type="submit"
         disabled={isSubmitting}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0b1221] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        className="tf-btn-press inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500"
       >
         {isSubmitting ? (
           <>
@@ -240,11 +242,11 @@ export function ForgotPasswordForm({ portal }: ForgotPasswordFormProps) {
         )}
       </button>
 
-      <p className="text-center text-sm text-slate-600">
+      <p className="text-center text-sm text-slate-600 dark:text-slate-400">
         Remembered your password?{" "}
         <Link
           href={backLoginPath}
-          className="font-semibold text-indigo-700 hover:underline"
+          className="font-semibold text-blue-700 hover:underline dark:text-blue-400"
         >
           Back to sign in
         </Link>

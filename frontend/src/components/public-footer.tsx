@@ -2,51 +2,56 @@ import Link from "next/link";
 
 export function PublicFooter() {
   return (
-    <footer className="border-t border-slate-800 bg-[#0b1221] text-slate-300">
+    <footer className="border-t border-slate-800 bg-[#070d1a] text-slate-300">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <div className="lg:col-span-2">
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-teal-400 font-mono text-xs font-bold text-slate-950">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 font-mono text-xs font-semibold text-white ring-1 ring-inset ring-white/15">
               TF
             </span>
-            <div>
-              <span className="text-base font-bold text-white">
-                Think_First · CodeMentor AI
-              </span>
-            </div>
+            <span className="text-base font-semibold tracking-tight text-white">
+              Think_First · CodeMentor AI
+            </span>
           </div>
-          <p className="mt-3 text-sm font-medium text-teal-300">
+          <p className="mt-3 text-sm font-medium text-indigo-300">
             Think First. Code Better.
           </p>
           <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-400">
-            A structured multi-language programming and debugging platform
-            (Python, JavaScript, C, C++, Java) designed for students,
-            instructors, and academic programs.
+            A multi-language programming and debugging learning platform
+            supporting Python, JavaScript, C, C++, and Java with isolated code
+            execution, error diagnosis, and guided academic classrooms.
           </p>
         </div>
 
         <div>
-          <h3 className="text-xs font-semibold text-slate-300">
-            Platform
-          </h3>
+          <h3 className="text-xs font-semibold text-slate-200">Platform</h3>
           <ul className="mt-3 space-y-2 text-sm">
             <li>
-              <Link href="/" className="transition hover:text-white">
+              <Link href="/" className="transition-colors hover:text-white">
                 Home
               </Link>
             </li>
             <li>
-              <Link href="/#features" className="transition hover:text-white">
+              <Link
+                href="/#features"
+                className="transition-colors hover:text-white"
+              >
                 Features
               </Link>
             </li>
             <li>
-              <Link href="/#how-it-works" className="transition hover:text-white">
+              <Link
+                href="/#how-it-works"
+                className="transition-colors hover:text-white"
+              >
                 How It Works
               </Link>
             </li>
             <li>
-              <Link href="/#about" className="transition hover:text-white">
+              <Link
+                href="/#about"
+                className="transition-colors hover:text-white"
+              >
                 About
               </Link>
             </li>
@@ -54,14 +59,14 @@ export function PublicFooter() {
         </div>
 
         <div>
-          <h3 className="text-xs font-semibold text-slate-300">
+          <h3 className="text-xs font-semibold text-slate-200">
             Authorized Portals
           </h3>
           <ul className="mt-3 space-y-2 text-sm">
             <li>
               <Link
                 href="/login/student"
-                className="transition hover:text-teal-300"
+                className="transition-colors hover:text-indigo-300"
               >
                 Student Login
               </Link>
@@ -69,7 +74,7 @@ export function PublicFooter() {
             <li>
               <Link
                 href="/login/teacher"
-                className="transition hover:text-teal-300"
+                className="transition-colors hover:text-indigo-300"
               >
                 Teacher Login
               </Link>
@@ -77,13 +82,16 @@ export function PublicFooter() {
             <li>
               <Link
                 href="/login/admin"
-                className="transition hover:text-teal-300"
+                className="transition-colors hover:text-indigo-300"
               >
                 Admin Login
               </Link>
             </li>
             <li>
-              <Link href="/register" className="transition hover:text-teal-300">
+              <Link
+                href="/register"
+                className="transition-colors hover:text-indigo-300"
+              >
                 Create Student Account
               </Link>
             </li>
@@ -94,7 +102,9 @@ export function PublicFooter() {
       <div className="border-t border-slate-800/80">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-5 text-xs text-slate-400 sm:px-6">
           <p>© {new Date().getUTCFullYear()} Think_First · CodeMentor AI.</p>
-          <p>Python Programming · Error Diagnosis · Guided Learning</p>
+          <p className="font-mono text-[11px] text-slate-400">
+            Python · JavaScript · C · C++ · Java
+          </p>
         </div>
       </div>
     </footer>

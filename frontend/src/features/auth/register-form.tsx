@@ -274,10 +274,10 @@ export function RegisterForm() {
       {serverError ? (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-900"
+          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-900 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200"
         >
           <AlertCircle
-            className="mt-0.5 h-4 w-4 shrink-0 text-rose-600"
+            className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
             aria-hidden="true"
           />
           <span>{serverError}</span>
@@ -287,7 +287,7 @@ export function RegisterForm() {
       <div>
         <label
           htmlFor="reg-name"
-          className="block text-sm font-medium text-slate-800"
+          className="block text-sm font-medium text-slate-800 dark:text-slate-200"
         >
           Full name
         </label>
@@ -296,11 +296,11 @@ export function RegisterForm() {
           type="text"
           autoComplete="name"
           {...register("full_name")}
-          className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none sm:text-sm"
+          className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 dark:focus:ring-blue-400/20 sm:text-sm"
           placeholder="Amina Rahman"
         />
         {errors.full_name ? (
-          <p className="mt-1 text-xs text-rose-600">
+          <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
             {errors.full_name.message}
           </p>
         ) : null}
@@ -309,7 +309,7 @@ export function RegisterForm() {
       <div>
         <label
           htmlFor="reg-email"
-          className="block text-sm font-medium text-slate-800"
+          className="block text-sm font-medium text-slate-800 dark:text-slate-200"
         >
           Email address
         </label>
@@ -318,18 +318,20 @@ export function RegisterForm() {
           type="email"
           autoComplete="email"
           {...register("email")}
-          className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none sm:text-sm"
+          className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 dark:focus:ring-blue-400/20 sm:text-sm"
           placeholder="student@university.edu"
         />
         {errors.email ? (
-          <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>
+          <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+            {errors.email.message}
+          </p>
         ) : null}
       </div>
 
       <div>
         <label
           htmlFor="reg-password"
-          className="block text-sm font-medium text-slate-800"
+          className="block text-sm font-medium text-slate-800 dark:text-slate-200"
         >
           Password
         </label>
@@ -339,7 +341,7 @@ export function RegisterForm() {
             type={showPassword ? "text" : "password"}
             autoComplete="new-password"
             {...register("password")}
-            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-11 text-base text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none sm:text-sm"
+            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-11 text-base text-slate-900 placeholder:text-slate-400 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 dark:focus:ring-blue-400/20 sm:text-sm"
             placeholder="At least 8 characters with letters & numbers"
           />
           <button
@@ -348,7 +350,7 @@ export function RegisterForm() {
             aria-label="Toggle visibility"
             aria-pressed={showPassword}
             title={showPassword ? "Hide password" : "Show password"}
-            className="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 transition hover:text-slate-800"
+            className="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           >
             {showPassword ? (
               <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -358,7 +360,7 @@ export function RegisterForm() {
           </button>
         </div>
         {errors.password ? (
-          <p className="mt-1 text-xs text-rose-600">
+          <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
             {errors.password.message}
           </p>
         ) : null}
@@ -368,7 +370,9 @@ export function RegisterForm() {
             <li
               key={rule.label}
               className={`flex items-center gap-1 ${
-                rule.met ? "font-medium text-teal-700" : "text-slate-400"
+                rule.met
+                  ? "font-medium text-emerald-700 dark:text-emerald-400"
+                  : "text-slate-400 dark:text-slate-500"
               }`}
             >
               <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -381,7 +385,7 @@ export function RegisterForm() {
       <div>
         <label
           htmlFor="reg-confirm"
-          className="block text-sm font-medium text-slate-800"
+          className="block text-sm font-medium text-slate-800 dark:text-slate-200"
         >
           Confirm password
         </label>
@@ -391,7 +395,7 @@ export function RegisterForm() {
             type={showConfirmPassword ? "text" : "password"}
             autoComplete="new-password"
             {...register("confirm_password")}
-            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-11 text-base text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none sm:text-sm"
+            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-11 text-base text-slate-900 placeholder:text-slate-400 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 dark:focus:ring-blue-400/20 sm:text-sm"
             placeholder="Repeat your password"
           />
           <button
@@ -404,7 +408,7 @@ export function RegisterForm() {
                 ? "Hide confirm password"
                 : "Show confirm password"
             }
-            className="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 transition hover:text-slate-800"
+            className="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           >
             {showConfirmPassword ? (
               <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -414,14 +418,14 @@ export function RegisterForm() {
           </button>
         </div>
         {errors.confirm_password ? (
-          <p className="mt-1 text-xs text-rose-600">
+          <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
             {errors.confirm_password.message}
           </p>
         ) : null}
       </div>
 
-      <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600">
-        Self-registration creates a <strong>Student</strong> account only.
+      <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+        Self-registration creates a <strong className="text-slate-900 dark:text-slate-200">Student</strong> account only.
         Teacher and Admin roles are provisioned exclusively by authorized
         administrators.
       </p>
@@ -429,7 +433,7 @@ export function RegisterForm() {
       <button
         type="submit"
         disabled={isSubmitting}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0b1221] px-5 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+        className="tf-btn-press inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500 sm:text-sm"
       >
         {isSubmitting ? (
           <>
@@ -441,11 +445,11 @@ export function RegisterForm() {
         )}
       </button>
 
-      <p className="text-center text-sm text-slate-600">
+      <p className="text-center text-sm text-slate-600 dark:text-slate-400">
         Already have a Student account?{" "}
         <Link
           href="/login/student"
-          className="font-semibold text-teal-700 hover:underline"
+          className="font-semibold text-blue-700 hover:underline dark:text-blue-400"
         >
           Sign in
         </Link>

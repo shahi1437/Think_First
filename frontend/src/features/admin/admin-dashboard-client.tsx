@@ -43,10 +43,10 @@ export function AdminDashboardClient({
   return (
     <div className="space-y-6">
       {/* Executive Control Center Header */}
-      <section className="tf-animate-enter rounded-2xl border border-slate-200 bg-white p-6 sm:p-7">
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold text-teal-700">
+            <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-400">
               Authorized Admin Studio
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
