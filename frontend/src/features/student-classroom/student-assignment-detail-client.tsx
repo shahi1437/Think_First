@@ -11,7 +11,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { CodeEditor } from "@/features/workspace/code-editor";
 import {
@@ -21,6 +21,10 @@ import {
   submitStudentAssignment,
 } from "@/lib/api-client";
 import { formatUtcDateTime } from "@/lib/format-date";
+import {
+  getLanguageDisplayName,
+  getMonacoLanguageForSlug,
+} from "@/lib/languages";
 import type {
   AssignmentAttemptView,
   StudentAssignmentDetailView,
@@ -34,6 +38,18 @@ interface StudentAssignmentDetailClientProps {
   usePlainEditor?: boolean;
 }
 
+function getStarterForVariant(
+  prob: StudentProblemDetail | undefined,
+  langSlug: string,
+): string {
+  const variant =
+    prob?.variants.find((v) => v.language_slug === langSlug) ??
+    prob?.variants[0];
+  return prob?.mode === "debugging" && variant?.buggy_starter_code
+    ? variant.buggy_starter_code
+    : (variant?.starter_code ?? "");
+}
+
 export function StudentAssignmentDetailClient({
   accessToken,
   initialDetail,
@@ -45,7 +61,7 @@ export function StudentAssignmentDetailClient({
   const [activeProblemId, setActiveProblemId] = useState<string>(
     initialDetail.problems[0]?.problem_id ?? "",
   );
-  const [codeByProblem, setCodeByProblem] = useState<Record<string, string>>(
+  const [langByProblem, setLangByProblem] = useState<Record<string, string>>(
     () => {
       const map: Record<string, string> = {};
       for (const link of initialDetail.problems) {
@@ -53,64 +69,137 @@ export function StudentAssignmentDetailClient({
           (a) => a.problem_id === link.problem_id,
         );
         const prob = problemsById[link.problem_id];
-        const variant = prob?.variants[0];
-        const starter =
-          prob?.mode === "debugging" && variant?.buggy_starter_code
-            ? variant.buggy_starter_code
-            : (variant?.starter_code ?? "");
-        map[link.problem_id] = latestAttempt?.source_code ?? starter;
+        map[link.problem_id] =
+          latestAttempt?.language_slug ??
+          prob?.variants[0]?.language_slug ??
+          "python";
       }
       return map;
     },
   );
+  const [codeByProblemLang, setCodeByProblemLang] = useState<
+    Record<string, string>
+  >(() => {
+    const map: Record<string, string> = {};
+    for (const link of initialDetail.problems) {
+      const latestAttempt = initialDetail.attempts.find(
+        (a) => a.problem_id === link.problem_id,
+      );
+      const prob = problemsById[link.problem_id];
+      const defaultLang =
+        latestAttempt?.language_slug ??
+        prob?.variants[0]?.language_slug ??
+        "python";
+      for (const variant of prob?.variants ?? []) {
+        map[`${link.problem_id}:${variant.language_slug}`] =
+          getStarterForVariant(prob, variant.language_slug);
+      }
+      map[`${link.problem_id}:${defaultLang}`] =
+        latestAttempt?.source_code ?? getStarterForVariant(prob, defaultLang);
+    }
+    return map;
+  });
   const [studentNotes, setStudentNotes] = useState("");
   const [runningJudge0, setRunningJudge0] = useState(false);
   const [submittingAttempt, setSubmittingAttempt] = useState(false);
   const [savingRevision, setSavingRevision] = useState(false);
-  const [lastRunResult, setLastRunResult] = useState<SubmissionResponse | null>(
-    null,
-  );
-  const [lastAttempt, setLastAttempt] = useState<AssignmentAttemptView | null>(
-    null,
-  );
+  const [lastRunByProblem, setLastRunByProblem] = useState<
+    Record<string, SubmissionResponse | null>
+  >({});
+  const [lastAttemptByProblem, setLastAttemptByProblem] = useState<
+    Record<string, AssignmentAttemptView | null>
+  >({});
   const [error, setError] = useState<string | null>(null);
+  const isMountedRef = useRef(true);
+  const activeRunTokenRef = useRef(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      activeRunTokenRef.current += 1;
+    };
+  }, []);
 
   const activeProblem: StudentProblemDetail | undefined =
     problemsById[activeProblemId];
-  const currentCode = codeByProblem[activeProblemId] ?? "";
+  const availableVariants = activeProblem?.variants ?? [];
+  const activeLang =
+    langByProblem[activeProblemId] ??
+    availableVariants[0]?.language_slug ??
+    "python";
+  const draftKey = `${activeProblemId}:${activeLang}`;
+  const currentCode =
+    codeByProblemLang[draftKey] ??
+    getStarterForVariant(activeProblem, activeLang);
+  const lastRunResult = lastRunByProblem[activeProblemId] ?? null;
+  const lastAttempt = lastAttemptByProblem[activeProblemId] ?? null;
+
+  function handleLanguageChange(nextLang: string) {
+    if (!activeProblemId) return;
+    setLangByProblem((prev) => ({ ...prev, [activeProblemId]: nextLang }));
+    const nextKey = `${activeProblemId}:${nextLang}`;
+    setCodeByProblemLang((prev) =>
+      nextKey in prev
+        ? prev
+        : {
+            ...prev,
+            [nextKey]: getStarterForVariant(activeProblem, nextLang),
+          },
+    );
+  }
 
   async function handleRunPublicTests() {
     if (!activeProblem) return;
+    const targetProblemId = activeProblem.problem_id;
+    const runToken = ++activeRunTokenRef.current;
     setError(null);
     setRunningJudge0(true);
     try {
       let res = await createSubmission(accessToken, {
-        problem_id: activeProblem.problem_id,
-        language_slug: "python",
+        problem_id: targetProblemId,
+        language_slug: activeLang,
         submission_kind: "run",
         source_code: currentCode,
       });
-      setLastRunResult(res);
+      if (!isMountedRef.current || activeRunTokenRef.current !== runToken) {
+        return;
+      }
+      setLastRunByProblem((prev) => ({ ...prev, [targetProblemId]: res }));
       const deadline = Date.now() + 65_000;
       while (
         (res.status === "queued" || res.status === "running") &&
         Date.now() < deadline
       ) {
         await new Promise((resolve) => window.setTimeout(resolve, 1200));
+        if (!isMountedRef.current || activeRunTokenRef.current !== runToken) {
+          return;
+        }
         res = await fetchSubmissionDetail(accessToken, res.id);
-        setLastRunResult(res);
+        if (!isMountedRef.current || activeRunTokenRef.current !== runToken) {
+          return;
+        }
+        setLastRunByProblem((prev) => ({ ...prev, [targetProblemId]: res }));
       }
-      if (res.status === "queued" || res.status === "running") {
+      if (
+        isMountedRef.current &&
+        activeRunTokenRef.current === runToken &&
+        (res.status === "queued" || res.status === "running")
+      ) {
         setError(
-          "Code execution timed out while waiting for the local Judge0 runner. Please check the runner status and try again.",
+          "Code execution timed out while waiting for the execution runner. Please check the runner status and try again.",
         );
       }
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not run public tests.",
-      );
+      if (isMountedRef.current && activeRunTokenRef.current === runToken) {
+        setError(
+          err instanceof Error ? err.message : "Could not run public tests.",
+        );
+      }
     } finally {
-      setRunningJudge0(false);
+      if (isMountedRef.current && activeRunTokenRef.current === runToken) {
+        setRunningJudge0(false);
+      }
     }
   }
 
@@ -121,7 +210,7 @@ export function StudentAssignmentDetailClient({
     try {
       await saveWorkspaceRevision(accessToken, {
         problem_version_id: activeProblem.version_id,
-        language_slug: "python",
+        language_slug: activeLang,
         source_code: currentCode,
         explanation_text: studentNotes || undefined,
         revision_type: "manual",
@@ -135,6 +224,7 @@ export function StudentAssignmentDetailClient({
 
   async function handleSubmitAssignment() {
     if (!activeProblem) return;
+    const targetProblemId = activeProblem.problem_id;
     setError(null);
     setSubmittingAttempt(true);
     try {
@@ -142,14 +232,18 @@ export function StudentAssignmentDetailClient({
         accessToken,
         detail.assignment.assignment_id,
         {
-          problem_id: activeProblem.problem_id,
-          language_slug: "python",
+          problem_id: targetProblemId,
+          language_slug: activeLang,
           source_code: currentCode,
           student_notes: studentNotes.trim(),
           hints_used: 0,
         },
       );
-      setLastAttempt(resp.attempt);
+      if (!isMountedRef.current) return;
+      setLastAttemptByProblem((prev) => ({
+        ...prev,
+        [targetProblemId]: resp.attempt,
+      }));
       setDetail((prev) => ({
         ...prev,
         assignment: {
@@ -161,13 +255,17 @@ export function StudentAssignmentDetailClient({
         can_submit: resp.attempts_remaining > 0,
       }));
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Could not submit assignment attempt.",
-      );
+      if (isMountedRef.current) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Could not submit assignment attempt.",
+        );
+      }
     } finally {
-      setSubmittingAttempt(false);
+      if (isMountedRef.current) {
+        setSubmittingAttempt(false);
+      }
     }
   }
 
@@ -354,7 +452,28 @@ export function StudentAssignmentDetailClient({
           <div className="space-y-4 lg:col-span-7">
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 px-4 py-2.5 text-xs text-white">
-                <span className="font-semibold">Python 3 · Monaco Workspace</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">
+                    {getLanguageDisplayName(activeLang)} · Monaco Workspace
+                  </span>
+                  {availableVariants.length > 1 ? (
+                    <select
+                      aria-label="Assignment programming language"
+                      value={activeLang}
+                      onChange={(e) => handleLanguageChange(e.target.value)}
+                      className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs font-medium text-white focus:border-teal-400 focus:outline-none"
+                    >
+                      {availableVariants.map((variant) => (
+                        <option
+                          key={variant.language_slug}
+                          value={variant.language_slug}
+                        >
+                          {getLanguageDisplayName(variant.language_slug)}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
@@ -394,12 +513,12 @@ export function StudentAssignmentDetailClient({
               </div>
 
               <CodeEditor
-                language="python"
+                language={getMonacoLanguageForSlug(activeLang)}
                 value={currentCode}
                 onChange={(val) =>
-                  setCodeByProblem((prev) => ({
+                  setCodeByProblemLang((prev) => ({
                     ...prev,
-                    [activeProblemId]: val,
+                    [draftKey]: val,
                   }))
                 }
                 usePlainTextarea={usePlainEditor}

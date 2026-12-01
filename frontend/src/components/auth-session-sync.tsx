@@ -8,6 +8,7 @@ import {
   AUTH_LOGOUT_STORAGE_KEY,
   clearClientAuthCaches,
 } from "@/lib/auth/auth-helpers";
+import { clearApiClientTokenCache } from "@/lib/api-client";
 import { PORTAL_LOGIN_PATHS } from "@/lib/auth/roles";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -38,6 +39,7 @@ export function AuthSessionSync({ activeRole }: AuthSessionSyncProps) {
       if (redirectingRef.current) return;
       redirectingRef.current = true;
       queryClient?.clear();
+      clearApiClientTokenCache();
       clearClientAuthCaches();
       const target =
         reason === "expired" ? `${loginPath}?error=session_expired` : "/login";

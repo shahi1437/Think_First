@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
+  fetchAdminLessons,
   updateAdminLessonStatus,
   updateAdminTrack,
   upsertAdminLesson,
@@ -129,7 +130,7 @@ export function CurriculumManagerClient({
     setErrorMsg(null);
     setFeedback(null);
     try {
-      await upsertAdminLesson(accessToken, {
+      const saved = await upsertAdminLesson(accessToken, {
         slug: slug.trim().toLowerCase(),
         skill_slug: skillSlug.trim(),
         display_order: Math.max(1, Number(displayOrder) || 25),
@@ -159,8 +160,10 @@ export function CurriculumManagerClient({
         estimated_minutes: 20,
         publish,
       });
+      const refreshedLessons = await fetchAdminLessons(accessToken);
+      setLessons(refreshedLessons);
       setFeedback(
-        `Saved lesson '${slug.trim()}' (${publish ? "published" : "draft"}).`,
+        `Saved lesson '${saved.slug}' (${publish ? "published" : "draft"}).`,
       );
       setSlug("");
       setTitleEn("");
@@ -214,11 +217,15 @@ export function CurriculumManagerClient({
         lessonId,
         refSolutionInput,
       );
-      setFeedback(
-        res.passed
-          ? `Judge0 guided exercise validation PASSED (${res.passed_tests}/${res.total_tests}).`
-          : `Judge0 guided exercise validation FAILED: ${res.errors.join("; ")}`,
-      );
+      if (res.passed) {
+        setFeedback(
+          `Judge0 guided exercise validation PASSED (${res.passed_tests}/${res.total_tests}).`,
+        );
+      } else {
+        setErrorMsg(
+          `Judge0 guided exercise validation FAILED: ${res.errors.join("; ")}`,
+        );
+      }
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Exercise validation failed.",

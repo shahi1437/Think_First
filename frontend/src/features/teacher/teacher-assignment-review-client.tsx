@@ -37,6 +37,9 @@ export function TeacherAssignmentReviewClient({
   const [selectedSubId, setSelectedSubId] = useState<string | null>(
     initialDetail.submissions[0]?.assignment_submission_id ?? null,
   );
+  const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(
+    initialDetail.submissions[0]?.latest_attempt?.id ?? null,
+  );
   const [marks, setMarks] = useState<string>(() => {
     const first = initialDetail.submissions[0];
     return first?.grade
@@ -55,8 +58,15 @@ export function TeacherAssignmentReviewClient({
     detail.submissions[0] ??
     null;
 
+  const inspectedAttempt =
+    activeSub?.attempts.find((a) => a.id === selectedAttemptId) ??
+    activeSub?.latest_attempt ??
+    activeSub?.attempts[0] ??
+    null;
+
   function selectSubmission(sub: TeacherSubmissionReviewItem) {
     setSelectedSubId(sub.assignment_submission_id);
+    setSelectedAttemptId(sub.latest_attempt?.id ?? sub.attempts[0]?.id ?? null);
     setMarks(
       sub.grade
         ? String(sub.grade.marks_awarded)
@@ -296,36 +306,65 @@ export function TeacherAssignmentReviewClient({
                       {activeSub.is_late ? " · LATE SUBMISSION" : ""}
                     </p>
                   </div>
-                  {activeSub.latest_attempt ? (
+                  {inspectedAttempt ? (
                     <Badge
                       variant={
-                        activeSub.latest_attempt.verdict === "accepted"
+                        inspectedAttempt.verdict === "accepted"
                           ? "teal"
                           : "amber"
                       }
                     >
-                      Judge0: {activeSub.latest_attempt.verdict} (
-                      {activeSub.latest_attempt.passed_tests}/
-                      {activeSub.latest_attempt.total_tests} tests)
+                      Judge0: {inspectedAttempt.verdict} (
+                      {inspectedAttempt.passed_tests}/
+                      {inspectedAttempt.total_tests} tests)
                     </Badge>
                   ) : null}
                 </div>
 
-                {activeSub.latest_attempt ? (
+                {activeSub.attempts.length > 1 ? (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {activeSub.attempts.map((att) => {
+                      const linkedProblem = detail.problems.find(
+                        (p) => p.problem_id === att.problem_id,
+                      );
+                      const isActiveAtt = inspectedAttempt?.id === att.id;
+                      return (
+                        <button
+                          key={att.id}
+                          type="button"
+                          onClick={() => setSelectedAttemptId(att.id)}
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                            isActiveAtt
+                              ? "border-indigo-600 bg-indigo-600 text-white"
+                              : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
+                          }`}
+                        >
+                          Attempt #{att.attempt_number}
+                          {linkedProblem ? ` · #${linkedProblem.ordinal} ${linkedProblem.title}` : ""}
+                          {" · "}
+                          {att.language_slug.toUpperCase()} ({att.passed_tests}/
+                          {att.total_tests})
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+
+                {inspectedAttempt ? (
                   <div className="mt-4 space-y-2">
                     <p className="text-xs font-semibold text-slate-700">
-                      Latest Submitted Source Code (Attempt #
-                      {activeSub.latest_attempt.attempt_number} ·{" "}
-                      {formatUtcDateTime(activeSub.latest_attempt.submitted_at)}
-                      )
+                      Submitted Source Code (Attempt #
+                      {inspectedAttempt.attempt_number} ·{" "}
+                      {inspectedAttempt.language_slug.toUpperCase()} ·{" "}
+                      {formatUtcDateTime(inspectedAttempt.submitted_at)})
                     </p>
                     <pre className="max-h-72 overflow-auto rounded-xl bg-slate-950 p-3.5 font-mono text-xs text-slate-100">
-                      <code>{activeSub.latest_attempt.source_code}</code>
+                      <code>{inspectedAttempt.source_code}</code>
                     </pre>
-                    {activeSub.latest_attempt.student_notes ? (
+                    {inspectedAttempt.student_notes ? (
                       <p className="rounded-lg bg-slate-50 p-2.5 text-xs text-slate-700">
                         <strong>Student Notes:</strong>{" "}
-                        {activeSub.latest_attempt.student_notes}
+                        {inspectedAttempt.student_notes}
                       </p>
                     ) : null}
                   </div>

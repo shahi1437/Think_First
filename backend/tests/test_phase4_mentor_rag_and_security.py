@@ -194,6 +194,9 @@ class InMemoryMentorRepository:
         scored.sort(key=lambda item: item[2], reverse=True)
         return scored[:limit]
 
+    async def has_approved_knowledge_documents(self) -> bool:
+        return any(d.status == "approved" for d in self.docs.values())
+
     async def get_chunks_by_ids(self, chunk_ids: list[UUID]) -> dict[UUID, tuple[Any, Any]]:
         out: dict[UUID, tuple[Any, Any]] = {}
         for cid in chunk_ids:
@@ -384,6 +387,13 @@ class InMemoryProblemRepository:
             return self._problem, self._version
         return None
 
+    async def get_problem_version_for_execution(
+        self, *, problem_id: UUID, problem_version_id: UUID
+    ) -> tuple[Any, Any] | None:
+        if problem_id == self._problem.id and problem_version_id == self._version.id:
+            return self._problem, self._version
+        return None
+
     async def get_submission_by_id(self, submission_id: UUID) -> Any | None:
         return self._submissions.get(submission_id)
 
@@ -413,6 +423,7 @@ class FakeExecutionService:
         _ = (user, payload)
         return SimpleNamespace(
             id=uuid4(),
+            status="completed",
             verdict=self.verdict,
             passed_tests=self.passed,
             total_tests=self.total,

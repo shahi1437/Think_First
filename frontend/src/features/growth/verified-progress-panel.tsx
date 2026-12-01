@@ -219,7 +219,7 @@ export function VerifiedProgressPanel({
                     <div
                       key={pt.day}
                       title={`${pt.day}: ${pt.submissions_count} run(s), ${pt.accepted_count} accepted, ${pt.lessons_completed} lesson(s)`}
-                      className="flex flex-1 flex-col items-center justify-end"
+                      className="flex h-full flex-1 flex-col items-center justify-end"
                     >
                       <div
                         className={`w-full rounded-sm transition-all ${

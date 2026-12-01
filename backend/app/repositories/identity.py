@@ -3,7 +3,8 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -187,14 +188,22 @@ class SQLAlchemyIdentityRepository:
         if existing is not None:
             return _to_user_record(existing)
 
-        profile = Profile(
-            id=user_id,
-            email=email.lower(),
-            full_name=full_name.strip(),
-            onboarding_completed=False,
+        # Idempotent PostgreSQL upsert avoids 500 IntegrityError on concurrent logins (CR-22).
+        await self._session.execute(
+            pg_insert(Profile)
+            .values(
+                id=user_id,
+                email=email.lower(),
+                full_name=full_name.strip(),
+                onboarding_completed=False,
+            )
+            .on_conflict_do_nothing(index_elements=[Profile.id])
         )
-        self._session.add(profile)
-        self._session.add(UserRole(user_id=user_id, role="student", granted_by=None))
+        await self._session.execute(
+            pg_insert(UserRole)
+            .values(user_id=user_id, role="student", granted_by=None)
+            .on_conflict_do_nothing(index_elements=[UserRole.user_id, UserRole.role])
+        )
         await self._session.commit()
 
         created = await self._load_profile(user_id)
@@ -422,3 +431,23 @@ class SQLAlchemyIdentityRepository:
         )
         rows = list((await self._session.execute(stmt)).all())
         return self._rows_to_audit_tuples(rows)
+
+    async def find_invitation_target_id_by_token_hash(self, token_hash: str) -> str | None:
+        """O(1) indexed lookup for teacher invitation target_id by token_hash (CR-08)."""
+        stmt = (
+            select(AuditLog.target_id)
+            .where(
+                AuditLog.target_type == "teacher_invitation",
+                AuditLog.metadata_json["token_hash"].astext == token_hash,
+            )
+            .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+            .limit(1)
+        )
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def acquire_advisory_lock(self, lock_key: str) -> None:
+        """Acquire a transaction-scoped advisory lock to serialize sensitive mutations (CR-49)."""
+        await self._session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
+            {"lock_key": lock_key},
+        )

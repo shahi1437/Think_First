@@ -1,0 +1,31 @@
+{
+  "manifest_version": 1,
+  "artifacts": {
+    "error_classifier_v1.joblib": {
+      "sha256": "ac86360fa776f42354171fbc4169a9d5db6f351f72c1977565a6f124015c10ac",
+      "model_version": "error-clf-v1.1.0",
+      "language_slug": "python",
+      "production_approved": true
+    },
+    "candidates/c_error_classifier_v1.joblib": {
+      "sha256": "8e1a6ad9cd19891985a6d0817a033c0d05f1655f712e1e870d4c7dece2949e82",
+      "language_slug": "c",
+      "production_approved": false
+    },
+    "candidates/cpp_error_classifier_v1.joblib": {
+      "sha256": "9d1ecfb9bcece69ae28cc531cd8bc4d0f66351a8583edebc66f3c6b25d06682e",
+      "language_slug": "cpp",
+      "production_approved": false
+    },
+    "candidates/java_error_classifier_v1.joblib": {
+      "sha256": "80865702988101cec9de7e18dbcab1a55e7a9aaff096eae89a517a3eb7b2b2ad",
+      "language_slug": "java",
+      "production_approved": false
+    },
+    "candidates/javascript_error_classifier_v1.joblib": {
+      "sha256": "942ac3fb541f4004f6b789bcd216bcc2b9e4bafe25001fa00ef86c67db9661b8",
+      "language_slug": "javascript",
+      "production_approved": false
+    }
+  }
+}

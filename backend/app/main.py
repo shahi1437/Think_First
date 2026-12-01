@@ -145,21 +145,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=_lifespan,
         docs_url="/docs" if resolved_settings.app_env != "production" else None,
         redoc_url="/redoc" if resolved_settings.app_env != "production" else None,
+        openapi_url="/openapi.json" if resolved_settings.app_env != "production" else None,
     )
     app.state.settings = resolved_settings
-
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=resolved_settings.cors_origins,
-        allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
-        expose_headers=["X-Request-ID"],
-    )
 
     write_limiter = InMemorySlidingWindowRateLimiter(window_seconds=60.0)
     join_limiter = InMemorySlidingWindowRateLimiter(window_seconds=60.0)
     portal_verify_limiter = InMemorySlidingWindowRateLimiter(window_seconds=60.0)
+    invite_inspect_limiter = InMemorySlidingWindowRateLimiter(window_seconds=60.0)
+    worker_internal_limiter = InMemorySlidingWindowRateLimiter(window_seconds=60.0)
     trusted_proxy_networks = resolved_settings.parsed_trusted_proxy_networks()
 
     @app.middleware("http")
@@ -175,14 +169,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         structlog.contextvars.bind_contextvars(request_id=request_id)
 
         path = request.url.path
+        is_prod = resolved_settings.app_env == "production"
+        max_bytes = resolved_settings.max_request_body_bytes
         content_length_raw = request.headers.get("Content-Length")
         if content_length_raw is not None:
             try:
-                if int(content_length_raw) > resolved_settings.max_request_body_bytes:
+                if int(content_length_raw) > max_bytes:
                     payload = ErrorResponse(
                         code="PAYLOAD_TOO_LARGE",
                         message="Request body exceeds maximum allowed size.",
-                        details={"max_bytes": resolved_settings.max_request_body_bytes},
+                        details={"max_bytes": max_bytes},
                         request_id=request_id,
                     )
                     resp = JSONResponse(
@@ -190,34 +186,68 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         content=payload.model_dump(),
                     )
                     resp.headers["X-Request-ID"] = request_id
-                    _apply_security_headers(
-                        resp,
-                        path=path,
-                        is_production=resolved_settings.app_env == "production",
-                    )
+                    _apply_security_headers(resp, path=path, is_production=is_prod)
                     return resp
             except ValueError:
                 pass
+        elif request.method in _MUTATING_METHODS:
+            # Enforce body-size limit even for Transfer-Encoding: chunked payloads (CR-38).
+            received = 0
+            chunks: list[bytes] = []
+            async for chunk in request.stream():
+                received += len(chunk)
+                if received > max_bytes:
+                    payload = ErrorResponse(
+                        code="PAYLOAD_TOO_LARGE",
+                        message="Request body exceeds maximum allowed size.",
+                        details={"max_bytes": max_bytes},
+                        request_id=request_id,
+                    )
+                    resp = JSONResponse(
+                        status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                        content=payload.model_dump(),
+                    )
+                    resp.headers["X-Request-ID"] = request_id
+                    _apply_security_headers(resp, path=path, is_production=is_prod)
+                    return resp
+                chunks.append(chunk)
+            request._body = b"".join(chunks)
 
-        if (
-            resolved_settings.rate_limit_enabled
-            and request.method in _MUTATING_METHODS
-            and path.startswith("/api/v1/")
-        ):
+        normalized_path = path.rstrip("/")
+        should_rate_limit = resolved_settings.rate_limit_enabled and (
+            (request.method in _MUTATING_METHODS and path.startswith("/api/v1/"))
+            or (
+                request.method == "GET"
+                and normalized_path == "/api/v1/users/teacher-invitations/inspect"
+            )
+        )
+        if should_rate_limit:
             client_ip = _extract_client_ip(
                 request,
                 settings=resolved_settings,
                 trusted_networks=trusted_proxy_networks,
             )
-            if path.rstrip("/") == "/api/v1/student/classes/join":
+            if normalized_path == "/api/v1/student/classes/join":
                 decision = join_limiter.check(
                     f"join:{client_ip}",
                     limit=resolved_settings.class_join_rate_limit_per_minute,
                 )
-            elif path.rstrip("/") == "/api/v1/users/me/verify-portal":
+            elif normalized_path == "/api/v1/users/me/verify-portal":
                 decision = portal_verify_limiter.check(
                     f"portal_verify:{client_ip}",
                     limit=resolved_settings.portal_verify_rate_limit_per_minute,
+                )
+            elif normalized_path == "/api/v1/users/teacher-invitations/inspect":
+                decision = invite_inspect_limiter.check(
+                    f"invite_inspect:{client_ip}",
+                    limit=max(resolved_settings.class_join_rate_limit_per_minute, 20),
+                )
+            elif path.startswith("/api/v1/internal/execution-worker/"):
+                # Dedicated bucket for authenticated worker heartbeats/claims/results (CR-35).
+                worker_id = request.headers.get("X-Worker-ID", "").strip() or client_ip
+                decision = worker_internal_limiter.check(
+                    f"worker:{worker_id}",
+                    limit=max(resolved_settings.api_write_rate_limit_per_minute * 4, 240),
                 )
             else:
                 decision = write_limiter.check(
@@ -237,7 +267,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
                 resp.headers["Retry-After"] = str(decision.retry_after_seconds)
                 resp.headers["X-Request-ID"] = request_id
-                _apply_security_headers(resp, path=path)
+                _apply_security_headers(resp, path=path, is_production=is_prod)
                 return resp
 
         start = time.perf_counter()
@@ -245,11 +275,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         duration_ms = round((time.perf_counter() - start) * 1000, 2)
 
         response.headers["X-Request-ID"] = request_id
-        _apply_security_headers(
-            response,
-            path=path,
-            is_production=resolved_settings.app_env == "production",
-        )
+        _apply_security_headers(response, path=path, is_production=is_prod)
         logger.info(
             "http_request",
             method=request.method,
@@ -266,6 +292,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 duration_ms=duration_ms,
             )
         return response
+
+    # Register CORSMiddleware AFTER request_context_middleware so Starlette runs it
+    # outermost and early 413/429 responses include valid CORS headers (CR-38).
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=resolved_settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        expose_headers=["X-Request-ID", "Retry-After"],
+    )
 
     register_exception_handlers(app)
     app.include_router(health_router)

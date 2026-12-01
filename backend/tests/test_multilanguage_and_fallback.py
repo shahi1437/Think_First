@@ -530,11 +530,8 @@ def test_production_readiness_guards_unisolated_piston_fallback() -> None:
 
     dotted_ce = resolve_embedded_upstream_settings(
         Settings(
-            **{
-                **base_prod_kwargs,
-                "judge0_base_url": "https://ce.judge0.com.",
-                "judge0_auth_token": "self-hosted-secret-token",
-            }
+            **{**base_prod_kwargs, "judge0_base_url": "https://ce.judge0.com."},
+            judge0_auth_token="self-hosted-secret-token",
         )
     )
     assert dotted_ce is not None

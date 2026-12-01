@@ -21,7 +21,7 @@ Render — FastAPI Docker Service (Context: . , Dockerfile: infrastructure/docke
    │  • Asymmetric JWKS JWT verification (RS256/ES256/EdDSA) + DB-backed RBAC
    │  • Bundled scikit-learn ML classifier (/app/ml/artifacts/error_classifier_v1.joblib)
    │  • Sliding-window rate limiter + 2 MiB body guard + strict production CORS
-   ├──► Supabase Cloud PostgreSQL 17 + Auth + pgvector (57/57 FORCE RLS)
+   ├──► Supabase Cloud PostgreSQL 17 + Auth + pgvector (58/58 FORCE RLS)
    ├──► Judge0 CE Production Execution Plane (Managed RapidAPI OR Dedicated Hardened Linux VPS)
    └──► Google Gemini API (Socratic AI Mentor, server-side LLM_API_KEY only)
 ```
@@ -48,7 +48,7 @@ Render — FastAPI Docker Service (Context: . , Dockerfile: infrastructure/docke
 
 Deploy in this exact order so URLs, migrations, CORS, and Auth callbacks wire cleanly on the first try:
 
-1. **Step 1 — Supabase Cloud Backup & Ordered SQL Migrations (`0001..0010`)**
+1. **Step 1 — Supabase Cloud Backup & Ordered SQL Migrations (`0001..0012`)**
 2. **Step 2 — Judge0 Production Execution Setup (Option A: Managed RapidAPI OR Option B: Dedicated Linux VPS)**
 3. **Step 3 — Render FastAPI Backend Deployment (Docker from Repo Root)**
 4. **Step 4 — Vercel Next.js Frontend Deployment (`frontend/` Root Directory)**
@@ -63,7 +63,7 @@ Deploy in this exact order so URLs, migrations, CORS, and Auth callbacks wire cl
 ### 4.1 Safety & Backup Before Any Migration
 - **NEVER run `supabase db reset`, `DROP TABLE`, or `TRUNCATE` on production.**
 - Before applying migrations to Supabase Cloud (`vsmrwfoqqjvomtjpypyv`), take a manual snapshot/backup from **Supabase Dashboard → Database → Backups** (or `pg_dump --schema=public --no-owner --no-privileges` into encrypted local storage).
-- All 11 SQL migrations in `supabase/migrations/` are strictly additive and ordered:
+- All 12 SQL migrations in `supabase/migrations/` are strictly additive and ordered:
   1. `20261120000001_identity_roles_and_audit.sql` (enables `pgcrypto` + `vector` extensions, identity, RBAC, audit logs)
   2. `20261120000002_problems_and_execution.sql`
   3. `20261120000003_ai_mentor_rag_and_verification.sql`
@@ -75,6 +75,7 @@ Deploy in this exact order so URLs, migrations, CORS, and Auth callbacks wire cl
   9. `20261122000009_multilanguage_learning_and_execution.sql` *(adds 5-language support, `active_language_slug`, per-language isolation, and `execution_provider` without modifying or removing any existing Python data)*
   10. `20261123000010_execution_worker_queue.sql` *(adds `execution_workers` and `execution_jobs` with `FORCE ROW LEVEL SECURITY` for the free outbound local Judge0 worker queue)*
   11. `20261127000011_in_app_notifications.sql` *(adds `user_notifications` with `FORCE ROW LEVEL SECURITY`, recipient/unread indexes, and deduplication source key for the role-scoped Notification Center; total `58/58` `FORCE RLS` public tables)*
+  12. `20261129000012_harden_rls_security_definer_and_constraints.sql` *(additive security & integrity hardening: drops overly broad student/direct write RLS policies on submissions/grades/DNA/plan/retention tables, scopes `SECURITY DEFINER` helpers with `SET search_path = public, pg_temp` and `REVOKE ALL FROM PUBLIC, anon`, restricts `profiles`/`user_notifications` column updates, adds composite FKs/unique/check constraints and targeted partial/expression indexes)*
 
 ### 4.2 Dry-Run & Apply Migrations
 ```powershell

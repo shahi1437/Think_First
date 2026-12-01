@@ -171,6 +171,11 @@ class MentorRepository:
         reloaded = (await self._session.execute(stmt)).scalar_one()
         return reloaded
 
+    async def has_approved_knowledge_documents(self) -> bool:
+        """Lightweight existence check without loading chunk bodies or pgvector embeddings."""
+        stmt = select(KnowledgeDocument.id).where(KnowledgeDocument.status == "approved").limit(1)
+        return (await self._session.execute(stmt)).scalar_one_or_none() is not None
+
     async def list_knowledge_documents(
         self, *, approved_only: bool = False
     ) -> list[KnowledgeDocument]:

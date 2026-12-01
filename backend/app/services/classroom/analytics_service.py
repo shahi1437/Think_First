@@ -257,10 +257,10 @@ class TeacherAnalyticsService:
                 status_code=status.HTTP_403_FORBIDDEN,
             )
         membership = await self._repo.get_membership(course_id=course_id, student_id=student_id)
-        if membership is None:
+        if membership is None or membership.status != "active":
             raise AppError(
                 code="STUDENT_NOT_IN_CLASS",
-                message="Student is not enrolled in this class.",
+                message="Student does not have an active enrollment in this class.",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
 

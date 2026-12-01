@@ -112,6 +112,60 @@ class SQLAlchemyNotificationRepository:
         await self._session.execute(stmt)
         await self._session.commit()
 
+    async def bulk_upsert_notifications_by_source_key(self, rows: list[dict[str, Any]]) -> int:
+        """Bulk idempotent insert in ONE SQL statement + ONE commit (CR-24)."""
+        if not rows:
+            return 0
+        payload = [
+            {
+                "recipient_user_id": r["recipient_user_id"],
+                "actor_user_id": r.get("actor_user_id"),
+                "recipient_role": r["recipient_role"],
+                "category": r["category"],
+                "title": r["title"],
+                "body": r["body"],
+                "href": r.get("href"),
+                "source_key": r["source_key"],
+                "metadata_json": dict(r.get("metadata") or {}),
+                "is_read": False,
+            }
+            for r in rows
+        ]
+        stmt = (
+            pg_insert(UserNotification)
+            .values(payload)
+            .on_conflict_do_nothing(
+                index_elements=[UserNotification.recipient_user_id, UserNotification.source_key],
+                index_where=UserNotification.source_key.is_not(None),
+            )
+        )
+        await self._session.execute(stmt)
+        await self._session.commit()
+        return len(payload)
+
+    async def bulk_create_notifications(self, rows: list[dict[str, Any]]) -> int:
+        """Atomically insert announcement notifications for an entire class in 1 commit (CR-24)."""
+        if not rows:
+            return 0
+        objs = [
+            UserNotification(
+                recipient_user_id=r["recipient_user_id"],
+                actor_user_id=r.get("actor_user_id"),
+                recipient_role=r["recipient_role"],
+                category=r["category"],
+                title=r["title"],
+                body=r["body"],
+                href=r.get("href"),
+                source_key=None,
+                metadata_json=dict(r.get("metadata") or {}),
+                is_read=False,
+            )
+            for r in rows
+        ]
+        self._session.add_all(objs)
+        await self._session.commit()
+        return len(objs)
+
     async def create_notification(
         self,
         *,

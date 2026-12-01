@@ -13,7 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { fetchProblems } from "@/lib/api-client";
 import type {
@@ -40,6 +40,8 @@ const difficultyVariant: Record<
   advanced: "rose",
 };
 
+const PAGE_SIZE = 40;
+
 export function ProblemBankClient({
   accessToken,
   initialProblems,
@@ -47,6 +49,7 @@ export function ProblemBankClient({
   activeLanguageSlug,
 }: ProblemBankClientProps) {
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [mode, setMode] = useState<ProblemMode | "">("");
   const [difficulty, setDifficulty] = useState<Difficulty | "">("");
   const [languageFilter, setLanguageFilter] = useState<string>("");
@@ -55,6 +58,18 @@ export function ProblemBankClient({
     ProblemCompletionStatus | ""
   >("");
   const [recommendedOnly, setRecommendedOnly] = useState(false);
+  const [pageLimit, setPageLimit] = useState(PAGE_SIZE);
+
+  useEffect(() => {
+    const trimmed = search.trim();
+    const timer = window.setTimeout(
+      () => {
+        setDebouncedSearch(trimmed);
+      },
+      trimmed ? 300 : 0,
+    );
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const availableTopics = useMemo(() => {
     const set = new Set<string>();
@@ -65,36 +80,38 @@ export function ProblemBankClient({
   }, [initialProblems]);
 
   const isFiltered = Boolean(
-    search.trim() ||
+    debouncedSearch ||
       mode ||
       difficulty ||
       languageFilter ||
       topicFilter ||
       statusFilter ||
-      recommendedOnly,
+      recommendedOnly ||
+      pageLimit > PAGE_SIZE,
   );
 
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isFetching, isError, error } = useQuery({
     queryKey: [
       "problems",
-      search.trim(),
+      debouncedSearch,
       mode,
       difficulty,
       languageFilter,
       topicFilter,
       statusFilter,
       recommendedOnly,
+      pageLimit,
     ],
     queryFn: () =>
       fetchProblems(accessToken, {
-        search: search.trim() || undefined,
+        search: debouncedSearch || undefined,
         mode: mode || undefined,
         difficulty: difficulty || undefined,
         language: languageFilter || undefined,
         topic: topicFilter || undefined,
         completion_status: statusFilter || undefined,
         recommended_only: recommendedOnly || undefined,
-        limit: 40,
+        limit: pageLimit,
       }),
     initialData: !isFiltered
       ? { items: initialProblems, total: initialTotal }
@@ -102,6 +119,8 @@ export function ProblemBankClient({
   });
 
   const items = data?.items ?? [];
+  const totalCount = data?.total ?? 0;
+  const hasMore = items.length < totalCount;
   const solvedCount = initialProblems.filter(
     (p) => p.completion_status === "solved",
   ).length;
@@ -111,12 +130,14 @@ export function ProblemBankClient({
 
   function clearAllFilters() {
     setSearch("");
+    setDebouncedSearch("");
     setMode("");
     setDifficulty("");
     setLanguageFilter("");
     setTopicFilter("");
     setStatusFilter("");
     setRecommendedOnly(false);
+    setPageLimit(PAGE_SIZE);
   }
 
   return (
@@ -422,6 +443,24 @@ export function ProblemBankClient({
           ))}
         </div>
       )}
+
+      {hasMore && !isLoading ? (
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            disabled={isFetching}
+            onClick={() => setPageLimit((prev) => Math.min(100, prev + PAGE_SIZE))}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
+          >
+            {isFetching ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : null}
+            <span>
+              Load More Problems ({items.length} / {totalCount})
+            </span>
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

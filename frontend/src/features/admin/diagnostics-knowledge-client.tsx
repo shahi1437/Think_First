@@ -61,6 +61,12 @@ export function DiagnosticsKnowledgeClient({
   const [qType, setQType] = useState<"mcq" | "code_execution">("mcq");
   const [promptEn, setPromptEn] = useState("");
   const [promptBn, setPromptBn] = useState("");
+  const [optAEn, setOptAEn] = useState("");
+  const [optABn, setOptABn] = useState("");
+  const [optBEn, setOptBEn] = useState("");
+  const [optBBn, setOptBBn] = useState("");
+  const [optCEn, setOptCEn] = useState("");
+  const [optCBn, setOptCBn] = useState("");
   const [correctOpt, setCorrectOpt] = useState("b");
   const [explanationEn, setExplanationEn] = useState("");
   const [explanationBn, setExplanationBn] = useState("");
@@ -73,6 +79,7 @@ export function DiagnosticsKnowledgeClient({
   // Knowledge Doc state
   const [kSlug, setKSlug] = useState("");
   const [kTitle, setKTitle] = useState("");
+  const [kLangSlug, setKLangSlug] = useState("python");
   const [kTopic, setKTopic] = useState("algorithms");
   const [kErrorsCsv, setKErrorsCsv] = useState("logic_error");
   const [kSource, setKSource] = useState("CodeMentor Admin Curriculum Guide");
@@ -87,6 +94,26 @@ export function DiagnosticsKnowledgeClient({
     setErrorMsg(null);
     setFeedback(null);
     try {
+      const mcqOptions =
+        qType === "mcq"
+          ? [
+              {
+                id: "a",
+                text_en: optAEn.trim() || "Option A",
+                text_bn: optABn.trim() || optAEn.trim() || "বিকল্প ক",
+              },
+              {
+                id: "b",
+                text_en: optBEn.trim() || "Option B",
+                text_bn: optBBn.trim() || optBEn.trim() || "বিকল্প খ",
+              },
+              {
+                id: "c",
+                text_en: optCEn.trim() || "Option C",
+                text_bn: optCBn.trim() || optCEn.trim() || "বিকল্প গ",
+              },
+            ]
+          : [];
       await createAdminDiagnostic(accessToken, {
         slug: qSlug.trim().toLowerCase(),
         domain_slug: domainSlug,
@@ -95,14 +122,7 @@ export function DiagnosticsKnowledgeClient({
         question_type: qType,
         prompt_en: promptEn.trim(),
         prompt_bn: promptBn.trim() || promptEn.trim(),
-        options:
-          qType === "mcq"
-            ? [
-                { id: "a", text_en: "Option A", text_bn: "বিকল্প ক" },
-                { id: "b", text_en: "Option B", text_bn: "বিকল্প খ" },
-                { id: "c", text_en: "Option C", text_bn: "বিকল্প গ" },
-              ]
-            : [],
+        options: mcqOptions,
         starter_code: qType === "code_execution" ? starterCode : null,
         correct_option_id: qType === "mcq" ? correctOpt : null,
         explanation_en: explanationEn.trim(),
@@ -118,6 +138,12 @@ export function DiagnosticsKnowledgeClient({
       setQSlug("");
       setPromptEn("");
       setPromptBn("");
+      setOptAEn("");
+      setOptABn("");
+      setOptBEn("");
+      setOptBBn("");
+      setOptCEn("");
+      setOptCBn("");
       setExplanationEn("");
       setExplanationBn("");
       setFeedback("Created diagnostic item with Admin-only private answer key.");
@@ -136,11 +162,15 @@ export function DiagnosticsKnowledgeClient({
     setFeedback(null);
     try {
       const res = await validateAdminDiagnostic(accessToken, qId);
-      setFeedback(
-        res.passed
-          ? `Diagnostic Judge0/Schema validation PASSED (${res.passed_tests}/${res.total_tests}).`
-          : `Diagnostic validation FAILED: ${res.errors.join("; ")}`,
-      );
+      if (res.passed) {
+        setFeedback(
+          `Diagnostic Judge0/Schema validation PASSED (${res.passed_tests}/${res.total_tests}).`,
+        );
+      } else {
+        setErrorMsg(
+          `Diagnostic validation FAILED: ${res.errors.join("; ")}`,
+        );
+      }
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Failed to validate diagnostic.",
@@ -182,7 +212,7 @@ export function DiagnosticsKnowledgeClient({
       const saved = await upsertAdminKnowledgeDoc(accessToken, {
         slug: kSlug.trim().toLowerCase(),
         title: kTitle.trim(),
-        language_slug: "python",
+        language_slug: kLangSlug,
         topic: kTopic.trim(),
         error_codes: kErrorsCsv
           .split(",")
@@ -355,13 +385,66 @@ export function DiagnosticsKnowledgeClient({
             className="rounded-lg border border-slate-300 bg-white px-3 py-2"
           />
           {qType === "mcq" ? (
-            <input
-              type="text"
-              value={correctOpt}
-              onChange={(e) => setCorrectOpt(e.target.value)}
-              placeholder="Correct option ID (e.g. b)"
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2"
-            />
+            <>
+              <input
+                type="text"
+                aria-label="Option A (English)"
+                value={optAEn}
+                onChange={(e) => setOptAEn(e.target.value)}
+                placeholder="Option A (EN)"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2"
+              />
+              <input
+                type="text"
+                aria-label="Option A (Bangla)"
+                value={optABn}
+                onChange={(e) => setOptABn(e.target.value)}
+                placeholder="Option A (বাংলা)"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2"
+              />
+              <input
+                type="text"
+                aria-label="Option B (English)"
+                value={optBEn}
+                onChange={(e) => setOptBEn(e.target.value)}
+                placeholder="Option B (EN)"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2"
+              />
+              <input
+                type="text"
+                aria-label="Option B (Bangla)"
+                value={optBBn}
+                onChange={(e) => setOptBBn(e.target.value)}
+                placeholder="Option B (বাংলা)"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2"
+              />
+              <input
+                type="text"
+                aria-label="Option C (English)"
+                value={optCEn}
+                onChange={(e) => setOptCEn(e.target.value)}
+                placeholder="Option C (EN)"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2"
+              />
+              <input
+                type="text"
+                aria-label="Option C (Bangla)"
+                value={optCBn}
+                onChange={(e) => setOptCBn(e.target.value)}
+                placeholder="Option C (বাংলা)"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2"
+              />
+              <select
+                aria-label="Correct MCQ option"
+                value={correctOpt}
+                onChange={(e) => setCorrectOpt(e.target.value)}
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 sm:col-span-2"
+              >
+                <option value="a">Correct Option: A</option>
+                <option value="b">Correct Option: B</option>
+                <option value="c">Correct Option: C</option>
+              </select>
+            </>
           ) : (
             <>
               <input
@@ -451,16 +534,18 @@ export function DiagnosticsKnowledgeClient({
                 {q.status !== "published" ? (
                   <button
                     type="button"
+                    disabled={busyKey !== null}
                     onClick={() => void handleDiagStatus(q.id, "published")}
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white"
+                    className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
                   >
                     Publish
                   </button>
                 ) : (
                   <button
                     type="button"
+                    disabled={busyKey !== null}
                     onClick={() => void handleDiagStatus(q.id, "archived")}
-                    className="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700"
+                    className="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 disabled:opacity-50"
                   >
                     Archive
                   </button>
@@ -491,8 +576,20 @@ export function DiagnosticsKnowledgeClient({
             value={kTitle}
             onChange={(e) => setKTitle(e.target.value)}
             placeholder="Document Title"
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 sm:col-span-2"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2"
           />
+          <select
+            aria-label="RAG document programming language"
+            value={kLangSlug}
+            onChange={(e) => setKLangSlug(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-2"
+          >
+            <option value="python">Python 3</option>
+            <option value="javascript">JavaScript (Node.js)</option>
+            <option value="c">C (GCC)</option>
+            <option value="cpp">C++ (GCC)</option>
+            <option value="java">Java (OpenJDK)</option>
+          </select>
           <input
             type="text"
             value={kTopic}
@@ -568,20 +665,22 @@ export function DiagnosticsKnowledgeClient({
                 {doc.status !== "approved" ? (
                   <button
                     type="button"
+                    disabled={busyKey !== null}
                     onClick={() =>
                       void handleKnowledgeStatus(doc.id, "approved")
                     }
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white"
+                    className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
                   >
                     Approve
                   </button>
                 ) : (
                   <button
                     type="button"
+                    disabled={busyKey !== null}
                     onClick={() =>
                       void handleKnowledgeStatus(doc.id, "archived")
                     }
-                    className="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700"
+                    className="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 disabled:opacity-50"
                   >
                     Archive
                   </button>

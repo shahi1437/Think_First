@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AlertCircle,
   ArrowRight,
   Calendar,
   CheckCircle2,
@@ -8,7 +9,7 @@ import {
   Loader2,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { fetchStudentAssignments } from "@/lib/api-client";
 import { formatUtcDateTime } from "@/lib/format-date";
@@ -39,15 +40,31 @@ export function StudentAssignmentsClient({
     useState<StudentAssignmentListItemView[]>(initialAssignments);
   const [filter, setFilter] = useState<StudentAssignmentFilter>("all");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
 
   async function handleFilter(next: StudentAssignmentFilter) {
+    const reqId = ++requestIdRef.current;
     setFilter(next);
+    setError(null);
     setLoading(true);
     try {
       const list = await fetchStudentAssignments(accessToken, next);
-      setAssignments(list);
+      if (requestIdRef.current === reqId) {
+        setAssignments(list);
+      }
+    } catch (err) {
+      if (requestIdRef.current === reqId) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Could not load assignments for this filter.",
+        );
+      }
     } finally {
-      setLoading(false);
+      if (requestIdRef.current === reqId) {
+        setLoading(false);
+      }
     }
   }
 
@@ -87,11 +104,10 @@ export function StudentAssignmentsClient({
               type="button"
               aria-pressed={filter === f.value}
               onClick={() => void handleFilter(f.value)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                filter === f.value
-                  ? "bg-indigo-600 text-white"
-                  : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-              }`}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${filter === f.value
+                ? "bg-indigo-600 text-white"
+                : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                }`}
             >
               {f.label}
             </button>
@@ -101,6 +117,16 @@ export function StudentAssignmentsClient({
           ) : null}
         </div>
       </section>
+
+      {error ? (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      ) : null}
 
       <section aria-label="Student assignments list" className="space-y-3">
         {assignments.length === 0 ? (
@@ -136,7 +162,7 @@ export function StudentAssignmentsClient({
                     Attempts: {a.attempts_used} / {a.max_attempts}
                   </Badge>
                   {a.released_marks !== null &&
-                  a.released_marks !== undefined ? (
+                    a.released_marks !== undefined ? (
                     <Badge variant="teal">
                       <CheckCircle2 className="h-3 w-3" />
                       <span>

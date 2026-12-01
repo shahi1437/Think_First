@@ -189,6 +189,11 @@ class NotificationService:
                             )
                     grade = sub.grade
                     if grade is not None and grade.status == "published":
+                        grade_rev = (
+                            grade.updated_at.isoformat()
+                            if getattr(grade, "updated_at", None) is not None
+                            else str(grade.marks_awarded)
+                        )
                         await self._repo.upsert_notification_by_source_key(
                             recipient_user_id=user.id,
                             actor_user_id=grade.graded_by,
@@ -200,7 +205,7 @@ class NotificationService:
                                 "Open the assignment to review instructor feedback."
                             ),
                             href=f"/student/assignments/{asn.id}",
-                            source_key=f"student:grade:{grade.id}",
+                            source_key=f"student:grade:{grade.id}:{grade_rev}",
                             metadata={
                                 "assignment_id": str(asn.id),
                                 "marks_awarded": float(grade.marks_awarded),
@@ -243,25 +248,34 @@ class NotificationService:
         assignments = await self._classroom_repo.list_assignments_for_courses(
             course_ids=course_ids, published_only=False
         )
+        pending_rows: list[dict[str, object]] = []
         for asn in assignments:
             subs = await self._classroom_repo.list_submissions_for_assignment(assignment_id=asn.id)
             for sub in subs:
                 if sub.status in ("submitted", "resubmitted"):
                     latest_verdict = sub.attempts[0].verdict if sub.attempts else "pending"
-                    await self._repo.upsert_notification_by_source_key(
-                        recipient_user_id=user.id,
-                        actor_user_id=sub.student_id,
-                        recipient_role="teacher",
-                        category="submission_feedback",
-                        title=f"Submission ready to grade: {asn.title}",
-                        body=(
-                            f"A student {sub.status} attempt #{sub.attempts_used} "
-                            f"(latest verdict: {latest_verdict})."
-                        ),
-                        href=f"/teacher/assignments/{asn.id}",
-                        source_key=f"teacher:sub:{sub.id}:{sub.attempts_used}",
-                        metadata={"assignment_id": str(asn.id)},
+                    pending_rows.append(
+                        {
+                            "recipient_user_id": user.id,
+                            "actor_user_id": sub.student_id,
+                            "recipient_role": "teacher",
+                            "category": "submission_feedback",
+                            "title": f"Submission ready to grade: {asn.title}",
+                            "body": (
+                                f"A student {sub.status} attempt #{sub.attempts_used} "
+                                f"(latest verdict: {latest_verdict})."
+                            ),
+                            "href": f"/teacher/assignments/{asn.id}",
+                            "source_key": f"teacher:sub:{sub.id}:{sub.attempts_used}",
+                            "metadata": {"assignment_id": str(asn.id)},
+                        }
                     )
+        bulk_upsert = getattr(self._repo, "bulk_upsert_notifications_by_source_key", None)
+        if bulk_upsert is not None:
+            await bulk_upsert(pending_rows)
+        else:
+            for row in pending_rows:
+                await self._repo.upsert_notification_by_source_key(**row)  # type: ignore[arg-type]
 
     async def list_notifications(
         self,
@@ -373,28 +387,35 @@ class NotificationService:
             )
 
         roster = await self._classroom_repo.list_course_memberships(course_id=course.id)
-        notified = 0
         now = datetime.now(UTC)
         clean_title = payload.title.strip()
         clean_body = payload.body.strip()
-        for mem in roster:
-            if mem.status != "active":
-                continue
-            await self._repo.create_notification(
-                recipient_user_id=mem.student_id,
-                actor_user_id=teacher.id,
-                recipient_role="student",
-                category="announcement",
-                title=f"[{course.code}] {clean_title}",
-                body=clean_body,
-                href="/student/classes",
-                metadata={
+        announcement_rows: list[dict[str, object]] = [
+            {
+                "recipient_user_id": mem.student_id,
+                "actor_user_id": teacher.id,
+                "recipient_role": "student",
+                "category": "announcement",
+                "title": f"[{course.code}] {clean_title}",
+                "body": clean_body,
+                "href": "/student/classes",
+                "metadata": {
                     "course_id": str(course.id),
                     "course_code": course.code,
                     "teacher_name": teacher.full_name or teacher.email,
                 },
-            )
-            notified += 1
+            }
+            for mem in roster
+            if mem.status == "active"
+        ]
+        bulk_create = getattr(self._repo, "bulk_create_notifications", None)
+        if bulk_create is not None:
+            notified = int(await bulk_create(announcement_rows))
+        else:
+            notified = 0
+            for row in announcement_rows:
+                await self._repo.create_notification(**row)  # type: ignore[arg-type]
+                notified += 1
 
         return TeacherAnnouncementResponse(
             course_id=course.id,

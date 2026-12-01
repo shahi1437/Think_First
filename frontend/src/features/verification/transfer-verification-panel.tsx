@@ -61,13 +61,15 @@ export function TransferVerificationPanel({
     useState<StudentProblemDetail | null>(null);
   const [loadedProblemId, setLoadedProblemId] = useState<string | null>(null);
   const [transferLang, setTransferLang] = useState<string>(activeLanguageSlug);
-  const [code, setCode] = useState("");
+  const [codeByLang, setCodeByLang] = useState<Record<string, string>>({});
+  const [retryCount, setRetryCount] = useState(0);
   const [explanation, setExplanation] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submittedAttempt, setSubmittedAttempt] =
     useState<VerificationAttemptView | null>(null);
 
+  const code = codeByLang[transferLang] ?? "";
   const latestAttempt = submittedAttempt ?? challenge?.latest_attempt ?? null;
   const loadingProblem = Boolean(
     challenge?.unlocked &&
@@ -83,12 +85,21 @@ export function TransferVerificationPanel({
         if (cancelled) return;
         setTransferProblem(detail);
         setLoadedProblemId(challenge.transfer_problem_id);
+        setErrorMessage(null);
         const preferredVariant =
           detail.variants.find((v) => v.language_slug === activeLanguageSlug) ??
           detail.variants[0];
         if (preferredVariant) {
           setTransferLang(preferredVariant.language_slug);
-          setCode((prev) => (prev ? prev : (preferredVariant.starter_code ?? "")));
+          setCodeByLang((prev) => {
+            const next = { ...prev };
+            for (const v of detail.variants) {
+              if (!(v.language_slug in next)) {
+                next[v.language_slug] = v.starter_code ?? "";
+              }
+            }
+            return next;
+          });
         }
       })
       .catch(() => {
@@ -102,7 +113,7 @@ export function TransferVerificationPanel({
     return () => {
       cancelled = true;
     };
-  }, [accessToken, activeLanguageSlug, challenge]);
+  }, [accessToken, activeLanguageSlug, challenge, retryCount]);
 
   if (!challenge) {
     return (
@@ -157,7 +168,11 @@ export function TransferVerificationPanel({
     setTransferLang(nextSlug);
     const matched = availableVariants.find((v) => v.language_slug === nextSlug);
     if (matched) {
-      setCode(matched.starter_code ?? "");
+      setCodeByLang((prev) =>
+        nextSlug in prev
+          ? prev
+          : { ...prev, [nextSlug]: matched.starter_code ?? "" },
+      );
     }
   }
 
@@ -301,10 +316,25 @@ export function TransferVerificationPanel({
       {errorMessage ? (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-900"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-900"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-          <span>{errorMessage}</span>
+          <div className="flex items-start gap-2">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <span>{errorMessage}</span>
+          </div>
+          {!transferProblem ? (
+            <button
+              type="button"
+              onClick={() => {
+                setErrorMessage(null);
+                setLoadedProblemId(null);
+                setRetryCount((c) => c + 1);
+              }}
+              className="rounded-lg border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+            >
+              Retry
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -377,7 +407,9 @@ export function TransferVerificationPanel({
           <CodeEditor
             language={effectiveMonacoLang}
             value={code}
-            onChange={setCode}
+            onChange={(nextVal) =>
+              setCodeByLang((prev) => ({ ...prev, [transferLang]: nextVal }))
+            }
             usePlainTextarea={usePlainEditor}
           />
         </div>

@@ -18,6 +18,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from "@/lib/api-client";
+import { safeInternalHref } from "@/lib/auth/roles";
 import { formatUtcDateTime } from "@/lib/format-date";
 import type { RoleName } from "@/types/identity";
 import type {
@@ -87,10 +88,12 @@ export function NotificationCenter({
   const [busyAll, setBusyAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const requestIdRef = useRef(0);
 
   const loadNotifications = useCallback(
     async (unreadOnly: boolean = false) => {
       if (!accessToken) return;
+      const reqId = ++requestIdRef.current;
       setLoading(true);
       setError(null);
       try {
@@ -99,14 +102,20 @@ export function NotificationCenter({
           unread_only: unreadOnly,
           limit: 25,
         });
-        setItems(res.items);
-        setUnreadCount(res.unread_count);
+        if (requestIdRef.current === reqId) {
+          setItems(res.items);
+          setUnreadCount(res.unread_count);
+        }
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Could not load notifications.",
-        );
+        if (requestIdRef.current === reqId) {
+          setError(
+            err instanceof Error ? err.message : "Could not load notifications.",
+          );
+        }
       } finally {
-        setLoading(false);
+        if (requestIdRef.current === reqId) {
+          setLoading(false);
+        }
       }
     },
     [accessToken, activeRole],
@@ -360,20 +369,23 @@ export function NotificationCenter({
                     </p>
 
                     <div className="mt-2 flex items-center justify-between gap-2">
-                      {item.href ? (
-                        <Link
-                          href={item.href}
-                          onClick={() => {
-                            void handleMarkRead(item);
-                            setOpen(false);
-                          }}
-                          className="text-xs font-medium text-teal-700 hover:text-teal-900 hover:underline"
-                        >
-                          Open →
-                        </Link>
-                      ) : (
-                        <span />
-                      )}
+                      {(() => {
+                        const safeHref = safeInternalHref(item.href);
+                        return safeHref ? (
+                          <Link
+                            href={safeHref}
+                            onClick={() => {
+                              void handleMarkRead(item);
+                              setOpen(false);
+                            }}
+                            className="text-xs font-medium text-teal-700 hover:text-teal-900 hover:underline"
+                          >
+                            Open →
+                          </Link>
+                        ) : (
+                          <span />
+                        );
+                      })()}
                       {!item.is_read ? (
                         <button
                           type="button"

@@ -100,12 +100,16 @@ class ProblemRepository:
         rows = (await self._session.execute(stmt)).all()
         return {row[0]: (int(row[1]), bool(row[2])) for row in rows}
 
-    async def list_student_weak_skills(self, student_id: UUID) -> set[str]:
-        """Return developing skill slugs for adaptive problem recommendations."""
+    async def list_student_weak_skills(
+        self, student_id: UUID, *, language_slug: str | None = None
+    ) -> set[str]:
+        """Return developing skill slugs for adaptive problem recommendations (CR-76)."""
         stmt = select(StudentSkillState.skill_slug).where(
             StudentSkillState.student_id == student_id,
-            StudentSkillState.state.in_(["unobserved", "introduced", "guided", "emerging"]),
+            StudentSkillState.state.in_(["unobserved", "introduced", "guided"]),
         )
+        if language_slug:
+            stmt = stmt.where(StudentSkillState.language_slug == language_slug)
         rows = (await self._session.execute(stmt)).scalars().all()
         return {str(s) for s in rows}
 
@@ -182,6 +186,37 @@ class ProblemRepository:
         if row is None:
             return None
         return row[0], row[1]
+
+    async def get_problem_version_for_execution(
+        self,
+        *,
+        problem_id: UUID,
+        problem_version_id: UUID,
+    ) -> tuple[Problem, ProblemVersion] | None:
+        """Load an exact pinned ProblemVersion (for assignments) even if archived (CR-19)."""
+        stmt = (
+            select(Problem, ProblemVersion)
+            .join(ProblemVersion, ProblemVersion.problem_id == Problem.id)
+            .where(
+                Problem.id == problem_id,
+                ProblemVersion.id == problem_version_id,
+                ProblemVersion.status.in_(("published", "archived")),
+            )
+            .options(
+                selectinload(ProblemVersion.variants),
+                selectinload(ProblemVersion.test_cases),
+            )
+            .execution_options(populate_existing=True)
+        )
+        row = (await self._session.execute(stmt)).one_or_none()
+        if row is None:
+            return None
+        return row[0], row[1]
+
+    async def get_problem_version_by_id(self, problem_version_id: UUID) -> ProblemVersion | None:
+        """Load a ProblemVersion row by ID to validate revision/submission references (CR-40)."""
+        stmt = select(ProblemVersion).where(ProblemVersion.id == problem_version_id)
+        return (await self._session.execute(stmt)).scalar_one_or_none()
 
     # --- Admin Problem Queries & Mutations ---
 

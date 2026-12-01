@@ -431,6 +431,9 @@ class IdentityService:
             )
 
         if role == "admin" and "admin" in target.roles:
+            acquire_lock = getattr(self._repo, "acquire_advisory_lock", None)
+            if acquire_lock is not None:
+                await acquire_lock("identity:admin_role_revoke")
             admin_count = await self._repo.count_users_with_role("admin")
             if admin_count <= 1:
                 raise AppError(
@@ -945,6 +948,19 @@ class IdentityService:
         if len(cleaned) < 16:
             return None
         candidate_hash = hash_teacher_invite_token(cleaned)
+        # Prefer O(1) indexed token_hash lookup to prevent full-table audit_logs scans (CR-08).
+        find_by_hash = getattr(self._repo, "find_invitation_target_id_by_token_hash", None)
+        if find_by_hash is not None:
+            target_id = await find_by_hash(candidate_hash)
+            if not target_id:
+                return None
+            parsed_id = _parse_optional_uuid(target_id)
+            if parsed_id is None:
+                return None
+            inv = await self._fold_single_teacher_invitation(parsed_id)
+            if inv is not None and hmac.compare_digest(inv.token_hash, candidate_hash):
+                return inv
+            return None
         folded, _ = await self._fold_teacher_invitations()
         for inv in folded:
             if hmac.compare_digest(inv.token_hash, candidate_hash):

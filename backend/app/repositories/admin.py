@@ -129,7 +129,10 @@ class AdminRepository:
             version.published_by = actor_id
             version.published_at = datetime.now(UTC)
             lesson.current_published_version_id = version.id
-        elif status_value == "archived" and lesson.current_published_version_id == version.id:
+        elif (
+            status_value in ("draft", "archived")
+            and lesson.current_published_version_id == version.id
+        ):
             lesson.current_published_version_id = None
         await self._session.commit()
         await self._session.refresh(version)

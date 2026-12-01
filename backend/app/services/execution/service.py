@@ -157,14 +157,10 @@ class ExecutionService:
         self._queue_repo = queue_repository
         self._queue_hub = queue_hub or get_execution_queue_hub()
 
-    async def execute_submission(
-        self,
-        *,
-        user: UserRecord,
-        payload: SubmissionCreateRequest,
-        wait_for_completion: bool = True,
-    ) -> SubmissionResponse:
-        # 0. Optional trusted-account restriction (when configured on personal-PC runner)
+    async def enforce_execution_admission(
+        self, *, user: UserRecord, source_code: str, check_db_quota: bool = True
+    ) -> None:
+        """Shared admission guard across submissions, lessons, and coding diagnostics (CR-09)."""
         if self._settings.execution_allowed_emails:
             allowed_emails = {e.lower() for e in self._settings.execution_allowed_emails}
             if user.email.lower() not in allowed_emails and "admin" not in user.roles:
@@ -177,8 +173,7 @@ class ExecutionService:
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
 
-        # 1. Validate source code byte size
-        code_bytes = len(payload.source_code.encode("utf-8"))
+        code_bytes = len(source_code.encode("utf-8"))
         if code_bytes > self._settings.max_source_code_bytes:
             raise AppError(
                 code="SOURCE_CODE_TOO_LARGE",
@@ -188,23 +183,44 @@ class ExecutionService:
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        # 2. Enforce per-minute rate limit and daily execution quota
-        per_minute, per_day = await self._repo.get_quota_counts(user.id)
-        if per_minute >= self._settings.execution_rate_limit_per_minute:
-            raise AppError(
-                code="RATE_LIMIT_EXCEEDED",
-                message="Too many code execution requests. Please wait a moment and try again.",
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            )
-        if per_day >= self._settings.execution_daily_quota:
-            raise AppError(
-                code="DAILY_QUOTA_EXCEEDED",
-                message="Daily code execution quota reached.",
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            )
+        if check_db_quota:
+            per_minute, per_day = await self._repo.get_quota_counts(user.id)
+            if per_minute >= self._settings.execution_rate_limit_per_minute:
+                raise AppError(
+                    code="RATE_LIMIT_EXCEEDED",
+                    message="Too many code execution requests. Please wait a moment and try again.",
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+            if per_day >= self._settings.execution_daily_quota:
+                raise AppError(
+                    code="DAILY_QUOTA_EXCEEDED",
+                    message="Daily code execution quota reached.",
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
 
-        # 3. Validate published problem & language support
-        found = await self._repo.get_published_problem(payload.problem_id)
+    async def execute_submission(
+        self,
+        *,
+        user: UserRecord,
+        payload: SubmissionCreateRequest,
+        wait_for_completion: bool = True,
+        pinned_version_id: UUID | None = None,
+    ) -> SubmissionResponse:
+        await self.enforce_execution_admission(
+            user=user, source_code=payload.source_code, check_db_quota=True
+        )
+
+        # 3. Validate published problem (or pinned assignment version) & language (CR-19)
+        found: tuple[Any, Any] | None = None
+        if pinned_version_id is not None:
+            get_pinned = getattr(self._repo, "get_problem_version_for_execution", None)
+            if get_pinned is not None:
+                found = await get_pinned(
+                    problem_id=payload.problem_id,
+                    problem_version_id=pinned_version_id,
+                )
+        if found is None:
+            found = await self._repo.get_published_problem(payload.problem_id)
         if found is None:
             raise AppError(
                 code="PROBLEM_NOT_FOUND",
@@ -327,7 +343,7 @@ class ExecutionService:
         observed_compile_snippet: str | None = None
 
         try:
-            for tc in selected_tests:
+            for idx, tc in enumerate(selected_tests):
                 outcome = await self._judge0.execute_test_case(
                     source_code=payload.source_code,
                     judge0_language_id=language.judge0_language_id,
@@ -387,6 +403,34 @@ class ExecutionService:
                         memory_kb=outcome.memory_kb,
                     )
                 )
+                # Fast-fail on compilation_error to avoid N-1 redundant sandbox calls (CR-25)
+                if outcome.verdict == "compilation_error":
+                    for rem_tc in selected_tests[idx + 1 :]:
+                        verdicts.append("compilation_error")
+                        providers_used.append(provider_name)
+                        if rem_tc.is_hidden:
+                            hidden_total += 1
+                        else:
+                            public_total += 1
+                            if first_failing_public_ordinal is None:
+                                first_failing_public_ordinal = rem_tc.ordinal
+                        execution_rows.append(
+                            ExecutionResult(
+                                submission_id=submission.id,
+                                test_case_id=rem_tc.id,
+                                is_hidden=rem_tc.is_hidden,
+                                execution_provider=provider_name,
+                                judge0_token=outcome.token,
+                                judge0_status_id=outcome.status_id,
+                                verdict="compilation_error",
+                                stdout=None,
+                                stderr=None,
+                                compile_output=outcome.compile_output,
+                                runtime_ms=None,
+                                memory_kb=None,
+                            )
+                        )
+                    break
         except AppError:
             await self._repo.finalize_submission(
                 submission=submission,
@@ -585,13 +629,23 @@ class ExecutionService:
         deadline = (
             asyncio.get_running_loop().time() + self._settings.execution_sync_wait_timeout_seconds
         )
-        while asyncio.get_running_loop().time() < deadline:
-            remaining = max(0.1, min(1.5, deadline - asyncio.get_running_loop().time()))
-            await self._queue_hub.wait_for_job_done(job_id, remaining)
+        session = getattr(self._repo, "_session", None)
+        while True:
+            # Expire SQLAlchemy identity map & check DB BEFORE sleeping to avoid lost-wakeup
+            # stalls and stale status='queued' caching (CR-23, CR-51).
+            if session is not None and hasattr(session, "expire_all"):
+                session.expire_all()
             await self._queue_repo.sweep_expired_and_stale_jobs()
             sub = await self._repo.get_submission_by_id(submission_id)
             if sub is not None and sub.status in ("completed", "failed"):
                 return _to_submission_response(sub, test_map, reveal_hidden=False)
+            if session is not None and hasattr(session, "rollback"):
+                await session.rollback()
+
+            remaining = deadline - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                break
+            await self._queue_hub.wait_for_job_done(job_id, max(0.05, min(1.5, remaining)))
 
         raise AppError(
             code="EXECUTION_TIMEOUT",
@@ -643,10 +697,20 @@ class ExecutionService:
                 status_code=status.HTTP_403_FORBIDDEN,
             )
         if self._queue_repo is not None and submission.status == "queued":
-            await self._queue_repo.cancel_submission_job(
+            cancelled = await self._queue_repo.cancel_submission_job(
                 submission_id=submission.id,
                 user_id=submission.student_id,
             )
+            if not cancelled:
+                raise AppError(
+                    code="SUBMISSION_ALREADY_RUNNING",
+                    message=(
+                        "Submission was already claimed or finished and can no longer be cancelled."
+                    ),
+                    status_code=status.HTTP_409_CONFLICT,
+                )
+            if isinstance(cancelled, UUID):
+                self._queue_hub.notify_job_done(cancelled)
             reloaded = await self._repo.get_submission_by_id(submission_id)
             if reloaded is not None:
                 submission = reloaded
@@ -706,6 +770,16 @@ class ExecutionService:
                 message=f"Language '{payload.language_slug}' is not registered.",
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
+        # Validate problem_version_id exists and is published (or admin) (CR-40)
+        get_ver = getattr(self._repo, "get_problem_version_by_id", None)
+        if get_ver is not None:
+            ver = await get_ver(payload.problem_version_id)
+            if ver is None or (ver.status != "published" and "admin" not in user.roles):
+                raise AppError(
+                    code="PROBLEM_VERSION_NOT_FOUND",
+                    message="Published problem version not found.",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
         rev = await self._repo.save_revision(
             student_id=user.id,
             problem_version_id=payload.problem_version_id,

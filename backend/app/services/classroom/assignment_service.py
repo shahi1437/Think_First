@@ -565,14 +565,26 @@ class AssignmentService:
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Enforce hint policy server-side
-        if not asg.allow_ai_hints and payload.hints_used > 0:
+        # Derive authoritative hint usage from persisted Mentor HintEvents (CR-16)
+        persisted_hints = 0
+        session = getattr(self._repo, "_session", None)
+        if session is not None:
+            from app.repositories.mentor import MentorRepository
+
+            mentor_repo = MentorRepository(session)
+            persisted_hints = await mentor_repo.count_hints_used_for_problem(
+                student_id=student.id, problem_id=linked.problem_id
+            )
+        effective_hints_used = max(int(payload.hints_used), int(persisted_hints))
+
+        # Enforce hint policy server-side against authoritative persisted usage
+        if not asg.allow_ai_hints and effective_hints_used > 0:
             raise AppError(
                 code="HINTS_NOT_ALLOWED",
                 message="AI Mentor hints are disabled for this assignment.",
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
-        if asg.allow_ai_hints and payload.hints_used > asg.hint_limit:
+        if asg.allow_ai_hints and effective_hints_used > asg.hint_limit:
             raise AppError(
                 code="HINT_LIMIT_EXCEEDED",
                 message=f"This assignment allows at most {asg.hint_limit} AI hint(s).",
@@ -593,32 +605,49 @@ class AssignmentService:
                 status_code=status.HTTP_409_CONFLICT,
             )
 
-        # Evaluate on real isolated Judge0 CE against public + hidden tests (hidden inputs masked!)
-        exec_resp = await self._execution.execute_submission(
-            user=student,
-            payload=SubmissionCreateRequest(
+        # Evaluate on real isolated Judge0 CE against exact pinned problem_version_id (CR-19)
+        exec_kwargs: dict[str, object] = {
+            "user": student,
+            "payload": SubmissionCreateRequest(
                 problem_id=linked.problem_id,
                 language_slug=payload.language_slug,
                 submission_kind="submit",
                 source_code=payload.source_code,
                 explanation_text=payload.student_notes or None,
             ),
-        )
+        }
+        import inspect
 
-        attempt, updated_sub = await self._repo.record_assignment_attempt(
-            submission=sub,
-            problem_id=linked.problem_id,
-            problem_version_id=linked.problem_version_id,
-            execution_submission_id=exec_resp.id,
-            language_slug=payload.language_slug,
-            source_code=payload.source_code,
-            student_notes=payload.student_notes,
-            verdict=exec_resp.verdict,
-            passed_tests=exec_resp.passed_tests,
-            total_tests=exec_resp.total_tests,
-            hints_used=payload.hints_used,
-            is_late=is_late,
-        )
+        if "pinned_version_id" in inspect.signature(self._execution.execute_submission).parameters:
+            exec_kwargs["pinned_version_id"] = linked.problem_version_id
+        exec_resp = await self._execution.execute_submission(**exec_kwargs)  # type: ignore[arg-type]
+
+        try:
+            record_kwargs: dict[str, object] = {
+                "submission": sub,
+                "problem_id": linked.problem_id,
+                "problem_version_id": linked.problem_version_id,
+                "execution_submission_id": exec_resp.id,
+                "language_slug": payload.language_slug,
+                "source_code": payload.source_code,
+                "student_notes": payload.student_notes,
+                "verdict": exec_resp.verdict,
+                "passed_tests": exec_resp.passed_tests,
+                "total_tests": exec_resp.total_tests,
+                "hints_used": effective_hints_used,
+                "is_late": is_late,
+            }
+            if "max_attempts" in inspect.signature(self._repo.record_assignment_attempt).parameters:
+                record_kwargs["max_attempts"] = asg.max_attempts
+            attempt, updated_sub = await self._repo.record_assignment_attempt(**record_kwargs)  # type: ignore[arg-type]
+        except ValueError as exc:
+            if str(exc) == "MAX_ATTEMPTS_REACHED":
+                raise AppError(
+                    code="ASSIGNMENT_SUBMISSION_BLOCKED",
+                    message=f"Maximum submission attempts ({asg.max_attempts}) reached.",
+                    status_code=status.HTTP_409_CONFLICT,
+                ) from exc
+            raise
 
         return StudentAssignmentAttemptResponse(
             attempt=_attempt_to_view(attempt),

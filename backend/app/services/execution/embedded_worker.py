@@ -24,7 +24,7 @@ from uuid import UUID
 
 import httpx
 
-from app.core.config import Settings
+from app.core.config import Settings, is_loopback_host
 from app.core.database import DatabaseManager, get_db_manager
 from app.core.errors import AppError
 from app.core.logging import get_logger
@@ -72,7 +72,7 @@ def _is_loopback_url(url: str) -> bool:
     if parsed is None:
         return False
     host = (parsed.hostname or "").strip().lower().rstrip(".")
-    return host in _LOOPBACK_HOSTS
+    return is_loopback_host(host)
 
 
 def resolve_embedded_upstream_settings(settings: Settings) -> Settings | None:
@@ -284,7 +284,7 @@ class EmbeddedExecutionWorker:
         return False, None
 
     async def _send_heartbeat(self, *, active_job_count: int | None = None) -> None:
-        async for session in self._manager().session():
+        async with self._manager().session_scope() as session:
             repo = ExecutionQueueRepository(session)
             await repo.upsert_worker_heartbeat(
                 worker_id=self._worker_id,
@@ -294,14 +294,12 @@ class EmbeddedExecutionWorker:
                 active_job_count=active_job_count,
             )
             self._last_heartbeat_monotonic = time.monotonic()
-            break
 
     async def _mark_offline(self, reason: str) -> None:
         try:
-            async for session in self._manager().session():
+            async with self._manager().session_scope() as session:
                 repo = ExecutionQueueRepository(session)
                 await repo.mark_worker_offline(worker_id=self._worker_id, reason=reason)
-                break
         except Exception as exc:
             logger.warning(
                 "embedded_worker_mark_offline_failed",
@@ -310,7 +308,7 @@ class EmbeddedExecutionWorker:
             )
 
     async def _sweep_and_claim(self) -> ExecutionJob | None:
-        async for session in self._manager().session():
+        async with self._manager().session_scope() as session:
             repo = ExecutionQueueRepository(session)
             await repo.sweep_expired_and_stale_jobs()
             now_mono = time.monotonic()
@@ -322,12 +320,10 @@ class EmbeddedExecutionWorker:
                     supported_languages=SUPPORTED_LANGUAGES,
                 )
                 self._last_heartbeat_monotonic = now_mono
-            job = await repo.claim_next_job(
+            return await repo.claim_next_job(
                 worker_id=self._worker_id,
                 lease_seconds=self._settings.execution_job_lease_seconds,
             )
-            return job
-        return None
 
     async def _lease_keeper(
         self,
@@ -344,7 +340,7 @@ class EmbeddedExecutionWorker:
             except TimeoutError:
                 pass
             try:
-                async for session in self._manager().session():
+                async with self._manager().session_scope() as session:
                     repo = ExecutionQueueRepository(session)
                     renewed, _ = await repo.renew_job_lease(
                         job_id=job_id,
@@ -356,7 +352,6 @@ class EmbeddedExecutionWorker:
                         self._last_heartbeat_monotonic = time.monotonic()
                     else:
                         return
-                    break
             except Exception as exc:
                 logger.warning(
                     "embedded_worker_lease_renew_failed",
@@ -367,7 +362,7 @@ class EmbeddedExecutionWorker:
 
     async def _release_job(self, *, job_id: UUID, claim_token: UUID, reason: str) -> None:
         try:
-            async for session in self._manager().session():
+            async with self._manager().session_scope() as session:
                 repo = ExecutionQueueRepository(session)
                 job = await repo.release_job(
                     job_id=job_id,
@@ -380,7 +375,6 @@ class EmbeddedExecutionWorker:
                     self._hub.notify_new_job()
                 else:
                     self._hub.notify_job_done(job.id)
-                break
         except Exception as exc:
             logger.warning(
                 "embedded_worker_release_failed",
@@ -530,7 +524,7 @@ class EmbeddedExecutionWorker:
             return
 
         try:
-            async for session in self._manager().session():
+            async with self._manager().session_scope() as session:
                 repo = ExecutionQueueRepository(session)
                 completed_job, overall_verdict = await repo.complete_job(
                     job_id=job_id,
@@ -549,7 +543,6 @@ class EmbeddedExecutionWorker:
                     status=completed_job.status,
                     verdict=overall_verdict,
                 )
-                break
         except AppError as exc:
             if exc.status_code == 409:
                 logger.warning(
@@ -565,20 +558,38 @@ class EmbeddedExecutionWorker:
                 code=exc.code,
             )
 
+    async def _run_job_with_release(self, job: ExecutionJob) -> None:
+        try:
+            await self.execute_claimed_job(job)
+        finally:
+            self._semaphore.release()
+
     async def process_one_cycle(self) -> bool:
-        """Execute one sweep/heartbeat/claim cycle; returns True if a job was executed."""
+        """Execute one sweep/heartbeat/claim cycle; returns True if a job was dispatched."""
         if not self._upstream_healthy or (time.monotonic() - self._last_probe_monotonic) >= 60.0:
             ok, _ = await self.probe_upstream()
             if not ok:
                 await self._mark_offline("upstream_sandbox_unreachable")
                 return False
 
-        job = await self._sweep_and_claim()
+        # Acquire slot BEFORE claiming so up to `concurrency` jobs run in parallel (CR-23).
+        await self._semaphore.acquire()
+        try:
+            job = await self._sweep_and_claim()
+        except Exception:
+            self._semaphore.release()
+            raise
         if job is None:
+            self._semaphore.release()
             return False
 
-        async with self._semaphore:
-            await self.execute_claimed_job(job)
+        if self._concurrency <= 1:
+            await self._run_job_with_release(job)
+            return True
+
+        task = asyncio.create_task(self._run_job_with_release(job), name=f"embedded-job-{job.id}")
+        self._inflight_tasks.add(task)
+        task.add_done_callback(self._inflight_tasks.discard)
         return True
 
     async def _wait_for_wakeup_or_stop(self, timeout_seconds: float) -> None:
@@ -642,6 +653,8 @@ class EmbeddedExecutionWorker:
                     await self._wait_for_wakeup_or_stop(error_backoff)
                     error_backoff = min(error_backoff * 1.5, 30.0)
         finally:
+            if self._inflight_tasks:
+                await asyncio.gather(*list(self._inflight_tasks), return_exceptions=True)
             await self._mark_offline("graceful_shutdown")
             logger.info("embedded_worker_stopped", worker_id=self._worker_id)
 

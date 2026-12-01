@@ -8,6 +8,7 @@ import {
   broadcastLogoutEvent,
   clearClientAuthCaches,
 } from "@/lib/auth/auth-helpers";
+import { clearApiClientTokenCache } from "@/lib/api-client";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export function LogoutButton() {
@@ -26,6 +27,7 @@ export function LogoutButton() {
       }
     } finally {
       queryClient?.clear();
+      clearApiClientTokenCache();
       clearClientAuthCaches();
       broadcastLogoutEvent();
       router.replace("/login");

@@ -129,6 +129,39 @@ class VerificationService:
                 status_code=status.HTTP_409_CONFLICT,
             )
 
+        # Never trust unvalidated client source_submission_id (CR-17 IDOR & UUID oracle):
+        # validate ownership/problem match if provided, else use server-resolved source_accepted.id.
+        resolved_source_submission_id = source_accepted.id
+        if (
+            payload.source_submission_id is not None
+            and payload.source_submission_id != source_accepted.id
+        ):
+            get_sub = getattr(self._execution._repo, "get_submission_by_id", None)
+            candidate = await get_sub(payload.source_submission_id) if get_sub is not None else None
+            if candidate is None:
+                raise AppError(
+                    code="SOURCE_SUBMISSION_NOT_FOUND",
+                    message="Referenced source submission was not found.",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+            if candidate.student_id != user.id:
+                raise AppError(
+                    code="FORBIDDEN",
+                    message="You do not own the referenced source submission.",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
+            if (
+                candidate.problem_id != link.source_problem_id
+                or candidate.submission_kind != "submit"
+                or candidate.verdict != "accepted"
+            ):
+                raise AppError(
+                    code="INVALID_SOURCE_SUBMISSION",
+                    message="Referenced source submission is not an accepted submit for this source problem.",
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
+            resolved_source_submission_id = candidate.id
+
         # Execute transfer submission on real Judge0 (all public + hidden tests)
         submission = await self._execution.execute_submission(
             user=user,
@@ -140,6 +173,15 @@ class VerificationService:
                 explanation_text=payload.student_explanation,
             ),
         )
+        # Never record a permanent failed transfer if worker_queue returned pending (CR-51)
+        if getattr(submission, "status", "completed") in ("queued", "running") or (
+            submission.verdict == "pending"
+        ):
+            raise AppError(
+                code="EXECUTION_STILL_PENDING",
+                message="Transfer code execution is still queued. Please retry shortly.",
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
         # Hint restriction enforced from persisted mentor sessions on this transfer problem
         hints_used = await self._mentor_repo.count_hints_used_for_problem(
@@ -154,7 +196,7 @@ class VerificationService:
         attempt = await self._mentor_repo.save_verification_attempt(
             student_id=user.id,
             verification_link_id=link.id,
-            source_submission_id=payload.source_submission_id or source_accepted.id,
+            source_submission_id=resolved_source_submission_id,
             transfer_submission_id=submission.id,
             transfer_problem_id=transfer_problem.id,
             hints_used=hints_used,

@@ -76,7 +76,7 @@ async def get_admin_operations_health(
         j_start = time.perf_counter()
         if is_worker_queue_mode(settings):
             try:
-                async for db_sess in db_manager.session():
+                async with db_manager.session_scope() as db_sess:
                     q_repo = ExecutionQueueRepository(db_sess)
                     active_workers, _, q_depth = await q_repo.get_online_workers_summary(
                         heartbeat_ttl_seconds=settings.execution_worker_heartbeat_ttl_seconds
@@ -89,7 +89,6 @@ async def get_admin_operations_health(
                         if ok
                         else f"Execution queue worker offline (queue={q_depth})."
                     )
-                    break
             except Exception as exc:
                 lat = round((time.perf_counter() - j_start) * 1000, 2)
                 detail = f"Worker queue health check failed ({type(exc).__name__})."
@@ -181,8 +180,11 @@ async def get_admin_operations_health(
 
     has_live_llm = (
         settings.llm_provider != "none"
-        and bool(settings.llm_api_key and settings.llm_api_key.strip())
         and bool(settings.llm_model.strip())
+        and (
+            settings.llm_provider == "ollama"
+            or bool(settings.llm_api_key and settings.llm_api_key.strip())
+        )
     )
     llm_mode = "live_llm" if has_live_llm else "deterministic_fallback"
     llm_model_label = settings.llm_model.strip() or "none"
@@ -203,7 +205,7 @@ async def get_admin_operations_health(
             now_utc = datetime.now(UTC)
             since_7d = now_utc - timedelta(days=7)
             since_24h = now_utc - timedelta(hours=24)
-            async for db_sess in db_manager.session():
+            async with db_manager.session_scope() as db_sess:
                 verdict_rows = (
                     await db_sess.execute(
                         select(Submission.verdict, func.count(Submission.id))
@@ -292,7 +294,6 @@ async def get_admin_operations_health(
                     diagnoses_24h=diags_24h,
                     notifications_total=notifs_total,
                 )
-                break
         except Exception:
             # Never fail health probe if aggregate telemetry query is unavailable in mock tests
             exec_stats = None

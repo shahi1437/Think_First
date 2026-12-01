@@ -9,9 +9,9 @@
 1. Start local Supabase stack (API `:54321`, Postgres `:54322`) and Judge0 CE (`:2359`):
    ```powershell
    npx supabase start
-   docker compose up -d
+   docker compose --profile execution up -d
    ```
-2. Apply ordered SQL migrations cleanly (single source of truth in `supabase/migrations/20261120000001..0008.sql`) and idempotent seeds (`supabase/seed/001..004.sql`).
+2. Apply ordered SQL migrations cleanly (single source of truth in `supabase/migrations/20261120000001..20261129000012.sql`) and idempotent seeds (`supabase/seed/001..004.sql`).
 3. Import protected curriculum bundles safely (kept gitignored in `backend/protected_content/*.local.json`):
    ```powershell
    cd backend

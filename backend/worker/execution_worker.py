@@ -63,15 +63,27 @@ def _load_env_file(path: Path) -> None:
             os.environ[key] = val
 
 
+from app.core.config import is_loopback_host  # noqa: E402
+
+
+def _safe_urlparse(raw_url: str) -> Any:
+    try:
+        return urlparse(raw_url)
+    except ValueError as exc:
+        raise ValueError(f"Invalid URL syntax: {exc}") from exc
+
+
 def _validate_urls(api_base_url: str, judge0_base_url: str) -> None:
-    api_parsed = urlparse(api_base_url)
+    api_parsed = _safe_urlparse(api_base_url)
     if api_parsed.scheme not in ("https", "http") or not api_parsed.netloc:
         raise ValueError("THINKFIRST_API_BASE_URL must be a valid URL.")
-    if api_parsed.scheme != "https" and (api_parsed.hostname or "").lower() not in _LOOPBACK_HOSTS:
+    api_host = (api_parsed.hostname or "").strip().lower().rstrip(".")
+    if api_parsed.scheme != "https" and not is_loopback_host(api_host):
         raise ValueError("THINKFIRST_API_BASE_URL must use HTTPS for non-local hosts.")
 
-    j0_parsed = urlparse(judge0_base_url)
-    if (j0_parsed.hostname or "").lower() not in _LOOPBACK_HOSTS:
+    j0_parsed = _safe_urlparse(judge0_base_url)
+    j0_host = (j0_parsed.hostname or "").strip().lower().rstrip(".")
+    if not is_loopback_host(j0_host):
         raise ValueError(
             "JUDGE0_BASE_URL must point to localhost / 127.0.0.1 for the local code runner."
         )
@@ -100,8 +112,9 @@ class OutboundExecutionWorker:
         if len(worker_token.strip()) < 24:
             raise ValueError("EXECUTION_WORKER_TOKEN must be at least 24 characters.")
         if piston_fallback_enabled and piston_base_url:
-            p_parsed = urlparse(piston_base_url)
-            if (p_parsed.hostname or "").lower() not in _LOOPBACK_HOSTS:
+            p_parsed = _safe_urlparse(piston_base_url)
+            p_host = (p_parsed.hostname or "").strip().lower().rstrip(".")
+            if not is_loopback_host(p_host):
                 raise ValueError(
                     "PISTON_BASE_URL must point to localhost / 127.0.0.1 for the local code runner."
                 )
@@ -420,16 +433,36 @@ class OutboundExecutionWorker:
             "engine_error": engine_error,
             "error_code": error_code,
         }
-        resp = await client.post(
-            f"{self._api_base}/api/v1/internal/execution-worker/jobs/{job_id}/result",
-            headers=self._worker_headers(),
-            json=result_payload,
-            timeout=20.0,
-        )
-        if resp.status_code == 409:
-            logger.warning("worker_job_claim_expired_or_duplicate", job_id=job_id)
-            return
-        resp.raise_for_status()
+        # Bounded retry with backoff & Retry-After on transient 429/5xx/network errors (CR-35)
+        resp: httpx.Response | None = None
+        for attempt in range(3):
+            try:
+                resp = await client.post(
+                    f"{self._api_base}/api/v1/internal/execution-worker/jobs/{job_id}/result",
+                    headers=self._worker_headers(),
+                    json=result_payload,
+                    timeout=20.0,
+                )
+                if resp.status_code == 409:
+                    logger.warning("worker_job_claim_expired_or_duplicate", job_id=job_id)
+                    return
+                if resp.status_code in (429, 502, 503, 504) and attempt < 2:
+                    retry_after_raw = resp.headers.get("Retry-After", "")
+                    backoff = 1.0 * (2**attempt)
+                    delay = min(
+                        float(retry_after_raw) if retry_after_raw.isdigit() else backoff,
+                        10.0,
+                    )
+                    await asyncio.sleep(delay)
+                    continue
+                resp.raise_for_status()
+                break
+            except (httpx.TransportError, httpx.TimeoutException):
+                if attempt < 2:
+                    await asyncio.sleep(1.0 * (2**attempt))
+                    continue
+                raise
+        assert resp is not None
         body = resp.json()
         logger.info(
             "worker_job_completed",

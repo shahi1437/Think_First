@@ -28,6 +28,21 @@ from app.services.learning.lessons_service import (
 )
 from app.services.learning.skill_graph import SkillGraphService
 
+_LANGUAGE_LABELS_EN: dict[str, str] = {
+    "python": "Python",
+    "javascript": "JavaScript",
+    "c": "C",
+    "cpp": "C++",
+    "java": "Java",
+}
+_LANGUAGE_LABELS_BN: dict[str, str] = {
+    "python": "পাইথন",
+    "javascript": "জাভাস্ক্রিপ্ট",
+    "c": "সি (C)",
+    "cpp": "সি++ (C++)",
+    "java": "জাভা",
+}
+
 
 def classify_evidence_band(
     *, evidence_count: int, verified_count: int, developing_count: int
@@ -111,8 +126,15 @@ class LearningDnaService:
         # 1. TRACING dimension
         trace_diag = [r for r in diag_responses if r.question_type in ("trace", "mcq")]
         trace_diag_correct = sum(1 for r in trace_diag if r.is_correct)
+        # Count submissions + standalone (autosave/manual) revisions to avoid 2x double-counting
+        # because ExecutionService creates a matching revision on every run/submit (CR-45).
+        standalone_revisions = [
+            rev
+            for rev, _ in revisions
+            if str(getattr(rev, "revision_type", "autosave")) not in ("run", "submit")
+        ]
         predictions_written = sum(
-            1 for rev, _ in revisions if (rev.prediction_text or "").strip()
+            1 for rev in standalone_revisions if (rev.prediction_text or "").strip()
         ) + sum(1 for sub, _, _ in submissions if (sub.prediction_text or "").strip())
         lessons_read = sum(1 for prog, _, _ in lesson_rows if prog.reading_completed)
         tracing_ev = len(trace_diag) + predictions_written + lessons_read
@@ -147,7 +169,7 @@ class LearningDnaService:
             if sub.submission_kind == "submit" and sub.verdict == "accepted"
         ]
         explanations_written = sum(
-            1 for rev, _ in revisions if (rev.explanation_text or "").strip()
+            1 for rev in standalone_revisions if (rev.explanation_text or "").strip()
         ) + sum(1 for sub, _, _ in submissions if (sub.explanation_text or "").strip())
         debug_ev = len(debug_subs) + len(diagnoses) + len(revisions)
         debug_band = classify_evidence_band(
@@ -222,8 +244,8 @@ class LearningDnaService:
             ),
             LearningDnaDimensionView(
                 dimension="coding",
-                label_en="Python Implementation",
-                label_bn="পাইথন কোড রচনা",
+                label_en=f"{_LANGUAGE_LABELS_EN.get(lang, lang.title())} Implementation",
+                label_bn=f"{_LANGUAGE_LABELS_BN.get(lang, lang.title())} কোড রচনা",
                 evidence_band=coding_band,
                 evidence_count=coding_ev,
                 factual_metrics={

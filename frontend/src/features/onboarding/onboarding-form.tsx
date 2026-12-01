@@ -12,8 +12,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { submitOnboarding, updateUserPreferences } from "@/lib/api-client";
+import { safeInternalHref } from "@/lib/auth/roles";
 import {
   onboardingFormSchema,
+  preferencesFormSchema,
   type OnboardingFormValues,
   type UserMeResponse,
 } from "@/types/identity";
@@ -49,7 +51,9 @@ export function OnboardingForm({
     control,
     formState: { errors, isSubmitting },
   } = useForm<OnboardingFormValues>({
-    resolver: zodResolver(onboardingFormSchema),
+    resolver: zodResolver(
+      mode === "settings" ? preferencesFormSchema : onboardingFormSchema,
+    ),
     defaultValues: {
       full_name: initialUser.full_name || "",
       programming_experience: prefs?.programming_experience ?? "none",
@@ -101,12 +105,14 @@ export function OnboardingForm({
 
       setSavedUser(updated);
       if (mode === "onboarding") {
-        const nextRoute =
-          updated.preferences?.entry_redirect_path ||
-          (updated.preferences?.recommended_entry_track ===
-            "diagnostic_assessment"
+        const fallbackRoute =
+          updated.preferences?.recommended_entry_track ===
+          "diagnostic_assessment"
             ? "/student/diagnostic?mode=full&entry=onboarding"
-            : "/student");
+            : "/student";
+        const nextRoute =
+          safeInternalHref(updated.preferences?.entry_redirect_path) ??
+          fallbackRoute;
         router.push(nextRoute);
         router.refresh();
       } else {

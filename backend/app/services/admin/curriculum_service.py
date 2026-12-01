@@ -503,7 +503,11 @@ class AdminCurriculumService:
         errors: list[str] = []
 
         for l_item in payload.lessons:
-            lesson, _ver = await self._learning_repo.create_admin_lesson(
+            # Never publish unvalidated lessons before Judge0 check passes (CR-42)
+            should_defer_publish = bool(
+                l_item.publish and l_item.validate_with_judge0 and l_item.reference_solution
+            )
+            lesson, ver = await self._learning_repo.create_admin_lesson(
                 actor_id=actor.id,
                 slug=l_item.slug,
                 language_slug=l_item.language_slug,
@@ -523,7 +527,7 @@ class AdminCurriculumService:
                     "guided_exercise": l_item.guided_exercise.model_dump(),
                     "estimated_minutes": l_item.estimated_minutes,
                 },
-                publish=l_item.publish,
+                publish=l_item.publish and not should_defer_publish,
             )
             lessons_imported += 1
             if l_item.validate_with_judge0 and l_item.reference_solution:
@@ -535,6 +539,13 @@ class AdminCurriculumService:
                 )
                 if v_res.passed:
                     lessons_validated += 1
+                    if should_defer_publish:
+                        await self._admin_repo.set_lesson_status(
+                            lesson=lesson,
+                            version=ver,
+                            status_value="published",
+                            actor_id=actor.id,
+                        )
                 else:
                     errors.append(
                         f"Lesson '{l_item.slug}' Judge0 check failed: {'; '.join(v_res.errors)}"
@@ -592,6 +603,11 @@ class AdminCurriculumService:
                     errors.append(f"Problem '{p_item.slug}' failed Judge0 validation: {errs}")
 
         for d_item in payload.diagnostic_questions:
+            should_defer_diag_publish = bool(
+                d_item.publish
+                and d_item.validate_with_judge0
+                and d_item.question_type == "code_execution"
+            )
             existing_q = await self._admin_repo.get_diagnostic_question_by_slug(d_item.slug)
             if existing_q is None:
                 q_row = await self._learning_repo.create_admin_diagnostic_question(
@@ -616,7 +632,7 @@ class AdminCurriculumService:
                         "evaluation_tests": [t.model_dump() for t in d_item.evaluation_tests],
                         "reference_solution": d_item.reference_solution,
                     },
-                    publish=d_item.publish,
+                    publish=d_item.publish and not should_defer_diag_publish,
                 )
             else:
                 await self._admin_repo.update_diagnostic_question(
@@ -641,7 +657,7 @@ class AdminCurriculumService:
                     },
                 )
                 q_row = existing_q
-                if d_item.publish:
+                if d_item.publish and not should_defer_diag_publish:
                     await self._admin_repo.set_diagnostic_status(
                         question=q_row, status_value="published", actor_id=actor.id
                     )
@@ -653,7 +669,12 @@ class AdminCurriculumService:
                     reference_solution=d_item.reference_solution,
                     request_id=request_id,
                 )
-                if not q_val.passed:
+                if q_val.passed:
+                    if should_defer_diag_publish:
+                        await self._admin_repo.set_diagnostic_status(
+                            question=q_row, status_value="published", actor_id=actor.id
+                        )
+                else:
                     errors.append(
                         f"Diagnostic '{d_item.slug}' failed Judge0 validation: {q_val.errors}"
                     )

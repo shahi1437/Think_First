@@ -264,8 +264,8 @@ export function AdminDashboardClient({
                     <span className="font-semibold text-slate-800">
                       Platform User Activity Overview (Aggregate · Zero PII)
                     </span>
-                    <span className="font-mono text-[11px] text-teal-800 tabular-nums">
-                      58/58 FORCE RLS
+                    <span className="font-mono text-[11px] text-teal-800">
+                      FORCE RLS Active
                     </span>
                   </div>
                   <div className="mt-2.5 grid grid-cols-2 gap-2 tabular-nums sm:grid-cols-4">

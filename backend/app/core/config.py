@@ -28,7 +28,23 @@ def _parse_endpoint_scheme_and_host(raw_url: str) -> tuple[str, str]:
 
 
 def _is_loopback_host(host: str) -> bool:
-    return host in _LOOPBACK_HOSTS
+    cleaned = (host or "").strip().lower().rstrip(".")
+    if not cleaned:
+        return False
+    if cleaned == "localhost":
+        return True
+    try:
+        addr = ipaddress.ip_address(cleaned)
+    except ValueError:
+        return cleaned in _LOOPBACK_HOSTS
+    if addr.is_loopback or addr.is_unspecified:
+        return True
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        return addr.ipv4_mapped.is_loopback or addr.ipv4_mapped.is_unspecified
+    return False
+
+
+is_loopback_host = _is_loopback_host
 
 
 class Settings(BaseSettings):

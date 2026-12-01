@@ -232,7 +232,11 @@ export function RetentionClient({
                 <button
                   key={sched.id}
                   type="button"
-                  onClick={() => setActiveScheduleId(sched.id)}
+                  onClick={() => {
+                    setActiveScheduleId(sched.id);
+                    setError(null);
+                    setLastResult(null);
+                  }}
                   className={`w-full rounded-2xl border p-4 text-left transition ${selected
                     ? "border-indigo-600 bg-indigo-50/40 ring-1 ring-indigo-600"
                     : "border-slate-200 bg-white hover:border-indigo-300"

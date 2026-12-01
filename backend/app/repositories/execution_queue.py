@@ -207,6 +207,7 @@ class ExecutionQueueRepository:
         expired_jobs = list((await self._session.execute(expired_stmt)).scalars().all())
         for job in expired_jobs:
             was_running = job.status == "running"
+            prev_worker_id = job.claimed_by_worker_id
             job.status = "timed_out"
             job.completed_at = now
             job.error_code = "EXECUTION_TIMEOUT"
@@ -218,6 +219,15 @@ class ExecutionQueueRepository:
                     "did not pick it up in time."
                 )
             )
+            if was_running and prev_worker_id:
+                await self._session.execute(
+                    update(ExecutionWorker)
+                    .where(ExecutionWorker.worker_id == prev_worker_id)
+                    .values(
+                        active_job_count=func.greatest(ExecutionWorker.active_job_count - 1, 0),
+                        updated_at=now,
+                    )
+                )
             if job.submission_id is not None:
                 await self._fail_submission_if_unfinished(
                     submission_id=job.submission_id,
@@ -241,6 +251,16 @@ class ExecutionQueueRepository:
         )
         stale_jobs = list((await self._session.execute(stale_stmt)).scalars().all())
         for job in stale_jobs:
+            prev_worker_id = job.claimed_by_worker_id
+            if prev_worker_id:
+                await self._session.execute(
+                    update(ExecutionWorker)
+                    .where(ExecutionWorker.worker_id == prev_worker_id)
+                    .values(
+                        active_job_count=func.greatest(ExecutionWorker.active_job_count - 1, 0),
+                        updated_at=now,
+                    )
+                )
             if job.attempt_count < job.max_attempts:
                 job.status = "queued"
                 job.claimed_by_worker_id = None
@@ -684,7 +704,7 @@ class ExecutionQueueRepository:
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
-    async def cancel_submission_job(self, *, submission_id: UUID, user_id: UUID) -> bool:
+    async def cancel_submission_job(self, *, submission_id: UUID, user_id: UUID) -> UUID | None:
         now = datetime.now(UTC)
         job = (
             await self._session.execute(
@@ -698,7 +718,8 @@ class ExecutionQueueRepository:
             )
         ).scalar_one_or_none()
         if job is None:
-            return False
+            return None
+        cancelled_job_id = job.id
         job.status = "cancelled"
         job.completed_at = now
         job.error_code = "CANCELLED_BY_USER"
@@ -710,4 +731,4 @@ class ExecutionQueueRepository:
             user_message="Execution was cancelled before starting.",
         )
         await self._session.commit()
-        return True
+        return cancelled_job_id

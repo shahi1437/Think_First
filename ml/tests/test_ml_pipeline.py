@@ -455,3 +455,41 @@ def test_multilang_generator_preserves_existing_csv_when_all_rows_drop(
         existing_csv.read_text(encoding="utf-8") == "sample_id,label\ns1,logic_error\n"
     )
     assert existing_meta.read_text(encoding="utf-8") == '{"validated_samples": 1}'
+
+
+def test_student_privacy_redacts_pem_and_triple_quoted_secrets() -> None:
+    """CR-12: Multi-line triple-quoted secrets and PEM blocks must be fully redacted."""
+    pem = (
+        'private_key = """-----BEGIN RSA PRIVATE KEY-----\n'
+        "MIIEowIBAAKCAQEAsecretline1\n"
+        "MIIEowIBAAKCAQEAsecretline2\n"
+        '-----END RSA PRIVATE KEY-----"""\n'
+        "secret_key = '''multi\nline\nsecret_value_123'''\n"
+    )
+    cleaned = sanitize_source_code(pem)
+    assert "secretline1" not in cleaned
+    assert "secretline2" not in cleaned
+    assert "secret_value_123" not in cleaned
+    assert "BEGIN RSA PRIVATE KEY" not in cleaned
+
+
+def test_export_db_url_normalization_and_multilang_singleton_class_fallback() -> None:
+    """CR-13 & CR-28: PgBouncer URL normalization and probabilistic fallback for min_class_count=1."""
+    from ml.multilang.train_multilang import _candidates
+    from ml.tools.export_consented_student_dataset import (
+        normalize_async_db_url_and_connect_args,
+    )
+
+    url, connect_args = normalize_async_db_url_and_connect_args(
+        "postgresql://user:pass@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?sslmode=require"
+    )
+    assert url.startswith("postgresql+asyncpg://")
+    assert "sslmode=" not in url
+    assert connect_args.get("statement_cache_size") == 0
+    assert "ssl" in connect_args
+
+    # CR-28: LinearSVC candidate falls back to probabilistic classifier when min_class_count == 1
+    _, builder = _candidates()["tfidf_calibrated_linear_svc"]
+    pipe = builder(1)
+    assert hasattr(pipe, "predict_proba")
+

@@ -21,7 +21,7 @@ Priority Policy (documented, deterministic, explainable):
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from app.repositories.classroom import ClassroomRepository
@@ -908,7 +908,7 @@ class LearningJourneyService:
 
     async def _count_pending_daily_tasks(self, student_id: UUID, language_slug: str) -> int:
         plan = await self._growth_repo.get_active_daily_plan(
-            student_id=student_id, plan_date=date.today(), language_slug=language_slug
+            student_id=student_id, plan_date=datetime.now(UTC).date(), language_slug=language_slug
         )
         if plan is None:
             return 0

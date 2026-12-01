@@ -1,9 +1,15 @@
 "use client";
 
+import { QueryClientContext } from "@tanstack/react-query";
 import { AlertTriangle, Home, LogOut, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import {
+  broadcastLogoutEvent,
+  clearClientAuthCaches,
+} from "@/lib/auth/auth-helpers";
+import { clearApiClientTokenCache } from "@/lib/api-client";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 interface ServiceUnavailableStateProps {
@@ -20,6 +26,7 @@ export function ServiceUnavailableState({
   showSignOut = true,
 }: ServiceUnavailableStateProps) {
   const router = useRouter();
+  const queryClient = useContext(QueryClientContext);
   const [signingOut, setSigningOut] = useState(false);
 
   function handleRetry() {
@@ -35,11 +42,19 @@ export function ServiceUnavailableState({
     setSigningOut(true);
     try {
       const supabase = createSupabaseBrowserClient();
-      await supabase.auth.signOut();
+      try {
+        await supabase.auth.signOut({ scope: "global" });
+      } catch {
+        await supabase.auth.signOut();
+      }
     } catch {
       // Ignore client signout errors if Supabase is unconfigured
     } finally {
-      router.push("/login");
+      queryClient?.clear();
+      clearApiClientTokenCache();
+      clearClientAuthCaches();
+      broadcastLogoutEvent();
+      router.replace("/login");
       router.refresh();
     }
   }

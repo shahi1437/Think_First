@@ -169,15 +169,34 @@ class ClassroomRepository:
         invitation: ClassInvitation,
         initial_status: str,
     ) -> CourseMembership:
+        # Lock invitation row (FOR UPDATE) to enforce max_uses/is_active atomically (CR-20).
+        inv_res = await self._session.execute(
+            select(ClassInvitation).where(ClassInvitation.id == invitation.id).with_for_update()
+        )
+        locked_inv = inv_res.scalar_one_or_none()
+        if locked_inv is None or not locked_inv.is_active:
+            raise ValueError("INVITE_CODE_REVOKED")
+        now = datetime.now(UTC)
+        if locked_inv.expires_at is not None and locked_inv.expires_at < now:
+            raise ValueError("INVITE_CODE_EXPIRED")
+        if locked_inv.max_uses is not None and locked_inv.uses_count >= locked_inv.max_uses:
+            raise ValueError("INVITE_CODE_EXHAUSTED")
+
         await self._session.execute(
             text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
             {"lock_key": f"course_join:{course_id}:{student_id}"},
         )
         existing = await self.get_membership(course_id=course_id, student_id=student_id)
-        now = datetime.now(UTC)
+        if existing is not None and existing.status == "active":
+            raise ValueError("ALREADY_ENROLLED")
+        if existing is not None and existing.status == "pending":
+            raise ValueError("ALREADY_PENDING")
+        if existing is not None and existing.status == "removed":
+            raise ValueError("MEMBERSHIP_REMOVED")
+
         if existing is not None:
             existing.status = initial_status
-            existing.joined_via_invitation_id = invitation.id
+            existing.joined_via_invitation_id = locked_inv.id
             existing.joined_at = now
             existing.removed_at = None
             if initial_status == "active":
@@ -188,12 +207,12 @@ class ClassroomRepository:
                 course_id=course_id,
                 student_id=student_id,
                 status=initial_status,
-                joined_via_invitation_id=invitation.id,
+                joined_via_invitation_id=locked_inv.id,
                 joined_at=now,
                 approved_at=now if initial_status == "active" else None,
             )
             self._session.add(membership)
-        invitation.uses_count += 1
+        locked_inv.uses_count += 1
         await self._session.commit()
         await self._session.refresh(membership)
         return membership
@@ -479,10 +498,21 @@ class ClassroomRepository:
         total_tests: int,
         hints_used: int,
         is_late: bool,
+        max_attempts: int | None = None,
     ) -> tuple[AssignmentAttempt, AssignmentSubmission]:
+        # Lock AssignmentSubmission FOR UPDATE to enforce max_attempts & attempt_number (CR-21).
+        locked_res = await self._session.execute(
+            select(AssignmentSubmission)
+            .where(AssignmentSubmission.id == submission.id)
+            .with_for_update()
+        )
+        locked_sub = locked_res.scalar_one_or_none() or submission
+        if max_attempts is not None and locked_sub.attempts_used >= max_attempts:
+            raise ValueError("MAX_ATTEMPTS_REACHED")
+
         max_num_res = await self._session.execute(
             select(func.coalesce(func.max(AssignmentAttempt.attempt_number), 0)).where(
-                AssignmentAttempt.assignment_submission_id == submission.id,
+                AssignmentAttempt.assignment_submission_id == locked_sub.id,
                 AssignmentAttempt.problem_id == problem_id,
             )
         )
@@ -490,10 +520,10 @@ class ClassroomRepository:
         now = datetime.now(UTC)
 
         attempt = AssignmentAttempt(
-            assignment_submission_id=submission.id,
-            assignment_id=submission.assignment_id,
-            course_id=submission.course_id,
-            student_id=submission.student_id,
+            assignment_submission_id=locked_sub.id,
+            assignment_id=locked_sub.assignment_id,
+            course_id=locked_sub.course_id,
+            student_id=locked_sub.student_id,
             problem_id=problem_id,
             problem_version_id=problem_version_id,
             execution_submission_id=execution_submission_id,
@@ -511,20 +541,20 @@ class ClassroomRepository:
         self._session.add(attempt)
         await self._session.flush()
 
-        was_revision = submission.status == "revision_requested"
-        submission.attempts_used += 1
-        submission.latest_attempt_id = attempt.id
-        submission.is_late = submission.is_late or is_late
+        was_revision = locked_sub.status == "revision_requested"
+        locked_sub.attempts_used += 1
+        locked_sub.latest_attempt_id = attempt.id
+        locked_sub.is_late = locked_sub.is_late or is_late
         if was_revision:
-            submission.status = "resubmitted"
-            submission.resubmitted_at = now
+            locked_sub.status = "resubmitted"
+            locked_sub.resubmitted_at = now
         else:
-            submission.status = "submitted"
-            submission.submitted_at = submission.submitted_at or now
+            locked_sub.status = "submitted"
+            locked_sub.submitted_at = locked_sub.submitted_at or now
 
         await self._session.commit()
         await self._session.refresh(attempt)
-        reloaded_sub = await self.get_assignment_submission_by_id(submission.id)
+        reloaded_sub = await self.get_assignment_submission_by_id(locked_sub.id)
         assert reloaded_sub is not None
         return attempt, reloaded_sub
 
@@ -546,6 +576,9 @@ class ClassroomRepository:
         if action == "save_draft":
             new_grade_status = "draft"
             audit_action = "grade_draft_saved"
+            # Keep submission status consistent when un-publishing a published grade (CR-74)
+            if submission.status == "graded":
+                submission.status = "submitted"
         elif action == "request_revision":
             new_grade_status = "revision_requested"
             audit_action = "revision_requested"

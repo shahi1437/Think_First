@@ -790,7 +790,19 @@ class ProblemService:
                 )
             )
 
-        new_status: ProblemStatus = "validated" if overall_passed else "draft"
+        # Never silently unpublish a live published problem when re-validating (CR-41).
+        current_status = getattr(version, "status", "draft")
+        if current_status == "archived":
+            raise AppError(
+                code="VERSION_ARCHIVED",
+                message="Archived problem versions cannot be validated. Branch a new draft first.",
+                status_code=status.HTTP_409_CONFLICT,
+            )
+        new_status: ProblemStatus = (
+            "published"
+            if current_status == "published"
+            else ("validated" if overall_passed else "draft")
+        )
         summary = {
             "passed": overall_passed,
             "quality_warnings": quality_warnings,

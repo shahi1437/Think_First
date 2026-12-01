@@ -16,9 +16,10 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { formatUtcDateTime } from "@/lib/format-date";
+import { getLanguageDisplayName } from "@/lib/languages";
 import {
   approveAdminProblem,
   archiveAdminProblem,
@@ -51,9 +52,40 @@ interface EditableTestCase {
   is_hidden: boolean;
 }
 
+interface EditableVariant {
+  language_slug: string;
+  starter_code: string;
+  reference_solution: string;
+  buggy_starter_code: string;
+  debugging_prompt: string;
+  expected_bug_summary: string;
+  expected_failure_category: string;
+}
+
+const SUPPORTED_LANGUAGE_SLUGS = [
+  "python",
+  "javascript",
+  "c",
+  "cpp",
+  "java",
+] as const;
+
+function createDefaultPythonVariant(): EditableVariant {
+  return {
+    language_slug: "python",
+    starter_code: "n = int(input())\n# Write your solution\n",
+    reference_solution: "n = int(input())\nprint(n * 2)\n",
+    buggy_starter_code: "",
+    debugging_prompt: "",
+    expected_bug_summary: "",
+    expected_failure_category: "",
+  };
+}
+
 interface AdminProblemStudioProps {
   accessToken: string;
   initialProblems: AdminProblemListItem[];
+  initialSelectedProblemId?: string;
 }
 
 const statusVariant: Record<
@@ -88,6 +120,7 @@ const defaultTestCases: EditableTestCase[] = [
 export function AdminProblemStudio({
   accessToken,
   initialProblems,
+  initialSelectedProblemId,
 }: AdminProblemStudioProps) {
   const [problems, setProblems] =
     useState<AdminProblemListItem[]>(initialProblems);
@@ -104,7 +137,7 @@ export function AdminProblemStudio({
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [rejectNotes, setRejectNotes] = useState("");
 
-  // Authoring form state
+  // Authoring form state (multi-language variant safe)
   const [slug, setSlug] = useState("");
   const [title, setTitle] = useState("");
   const [statementMd, setStatementMd] = useState("");
@@ -116,16 +149,12 @@ export function AdminProblemStudio({
   const [prerequisitesCsv, setPrerequisitesCsv] = useState("variables");
   const [timeLimitMs, setTimeLimitMs] = useState("2000");
   const [memoryLimitKb, setMemoryLimitKb] = useState("131072");
-  const [starterCode, setStarterCode] = useState(
-    "n = int(input())\n# Write your solution\n",
-  );
-  const [buggyStarterCode, setBuggyStarterCode] = useState("");
-  const [debuggingPrompt, setDebuggingPrompt] = useState("");
-  const [referenceSolution, setReferenceSolution] = useState(
-    "n = int(input())\nprint(n * 2)\n",
-  );
-  const [expectedBugSummary, setExpectedBugSummary] = useState("");
-  const [expectedFailureCategory, setExpectedFailureCategory] = useState("");
+  const [activeVariantLang, setActiveVariantLang] = useState<string>("python");
+  const [variantsByLang, setVariantsByLang] = useState<
+    Record<string, EditableVariant>
+  >({
+    python: createDefaultPythonVariant(),
+  });
   const [testCases, setTestCases] =
     useState<EditableTestCase[]>(defaultTestCases);
 
@@ -134,6 +163,47 @@ export function AdminProblemStudio({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [validationReport, setValidationReport] =
     useState<AdminValidationReport | null>(null);
+  const selectReqIdRef = useRef(0);
+
+  const activeVariant: EditableVariant = variantsByLang[activeVariantLang] ?? {
+    language_slug: activeVariantLang,
+    starter_code: "",
+    reference_solution: "",
+    buggy_starter_code: "",
+    debugging_prompt: "",
+    expected_bug_summary: "",
+    expected_failure_category: "",
+  };
+
+  function updateActiveVariantField(
+    field: keyof Omit<EditableVariant, "language_slug">,
+    value: string,
+  ) {
+    setVariantsByLang((prev) => {
+      const current = prev[activeVariantLang] ?? {
+        language_slug: activeVariantLang,
+        starter_code: "",
+        reference_solution: "",
+        buggy_starter_code: "",
+        debugging_prompt: "",
+        expected_bug_summary: "",
+        expected_failure_category: "",
+      };
+      return {
+        ...prev,
+        [activeVariantLang]: {
+          ...current,
+          [field]: value,
+        },
+      };
+    });
+  }
+
+  const starterCode = activeVariant.starter_code;
+  const buggyStarterCode = activeVariant.buggy_starter_code;
+  const debuggingPrompt = activeVariant.debugging_prompt;
+  const referenceSolution = activeVariant.reference_solution;
+  const expectedFailureCategory = activeVariant.expected_failure_category;
 
   const filteredProblems = problems.filter((item) => {
     if (statusFilter !== "all" && item.status !== statusFilter) return false;
@@ -148,6 +218,7 @@ export function AdminProblemStudio({
   }
 
   function startNewDraft() {
+    selectReqIdRef.current += 1;
     setSelectedId(null);
     setSelectedDetail(null);
     setVersionsData(null);
@@ -167,16 +238,12 @@ export function AdminProblemStudio({
     setPrerequisitesCsv("variables");
     setTimeLimitMs("2000");
     setMemoryLimitKb("131072");
-    setStarterCode("n = int(input())\n# Write your solution\n");
-    setBuggyStarterCode("");
-    setDebuggingPrompt("");
-    setReferenceSolution("n = int(input())\nprint(n * 2)\n");
-    setExpectedBugSummary("");
-    setExpectedFailureCategory("");
+    setActiveVariantLang("python");
+    setVariantsByLang({ python: createDefaultPythonVariant() });
     setTestCases(defaultTestCases);
   }
 
-  function applyDetailToForm(detail: AdminProblemDetail) {
+  const applyDetailToForm = useCallback((detail: AdminProblemDetail) => {
     setSelectedId(detail.problem_id);
     setSelectedDetail(detail);
     setSlug(detail.slug);
@@ -190,14 +257,26 @@ export function AdminProblemStudio({
     setPrerequisitesCsv(detail.prerequisites.join(", "));
     setTimeLimitMs(String(detail.time_limit_ms));
     setMemoryLimitKb(String(detail.memory_limit_kb));
-    const py = detail.variants[0];
-    if (py) {
-      setStarterCode(py.starter_code);
-      setBuggyStarterCode(py.buggy_starter_code ?? "");
-      setDebuggingPrompt(py.debugging_prompt ?? "");
-      setReferenceSolution(py.reference_solution);
-      setExpectedBugSummary(py.expected_bug_summary ?? "");
-      setExpectedFailureCategory(py.expected_failure_category ?? "");
+    if (detail.variants.length > 0) {
+      const nextMap: Record<string, EditableVariant> = {};
+      for (const v of detail.variants) {
+        nextMap[v.language_slug] = {
+          language_slug: v.language_slug,
+          starter_code: v.starter_code,
+          reference_solution: v.reference_solution,
+          buggy_starter_code: v.buggy_starter_code ?? "",
+          debugging_prompt: v.debugging_prompt ?? "",
+          expected_bug_summary: v.expected_bug_summary ?? "",
+          expected_failure_category: v.expected_failure_category ?? "",
+        };
+      }
+      setVariantsByLang(nextMap);
+      setActiveVariantLang(
+        nextMap.python ? "python" : detail.variants[0].language_slug,
+      );
+    } else {
+      setVariantsByLang({ python: createDefaultPythonVariant() });
+      setActiveVariantLang("python");
     }
     setTestCases(
       detail.test_cases.map((tc) => ({
@@ -208,26 +287,58 @@ export function AdminProblemStudio({
         is_hidden: tc.is_hidden,
       })),
     );
-  }
+  }, []);
 
-  async function selectProblem(problemId: string) {
-    setBusyAction("load");
-    setErrorMsg(null);
-    setFeedback(null);
-    setValidationReport(null);
-    setVersionsData(null);
-    setShowRejectBox(false);
-    try {
-      const detail = await fetchAdminProblemDetail(accessToken, problemId);
-      applyDetailToForm(detail);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Failed to load problem.",
-      );
-    } finally {
-      setBusyAction(null);
-    }
-  }
+  const selectProblem = useCallback(
+    async (problemId: string) => {
+      const reqId = ++selectReqIdRef.current;
+      setBusyAction("load");
+      setErrorMsg(null);
+      setFeedback(null);
+      setValidationReport(null);
+      setVersionsData(null);
+      setShowRejectBox(false);
+      try {
+        const detail = await fetchAdminProblemDetail(accessToken, problemId);
+        if (selectReqIdRef.current === reqId) {
+          applyDetailToForm(detail);
+        }
+      } catch (err) {
+        if (selectReqIdRef.current === reqId) {
+          setErrorMsg(
+            err instanceof Error ? err.message : "Failed to load problem.",
+          );
+        }
+      } finally {
+        if (selectReqIdRef.current === reqId) {
+          setBusyAction(null);
+        }
+      }
+    },
+    [accessToken, applyDetailToForm],
+  );
+
+  useEffect(() => {
+    if (!initialSelectedProblemId) return;
+    let cancelled = false;
+    const reqId = ++selectReqIdRef.current;
+    void fetchAdminProblemDetail(accessToken, initialSelectedProblemId)
+      .then((detail) => {
+        if (!cancelled && selectReqIdRef.current === reqId) {
+          applyDetailToForm(detail);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled && selectReqIdRef.current === reqId) {
+          setErrorMsg(
+            err instanceof Error ? err.message : "Failed to load problem.",
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [accessToken, initialSelectedProblemId, applyDetailToForm]);
 
   function buildPayload(includeSlug: boolean) {
     const splitCsv = (val: string) =>
@@ -239,17 +350,28 @@ export function AdminProblemStudio({
     const skills = splitCsv(skillsCsv);
     const prerequisites = splitCsv(prerequisitesCsv);
 
-    const variant: Record<string, unknown> = {
-      language_slug: "python",
-      starter_code: starterCode,
-      reference_solution: referenceSolution,
-    };
-    if (mode === "debugging") {
-      variant.buggy_starter_code = buggyStarterCode || starterCode;
-      variant.debugging_prompt = debuggingPrompt || null;
-      variant.expected_bug_summary = expectedBugSummary || null;
-      variant.expected_failure_category = expectedFailureCategory || null;
-    }
+    const variantEntries = Object.values(variantsByLang).filter(
+      (v) =>
+        v.language_slug === activeVariantLang ||
+        v.starter_code.trim().length > 0 ||
+        v.reference_solution.trim().length > 0,
+    );
+    const variantsPayload = (
+      variantEntries.length > 0 ? variantEntries : [activeVariant]
+    ).map((v) => {
+      const item: Record<string, unknown> = {
+        language_slug: v.language_slug,
+        starter_code: v.starter_code,
+        reference_solution: v.reference_solution,
+      };
+      if (mode === "debugging") {
+        item.buggy_starter_code = v.buggy_starter_code || v.starter_code;
+        item.debugging_prompt = v.debugging_prompt || null;
+        item.expected_bug_summary = v.expected_bug_summary || null;
+        item.expected_failure_category = v.expected_failure_category || null;
+      }
+      return item;
+    });
 
     const base: Record<string, unknown> = {
       title: title.trim(),
@@ -260,7 +382,7 @@ export function AdminProblemStudio({
       topics,
       skills: skills.length > 0 ? skills : topics,
       prerequisites,
-      learning_objectives: [],
+      learning_objectives: selectedDetail?.learning_objectives ?? [],
       examples: testCases
         .filter((tc) => !tc.is_hidden)
         .slice(0, 2)
@@ -274,7 +396,7 @@ export function AdminProblemStudio({
         524288,
         Math.max(16384, Number(memoryLimitKb) || 131072),
       ),
-      variants: [variant],
+      variants: variantsPayload,
       test_cases: testCases.map((tc, idx) => ({
         ordinal: idx + 1,
         name: tc.name.trim() || `Test #${idx + 1}`,
@@ -898,10 +1020,14 @@ export function AdminProblemStudio({
           {/* Authoring Form Fields */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="problem-slug"
+                className="block text-xs font-medium text-slate-700"
+              >
                 Slug (lowercase kebab-case)
               </label>
               <input
+                id="problem-slug"
                 type="text"
                 value={slug}
                 disabled={Boolean(selectedId)}
@@ -912,10 +1038,14 @@ export function AdminProblemStudio({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="problem-title"
+                className="block text-xs font-medium text-slate-700"
+              >
                 Title
               </label>
               <input
+                id="problem-title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -925,10 +1055,14 @@ export function AdminProblemStudio({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="problem-mode"
+                className="block text-xs font-medium text-slate-700"
+              >
                 Mode
               </label>
               <select
+                id="problem-mode"
                 value={mode}
                 onChange={(e) => setMode(e.target.value as ProblemMode)}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -939,10 +1073,14 @@ export function AdminProblemStudio({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="problem-difficulty"
+                className="block text-xs font-medium text-slate-700"
+              >
                 Difficulty
               </label>
               <select
+                id="problem-difficulty"
                 value={difficulty}
                 onChange={(e) => setDifficulty(e.target.value as Difficulty)}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -955,10 +1093,14 @@ export function AdminProblemStudio({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="problem-track"
+                className="block text-xs font-medium text-slate-700"
+              >
                 Learner Track Alignment
               </label>
               <select
+                id="problem-track"
                 value={trackSlug}
                 onChange={(e) => setTrackSlug(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -973,10 +1115,14 @@ export function AdminProblemStudio({
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-medium text-slate-700">
+                <label
+                  htmlFor="problem-time-limit"
+                  className="block text-xs font-medium text-slate-700"
+                >
                   Time Limit (ms)
                 </label>
                 <input
+                  id="problem-time-limit"
                   type="number"
                   min={500}
                   max={10000}
@@ -986,10 +1132,14 @@ export function AdminProblemStudio({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700">
+                <label
+                  htmlFor="problem-memory-limit"
+                  className="block text-xs font-medium text-slate-700"
+                >
                   Memory (KB)
                 </label>
                 <input
+                  id="problem-memory-limit"
                   type="number"
                   min={16384}
                   max={524288}
@@ -1001,10 +1151,14 @@ export function AdminProblemStudio({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="problem-topics"
+                className="block text-xs font-medium text-slate-700"
+              >
                 Topics (comma-separated)
               </label>
               <input
+                id="problem-topics"
                 type="text"
                 value={topicsCsv}
                 onChange={(e) => setTopicsCsv(e.target.value)}
@@ -1013,10 +1167,14 @@ export function AdminProblemStudio({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="problem-skills"
+                className="block text-xs font-medium text-slate-700"
+              >
                 Skill Graph Nodes &amp; Prerequisites
               </label>
               <input
+                id="problem-skills"
                 type="text"
                 value={skillsCsv}
                 onChange={(e) => setSkillsCsv(e.target.value)}
@@ -1026,10 +1184,14 @@ export function AdminProblemStudio({
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="problem-statement"
+                className="block text-xs font-medium text-slate-700"
+              >
                 Problem Statement (Markdown)
               </label>
               <textarea
+                id="problem-statement"
                 rows={4}
                 value={statementMd}
                 onChange={(e) => setStatementMd(e.target.value)}
@@ -1037,14 +1199,68 @@ export function AdminProblemStudio({
               />
             </div>
 
+            {/* Language Variant Switcher (Preserves All Multi-Language Variants) */}
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700">
-                Python Starter Code (visible to students)
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                <span className="text-xs font-semibold text-slate-700">
+                  Language Variant Editor ({Object.keys(variantsByLang).length}{" "}
+                  configured)
+                </span>
+                <div
+                  role="tablist"
+                  aria-label="Problem language variants"
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {Array.from(
+                    new Set([
+                      ...SUPPORTED_LANGUAGE_SLUGS,
+                      ...Object.keys(variantsByLang),
+                    ]),
+                  ).map((langSlug) => {
+                    const hasVariant = Boolean(
+                      variantsByLang[langSlug]?.starter_code.trim() ||
+                        variantsByLang[langSlug]?.reference_solution.trim(),
+                    );
+                    const isActive = activeVariantLang === langSlug;
+                    return (
+                      <button
+                        key={langSlug}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => setActiveVariantLang(langSlug)}
+                        className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                          isActive
+                            ? "bg-indigo-600 text-white"
+                            : hasVariant
+                              ? "border border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100"
+                              : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        {getLanguageDisplayName(langSlug)}
+                        {hasVariant ? " ✓" : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="problem-starter-code"
+                className="block text-xs font-medium text-slate-700"
+              >
+                {getLanguageDisplayName(activeVariantLang)} Starter Code
+                (visible to students)
               </label>
               <textarea
+                id="problem-starter-code"
                 rows={4}
                 value={starterCode}
-                onChange={(e) => setStarterCode(e.target.value)}
+                onChange={(e) =>
+                  updateActiveVariantField("starter_code", e.target.value)
+                }
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-xs"
               />
             </div>
@@ -1052,35 +1268,62 @@ export function AdminProblemStudio({
             {mode === "debugging" ? (
               <>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-indigo-800">
+                  <label
+                    htmlFor="problem-buggy-starter"
+                    className="block text-xs font-medium text-indigo-800"
+                  >
                     Validated Buggy Starter Code (must fail at least 1 test)
                   </label>
                   <textarea
+                    id="problem-buggy-starter"
                     rows={4}
                     value={buggyStarterCode}
-                    onChange={(e) => setBuggyStarterCode(e.target.value)}
+                    onChange={(e) =>
+                      updateActiveVariantField(
+                        "buggy_starter_code",
+                        e.target.value,
+                      )
+                    }
                     className="mt-1 w-full rounded-lg border border-indigo-200 bg-indigo-50/40 px-3 py-2 font-mono text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-indigo-800">
+                  <label
+                    htmlFor="problem-debug-prompt"
+                    className="block text-xs font-medium text-indigo-800"
+                  >
                     Student Debugging Prompt
                   </label>
                   <input
+                    id="problem-debug-prompt"
                     type="text"
                     value={debuggingPrompt}
-                    onChange={(e) => setDebuggingPrompt(e.target.value)}
+                    onChange={(e) =>
+                      updateActiveVariantField(
+                        "debugging_prompt",
+                        e.target.value,
+                      )
+                    }
                     className="mt-1 w-full rounded-lg border border-indigo-200 px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-indigo-800">
+                  <label
+                    htmlFor="problem-expected-failure"
+                    className="block text-xs font-medium text-indigo-800"
+                  >
                     Expected Failure Category
                   </label>
                   <input
+                    id="problem-expected-failure"
                     type="text"
                     value={expectedFailureCategory}
-                    onChange={(e) => setExpectedFailureCategory(e.target.value)}
+                    onChange={(e) =>
+                      updateActiveVariantField(
+                        "expected_failure_category",
+                        e.target.value,
+                      )
+                    }
                     placeholder="e.g. wrong_answer, runtime_error"
                     className="mt-1 w-full rounded-lg border border-indigo-200 px-3 py-2 text-sm"
                   />
@@ -1089,14 +1332,20 @@ export function AdminProblemStudio({
             ) : null}
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-rose-800">
-                Private Reference Solution (Admin-only, never exposed to
-                students)
+              <label
+                htmlFor="problem-ref-solution"
+                className="block text-xs font-medium text-rose-800"
+              >
+                {getLanguageDisplayName(activeVariantLang)} Private Reference
+                Solution (Admin-only, never exposed to students)
               </label>
               <textarea
+                id="problem-ref-solution"
                 rows={4}
                 value={referenceSolution}
-                onChange={(e) => setReferenceSolution(e.target.value)}
+                onChange={(e) =>
+                  updateActiveVariantField("reference_solution", e.target.value)
+                }
                 className="mt-1 w-full rounded-lg border border-rose-200 bg-rose-50/30 px-3 py-2 font-mono text-xs"
               />
             </div>

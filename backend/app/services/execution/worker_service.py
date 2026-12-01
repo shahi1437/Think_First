@@ -132,6 +132,11 @@ class ExecutionWorkerService:
             lease_seconds=self._settings.execution_job_lease_seconds,
         )
         if job is None and payload.wait_seconds > 0:
+            # Release DB transaction before long-polling wait so no idle-in-transaction
+            # connection is held open during wait_for_new_job (CR-23).
+            session = getattr(self._repo, "_session", None)
+            if session is not None and hasattr(session, "rollback"):
+                await session.rollback()
             woken = await self._hub.wait_for_new_job(float(payload.wait_seconds))
             if woken:
                 job = await self._repo.claim_next_job(
