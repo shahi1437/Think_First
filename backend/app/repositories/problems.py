@@ -564,10 +564,9 @@ class ProblemRepository:
     async def count_recent_submissions(self, *, student_id: UUID, since: datetime) -> int:
         """Count all recent sandbox executions (submissions + guided lessons + coding diagnostics).
 
-        Includes `lesson.exercise_run` learning events and the greater of reserved
-        `diagnostic.code_run` quota events or persisted `DiagnosticResponse` code executions
-        so non-submission sandbox paths share the exact per-minute and daily quotas atomically
-        without double-counting (CR2-20, CR4-quota).
+        Includes reserved `lesson.exercise_run` and `diagnostic.code_run` learning events plus
+        unmatched legacy `DiagnosticResponse` code executions so non-submission sandbox paths
+        share exact per-minute and daily quotas atomically without double-counting (CR2-20, CR5-02).
         """
         from app.models.learning import DiagnosticResponse
         from app.models.mentor import LearningEvent

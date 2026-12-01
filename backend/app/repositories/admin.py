@@ -197,25 +197,41 @@ class AdminRepository:
         question_data: dict[str, Any],
         answer_data: dict[str, Any],
         status_value: str | None = None,
+        demote_if_published: bool = False,
         actor_id: UUID | None = None,
     ) -> DiagnosticQuestion:
+        # Lock and reload the row inside this transaction using the same FOR UPDATE row
+        # lock as set_diagnostic_status_if_fingerprint_matches so concurrent publish and
+        # replacement serialize cleanly and status decisions use the live DB value (CR6-03).
+        lock_stmt = (
+            select(DiagnosticQuestion)
+            .where(DiagnosticQuestion.id == question.id)
+            .options(selectinload(DiagnosticQuestion.answer_key))
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        locked = (await self._session.execute(lock_stmt)).scalar_one_or_none()
+        target = locked if locked is not None else question
         for k, v in question_data.items():
-            setattr(question, k, v)
-        if status_value is not None:
-            question.status = status_value
-            if status_value in ("approved", "published") and actor_id is not None:
-                question.reviewed_by = actor_id
-            if status_value == "published":
-                question.published_at = datetime.now(UTC)
-            elif status_value == "draft":
-                question.published_at = None
-        if question.answer_key is None:
-            self._session.add(DiagnosticQuestionAnswer(question_id=question.id, **answer_data))
+            setattr(target, k, v)
+        effective_status: str | None = status_value
+        if demote_if_published and target.status == "published":
+            effective_status = "draft"
+        if effective_status is not None:
+            target.status = effective_status
+            if effective_status in ("approved", "published") and actor_id is not None:
+                target.reviewed_by = actor_id
+            if effective_status == "published":
+                target.published_at = datetime.now(UTC)
+            elif effective_status == "draft":
+                target.published_at = None
+        if target.answer_key is None:
+            self._session.add(DiagnosticQuestionAnswer(question_id=target.id, **answer_data))
         else:
             for k, v in answer_data.items():
-                setattr(question.answer_key, k, v)
+                setattr(target.answer_key, k, v)
         await self._session.commit()
-        reloaded = await self.get_diagnostic_question(question.id)
+        reloaded = await self.get_diagnostic_question(target.id)
         assert reloaded is not None
         return reloaded
 

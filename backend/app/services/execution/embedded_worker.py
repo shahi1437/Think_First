@@ -101,6 +101,13 @@ def resolve_embedded_upstream_settings(settings: Settings) -> Settings | None:
                 "embedded_worker_blocked_untrusted_public_judge0",
                 host=primary_host,
             )
+        elif settings.app_env == "production" and parsed_primary.scheme != "https":
+            # Align with production readiness: skip non-HTTPS primary in production so an
+            # explicitly configured trusted HTTPS fallback can be used (CR6-Arch-01).
+            logger.warning(
+                "embedded_worker_non_https_primary_skipped",
+                scheme=parsed_primary.scheme,
+            )
         elif not _is_loopback_url(primary_url):
             chosen_url = primary_url
         else:

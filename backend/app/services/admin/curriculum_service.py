@@ -660,17 +660,14 @@ class AdminCurriculumService:
                     publish=d_item.publish and not should_defer_diag_publish,
                 )
             else:
-                # Commit replacement content AND draft demotion atomically in one transaction
-                # so learners never read unvalidated replacement content (CR2-19, CR5-03).
-                target_status: str | None = None
-                if (
-                    d_item.validate_with_judge0
-                    and d_item.question_type == "code_execution"
-                    and existing_q.status == "published"
-                ):
-                    target_status = "draft"
-                elif d_item.publish and not should_defer_diag_publish:
-                    target_status = "published"
+                # Lock, reload, and commit replacement content + draft demotion atomically
+                # inside one row-locked transaction serialized with checked publish (CR6-03).
+                will_validate_diag = bool(
+                    d_item.validate_with_judge0 and d_item.question_type == "code_execution"
+                )
+                target_status: str | None = (
+                    "published" if (d_item.publish and not should_defer_diag_publish) else None
+                )
                 q_row = await self._admin_repo.update_diagnostic_question(
                     question=existing_q,
                     question_data={
@@ -692,6 +689,7 @@ class AdminCurriculumService:
                         "reference_solution": d_item.reference_solution,
                     },
                     status_value=target_status,
+                    demote_if_published=will_validate_diag,
                     actor_id=actor.id,
                 )
             diagnostics_imported += 1

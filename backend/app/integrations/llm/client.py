@@ -462,11 +462,23 @@ class SocraticLLMClient:
     ) -> MentorStructuredReply:
         """Normalize provider JSON while enforcing bounded Python state-machine invariants."""
         fallback = self._build_deterministic_reply(ctx)
-        raw_guiding_question = str(parsed.get("guiding_question") or "").strip()
+        raw_guiding_val = parsed.get("guiding_question")
         raw_hint_val = parsed.get("hint_text")
-        raw_hint = str(raw_hint_val).strip() if raw_hint_val is not None else ""
-        raw_concept_focus = str(parsed.get("concept_focus") or "").strip()
-        raw_encouragement = str(parsed.get("encouragement") or "").strip()
+        raw_concept_val = parsed.get("concept_focus")
+        raw_encouragement_val = parsed.get("encouragement")
+        for field_name, val in (
+            ("guiding_question", raw_guiding_val),
+            ("hint_text", raw_hint_val),
+            ("concept_focus", raw_concept_val),
+            ("encouragement", raw_encouragement_val),
+        ):
+            if val is not None and not isinstance(val, str):
+                raise ValueError(f"Malformed non-string LLM field: {field_name}")
+
+        raw_guiding_question = (raw_guiding_val or "").strip()
+        raw_hint = raw_hint_val.strip() if raw_hint_val is not None else ""
+        raw_concept_focus = (raw_concept_val or "").strip()
+        raw_encouragement = (raw_encouragement_val or "").strip()
 
         # Run solution-leak detection on the COMPLETE untruncated provider fields BEFORE
         # applying length caps so truncation can never strip a closing code fence (CR5-out2).

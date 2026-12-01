@@ -116,9 +116,15 @@ async def run_preflight(
         if heartbeat_ttl_seconds is not None
         else int(get_settings().execution_worker_heartbeat_ttl_seconds)
     )
+    if ttl_seconds <= 0:
+        raise ValueError(
+            "heartbeat_ttl_seconds must be positive (> 0); "
+            "use --allow-active-workers to explicitly bypass the worker drain check."
+        )
     norm_url, connect_args = normalize_database_url_and_connect_args(database_url)
     engine = create_async_engine(norm_url, connect_args=connect_args, pool_pre_ping=True)
     report: dict[str, Any] = {
+        "role_has_bypassrls": False,
         "ownership_conflicts": {},
         "constraint_violations": {},
         "duplicate_execution_results": 0,
@@ -129,55 +135,63 @@ async def run_preflight(
         "ready_for_migration_0012": False,
     }
     try:
-        async with engine.connect() as conn:
-            for name, sql in OWNERSHIP_CHECKS.items():
-                report["ownership_conflicts"][name] = int(
-                    (await conn.execute(text(sql))).scalar_one()
+        async with engine.connect() as raw_conn:
+            # Execute the entire preflight inside one REPEATABLE READ read-only snapshot
+            # so active_workers, inflight_execution_jobs, and integrity counts are consistent.
+            conn = await raw_conn.execution_options(isolation_level="REPEATABLE READ")
+            async with conn.begin():
+                await conn.execute(text("SET TRANSACTION READ ONLY"))
+                bypass_res = await conn.execute(
+                    text(
+                        "SELECT COALESCE(BOOL_OR(rolsuper OR rolbypassrls), FALSE) "
+                        "FROM pg_roles WHERE rolname = current_user"
+                    )
                 )
-            for name, sql in CONSTRAINT_CHECKS.items():
-                report["constraint_violations"][name] = int(
-                    (await conn.execute(text(sql))).scalar_one()
+                report["role_has_bypassrls"] = bool(bypass_res.scalar_one())
+                for name, sql in OWNERSHIP_CHECKS.items():
+                    report["ownership_conflicts"][name] = int(
+                        (await conn.execute(text(sql))).scalar_one()
+                    )
+                for name, sql in CONSTRAINT_CHECKS.items():
+                    report["constraint_violations"][name] = int(
+                        (await conn.execute(text(sql))).scalar_one()
+                    )
+                dup_exec_res = await conn.execute(
+                    text(
+                        "SELECT COUNT(*) FROM ("
+                        "  SELECT submission_id, test_case_id "
+                        "  FROM public.execution_results "
+                        "  WHERE test_case_id IS NOT NULL "
+                        "  GROUP BY submission_id, test_case_id "
+                        "  HAVING COUNT(*) > 1"
+                        ") AS dup_exec"
+                    )
                 )
-            dup_exec_res = await conn.execute(
-                text(
-                    "SELECT COUNT(*) FROM ("
-                    "  SELECT submission_id, test_case_id "
-                    "  FROM public.execution_results "
-                    "  WHERE test_case_id IS NOT NULL "
-                    "  GROUP BY submission_id, test_case_id "
-                    "  HAVING COUNT(*) > 1"
-                    ") AS dup_exec"
-                )
-            )
-            report["duplicate_execution_results"] = int(dup_exec_res.scalar_one())
-            report["active_workers"] = int(
-                (
+                report["duplicate_execution_results"] = int(dup_exec_res.scalar_one())
+                # Observe worker liveness and active jobs atomically in one SQL statement
+                # inside the REPEATABLE READ transaction (CR6-06).
+                drain_row = (
                     await conn.execute(
                         text(
-                            "SELECT COUNT(*) FROM public.execution_workers "
-                            "WHERE status = 'online' "
-                            "AND last_heartbeat_at >= NOW() - make_interval(secs => :ttl)"
+                            "SELECT "
+                            "  (SELECT COUNT(*) FROM public.execution_workers "
+                            "   WHERE status = 'online' "
+                            "     AND last_heartbeat_at >= NOW() - make_interval(secs => :ttl)) "
+                            "    AS active_workers, "
+                            "  (SELECT COUNT(*) FROM public.execution_jobs "
+                            "   WHERE (status = 'queued' AND expires_at > NOW()) "
+                            "      OR (status = 'running' AND ("
+                            "          lease_expires_at IS NULL OR lease_expires_at > NOW()))) "
+                            "    AS inflight_execution_jobs, "
+                            "  (SELECT COUNT(*) FROM public.execution_jobs) "
+                            "    AS execution_jobs_total"
                         ),
                         {"ttl": ttl_seconds},
                     )
-                ).scalar_one()
-            )
-            # Exclude already-expired queued jobs and expired leases so un-swept dead rows
-            # do not permanently block drain retries after workers stop (CR5-06).
-            report["inflight_execution_jobs"] = int(
-                (
-                    await conn.execute(
-                        text(
-                            "SELECT COUNT(*) FROM public.execution_jobs "
-                            "WHERE (status = 'queued' AND expires_at > NOW()) "
-                            "OR (status = 'running' "
-                            "    AND (lease_expires_at IS NULL OR lease_expires_at > NOW()))"
-                        )
-                    )
-                ).scalar_one()
-            )
-            total_jobs_res = await conn.execute(text("SELECT COUNT(*) FROM public.execution_jobs"))
-            report["execution_jobs_total"] = int(total_jobs_res.scalar_one())
+                ).one()
+                report["active_workers"] = int(drain_row[0])
+                report["inflight_execution_jobs"] = int(drain_row[1])
+                report["execution_jobs_total"] = int(drain_row[2])
     finally:
         await engine.dispose()
 
@@ -187,8 +201,11 @@ async def run_preflight(
     workers_drained = allow_active_workers or (
         report["active_workers"] == 0 and report["inflight_execution_jobs"] == 0
     )
+    # Fail closed if the connected role lacks BYPASSRLS/superuser so RLS cannot hide
+    # duplicate execution_results or ownership conflicts and yield a false green (CR6-05).
     report["ready_for_migration_0012"] = (
-        total_ownership == 0
+        bool(report["role_has_bypassrls"])
+        and total_ownership == 0
         and total_constraints == 0
         and total_dup_results == 0
         and workers_drained
@@ -213,13 +230,17 @@ def main() -> int:
     args = parser.parse_args()
     settings = get_settings()
     db_url = args.database_url or settings.database_url
-    report = asyncio.run(
-        run_preflight(
-            database_url=db_url,
-            allow_active_workers=args.allow_active_workers,
-            heartbeat_ttl_seconds=args.heartbeat_ttl_seconds,
+    try:
+        report = asyncio.run(
+            run_preflight(
+                database_url=db_url,
+                allow_active_workers=args.allow_active_workers,
+                heartbeat_ttl_seconds=args.heartbeat_ttl_seconds,
+            )
         )
-    )
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
     print(json.dumps(report, indent=2))
     return 0 if report["ready_for_migration_0012"] else 1
 

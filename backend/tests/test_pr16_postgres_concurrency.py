@@ -30,13 +30,20 @@ from app.repositories.problems import ProblemRepository
 pytestmark = pytest.mark.live
 
 
+def _is_live_opted_in() -> bool:
+    return os.getenv("RUN_LIVE_TESTS", "").strip().lower() in {"1", "true", "yes"}
+
+
 def _resolve_test_db_url() -> str | None:
     """Require explicit opt-in & dedicated test DB URL (never fall back to app DATABASE_URL)."""
-    if os.getenv("RUN_LIVE_TESTS", "").strip().lower() not in {"1", "true", "yes"}:
+    if not _is_live_opted_in():
         return None
     raw = (os.getenv("LIVE_TEST_DATABASE_URL") or "").strip()
     if not raw.startswith("postgresql"):
-        return None
+        pytest.fail(
+            "RUN_LIVE_TESTS is enabled but LIVE_TEST_DATABASE_URL is missing or not a "
+            "PostgreSQL URL."
+        )
     return raw
 
 
@@ -49,9 +56,12 @@ async def _try_open_session_factory() -> tuple[Any, async_sessionmaker[AsyncSess
     try:
         async with engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
-    except Exception:
+    except Exception as exc:
         await engine.dispose()
-        return None
+        pytest.fail(
+            f"Opted-in live PostgreSQL test database could not be reached ({type(exc).__name__}). "
+            "Verify the test PostgreSQL instance is running."
+        )
     factory = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
     return engine, factory
 

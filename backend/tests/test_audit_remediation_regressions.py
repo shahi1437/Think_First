@@ -973,17 +973,17 @@ async def test_pr16_admin_lesson_exact_version_and_diagnostic_fingerprint_guards
             difficulty="beginner",
             question_type="code_execution",
             status=status_val,
-            prompt_en="Print 2*n",
-            prompt_bn="২*n প্রিন্ট করো",
+            prompt_en="Old prompt: Print n + 1",
+            prompt_bn="পুরনো প্রশ্ন: n + 1 প্রিন্ট করো",
             code_snippet="",
             options=[],
             starter_code="",
             answer_key=SimpleNamespace(
                 correct_option_id=None,
-                explanation_en="exp",
-                explanation_bn="exp",
-                evaluation_tests=[{"name": "t1", "input_data": "3", "expected_output": "6"}],
-                reference_solution="print(int(input()) * 2)",
+                explanation_en="old exp",
+                explanation_bn="old exp",
+                evaluation_tests=[{"name": "t0", "input_data": "3", "expected_output": "4"}],
+                reference_solution="print(int(input()) + 1)",
             ),
         )
 
@@ -996,12 +996,20 @@ async def test_pr16_admin_lesson_exact_version_and_diagnostic_fingerprint_guards
         question_data: dict[str, Any],
         answer_data: dict[str, Any],
         status_value: str | None = None,
+        demote_if_published: bool = False,
         actor_id: Any = None,
     ) -> Any:
-        _ = (question_data, answer_data, actor_id)
-        if status_value is not None:
-            question.status = status_value
-            statuses_set.append(status_value)
+        _ = actor_id
+        for k, v in question_data.items():
+            setattr(question, k, v)
+        for k, v in answer_data.items():
+            setattr(question.answer_key, k, v)
+        effective_status = status_value
+        if demote_if_published and question.status == "published":
+            effective_status = "draft"
+        if effective_status is not None:
+            question.status = effective_status
+            statuses_set.append(effective_status)
         return question
 
     async def _set_diag_status(*, question: Any, status_value: str, actor_id: Any) -> Any:
@@ -1040,9 +1048,11 @@ async def test_pr16_admin_lesson_exact_version_and_diagnostic_fingerprint_guards
         publish=True,
     )
 
-    # 4a. Judge0 fails -> demoted atomically to draft BEFORE Judge0 runs and remains draft
+    # 4a. Judge0 fails -> replacement content & draft demotion committed atomically BEFORE Judge0
     async def _judge0_fail_assert_draft(**_kw: Any) -> Any:
         assert live_row.status == "draft"
+        assert live_row.prompt_en == import_item.prompt_en
+        assert live_row.answer_key.reference_solution == import_item.reference_solution
         return SimpleNamespace(verdict="wrong_answer", runtime_ms=5, memory_kb=2048)
 
     judge0.execute_test_case = AsyncMock(side_effect=_judge0_fail_assert_draft)
@@ -1057,11 +1067,16 @@ async def test_pr16_admin_lesson_exact_version_and_diagnostic_fingerprint_guards
     assert any("failed Judge0" in e for e in report_fail.errors)
 
     # 4b. Judge0 passes, but concurrent edit changed fingerprint -> stays draft with error
-    live_row.status = "published"
+    live_row = _make_diag_row("published")
+    admin_repo.get_diagnostic_question_by_slug = AsyncMock(return_value=live_row)
+    admin_repo.get_diagnostic_question = AsyncMock(return_value=live_row)
+    learning_repo.get_diagnostic_question_with_answer = AsyncMock(return_value=live_row)
     statuses_set.clear()
 
     async def _judge0_pass_assert_draft(**_kw: Any) -> Any:
         assert live_row.status == "draft"
+        assert live_row.prompt_en == import_item.prompt_en
+        assert live_row.answer_key.reference_solution == import_item.reference_solution
         return SimpleNamespace(verdict="accepted", runtime_ms=5, memory_kb=2048)
 
     judge0.execute_test_case = AsyncMock(side_effect=_judge0_pass_assert_draft)
@@ -1366,3 +1381,154 @@ async def test_pr16_llm_leak_check_runs_before_truncation_and_worker_stop_rechec
     assert processed is False
     sweep_mock.assert_not_awaited()
     assert worker._semaphore._value == 2
+
+
+@pytest.mark.asyncio
+async def test_pr16_cr6_llm_types_lesson_quota_preflight_ttl_and_http_fallback() -> None:
+    """PR #16 CR6: Non-string LLM fields, lesson quota lock, preflight TTL<=0, HTTP fallback."""
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, MagicMock
+    from uuid import uuid4
+
+    from scripts.migration_0012_preflight import run_preflight
+
+    from app.services.execution.embedded_worker import resolve_embedded_upstream_settings
+    from app.services.learning.lessons_service import LessonsAndTracksService
+
+    # 1. Non-string provider fields raise ValueError and fall back cleanly
+    ctx = TutorPromptContext(
+        problem_title="Loops",
+        problem_mode="coding",
+        verdict="wrong_answer",
+        passed_tests=0,
+        total_tests=1,
+        stderr_preview="",
+        student_code="print(0)",
+        student_message="Why did this fail?",
+        diagnosis=None,
+        citations=[],
+        explanation_language="en",
+        learner_level="beginner",
+        next_state="asking_question",
+        requested_hint_level=None,
+    )
+    llm = SocraticLLMClient(
+        Settings(app_env="test", llm_provider="gemini", llm_api_key="k", llm_model="gemini-test")
+    )
+    with pytest.raises(ValueError, match="guiding_question"):
+        llm._normalize_live_reply(
+            {
+                "guiding_question": {"text": "Check loop boundary"},
+                "hint_text": None,
+                "concept_focus": "loops",
+                "encouragement": "Keep going",
+            },
+            ctx,
+        )
+
+    # 2. run_guided_exercise reserves lesson.exercise_run BEFORE Judge0, logs completion apart
+    call_order: list[str] = []
+    recorded_events: list[str] = []
+    lesson_id = uuid4()
+    version_id = uuid4()
+    lesson_obj = SimpleNamespace(
+        id=lesson_id, slug="loops-101", language_slug="python", skill_slug="loops"
+    )
+    version_obj = SimpleNamespace(
+        id=version_id,
+        title_en="Loops 101",
+        guided_exercise={
+            "prompt_en": "Double input",
+            "prompt_bn": "দ্বিগুণ করো",
+            "language_slug": "python",
+            "starter_code": "",
+            "test_cases": [{"name": "t1", "input_data": "3", "expected_output": "6"}],
+        },
+    )
+    learning_repo = MagicMock()
+    learning_repo.get_published_lesson_by_id = AsyncMock(return_value=(lesson_obj, version_obj))
+    learning_repo.count_completed_diagnostics_by_language = AsyncMock(return_value={})
+    learning_repo.upsert_lesson_progress = AsyncMock(
+        return_value=SimpleNamespace(
+            status="completed", exercise_attempts=1, exercise_passed=True, completed_at=None
+        )
+    )
+    problem_repo = MagicMock()
+    problem_repo.get_language_by_slug = AsyncMock(
+        return_value=SimpleNamespace(judge0_language_id=71)
+    )
+
+    async def _reserve_quota(**kwargs: Any) -> tuple[int, int]:
+        assert kwargs["event_type"] == "lesson.exercise_run"
+        call_order.append("reserve")
+        return 1, 1
+
+    problem_repo.reserve_execution_quota = AsyncMock(side_effect=_reserve_quota)
+
+    judge0 = MagicMock()
+
+    async def _exec_tc(**_kw: Any) -> Any:
+        call_order.append("judge0")
+        return SimpleNamespace(
+            verdict="accepted",
+            stdout="6",
+            stderr=None,
+            compile_output=None,
+            execution_provider="judge0",
+        )
+
+    judge0.execute_test_case = AsyncMock(side_effect=_exec_tc)
+    mentor_repo = MagicMock()
+
+    async def _rec_evt(**kwargs: Any) -> None:
+        recorded_events.append(kwargs["event_type"])
+
+    mentor_repo.record_learning_event = AsyncMock(side_effect=_rec_evt)
+    skill_graph = MagicMock()
+    skill_graph.record_evidence = AsyncMock(return_value="guided")
+
+    lessons_svc = LessonsAndTracksService(
+        learning_repo=learning_repo,
+        problem_repo=problem_repo,
+        mentor_repo=mentor_repo,
+        skill_graph=skill_graph,
+        judge0=judge0,
+    )
+    lessons_svc.list_lessons = AsyncMock(return_value=[])  # type: ignore[method-assign]
+    user = SimpleNamespace(
+        id=uuid4(), email="learner@test.com", roles=("student",), preferences=None
+    )
+    resp = await lessons_svc.run_guided_exercise(
+        user=user,  # type: ignore[arg-type]
+        lesson_id=lesson_id,
+        source_code="print(int(input()) * 2)",
+    )
+    assert resp.exercise_passed is True
+    assert call_order == ["reserve", "judge0"]
+    assert recorded_events == ["lesson.exercise_completed"]
+
+    # 3. migration_0012_preflight rejects non-positive TTL before touching DB
+    with pytest.raises(ValueError, match="heartbeat_ttl_seconds must be positive"):
+        await run_preflight(
+            database_url="postgresql://postgres:postgres@127.0.0.1:54322/postgres",
+            heartbeat_ttl_seconds=0,
+        )
+
+    # 4. Production embedded resolver skips plaintext HTTP primary to use trusted HTTPS fallback
+    prod_settings = Settings(
+        _env_file=None,
+        app_env="production",
+        judge0_auth_mode="worker_queue",
+        judge0_base_url="http://judge0.internal.example.com",
+        execution_embedded_worker_enabled=True,
+        execution_embedded_judge0_base_url="https://judge0-trusted.example.com",
+        execution_worker_token="wkr_prod_token_0123456789abcdef012345",
+        jwt_secret="s" * 40,
+        supabase_url="https://demo.supabase.co",
+        supabase_anon_key="anon",
+        supabase_service_role_key="service",
+        cors_origins=["https://think-first-pi.vercel.app"],
+    )
+    resolved = resolve_embedded_upstream_settings(prod_settings)
+    assert resolved is not None
+    assert resolved.judge0_base_url == "https://judge0-trusted.example.com"
