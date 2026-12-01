@@ -121,6 +121,18 @@ class AdminRepository:
         row = (await self._session.execute(stmt)).one_or_none()
         return (row[0], row[1]) if row else None
 
+    async def get_lesson_version_by_id(
+        self, lesson_id: UUID, version_id: UUID
+    ) -> tuple[Lesson, LessonVersion] | None:
+        stmt = (
+            select(Lesson, LessonVersion)
+            .join(LessonVersion, LessonVersion.lesson_id == Lesson.id)
+            .where(Lesson.id == lesson_id, LessonVersion.id == version_id)
+            .execution_options(populate_existing=True)
+        )
+        row = (await self._session.execute(stmt)).one_or_none()
+        return (row[0], row[1]) if row else None
+
     async def set_lesson_status(
         self, *, lesson: Lesson, version: LessonVersion, status_value: str, actor_id: UUID
     ) -> LessonVersion:

@@ -161,8 +161,11 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
       }),
     ).toBeVisible();
     await expect(
-      page.getByText(/No retention checks scheduled yet|Scheduled Retention Checks/i),
+      page.getByText(/No retention checks scheduled yet/i),
     ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Scheduled Retention Checks/i }),
+    ).toHaveCount(0);
     await expect(
       page.getByText(/at least 24 hours after initial verification/i),
     ).toBeVisible();

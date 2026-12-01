@@ -285,14 +285,16 @@ class GrowthRepository:
             interval_hours=max(interval_hours, 24),
             status=initial_status,
         )
+        # Conflict-safe insert via nested savepoint so concurrent overview requests converge
+        # on the winning schedule WITHOUT rolling back the caller's outer session (CR2-24, CR3-04).
         try:
-            self._session.add(sched)
+            async with self._session.begin_nested():
+                self._session.add(sched)
+                await self._session.flush()
             await self._session.commit()
             await self._session.refresh(sched)
             return sched
         except IntegrityError:
-            # Concurrent overview requests converge safely on the winning unique schedule (CR2-24).
-            await self._session.rollback()
             existing_res = await self._session.execute(
                 select(RetentionSchedule).where(
                     RetentionSchedule.student_id == student_id,

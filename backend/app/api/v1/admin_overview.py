@@ -161,13 +161,18 @@ async def get_admin_operations_health(
             detail=detail,
         )
 
-    (db_ok, db_check), (judge0_ok, judge0_check), (piston_ok, piston_check) = await asyncio.gather(
+    (
+        (db_ok, db_check),
+        (judge0_ok, judge0_check),
+        (piston_ok, piston_check),
+        ml_status,
+    ) = await asyncio.gather(
         _probe_db(),
         _probe_judge0(),
         _probe_piston(),
+        asyncio.to_thread(get_ml_classifier_service(settings).get_status_summary),
     )
 
-    ml_status = get_ml_classifier_service(settings).get_status_summary()
     ml_check = OperationalCheckStatus(
         name="ml_classifier",
         status="ok" if ml_status["loaded"] else "degraded",

@@ -437,8 +437,6 @@ BEGIN
             FOREIGN KEY (assignment_id, course_id)
             REFERENCES public.assignments(id, course_id) ON DELETE CASCADE NOT VALID;
     END IF;
-    ALTER TABLE public.assignment_submissions
-        VALIDATE CONSTRAINT fk_assignment_submissions_assignment_course;
 
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_assignment_attempts_submission_composite') THEN
         ALTER TABLE public.assignment_attempts
@@ -446,8 +444,6 @@ BEGIN
             FOREIGN KEY (assignment_submission_id, assignment_id, course_id, student_id)
             REFERENCES public.assignment_submissions(id, assignment_id, course_id, student_id) ON DELETE CASCADE NOT VALID;
     END IF;
-    ALTER TABLE public.assignment_attempts
-        VALIDATE CONSTRAINT fk_assignment_attempts_submission_composite;
 
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_assignment_grades_submission_composite') THEN
         ALTER TABLE public.assignment_grades
@@ -455,8 +451,6 @@ BEGIN
             FOREIGN KEY (assignment_submission_id, assignment_id, course_id, student_id)
             REFERENCES public.assignment_submissions(id, assignment_id, course_id, student_id) ON DELETE CASCADE NOT VALID;
     END IF;
-    ALTER TABLE public.assignment_grades
-        VALIDATE CONSTRAINT fk_assignment_grades_submission_composite;
 
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_teacher_feedback_submission_composite') THEN
         ALTER TABLE public.teacher_feedback
@@ -464,8 +458,6 @@ BEGIN
             FOREIGN KEY (assignment_submission_id, assignment_id, course_id, student_id)
             REFERENCES public.assignment_submissions(id, assignment_id, course_id, student_id) ON DELETE CASCADE NOT VALID;
     END IF;
-    ALTER TABLE public.teacher_feedback
-        VALIDATE CONSTRAINT fk_teacher_feedback_submission_composite;
 
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_grading_audit_events_submission_composite') THEN
         ALTER TABLE public.grading_audit_events
@@ -473,8 +465,6 @@ BEGIN
             FOREIGN KEY (assignment_submission_id, assignment_id, course_id)
             REFERENCES public.assignment_submissions(id, assignment_id, course_id) ON DELETE CASCADE NOT VALID;
     END IF;
-    ALTER TABLE public.grading_audit_events
-        VALIDATE CONSTRAINT fk_grading_audit_events_submission_composite;
 
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_daily_learning_plans_id_student') THEN
         ALTER TABLE public.daily_learning_plans

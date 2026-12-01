@@ -234,8 +234,12 @@ class AdminCurriculumService:
         lesson_id: UUID,
         reference_solution: str,
         request_id: str | None,
+        lesson_version_id: UUID | None = None,
     ) -> AdminCurriculumValidateResponse:
-        found = await self._admin_repo.get_lesson_latest(lesson_id)
+        if lesson_version_id is not None and hasattr(self._admin_repo, "get_lesson_version_by_id"):
+            found = await self._admin_repo.get_lesson_version_by_id(lesson_id, lesson_version_id)
+        else:
+            found = await self._admin_repo.get_lesson_latest(lesson_id)
         if found is None:
             raise AppError(
                 code="LESSON_NOT_FOUND",
@@ -541,6 +545,7 @@ class AdminCurriculumService:
                         lesson_id=lesson.id,
                         reference_solution=l_item.reference_solution,
                         request_id=request_id,
+                        lesson_version_id=ver.id,
                     )
                     if v_res.passed:
                         lessons_validated += 1

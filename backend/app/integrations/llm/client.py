@@ -291,6 +291,9 @@ def _adapt_tone(level: str, lang: Literal["en", "bn"], text: str) -> str:
     return text
 
 
+_LLM_CIRCUIT_BREAKERS: dict[tuple[str, str, str], dict[str, float]] = {}
+
+
 class SocraticLLMClient:
     """Configurable Socratic LLM provider with deterministic pedagogical fallback."""
 
@@ -404,15 +407,25 @@ class SocraticLLMClient:
         if not self.is_live_configured:
             return self._build_deterministic_reply(ctx), "deterministic_fallback"
 
-        # Lightweight circuit breaker: avoid 30s stalls per turn during upstream outage (CR-53)
-        open_until = getattr(self, "_circuit_open_until", 0.0)
-        if open_until > time.monotonic():
+        # Application-scoped circuit breaker keyed by provider config so failure state persists
+        # across FastAPI requests and automatically recovers after cooldown (CR-53, CR3-03).
+        breaker_key = (
+            self._settings.llm_provider,
+            self._settings.llm_model,
+            (self._settings.llm_base_url or "").strip(),
+        )
+        breaker = _LLM_CIRCUIT_BREAKERS.setdefault(
+            breaker_key, {"failures": 0.0, "open_until": 0.0}
+        )
+        now_mono = time.monotonic()
+        if breaker["open_until"] > now_mono:
             logger.warning("llm_circuit_breaker_open")
             return self._build_deterministic_reply(ctx), "deterministic_fallback"
 
         try:
             reply = await self._call_live_provider(ctx)
-            self._consecutive_failures = 0
+            breaker["failures"] = 0.0
+            breaker["open_until"] = 0.0
             combined = "\n".join(
                 part
                 for part in (
@@ -428,10 +441,10 @@ class SocraticLLMClient:
                 return self._build_deterministic_reply(ctx), "deterministic_fallback"
             return reply, "live_llm"
         except Exception as exc:
-            failures = int(getattr(self, "_consecutive_failures", 0)) + 1
-            self._consecutive_failures = failures
+            failures = int(breaker["failures"]) + 1
+            breaker["failures"] = float(failures)
             if failures >= 3:
-                self._circuit_open_until = time.monotonic() + 60.0
+                breaker["open_until"] = time.monotonic() + 60.0
             logger.warning(
                 "llm_provider_fallback",
                 error_type=type(exc).__name__,

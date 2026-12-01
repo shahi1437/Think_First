@@ -93,6 +93,7 @@ export function ProblemBankClient({
     isLoading,
     isFetching,
     isFetchingNextPage,
+    hasNextPage,
     isError,
     error,
     fetchNextPage,
@@ -148,8 +149,9 @@ export function ProblemBankClient({
     }
     return merged;
   }, [data]);
-  const totalCount = data?.pages?.[0]?.total ?? 0;
-  const hasMore = items.length < totalCount;
+  const latestPage = data?.pages?.[data.pages.length - 1];
+  const totalCount = latestPage?.total ?? initialTotal;
+  const hasMore = Boolean(hasNextPage);
   const solvedCount = initialProblems.filter(
     (p) => p.completion_status === "solved",
   ).length;
@@ -342,7 +344,7 @@ export function ProblemBankClient({
           />
           <span>Loading published problems...</span>
         </div>
-      ) : isError ? (
+      ) : isError && items.length === 0 ? (
         <div
           role="alert"
           className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-900"
@@ -471,6 +473,29 @@ export function ProblemBankClient({
           ))}
         </div>
       )}
+
+      {isError && items.length > 0 ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
+            <span>
+              Could not load more problems:{" "}
+              {error instanceof Error ? error.message : "Unknown error"}
+            </span>
+          </div>
+          <button
+            type="button"
+            disabled={isFetchingNextPage}
+            onClick={() => void fetchNextPage()}
+            className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-60"
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
 
       {hasMore && !isLoading ? (
         <div className="flex justify-center pt-2">

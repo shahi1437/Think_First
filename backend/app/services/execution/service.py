@@ -800,11 +800,40 @@ class ExecutionService:
                 message=f"Language '{payload.language_slug}' is not registered.",
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
-        # Validate problem_version_id exists and is published (or admin) (CR-40)
+        # Validate problem_version_id exists and is published, or is an archived version
+        # pinned by an active assignment in one of the student's enrolled courses (CR-40, CR3-08).
         get_ver = getattr(self._repo, "get_problem_version_by_id", None)
         if get_ver is not None:
             ver = await get_ver(payload.problem_version_id)
-            if ver is None or (ver.status != "published" and "admin" not in user.roles):
+            authorized_archived = False
+            if ver is not None and ver.status == "archived" and "admin" not in user.roles:
+                session = getattr(self._repo, "_session", None)
+                if session is not None:
+                    from sqlalchemy import select
+
+                    from app.models.classroom import (
+                        Assignment,
+                        AssignmentProblemLink,
+                        CourseMembership,
+                    )
+
+                    auth_stmt = (
+                        select(AssignmentProblemLink.id)
+                        .join(Assignment, Assignment.id == AssignmentProblemLink.assignment_id)
+                        .join(CourseMembership, CourseMembership.course_id == Assignment.course_id)
+                        .where(
+                            AssignmentProblemLink.problem_version_id == payload.problem_version_id,
+                            CourseMembership.student_id == user.id,
+                            CourseMembership.status == "active",
+                        )
+                        .limit(1)
+                    )
+                    authorized_archived = (
+                        await session.execute(auth_stmt)
+                    ).scalar_one_or_none() is not None
+            if ver is None or (
+                ver.status != "published" and not authorized_archived and "admin" not in user.roles
+            ):
                 raise AppError(
                     code="PROBLEM_VERSION_NOT_FOUND",
                     message="Published problem version not found.",

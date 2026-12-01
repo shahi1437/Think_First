@@ -158,7 +158,9 @@ export function AdminProblemStudio({
   const [testCases, setTestCases] =
     useState<EditableTestCase[]>(defaultTestCases);
 
-  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(
+    initialSelectedProblemId ? "load" : null,
+  );
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [validationReport, setValidationReport] =
@@ -323,7 +325,13 @@ export function AdminProblemStudio({
     if (!initialSelectedProblemId) return;
     let cancelled = false;
     const reqId = ++selectReqIdRef.current;
-    void fetchAdminProblemDetail(accessToken, initialSelectedProblemId)
+    void Promise.resolve()
+      .then(() => {
+        if (!cancelled && selectReqIdRef.current === reqId) {
+          setBusyAction("load");
+        }
+        return fetchAdminProblemDetail(accessToken, initialSelectedProblemId);
+      })
       .then((detail) => {
         if (!cancelled && selectReqIdRef.current === reqId) {
           applyDetailToForm(detail);
@@ -334,6 +342,11 @@ export function AdminProblemStudio({
           setErrorMsg(
             err instanceof Error ? err.message : "Failed to load problem.",
           );
+        }
+      })
+      .finally(() => {
+        if (!cancelled && selectReqIdRef.current === reqId) {
+          setBusyAction((curr) => (curr === "load" ? null : curr));
         }
       });
     return () => {

@@ -654,11 +654,9 @@ class EmbeddedExecutionWorker:
                     error_backoff = min(error_backoff * 1.5, 30.0)
         finally:
             if self._inflight_tasks:
-                inflight = list(self._inflight_tasks)
-                if getattr(self, "_force_shutdown", False):
-                    for t in inflight:
-                        t.cancel()
-                await asyncio.gather(*inflight, return_exceptions=True)
+                # stop() already cancels tracked tasks on forced timeout; avoid re-cancelling
+                # here so their cancellation cleanup (_release_job) can finish cleanly (CR3-07).
+                await asyncio.gather(*list(self._inflight_tasks), return_exceptions=True)
             await self._mark_offline("graceful_shutdown")
             logger.info("embedded_worker_stopped", worker_id=self._worker_id)
 

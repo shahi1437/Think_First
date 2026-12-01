@@ -134,8 +134,12 @@ export function NotificationCenter({
         if (cancelled || requestIdRef.current !== reqId) return;
         setItems(res.items);
         setUnreadCount(res.unread_count);
+        setLoading(false);
       })
       .catch(() => {
+        if (!cancelled && requestIdRef.current === reqId) {
+          setLoading(false);
+        }
         // Initial badge load fails silently; opening panel retries with error UI
       });
     return () => {

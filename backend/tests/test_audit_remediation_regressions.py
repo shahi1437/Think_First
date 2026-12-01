@@ -515,15 +515,23 @@ def test_prepare_production_content_slugs_and_migration_0012_invariants() -> Non
         "GRANT UPDATE (full_name, avatar_url) ON public.profiles TO authenticated;",
         "REVOKE UPDATE ON public.user_notifications FROM authenticated;",
         "GRANT UPDATE (is_read, read_at) ON public.user_notifications TO authenticated;",
-        "VALIDATE CONSTRAINT fk_assignment_submissions_assignment_course;",
         "UPDATE public.retention_attempts AS ra",
     ):
         assert expected_snippet in sql, f"Missing security hardening clause: {expected_snippet}"
     assert "uq_diagnostic_responses_session_question" not in sql
 
+    mig13_path = (
+        repo_root
+        / "supabase"
+        / "migrations"
+        / "20261129000013_validate_hardened_constraints.sql"
+    )
+    sql13 = mig13_path.read_text(encoding="utf-8")
+    assert "VALIDATE CONSTRAINT fk_assignment_submissions_assignment_course;" in sql13
+
 
 def test_pii_redaction_redos_prefixed_literals_and_e164_phone() -> None:
-    """CR2-01/11, LIVE-03: Linear time on backslashes + prefixed literals + E.164 phone."""
+    """CR2-01/11, CR3-01/02, LIVE-03: Linear time, escaped delimiters, github_pat_, E.164 phone."""
     import time
 
     t0 = time.monotonic()
@@ -531,8 +539,11 @@ def test_pii_redaction_redos_prefixed_literals_and_e164_phone() -> None:
     _ = redact_pii_and_secrets(unterminated)
     assert time.monotonic() - t0 < 0.25
 
-    trailing_bs = 'password = """secret_value_123\\"""'
-    assert "secret_value_123" not in redact_pii_and_secrets(trailing_bs)
+    escaped_delim = 'password = """part1\\"\\"\\"secret_tail_999"""'
+    assert "secret_tail_999" not in redact_pii_and_secrets(escaped_delim)
+
+    gh_pat = "token = github_pat_11ABCDEF0123456789_abcdef0123456789ABCDEF"
+    assert "github_pat_" not in redact_pii_and_secrets(gh_pat)
 
     prefixed = 'password = r"""orchard_value_123"""\napi_key = b"bytes_secret_999"'
     red = redact_pii_and_secrets(prefixed)

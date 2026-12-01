@@ -610,11 +610,19 @@ class AssignmentService:
                 status_code=status.HTTP_409_CONFLICT,
             )
 
+        # Snapshot ORM attributes BEFORE execute_submission() because worker_queue polling calls
+        # session.expire_all()/rollback(), which would otherwise expire `linked`/`asg`/`sub` (CR3-06).
+        pinned_problem_id = linked.problem_id
+        pinned_version_id = linked.problem_version_id
+        asg_max_attempts = asg.max_attempts
+        asg_allow_resubmission_on_revision = asg.allow_resubmission_on_revision
+        sub_id = sub.id
+
         # Evaluate on real isolated Judge0 CE against exact pinned problem_version_id (CR-19)
         exec_kwargs: dict[str, object] = {
             "user": student,
             "payload": SubmissionCreateRequest(
-                problem_id=linked.problem_id,
+                problem_id=pinned_problem_id,
                 language_slug=payload.language_slug,
                 submission_kind="submit",
                 source_code=payload.source_code,
@@ -624,13 +632,13 @@ class AssignmentService:
         import inspect
 
         if "pinned_version_id" in inspect.signature(self._execution.execute_submission).parameters:
-            exec_kwargs["pinned_version_id"] = linked.problem_version_id
+            exec_kwargs["pinned_version_id"] = pinned_version_id
         exec_resp = await self._execution.execute_submission(**exec_kwargs)  # type: ignore[arg-type]
 
         # Verify executed submission version matches pinned assignment version (CR2-05 Arch #1)
         if (
             getattr(exec_resp, "problem_version_id", None) is not None
-            and exec_resp.problem_version_id != linked.problem_version_id
+            and exec_resp.problem_version_id != pinned_version_id
         ):
             raise AppError(
                 code="PROBLEM_VERSION_MISMATCH",
@@ -638,13 +646,20 @@ class AssignmentService:
                 status_code=status.HTTP_409_CONFLICT,
             )
 
+        # Reload AssignmentSubmission explicitly after execution so post-polling ORM state is fresh.
+        get_sub_by_id = getattr(self._repo, "get_assignment_submission_by_id", None)
+        if get_sub_by_id is not None:
+            reloaded_sub = await get_sub_by_id(sub_id)
+            if reloaded_sub is not None:
+                sub = reloaded_sub
+
         try:
             # Store client-declared attempt hints (NOT persisted mentor hints) so teacher
             # analytics (which sums mentor_hints + attempt hints) never double-counts (CR2-18).
             record_kwargs: dict[str, object] = {
                 "submission": sub,
-                "problem_id": linked.problem_id,
-                "problem_version_id": linked.problem_version_id,
+                "problem_id": pinned_problem_id,
+                "problem_version_id": pinned_version_id,
                 "execution_submission_id": exec_resp.id,
                 "language_slug": payload.language_slug,
                 "source_code": payload.source_code,
@@ -657,15 +672,15 @@ class AssignmentService:
             }
             record_params = inspect.signature(self._repo.record_assignment_attempt).parameters
             if "max_attempts" in record_params:
-                record_kwargs["max_attempts"] = asg.max_attempts
+                record_kwargs["max_attempts"] = asg_max_attempts
             if "allow_resubmission_on_revision" in record_params:
-                record_kwargs["allow_resubmission_on_revision"] = asg.allow_resubmission_on_revision
+                record_kwargs["allow_resubmission_on_revision"] = asg_allow_resubmission_on_revision
             attempt, updated_sub = await self._repo.record_assignment_attempt(**record_kwargs)  # type: ignore[arg-type]
         except ValueError as exc:
             if str(exc) == "MAX_ATTEMPTS_REACHED":
                 raise AppError(
                     code="ASSIGNMENT_SUBMISSION_BLOCKED",
-                    message=f"Maximum submission attempts ({asg.max_attempts}) reached.",
+                    message=f"Maximum submission attempts ({asg_max_attempts}) reached.",
                     status_code=status.HTTP_409_CONFLICT,
                 ) from exc
             raise
@@ -674,5 +689,5 @@ class AssignmentService:
             attempt=_attempt_to_view(attempt),
             workflow_status=updated_sub.status,
             attempts_used=updated_sub.attempts_used,
-            attempts_remaining=max(0, asg.max_attempts - updated_sub.attempts_used),
+            attempts_remaining=max(0, asg_max_attempts - updated_sub.attempts_used),
         )
