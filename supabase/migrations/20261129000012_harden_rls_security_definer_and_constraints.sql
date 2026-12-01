@@ -10,7 +10,7 @@
 --   CR-04: Harden SECURITY DEFINER functions (SET search_path = public, pg_temp; REVOKE PUBLIC/anon;
 --          bind caller identity to auth.uid() unless service_role)
 --   CR-05: Restrict column-level UPDATE privileges on profiles & user_notifications
---   CR-08: Add partial expression index on audit_logs(metadata_json->>'token_hash')
+--   CR-08: Add partial expression index on audit_logs(metadata->>'token_hash')
 --   CR-47/CR-49/CR-54/CR-55: Add composite FKs, UNIQUE/CHECK constraints & partial queue indexes;
 --          drop redundant idx_student_track_enrollments_student_lang
 --   CR-56: Explicitly scope all remaining 0005 & 0006 RLS policies TO authenticated
@@ -492,7 +492,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_retention_schedules_student_lang_skill
 
 -- O(1) lookup for teacher invitation inspection (CR-08)
 CREATE INDEX IF NOT EXISTS idx_audit_logs_teacher_invitation_token_hash
-    ON public.audit_logs ((metadata_json ->> 'token_hash'))
+    ON public.audit_logs ((metadata ->> 'token_hash'))
     WHERE target_type = 'teacher_invitation';
 
 -- Partial worker-queue indexes (CR-55)
