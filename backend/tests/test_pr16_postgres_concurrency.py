@@ -31,7 +31,10 @@ pytestmark = pytest.mark.live
 
 
 def _is_live_opted_in() -> bool:
-    return os.getenv("RUN_LIVE_TESTS", "").strip().lower() in {"1", "true", "yes"}
+    for var_name in ("RUN_LIVE_INTEGRATION_TESTS", "RUN_LIVE_TESTS"):
+        if os.getenv(var_name, "").strip().lower() in {"1", "true", "yes"}:
+            return True
+    return False
 
 
 def _resolve_test_db_url() -> str | None:
@@ -41,7 +44,7 @@ def _resolve_test_db_url() -> str | None:
     raw = (os.getenv("LIVE_TEST_DATABASE_URL") or "").strip()
     if not raw.startswith("postgresql"):
         pytest.fail(
-            "RUN_LIVE_TESTS is enabled but LIVE_TEST_DATABASE_URL is missing or not a "
+            "RUN_LIVE_INTEGRATION_TESTS is enabled but LIVE_TEST_DATABASE_URL is missing or not a "
             "PostgreSQL URL."
         )
     return raw
@@ -51,17 +54,23 @@ async def _try_open_session_factory() -> tuple[Any, async_sessionmaker[AsyncSess
     raw_url = _resolve_test_db_url()
     if raw_url is None:
         return None
-    norm_url, connect_args = normalize_database_url_and_connect_args(raw_url)
-    engine = create_async_engine(norm_url, connect_args=connect_args, pool_pre_ping=True)
+    engine: Any | None = None
+    failure_type: str | None = None
     try:
+        norm_url, connect_args = normalize_database_url_and_connect_args(raw_url)
+        engine = create_async_engine(norm_url, connect_args=connect_args, pool_pre_ping=True)
         async with engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
     except Exception as exc:
-        await engine.dispose()
+        failure_type = type(exc).__name__
+        if engine is not None:
+            await engine.dispose()
+    if failure_type is not None:
         pytest.fail(
-            f"Opted-in live PostgreSQL test database could not be reached ({type(exc).__name__}). "
-            "Verify the test PostgreSQL instance is running."
+            f"Opted-in live PostgreSQL test database could not be reached ({failure_type}). "
+            "Verify LIVE_TEST_DATABASE_URL points to a running disposable PostgreSQL instance."
         )
+    assert engine is not None
     factory = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
     return engine, factory
 
