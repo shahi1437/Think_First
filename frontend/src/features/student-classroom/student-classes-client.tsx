@@ -96,8 +96,14 @@ export function StudentClassesClient({
         >
           <div className="relative min-w-0 flex-1">
             <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <label htmlFor="student-class-invite-code" className="sr-only">
+              Class invitation code
+            </label>
             <input
+              id="student-class-invite-code"
+              name="inviteCode"
               type="text"
+              autoComplete="off"
               required
               minLength={6}
               maxLength={40}

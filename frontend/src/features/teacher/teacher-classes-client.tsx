@@ -207,8 +207,13 @@ export function TeacherClassesClient({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2 lg:col-span-3">
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+            <label
+              htmlFor="teacher-class-allow-leave"
+              className="inline-flex items-center gap-2 text-xs font-medium text-slate-700"
+            >
               <input
+                id="teacher-class-allow-leave"
+                name="allowLeave"
                 type="checkbox"
                 checked={allowLeave}
                 onChange={(e) => setAllowLeave(e.target.checked)}

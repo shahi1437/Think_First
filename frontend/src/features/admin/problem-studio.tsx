@@ -705,7 +705,12 @@ export function AdminProblemStudio({
             </h2>
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs">
+            <label htmlFor="problem-filter-status" className="sr-only">
+              Filter by status
+            </label>
             <select
+              id="problem-filter-status"
+              name="statusFilter"
               aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
@@ -719,7 +724,12 @@ export function AdminProblemStudio({
               <option value="published">Published</option>
               <option value="archived">Archived</option>
             </select>
+            <label htmlFor="problem-filter-difficulty" className="sr-only">
+              Filter by difficulty
+            </label>
             <select
+              id="problem-filter-difficulty"
+              name="difficultyFilter"
               aria-label="Filter by difficulty"
               value={difficultyFilter}
               onChange={(e) => setDifficultyFilter(e.target.value)}
@@ -914,10 +924,15 @@ export function AdminProblemStudio({
           {/* Reject Feedback Box */}
           {showRejectBox ? (
             <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs">
-              <p className="font-semibold text-rose-900">
+              <label
+                htmlFor="problem-reject-notes"
+                className="block font-semibold text-rose-900"
+              >
                 Reviewer Rejection Feedback (returns version to draft)
-              </p>
+              </label>
               <textarea
+                id="problem-reject-notes"
+                name="rejectNotes"
                 rows={2}
                 value={rejectNotes}
                 onChange={(e) => setRejectNotes(e.target.value)}
@@ -1046,7 +1061,9 @@ export function AdminProblemStudio({
               </label>
               <input
                 id="problem-slug"
+                name="slug"
                 type="text"
+                autoComplete="off"
                 value={slug}
                 disabled={Boolean(selectedId)}
                 onChange={(e) => setSlug(e.target.value)}
@@ -1064,7 +1081,9 @@ export function AdminProblemStudio({
               </label>
               <input
                 id="problem-title"
+                name="title"
                 type="text"
+                autoComplete="off"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Problem title"
@@ -1081,6 +1100,7 @@ export function AdminProblemStudio({
               </label>
               <select
                 id="problem-mode"
+                name="mode"
                 value={mode}
                 onChange={(e) => setMode(e.target.value as ProblemMode)}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -1099,6 +1119,7 @@ export function AdminProblemStudio({
               </label>
               <select
                 id="problem-difficulty"
+                name="difficulty"
                 value={difficulty}
                 onChange={(e) => setDifficulty(e.target.value as Difficulty)}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -1119,6 +1140,7 @@ export function AdminProblemStudio({
               </label>
               <select
                 id="problem-track"
+                name="trackSlug"
                 value={trackSlug}
                 onChange={(e) => setTrackSlug(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -1141,6 +1163,7 @@ export function AdminProblemStudio({
                 </label>
                 <input
                   id="problem-time-limit"
+                  name="timeLimitMs"
                   type="number"
                   min={500}
                   max={10000}
@@ -1158,6 +1181,7 @@ export function AdminProblemStudio({
                 </label>
                 <input
                   id="problem-memory-limit"
+                  name="memoryLimitKb"
                   type="number"
                   min={16384}
                   max={524288}
@@ -1177,7 +1201,9 @@ export function AdminProblemStudio({
               </label>
               <input
                 id="problem-topics"
+                name="topicsCsv"
                 type="text"
+                autoComplete="off"
                 value={topicsCsv}
                 onChange={(e) => setTopicsCsv(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -1193,7 +1219,9 @@ export function AdminProblemStudio({
               </label>
               <input
                 id="problem-skills"
+                name="skillsCsv"
                 type="text"
+                autoComplete="off"
                 value={skillsCsv}
                 onChange={(e) => setSkillsCsv(e.target.value)}
                 placeholder="Skill slugs CSV (e.g. recursion_fundamentals)"
@@ -1210,6 +1238,7 @@ export function AdminProblemStudio({
               </label>
               <textarea
                 id="problem-statement"
+                name="statementMd"
                 rows={4}
                 value={statementMd}
                 onChange={(e) => setStatementMd(e.target.value)}
@@ -1274,6 +1303,7 @@ export function AdminProblemStudio({
               </label>
               <textarea
                 id="problem-starter-code"
+                name="starterCode"
                 rows={4}
                 value={starterCode}
                 onChange={(e) =>
@@ -1294,6 +1324,7 @@ export function AdminProblemStudio({
                   </label>
                   <textarea
                     id="problem-buggy-starter"
+                    name="buggyStarterCode"
                     rows={4}
                     value={buggyStarterCode}
                     onChange={(e) =>
@@ -1314,7 +1345,9 @@ export function AdminProblemStudio({
                   </label>
                   <input
                     id="problem-debug-prompt"
+                    name="debuggingPrompt"
                     type="text"
+                    autoComplete="off"
                     value={debuggingPrompt}
                     onChange={(e) =>
                       updateActiveVariantField(
@@ -1334,7 +1367,9 @@ export function AdminProblemStudio({
                   </label>
                   <input
                     id="problem-expected-failure"
+                    name="expectedFailureCategory"
                     type="text"
+                    autoComplete="off"
                     value={expectedFailureCategory}
                     onChange={(e) =>
                       updateActiveVariantField(
@@ -1359,6 +1394,7 @@ export function AdminProblemStudio({
               </label>
               <textarea
                 id="problem-ref-solution"
+                name="referenceSolution"
                 rows={4}
                 value={referenceSolution}
                 onChange={(e) =>
@@ -1403,8 +1439,18 @@ export function AdminProblemStudio({
                   className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor={`problem-test-name-${index}`}
+                      className="sr-only"
+                    >
+                      Test case {index + 1} name
+                    </label>
                     <input
+                      id={`problem-test-name-${index}`}
+                      name={`testCaseName_${index}`}
+                      aria-label={`Test case ${index + 1} name`}
                       type="text"
+                      autoComplete="off"
                       value={tc.name}
                       onChange={(e) =>
                         setTestCases((prev) =>
@@ -1418,8 +1464,13 @@ export function AdminProblemStudio({
                       className="rounded border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-800"
                     />
                     <div className="flex items-center gap-3">
-                      <label className="inline-flex items-center gap-1.5 text-slate-700">
+                      <label
+                        htmlFor={`problem-test-hidden-${index}`}
+                        className="inline-flex items-center gap-1.5 text-slate-700"
+                      >
                         <input
+                          id={`problem-test-hidden-${index}`}
+                          name={`testCaseHidden_${index}`}
                           type="checkbox"
                           checked={tc.is_hidden}
                           onChange={(e) =>
@@ -1452,8 +1503,15 @@ export function AdminProblemStudio({
                   </div>
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
                     <div>
-                      <span className="text-[11px] text-slate-500">stdin</span>
+                      <label
+                        htmlFor={`problem-test-stdin-${index}`}
+                        className="block text-[11px] text-slate-500"
+                      >
+                        stdin
+                      </label>
                       <textarea
+                        id={`problem-test-stdin-${index}`}
+                        name={`testCaseStdin_${index}`}
                         rows={2}
                         value={tc.input_data}
                         onChange={(e) =>
@@ -1469,10 +1527,15 @@ export function AdminProblemStudio({
                       />
                     </div>
                     <div>
-                      <span className="text-[11px] text-slate-500">
+                      <label
+                        htmlFor={`problem-test-stdout-${index}`}
+                        className="block text-[11px] text-slate-500"
+                      >
                         expected stdout
-                      </span>
+                      </label>
                       <textarea
+                        id={`problem-test-stdout-${index}`}
+                        name={`testCaseExpectedStdout_${index}`}
                         rows={2}
                         value={tc.expected_output}
                         onChange={(e) =>

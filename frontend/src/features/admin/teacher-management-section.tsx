@@ -402,7 +402,9 @@ export function TeacherManagementSection({
                 </label>
                 <input
                   id="teacher-mgmt-email"
+                  name="teacherEmail"
                   type="email"
+                  autoComplete="email"
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
                   placeholder="instructor@university.edu"
@@ -418,7 +420,9 @@ export function TeacherManagementSection({
                 </label>
                 <input
                   id="teacher-mgmt-name"
+                  name="teacherFullName"
                   type="text"
+                  autoComplete="name"
                   value={fullNameInput}
                   onChange={(e) => setFullNameInput(e.target.value)}
                   placeholder="Dr. Farhana Ahmed"
@@ -558,8 +562,14 @@ export function TeacherManagementSection({
               onSubmit={(e) => void handleSearchTeachers(e)}
               className="mt-3 flex flex-wrap items-center gap-2"
             >
+              <label htmlFor="teacher-mgmt-search" className="sr-only">
+                Search teachers by email or name
+              </label>
               <input
+                id="teacher-mgmt-search"
+                name="teacherSearch"
                 type="text"
+                autoComplete="off"
                 aria-label="Search teachers by email"
                 value={searchFilter}
                 onChange={(e) => setSearchFilter(e.target.value)}

@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { Loader2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
   ssr: false,
@@ -34,6 +34,7 @@ export function CodeEditor({
   onChange,
   usePlainTextarea = false,
 }: CodeEditorProps) {
+  const editorId = useId();
   const [monacoMounted, setMonacoMounted] = useState(false);
   const [fallbackToTextarea, setFallbackToTextarea] =
     useState(usePlainTextarea);
@@ -91,6 +92,8 @@ export function CodeEditor({
   if (usePlainTextarea) {
     return (
       <textarea
+        id={`code-editor-${editorId}`}
+        name="sourceCode"
         aria-label="Code editor"
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -104,6 +107,8 @@ export function CodeEditor({
     <div className="relative h-[320px] w-full overflow-hidden bg-[#1e1e1e] sm:h-[380px] lg:h-[420px]">
       {fallbackToTextarea && !monacoMounted ? (
         <textarea
+          id={`code-editor-fallback-${editorId}`}
+          name="sourceCode"
           aria-label="Code editor"
           value={value}
           onChange={(e) => onChange(e.target.value)}

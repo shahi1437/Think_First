@@ -186,7 +186,12 @@ export function AuditAccessClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
+            <label htmlFor="admin-users-role-filter" className="sr-only">
+              Filter users by role
+            </label>
             <select
+              id="admin-users-role-filter"
+              name="roleFilter"
               aria-label="Filter users by role"
               value={roleFilter}
               onChange={(e) => {
@@ -205,8 +210,15 @@ export function AuditAccessClient({
               <option value="teacher">Teachers</option>
               <option value="admin">Admins</option>
             </select>
+            <label htmlFor="admin-users-search" className="sr-only">
+              Search users by name or email
+            </label>
             <input
+              id="admin-users-search"
+              name="userSearch"
               type="text"
+              autoComplete="off"
+              aria-label="Search users by name or email"
               value={userSearch}
               onChange={(e) => setUserSearch(e.target.value)}
               placeholder="Search name or email..."
@@ -323,8 +335,15 @@ export function AuditAccessClient({
             <span>Immutable Audit Log ({logs.length})</span>
           </h2>
           <div className="flex items-center gap-2 text-xs">
+            <label htmlFor="admin-audit-action-filter" className="sr-only">
+              Filter audit log by action prefix
+            </label>
             <input
+              id="admin-audit-action-filter"
+              name="actionFilter"
               type="text"
+              autoComplete="off"
+              aria-label="Filter audit log by action prefix"
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
               placeholder="Filter prefix (e.g. problem., role.)"
