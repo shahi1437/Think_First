@@ -562,12 +562,42 @@ class ProblemRepository:
     # --- Submissions, Execution Results, Quotas & Revisions ---
 
     async def count_recent_submissions(self, *, student_id: UUID, since: datetime) -> int:
-        stmt = (
+        """Count all recent sandbox executions (submissions + guided lessons + coding diagnostics).
+
+        Includes `lesson.exercise_run` learning events and `DiagnosticResponse` code executions
+        so non-submission sandbox paths share the exact per-minute and daily quotas without
+        double-counting (CR2-20).
+        """
+        from app.models.learning import DiagnosticResponse
+        from app.models.mentor import LearningEvent
+
+        sub_stmt = (
             select(func.count())
             .select_from(Submission)
             .where(Submission.student_id == student_id, Submission.created_at >= since)
         )
-        return int((await self._session.execute(stmt)).scalar_one())
+        lesson_stmt = (
+            select(func.count())
+            .select_from(LearningEvent)
+            .where(
+                LearningEvent.student_id == student_id,
+                LearningEvent.event_type == "lesson.exercise_run",
+                LearningEvent.created_at >= since,
+            )
+        )
+        diag_stmt = (
+            select(func.count())
+            .select_from(DiagnosticResponse)
+            .where(
+                DiagnosticResponse.student_id == student_id,
+                DiagnosticResponse.execution_verdict.is_not(None),
+                DiagnosticResponse.created_at >= since,
+            )
+        )
+        sub_cnt = int((await self._session.execute(sub_stmt)).scalar_one())
+        lesson_cnt = int((await self._session.execute(lesson_stmt)).scalar_one())
+        diag_cnt = int((await self._session.execute(diag_stmt)).scalar_one())
+        return sub_cnt + lesson_cnt + diag_cnt
 
     async def get_quota_counts(self, student_id: UUID) -> tuple[int, int]:
         now = datetime.now(UTC)

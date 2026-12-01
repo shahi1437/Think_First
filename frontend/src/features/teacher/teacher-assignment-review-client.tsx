@@ -332,6 +332,7 @@ export function TeacherAssignmentReviewClient({
                         <button
                           key={att.id}
                           type="button"
+                          aria-pressed={isActiveAtt}
                           onClick={() => setSelectedAttemptId(att.id)}
                           className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
                             isActiveAtt

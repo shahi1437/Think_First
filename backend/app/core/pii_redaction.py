@@ -9,6 +9,9 @@ _PEM_PRIVATE_KEY_RE = re.compile(
     re.IGNORECASE,
 )
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# E.164 international phone numbers (e.g. +8801712345678, +1-555-234-5678) without
+# touching bare integers or arithmetic expressions.
+_PHONE_RE = re.compile(r"(?<!\w)\+[1-9]\d{1,3}(?:[\s.-]?\d{2,4}){2,4}(?!\d)")
 # Recognizes IPv4, domain, and bracketed IPv6 URLs including semicolon-delimited
 # path/query parameters while stopping at surrounding quotes/brackets/whitespace.
 _URL_RE = re.compile(
@@ -19,15 +22,16 @@ _TOKEN_PREFIX_RE = re.compile(
     r"\b(?:sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|"
     r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b"
 )
-# Matches triple-quoted literals BEFORE ordinary quoted literals (CR-12) and supports
-# optional quoted JSON/dict keys and values containing semicolons/escaped quotes.
+# Matches triple-quoted literals BEFORE ordinary quoted literals (CR-12), accepts optional
+# Python string-literal prefixes (r/b/u/f), and keeps backslash/quote branches disjoint to
+# prevent catastrophic backtracking (ReDoS).
 _SECRET_ASSIGN_RE = re.compile(
     r"(?i)(([\"']?)\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret[_-]?key|"
     r"password|passwd|client[_-]?secret|private[_-]?key)\b\2\s*[:=]\s*)"
-    r"(?:\"\"\"((?:\\.|(?!\"\"\")[\s\S])*)\"\"\"|"
-    r"'''((?:\\.|(?!''')[\s\S])*)'''|"
-    r"\"((?:[^\"\\]|\\.)*)\"|"
-    r"'((?:[^'\\]|\\.)*)'|"
+    r"(?:(?:[rRbBuUfF]{1,2})?\"\"\"((?:[^\"\\]|\\(?:(?=\"\"\")|[\s\S])|\"(?!\"\"))*)\"\"\"|"
+    r"(?:[rRbBuUfF]{1,2})?'''((?:[^'\\]|\\(?:(?=''')|[\s\S])|'(?!''))*)'''|"
+    r"(?:[rRbBuUfF]{1,2})?\"((?:[^\"\\]|\\.)*)\"|"
+    r"(?:[rRbBuUfF]{1,2})?'((?:[^'\\]|\\.)*)'|"
     r"([^\s'\"`<>()\[\]{},;]{4,}))"
 )
 
@@ -46,11 +50,12 @@ def _redact_secret_assign(match: re.Match[str]) -> str:
 
 
 def redact_pii_and_secrets(text: str) -> str:
-    """Strip PEM keys, emails, URLs, Bearer/API tokens, and credential assignments."""
+    """Strip PEM keys, emails, phones, URLs, Bearer/API tokens, and credential assignments."""
     if not text:
         return ""
     cleaned = _PEM_PRIVATE_KEY_RE.sub("<redacted-private-key>", text)
     cleaned = _EMAIL_RE.sub("<redacted-email>", cleaned)
+    cleaned = _PHONE_RE.sub("<redacted-phone>", cleaned)
     cleaned = _URL_RE.sub("<redacted-url>", cleaned)
     cleaned = _BEARER_RE.sub("Bearer <redacted-token>", cleaned)
     cleaned = _TOKEN_PREFIX_RE.sub("<redacted-token>", cleaned)

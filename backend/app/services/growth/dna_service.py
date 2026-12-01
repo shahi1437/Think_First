@@ -389,6 +389,7 @@ class LearningDnaService:
             "retention_attempts": len(retention_attempts),
         }
 
+        computed_dimensions_json = [d.model_dump() for d in dimensions]
         recent = await self._growth_repo.list_dna_snapshots(
             student_id=user.id, limit=6, language_slug=lang
         )
@@ -398,6 +399,7 @@ class LearningDnaService:
             and latest_snap.selected_track_slug == track_status.selected_track_slug
             and dict(latest_snap.source_counts or {}) == source_counts
             and dict(latest_snap.skill_state_summary or {}) == skill_state_summary
+            and list(latest_snap.dimensions_json or []) == computed_dimensions_json
         ):
             snap = latest_snap
         else:
@@ -405,7 +407,7 @@ class LearningDnaService:
                 student_id=user.id,
                 language_slug=lang,
                 selected_track_slug=track_status.selected_track_slug,
-                dimensions_json=[d.model_dump() for d in dimensions],
+                dimensions_json=computed_dimensions_json,
                 skill_state_summary=skill_state_summary,
                 strengths=strengths,
                 growth_areas=growth_areas,

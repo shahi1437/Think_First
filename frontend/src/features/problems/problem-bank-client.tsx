@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
   ArrowRight,
@@ -58,7 +58,6 @@ export function ProblemBankClient({
     ProblemCompletionStatus | ""
   >("");
   const [recommendedOnly, setRecommendedOnly] = useState(false);
-  const [pageLimit, setPageLimit] = useState(PAGE_SIZE);
 
   useEffect(() => {
     const trimmed = search.trim();
@@ -86,11 +85,18 @@ export function ProblemBankClient({
       languageFilter ||
       topicFilter ||
       statusFilter ||
-      recommendedOnly ||
-      pageLimit > PAGE_SIZE,
+      recommendedOnly,
   );
 
-  const { data, isLoading, isFetching, isError, error } = useQuery({
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isFetchingNextPage,
+    isError,
+    error,
+    fetchNextPage,
+  } = useInfiniteQuery({
     queryKey: [
       "problems",
       debouncedSearch,
@@ -100,9 +106,9 @@ export function ProblemBankClient({
       topicFilter,
       statusFilter,
       recommendedOnly,
-      pageLimit,
     ],
-    queryFn: () =>
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
       fetchProblems(accessToken, {
         search: debouncedSearch || undefined,
         mode: mode || undefined,
@@ -111,15 +117,38 @@ export function ProblemBankClient({
         topic: topicFilter || undefined,
         completion_status: statusFilter || undefined,
         recommended_only: recommendedOnly || undefined,
-        limit: pageLimit,
+        limit: PAGE_SIZE,
+        offset: pageParam,
       }),
+    getNextPageParam: (lastPage, allPages) => {
+      const loaded = allPages.reduce((sum, p) => sum + p.items.length, 0);
+      if (loaded >= lastPage.total || lastPage.items.length === 0) {
+        return undefined;
+      }
+      return loaded;
+    },
     initialData: !isFiltered
-      ? { items: initialProblems, total: initialTotal }
+      ? {
+          pages: [{ items: initialProblems, total: initialTotal }],
+          pageParams: [0],
+        }
       : undefined,
   });
 
-  const items = data?.items ?? [];
-  const totalCount = data?.total ?? 0;
+  const items = useMemo(() => {
+    const seen = new Set<string>();
+    const merged: StudentProblemListItem[] = [];
+    for (const page of data?.pages ?? []) {
+      for (const item of page.items) {
+        if (!seen.has(item.problem_id)) {
+          seen.add(item.problem_id);
+          merged.push(item);
+        }
+      }
+    }
+    return merged;
+  }, [data]);
+  const totalCount = data?.pages?.[0]?.total ?? 0;
   const hasMore = items.length < totalCount;
   const solvedCount = initialProblems.filter(
     (p) => p.completion_status === "solved",
@@ -137,7 +166,6 @@ export function ProblemBankClient({
     setTopicFilter("");
     setStatusFilter("");
     setRecommendedOnly(false);
-    setPageLimit(PAGE_SIZE);
   }
 
   return (
@@ -165,7 +193,7 @@ export function ProblemBankClient({
             {recommendedCount} recommended
           </span>
           <span className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-600">
-            Showing {items.length} of {data?.total ?? 0}
+            Showing {items.length} of {totalCount}
           </span>
         </div>
       </div>
@@ -448,11 +476,11 @@ export function ProblemBankClient({
         <div className="flex justify-center pt-2">
           <button
             type="button"
-            disabled={isFetching}
-            onClick={() => setPageLimit((prev) => Math.min(100, prev + PAGE_SIZE))}
+            disabled={isFetching || isFetchingNextPage}
+            onClick={() => void fetchNextPage()}
             className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
           >
-            {isFetching ? (
+            {isFetching || isFetchingNextPage ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : null}
             <span>

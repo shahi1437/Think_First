@@ -91,16 +91,30 @@ class MLErrorClassifierService:
             logger.error("ml_artifact_manifest_invalid", error_type=type(exc).__name__)
             return False
 
+        if not isinstance(manifest, dict):
+            logger.error("ml_artifact_manifest_invalid_shape")
+            return False
+        artifacts = manifest.get("artifacts")
+        if not isinstance(artifacts, dict):
+            logger.error("ml_artifact_manifest_invalid_artifacts_shape")
+            return False
+
         rel_key = resolved.relative_to(trusted_dir).as_posix()
-        entry = (manifest.get("artifacts") or {}).get(rel_key)
+        entry = artifacts.get(rel_key)
         if not isinstance(entry, dict) or not isinstance(entry.get("sha256"), str):
             logger.error("ml_artifact_not_in_manifest", artifact_key=rel_key)
             return False
 
         hasher = hashlib.sha256()
-        with resolved.open("rb") as fh:
-            for chunk in iter(lambda: fh.read(65536), b""):
-                hasher.update(chunk)
+        try:
+            with resolved.open("rb") as fh:
+                for chunk in iter(lambda: fh.read(65536), b""):
+                    hasher.update(chunk)
+        except OSError as exc:
+            logger.error(
+                "ml_artifact_read_failed", artifact_key=rel_key, error_type=type(exc).__name__
+            )
+            return False
         actual_sha256 = hasher.hexdigest()
         if actual_sha256 != entry["sha256"].strip().lower():
             logger.error(

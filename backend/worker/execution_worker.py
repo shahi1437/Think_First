@@ -356,120 +356,128 @@ class OutboundExecutionWorker:
         )
 
         try:
-            for tc in test_cases:
-                res = await self._judge0.execute_test_case(
-                    source_code=source_code,
-                    judge0_language_id=lang_id,
-                    stdin=str(tc.get("stdin", "")),
-                    expected_output=str(tc.get("expected_output", "")),
-                    cpu_time_limit_seconds=cpu_limit,
-                    memory_limit_kb=mem_limit,
+            try:
+                for tc in test_cases:
+                    res = await self._judge0.execute_test_case(
+                        source_code=source_code,
+                        judge0_language_id=lang_id,
+                        stdin=str(tc.get("stdin", "")),
+                        expected_output=str(tc.get("expected_output", "")),
+                        cpu_time_limit_seconds=cpu_limit,
+                        memory_limit_kb=mem_limit,
+                    )
+                    outcomes.append(
+                        {
+                            "test_case_id": tc.get("test_case_id"),
+                            "ordinal": int(tc.get("ordinal", 1)),
+                            "is_hidden": bool(tc.get("is_hidden", False)),
+                            "token": res.token,
+                            "status_id": res.status_id,
+                            "status_description": res.status_description,
+                            "verdict": res.verdict,
+                            "stdout": res.stdout[:131072] if res.stdout is not None else None,
+                            "stderr": res.stderr[:131072] if res.stderr is not None else None,
+                            "compile_output": (
+                                res.compile_output[:131072]
+                                if res.compile_output is not None
+                                else None
+                            ),
+                            "runtime_ms": res.runtime_ms,
+                            "memory_kb": res.memory_kb,
+                            "execution_provider": res.execution_provider,
+                        }
+                    )
+                    # Fast-fail remaining test cases on compilation error
+                    if res.verdict == "compilation_error":
+                        for rem in test_cases[len(outcomes) :]:
+                            outcomes.append(
+                                {
+                                    "test_case_id": rem.get("test_case_id"),
+                                    "ordinal": int(rem.get("ordinal", 1)),
+                                    "is_hidden": bool(rem.get("is_hidden", False)),
+                                    "token": res.token,
+                                    "status_id": res.status_id,
+                                    "status_description": res.status_description,
+                                    "verdict": "compilation_error",
+                                    "stdout": None,
+                                    "stderr": None,
+                                    "compile_output": (
+                                        res.compile_output[:131072]
+                                        if res.compile_output is not None
+                                        else None
+                                    ),
+                                    "runtime_ms": None,
+                                    "memory_kb": None,
+                                    "execution_provider": res.execution_provider,
+                                }
+                            )
+                        break
+            except AppError as exc:
+                engine_error = exc.message
+                error_code = exc.code
+                logger.error("worker_judge0_app_error", job_id=job_id, code=exc.code)
+            except asyncio.CancelledError:
+                # Release cleanly if cancelled mid-flight
+                await self._release_job(
+                    client, job_id, claim_token, "worker_cancelled", requeue=True
                 )
-                outcomes.append(
-                    {
-                        "test_case_id": tc.get("test_case_id"),
-                        "ordinal": int(tc.get("ordinal", 1)),
-                        "is_hidden": bool(tc.get("is_hidden", False)),
-                        "token": res.token,
-                        "status_id": res.status_id,
-                        "status_description": res.status_description,
-                        "verdict": res.verdict,
-                        "stdout": res.stdout[:131072] if res.stdout is not None else None,
-                        "stderr": res.stderr[:131072] if res.stderr is not None else None,
-                        "compile_output": (
-                            res.compile_output[:131072] if res.compile_output is not None else None
-                        ),
-                        "runtime_ms": res.runtime_ms,
-                        "memory_kb": res.memory_kb,
-                        "execution_provider": res.execution_provider,
-                    }
+                raise
+            except Exception as exc:
+                engine_error = f"Local Judge0 execution error ({type(exc).__name__})."
+                error_code = "LOCAL_JUDGE0_ERROR"
+                logger.error(
+                    "worker_judge0_unexpected_error", job_id=job_id, error=type(exc).__name__
                 )
-                # Fast-fail remaining test cases on compilation error (identical compiler failure)
-                if res.verdict == "compilation_error":
-                    for rem in test_cases[len(outcomes) :]:
-                        outcomes.append(
-                            {
-                                "test_case_id": rem.get("test_case_id"),
-                                "ordinal": int(rem.get("ordinal", 1)),
-                                "is_hidden": bool(rem.get("is_hidden", False)),
-                                "token": res.token,
-                                "status_id": res.status_id,
-                                "status_description": res.status_description,
-                                "verdict": "compilation_error",
-                                "stdout": None,
-                                "stderr": None,
-                                "compile_output": (
-                                    res.compile_output[:131072]
-                                    if res.compile_output is not None
-                                    else None
-                                ),
-                                "runtime_ms": None,
-                                "memory_kb": None,
-                                "execution_provider": res.execution_provider,
-                            }
+
+            result_payload: dict[str, Any] = {
+                "claim_token": claim_token,
+                "outcomes": outcomes,
+                "engine_error": engine_error,
+                "error_code": error_code,
+            }
+            # Bounded retry with backoff & Retry-After on transient 429/5xx/network errors (CR-35);
+            # keep _lease_keeper active during retries so leases cannot expire mid-delivery (CR2-08)
+            resp: httpx.Response | None = None
+            for attempt in range(3):
+                try:
+                    resp = await client.post(
+                        f"{self._api_base}/api/v1/internal/execution-worker/jobs/{job_id}/result",
+                        headers=self._worker_headers(),
+                        json=result_payload,
+                        timeout=20.0,
+                    )
+                    if resp.status_code == 409:
+                        logger.warning("worker_job_claim_expired_or_duplicate", job_id=job_id)
+                        return
+                    if resp.status_code in (429, 502, 503, 504) and attempt < 2:
+                        retry_after_raw = resp.headers.get("Retry-After", "")
+                        backoff = 1.0 * (2**attempt)
+                        delay = min(
+                            float(retry_after_raw) if retry_after_raw.isdigit() else backoff,
+                            10.0,
                         )
+                        await asyncio.sleep(delay)
+                        continue
+                    resp.raise_for_status()
                     break
-        except AppError as exc:
-            engine_error = exc.message
-            error_code = exc.code
-            logger.error("worker_judge0_app_error", job_id=job_id, code=exc.code)
-        except asyncio.CancelledError:
-            # Release cleanly if cancelled mid-flight
-            await self._release_job(client, job_id, claim_token, "worker_cancelled", requeue=True)
-            raise
-        except Exception as exc:
-            engine_error = f"Local Judge0 execution error ({type(exc).__name__})."
-            error_code = "LOCAL_JUDGE0_ERROR"
-            logger.error("worker_judge0_unexpected_error", job_id=job_id, error=type(exc).__name__)
+                except (httpx.TransportError, httpx.TimeoutException):
+                    if attempt < 2:
+                        await asyncio.sleep(1.0 * (2**attempt))
+                        continue
+                    raise
+            assert resp is not None
+            body = resp.json()
+            logger.info(
+                "worker_job_completed",
+                job_id=job_id,
+                status=body.get("status"),
+                verdict=body.get("verdict"),
+            )
         finally:
             done_event.set()
             keeper_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await keeper_task
-
-        result_payload: dict[str, Any] = {
-            "claim_token": claim_token,
-            "outcomes": outcomes,
-            "engine_error": engine_error,
-            "error_code": error_code,
-        }
-        # Bounded retry with backoff & Retry-After on transient 429/5xx/network errors (CR-35)
-        resp: httpx.Response | None = None
-        for attempt in range(3):
-            try:
-                resp = await client.post(
-                    f"{self._api_base}/api/v1/internal/execution-worker/jobs/{job_id}/result",
-                    headers=self._worker_headers(),
-                    json=result_payload,
-                    timeout=20.0,
-                )
-                if resp.status_code == 409:
-                    logger.warning("worker_job_claim_expired_or_duplicate", job_id=job_id)
-                    return
-                if resp.status_code in (429, 502, 503, 504) and attempt < 2:
-                    retry_after_raw = resp.headers.get("Retry-After", "")
-                    backoff = 1.0 * (2**attempt)
-                    delay = min(
-                        float(retry_after_raw) if retry_after_raw.isdigit() else backoff,
-                        10.0,
-                    )
-                    await asyncio.sleep(delay)
-                    continue
-                resp.raise_for_status()
-                break
-            except (httpx.TransportError, httpx.TimeoutException):
-                if attempt < 2:
-                    await asyncio.sleep(1.0 * (2**attempt))
-                    continue
-                raise
-        assert resp is not None
-        body = resp.json()
-        logger.info(
-            "worker_job_completed",
-            job_id=job_id,
-            status=body.get("status"),
-            verdict=body.get("verdict"),
-        )
 
     async def _release_job(
         self,

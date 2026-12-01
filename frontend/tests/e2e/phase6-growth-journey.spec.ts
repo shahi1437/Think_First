@@ -150,7 +150,9 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
       page.getByText(/Lesson: Introduction to Programming/i).first(),
     ).toBeVisible();
 
-    // 7. Open Retention Verification -> verify auto-scheduled 24h check appears honestly
+    // 7. Open Retention Verification -> verify honest CR-26 invariant:
+    //    guided lesson alone does not prematurely schedule a 24h retention check until
+    //    independent verification (zero-hint Problem Bank solve or Transfer Challenge).
     await page.getByRole("link", { name: /^Retention$/i }).first().click();
     await page.waitForURL("**/student/retention");
     await expect(
@@ -158,7 +160,12 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
         name: /Prove Long-Term Retention with Delayed Judge0 Checks/i,
       }),
     ).toBeVisible();
-    await expect(page.getByText(/Scheduled Retention Checks/i)).toBeVisible();
+    await expect(
+      page.getByText(/No retention checks scheduled yet|Scheduled Retention Checks/i),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/at least 24 hours after initial verification/i),
+    ).toBeVisible();
 
     // 8. Responsive overflow check across Desktop (1280px), Tablet (768px), Mobile (390px)
     for (const route of [

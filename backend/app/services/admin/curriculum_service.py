@@ -503,10 +503,9 @@ class AdminCurriculumService:
         errors: list[str] = []
 
         for l_item in payload.lessons:
-            # Never publish unvalidated lessons before Judge0 check passes (CR-42)
-            should_defer_publish = bool(
-                l_item.publish and l_item.validate_with_judge0 and l_item.reference_solution
-            )
+            # Always defer publish when validate_with_judge0 is requested, even when
+            # reference_solution is missing (CR-42, CR2-19).
+            should_defer_publish = bool(l_item.publish and l_item.validate_with_judge0)
             lesson, ver = await self._learning_repo.create_admin_lesson(
                 actor_id=actor.id,
                 slug=l_item.slug,
@@ -530,26 +529,32 @@ class AdminCurriculumService:
                 publish=l_item.publish and not should_defer_publish,
             )
             lessons_imported += 1
-            if l_item.validate_with_judge0 and l_item.reference_solution:
-                v_res = await self.validate_lesson_exercise(
-                    actor=actor,
-                    lesson_id=lesson.id,
-                    reference_solution=l_item.reference_solution,
-                    request_id=request_id,
-                )
-                if v_res.passed:
-                    lessons_validated += 1
-                    if should_defer_publish:
-                        await self._admin_repo.set_lesson_status(
-                            lesson=lesson,
-                            version=ver,
-                            status_value="published",
-                            actor_id=actor.id,
-                        )
-                else:
+            if l_item.validate_with_judge0:
+                if not l_item.reference_solution:
                     errors.append(
-                        f"Lesson '{l_item.slug}' Judge0 check failed: {'; '.join(v_res.errors)}"
+                        f"Lesson '{l_item.slug}' requested Judge0 validation without "
+                        "a reference_solution; kept as draft."
                     )
+                else:
+                    v_res = await self.validate_lesson_exercise(
+                        actor=actor,
+                        lesson_id=lesson.id,
+                        reference_solution=l_item.reference_solution,
+                        request_id=request_id,
+                    )
+                    if v_res.passed:
+                        lessons_validated += 1
+                        if should_defer_publish:
+                            await self._admin_repo.set_lesson_status(
+                                lesson=lesson,
+                                version=ver,
+                                status_value="published",
+                                actor_id=actor.id,
+                            )
+                    else:
+                        errors.append(
+                            f"Lesson '{l_item.slug}' Judge0 check failed: {'; '.join(v_res.errors)}"
+                        )
 
         for p_item in payload.problems:
             existing = await self._problem_repo.get_problem_by_slug(p_item.slug)
@@ -675,6 +680,11 @@ class AdminCurriculumService:
                             question=q_row, status_value="published", actor_id=actor.id
                         )
                 else:
+                    # Keep replaced diagnostic in draft if Judge0 validation fails (CR2-19)
+                    if q_row.status == "published":
+                        await self._admin_repo.set_diagnostic_status(
+                            question=q_row, status_value="draft", actor_id=actor.id
+                        )
                     errors.append(
                         f"Diagnostic '{d_item.slug}' failed Judge0 validation: {q_val.errors}"
                     )

@@ -173,7 +173,8 @@ class VerificationService:
                 explanation_text=payload.student_explanation,
             ),
         )
-        # Never record a permanent failed transfer if worker_queue returned pending (CR-51)
+        # Never record a permanent failed transfer if worker_queue returned pending (CR-51);
+        # include submission_id so clients can track completion without losing the run (CR2-25).
         if getattr(submission, "status", "completed") in ("queued", "running") or (
             submission.verdict == "pending"
         ):
@@ -181,6 +182,7 @@ class VerificationService:
                 code="EXECUTION_STILL_PENDING",
                 message="Transfer code execution is still queued. Please retry shortly.",
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                details={"submission_id": str(submission.id)},
             )
 
         # Hint restriction enforced from persisted mentor sessions on this transfer problem

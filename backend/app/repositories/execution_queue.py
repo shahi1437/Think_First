@@ -477,6 +477,23 @@ class ExecutionQueueRepository:
             await self._session.commit()
             return job, overall_verdict
 
+        # Reject duplicate resolved test_case_id outcomes BEFORE mutating job state (CR2-23).
+        if job.job_type == "submission" and job.submission_id is not None:
+            payload_tcs_check = job.payload_json.get("test_cases") or []
+            allowed_check: dict[int, UUID | None] = {
+                int(ptc.get("ordinal", 0)): (
+                    UUID(str(ptc["test_case_id"])) if ptc.get("test_case_id") else None
+                )
+                for ptc in payload_tcs_check
+            }
+            seen_tc_ids: set[UUID] = set()
+            for out in outcomes:
+                resolved_tc_id = allowed_check.get(out.ordinal, out.test_case_id)
+                if resolved_tc_id is not None:
+                    if resolved_tc_id in seen_tc_ids:
+                        raise ValueError(f"DUPLICATE_TEST_CASE_RESULT:{resolved_tc_id}")
+                    seen_tc_ids.add(resolved_tc_id)
+
         serialized_outcomes = [o.model_dump(mode="json") for o in outcomes]
         job.status = "completed"
         job.completed_at = now

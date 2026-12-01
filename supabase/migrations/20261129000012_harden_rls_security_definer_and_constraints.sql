@@ -377,12 +377,68 @@ BEGIN
             UNIQUE (id, assignment_id, course_id);
     END IF;
 
+    -- Preflight & reconcile any historical course_id drift between assignments, submissions,
+    -- and child grading/attempt tables WITHOUT discarding attempt or grade history (CR2-12).
+    UPDATE public.assignment_submissions AS s
+    SET course_id = a.course_id
+    FROM public.assignments AS a
+    WHERE s.assignment_id = a.id
+      AND s.course_id IS DISTINCT FROM a.course_id;
+
+    UPDATE public.assignment_attempts AS c
+    SET assignment_id = s.assignment_id,
+        course_id = s.course_id,
+        student_id = s.student_id
+    FROM public.assignment_submissions AS s
+    WHERE c.assignment_submission_id = s.id
+      AND (
+          c.assignment_id IS DISTINCT FROM s.assignment_id
+          OR c.course_id IS DISTINCT FROM s.course_id
+          OR c.student_id IS DISTINCT FROM s.student_id
+      );
+
+    UPDATE public.assignment_grades AS c
+    SET assignment_id = s.assignment_id,
+        course_id = s.course_id,
+        student_id = s.student_id
+    FROM public.assignment_submissions AS s
+    WHERE c.assignment_submission_id = s.id
+      AND (
+          c.assignment_id IS DISTINCT FROM s.assignment_id
+          OR c.course_id IS DISTINCT FROM s.course_id
+          OR c.student_id IS DISTINCT FROM s.student_id
+      );
+
+    UPDATE public.teacher_feedback AS c
+    SET assignment_id = s.assignment_id,
+        course_id = s.course_id,
+        student_id = s.student_id
+    FROM public.assignment_submissions AS s
+    WHERE c.assignment_submission_id = s.id
+      AND (
+          c.assignment_id IS DISTINCT FROM s.assignment_id
+          OR c.course_id IS DISTINCT FROM s.course_id
+          OR c.student_id IS DISTINCT FROM s.student_id
+      );
+
+    UPDATE public.grading_audit_events AS c
+    SET assignment_id = s.assignment_id,
+        course_id = s.course_id
+    FROM public.assignment_submissions AS s
+    WHERE c.assignment_submission_id = s.id
+      AND (
+          c.assignment_id IS DISTINCT FROM s.assignment_id
+          OR c.course_id IS DISTINCT FROM s.course_id
+      );
+
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_assignment_submissions_assignment_course') THEN
         ALTER TABLE public.assignment_submissions
             ADD CONSTRAINT fk_assignment_submissions_assignment_course
             FOREIGN KEY (assignment_id, course_id)
             REFERENCES public.assignments(id, course_id) ON DELETE CASCADE NOT VALID;
     END IF;
+    ALTER TABLE public.assignment_submissions
+        VALIDATE CONSTRAINT fk_assignment_submissions_assignment_course;
 
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_assignment_attempts_submission_composite') THEN
         ALTER TABLE public.assignment_attempts
@@ -390,6 +446,8 @@ BEGIN
             FOREIGN KEY (assignment_submission_id, assignment_id, course_id, student_id)
             REFERENCES public.assignment_submissions(id, assignment_id, course_id, student_id) ON DELETE CASCADE NOT VALID;
     END IF;
+    ALTER TABLE public.assignment_attempts
+        VALIDATE CONSTRAINT fk_assignment_attempts_submission_composite;
 
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_assignment_grades_submission_composite') THEN
         ALTER TABLE public.assignment_grades
@@ -397,6 +455,8 @@ BEGIN
             FOREIGN KEY (assignment_submission_id, assignment_id, course_id, student_id)
             REFERENCES public.assignment_submissions(id, assignment_id, course_id, student_id) ON DELETE CASCADE NOT VALID;
     END IF;
+    ALTER TABLE public.assignment_grades
+        VALIDATE CONSTRAINT fk_assignment_grades_submission_composite;
 
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_teacher_feedback_submission_composite') THEN
         ALTER TABLE public.teacher_feedback
@@ -404,6 +464,8 @@ BEGIN
             FOREIGN KEY (assignment_submission_id, assignment_id, course_id, student_id)
             REFERENCES public.assignment_submissions(id, assignment_id, course_id, student_id) ON DELETE CASCADE NOT VALID;
     END IF;
+    ALTER TABLE public.teacher_feedback
+        VALIDATE CONSTRAINT fk_teacher_feedback_submission_composite;
 
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_grading_audit_events_submission_composite') THEN
         ALTER TABLE public.grading_audit_events
@@ -411,6 +473,8 @@ BEGIN
             FOREIGN KEY (assignment_submission_id, assignment_id, course_id)
             REFERENCES public.assignment_submissions(id, assignment_id, course_id) ON DELETE CASCADE NOT VALID;
     END IF;
+    ALTER TABLE public.grading_audit_events
+        VALIDATE CONSTRAINT fk_grading_audit_events_submission_composite;
 
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_daily_learning_plans_id_student') THEN
         ALTER TABLE public.daily_learning_plans
@@ -484,8 +548,62 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_execution_results_submission_test_case
     ON public.execution_results (submission_id, test_case_id)
     WHERE test_case_id IS NOT NULL;
 
-CREATE UNIQUE INDEX IF NOT EXISTS uq_diagnostic_responses_session_question
-    ON public.diagnostic_responses (session_id, question_id);
+-- Note: diagnostic_responses already enforces UNIQUE (session_id, question_id) in migration 0004 (CR2-27).
+
+-- Preflight & reconcile any duplicate retention_schedules per (student_id, language_slug, skill_slug)
+-- before creating the unique index, re-pointing all retention_attempts to the canonical row so
+-- zero attempt history is lost on populated databases (CR2-13).
+DO $$
+BEGIN
+    WITH ranked AS (
+        SELECT
+            id,
+            FIRST_VALUE(id) OVER (
+                PARTITION BY student_id, language_slug, skill_slug
+                ORDER BY
+                    CASE status
+                        WHEN 'passed_retained' THEN 1
+                        WHEN 'due' THEN 2
+                        WHEN 'scheduled' THEN 3
+                        ELSE 4
+                    END,
+                    created_at ASC,
+                    id ASC
+            ) AS canonical_id
+        FROM public.retention_schedules
+    ),
+    dups AS (
+        SELECT id AS dup_id, canonical_id
+        FROM ranked
+        WHERE id <> canonical_id
+    )
+    UPDATE public.retention_attempts AS ra
+    SET schedule_id = d.canonical_id
+    FROM dups AS d
+    WHERE ra.schedule_id = d.dup_id;
+
+    WITH ranked AS (
+        SELECT
+            id,
+            ROW_NUMBER() OVER (
+                PARTITION BY student_id, language_slug, skill_slug
+                ORDER BY
+                    CASE status
+                        WHEN 'passed_retained' THEN 1
+                        WHEN 'due' THEN 2
+                        WHEN 'scheduled' THEN 3
+                        ELSE 4
+                    END,
+                    created_at ASC,
+                    id ASC
+            ) AS rn
+        FROM public.retention_schedules
+    )
+    DELETE FROM public.retention_schedules AS rs
+    USING ranked AS r
+    WHERE rs.id = r.id
+      AND r.rn > 1;
+END $$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_retention_schedules_student_lang_skill
     ON public.retention_schedules (student_id, language_slug, skill_slug);
@@ -495,7 +613,11 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_teacher_invitation_token_hash
     ON public.audit_logs ((metadata ->> 'token_hash'))
     WHERE target_type = 'teacher_invitation';
 
--- Partial worker-queue indexes (CR-55)
+-- Partial worker-queue indexes (CR-55).
+-- ROLLOUT NOTE (CR2-14): Supabase migrations execute inside a transaction block (where
+-- CREATE INDEX CONCURRENTLY is disallowed by PostgreSQL). Before applying to a busy
+-- production database, drain/pause execution workers briefly so index creation completes
+-- cleanly within execution_job_lease_seconds (default 45s) without lease contention.
 CREATE INDEX IF NOT EXISTS idx_execution_jobs_active_dedup
     ON public.execution_jobs (requested_by, dedup_hash, created_at DESC)
     WHERE status IN ('queued', 'running') AND dedup_hash IS NOT NULL;

@@ -46,14 +46,15 @@ _BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._\-~+/]+=*", re.IGNORECASE)
 _TOKEN_PREFIX_RE = re.compile(
     r"\b(?:sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b"
 )
-# Matches triple-quoted literals BEFORE single/double-quoted literals so Python
-# multi-line secrets (e.g. PEM private keys) are completely redacted (CR-12).
+# Matches triple-quoted literals BEFORE single/double-quoted literals (CR-12), accepts
+# optional Python string prefixes (r/b/u/f), and keeps escape/ordinary branches disjoint
+# to avoid catastrophic backtracking (ReDoS).
 _SECRET_ASSIGN_RE = re.compile(
     r"(?i)(([\"']?)\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret[_-]?key|password|passwd|client[_-]?secret|private[_-]?key)\b\2\s*[:=]\s*)"
-    r"(?:\"\"\"((?:\\.|(?!\"\"\")[\s\S])*)\"\"\"|"
-    r"'''((?:\\.|(?!''')[\s\S])*)'''|"
-    r"\"((?:[^\"\\]|\\.)*)\"|"
-    r"'((?:[^'\\]|\\.)*)'|"
+    r"(?:(?:[rRbBuUfF]{1,2})?\"\"\"((?:[^\"\\]|\\(?:(?=\"\"\")|[\s\S])|\"(?!\"\"))*)\"\"\"|"
+    r"(?:[rRbBuUfF]{1,2})?'''((?:[^'\\]|\\(?:(?=''')|[\s\S])|'(?!''))*)'''|"
+    r"(?:[rRbBuUfF]{1,2})?\"((?:[^\"\\]|\\.)*)\"|"
+    r"(?:[rRbBuUfF]{1,2})?'((?:[^'\\]|\\.)*)'|"
     r"([^\s'\"`<>()\[\]{},;]{4,}))"
 )
 

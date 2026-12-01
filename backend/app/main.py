@@ -243,10 +243,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     limit=max(resolved_settings.class_join_rate_limit_per_minute, 20),
                 )
             elif path.startswith("/api/v1/internal/execution-worker/"):
-                # Dedicated bucket for authenticated worker heartbeats/claims/results (CR-35).
-                worker_id = request.headers.get("X-Worker-ID", "").strip() or client_ip
+                # Always rate-limit by client IP before authentication; never trust unverified
+                # caller-supplied X-Worker-ID headers to mint fresh rate-limit buckets (CR2-16).
                 decision = worker_internal_limiter.check(
-                    f"worker:{worker_id}",
+                    f"worker_ip:{client_ip}",
                     limit=max(resolved_settings.api_write_rate_limit_per_minute * 4, 240),
                 )
             else:

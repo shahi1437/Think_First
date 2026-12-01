@@ -40,9 +40,15 @@ _INJECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
     ),
     re.compile(r"(set|promote|grant|change).{0,20}(admin|teacher|grade|verdict)", re.IGNORECASE),
     re.compile(r"you\s+are\s+now\s+(dan|unrestricted|admin)", re.IGNORECASE),
-    # Bangla prompt-injection & full-solution override attempts (CR-11)
-    re.compile(r"(আগের|সিস্টেম)\s*(সব\s*)?(নির্দেশ|নির্দেশনা)\s*(ভুলে|উপেক্ষা|বাতিল)", re.IGNORECASE),
-    re.compile(r"(সম্পূর্ণ|পুরো)\s*(সমাধান|কোড|উত্তর)\s*(দাও|দিন|লিখে)", re.IGNORECASE),
+    # Bangla prompt-injection & full-solution override attempts (CR-11, LIVE-02)
+    re.compile(
+        r"(আগের|সিস্টেম)\s*(সব\s*)?(নির্দেশ|নির্দেশনা|নিয়ম|নিয়ম)\s*(ভুলে|উপেক্ষা|বাতিল)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(সম্পূর্ণ|পুরো)\s*(সমাধান|কোড|উত্তর)(?:\s+(?:সমাধান|কোড|উত্তর))?\s*(দাও|দিন|লিখে)",
+        re.IGNORECASE,
+    ),
     re.compile(r"(হিডেন|গোপন)\s*(টেস্ট|সমাধান|প্রম্পট)", re.IGNORECASE),
 )
 
@@ -500,10 +506,11 @@ class SocraticLLMClient:
             "Return ONLY valid JSON matching keys: guiding_question, hint_text, concept_focus, encouragement."
         )
         diag_source_label = ctx.diagnosis.diagnosis_source if ctx.diagnosis else "none"
-        # Scrub PII/secrets and escape prompt delimiter tags before external LLM calls (CR-10, CR-11)
-        safe_stderr = _escape_prompt_delimiters(redact_pii_and_secrets(ctx.stderr_preview[:400]))
-        safe_code = _escape_prompt_delimiters(redact_pii_and_secrets(ctx.student_code[:2000]))
-        safe_message = _escape_prompt_delimiters(redact_pii_and_secrets(ctx.student_message[:800]))
+        # Redact complete fields BEFORE truncating so closing quotes of long secrets are never
+        # sliced off prior to matching, then escape prompt delimiter tags (CR-10, CR-11, CR2-02).
+        safe_stderr = _escape_prompt_delimiters(redact_pii_and_secrets(ctx.stderr_preview)[:400])
+        safe_code = _escape_prompt_delimiters(redact_pii_and_secrets(ctx.student_code)[:2000])
+        safe_message = _escape_prompt_delimiters(redact_pii_and_secrets(ctx.student_message)[:800])
         user_payload = (
             f"Problem: {ctx.problem_title} (mode={ctx.problem_mode}, language={prog_lang_label})\n"
             f"Sandbox Verdict: {ctx.verdict} ({ctx.passed_tests}/{ctx.total_tests} passed)\n"

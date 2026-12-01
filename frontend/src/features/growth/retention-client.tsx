@@ -197,8 +197,8 @@ export function RetentionClient({
           </p>
           <p className="mt-1 text-xs text-slate-600">
             {isBn
-              ? "একটি লেসন অনুশীলন, কোডিং সমস্যা বা ট্রান্সফার চ্যালেঞ্জ পাস করলে স্বয়ংক্রিয়ভাবে ২৪ ঘণ্টা পরের রিটেনশন সূচি তৈরি হবে।"
-              : "Complete a guided lesson Judge0 exercise, Problem Bank solve, or Transfer Challenge first — a 24-hour spaced retention check will be scheduled automatically."}
+              ? "একটি প্রবলেম ব্যাংক সমস্যা স্বাধীনভাবে (হিন্ট ছাড়া) অথবা ট্রান্সফার চ্যালেঞ্জ পাস করলে স্বয়ংক্রিয়ভাবে ২৪ ঘণ্টা পরের রিটেনশন সূচি তৈরি হবে।"
+              : "Complete an independent Problem Bank solve or Transfer Challenge first — a 24-hour spaced retention check will be scheduled automatically once a skill reaches Independent verification."}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <Link

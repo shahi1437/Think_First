@@ -5,7 +5,10 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import UUID
 
+from fastapi import status
+
 from app.core.config import Settings
+from app.core.errors import AppError
 from app.integrations.judge0.client import is_judge0_configured
 from app.integrations.piston.client import is_piston_configured
 from app.repositories.execution_queue import ExecutionQueueRepository
@@ -170,14 +173,23 @@ class ExecutionWorkerService:
     async def submit_result(
         self, *, worker_id: str, job_id: UUID, payload: WorkerJobResultRequest
     ) -> WorkerJobResultResponse:
-        job, overall_verdict = await self._repo.complete_job(
-            job_id=job_id,
-            worker_id=worker_id,
-            claim_token=payload.claim_token,
-            outcomes=payload.outcomes,
-            engine_error=payload.engine_error,
-            error_code=payload.error_code,
-        )
+        try:
+            job, overall_verdict = await self._repo.complete_job(
+                job_id=job_id,
+                worker_id=worker_id,
+                claim_token=payload.claim_token,
+                outcomes=payload.outcomes,
+                engine_error=payload.engine_error,
+                error_code=payload.error_code,
+            )
+        except ValueError as exc:
+            if str(exc).startswith("DUPLICATE_TEST_CASE_RESULT:"):
+                raise AppError(
+                    code="DUPLICATE_TEST_CASE_RESULT",
+                    message="Worker job result contains duplicate outcomes for the same test case.",
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                ) from exc
+            raise
         self._hub.notify_job_done(job.id)
         return WorkerJobResultResponse(
             job_id=job.id,

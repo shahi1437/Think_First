@@ -210,7 +210,7 @@ class ExecutionService:
             user=user, source_code=payload.source_code, check_db_quota=True
         )
 
-        # 3. Validate published problem (or pinned assignment version) & language (CR-19)
+        # 3. Validate published problem (or pinned assignment version) & language (CR-19, CR2-05)
         found: tuple[Any, Any] | None = None
         if pinned_version_id is not None:
             get_pinned = getattr(self._repo, "get_problem_version_for_execution", None)
@@ -219,7 +219,17 @@ class ExecutionService:
                     problem_id=payload.problem_id,
                     problem_version_id=pinned_version_id,
                 )
-        if found is None:
+            else:
+                candidate = await self._repo.get_published_problem(payload.problem_id)
+                if candidate is not None and candidate[1].id == pinned_version_id:
+                    found = candidate
+            if found is None:
+                raise AppError(
+                    code="PROBLEM_VERSION_NOT_FOUND",
+                    message="Pinned assignment problem version could not be found.",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+        else:
             found = await self._repo.get_published_problem(payload.problem_id)
         if found is None:
             raise AppError(
@@ -517,7 +527,12 @@ class ExecutionService:
             )
 
         test_map = {tc.id: tc for tc in sorted_tests}
-        dedup_raw = f"{problem_id}:{language_slug}:{payload.submission_kind}:{payload.source_code}"
+        # Include version.id in deduplication key so pinned V1 assignment runs never
+        # collide with in-flight V2 problem-bank submissions (CR2-05).
+        dedup_raw = (
+            f"{problem_id}:{version.id}:{language_slug}:{payload.submission_kind}:"
+            f"{payload.source_code}"
+        )
         dedup_hash = hashlib.sha256(dedup_raw.encode("utf-8")).hexdigest()
 
         # 2. Prevent duplicate execution from accidental double-clicks on identical in-flight code
@@ -626,6 +641,21 @@ class ExecutionService:
         test_map: dict[UUID, TestCase],
     ) -> SubmissionResponse:
         assert self._queue_repo is not None
+        # Snapshot lightweight test-case metadata BEFORE expire_all()/rollback() so expired
+        # ORM TestCase instances never trigger MissingGreenlet during _sanitize_results (CR2-04).
+        from types import SimpleNamespace
+
+        detached_test_map: dict[UUID, Any] = {
+            tc_id: SimpleNamespace(
+                id=tc_id,
+                ordinal=tc.ordinal,
+                name=tc.name,
+                is_hidden=tc.is_hidden,
+                input_data=tc.input_data,
+                expected_output=tc.expected_output,
+            )
+            for tc_id, tc in test_map.items()
+        }
         deadline = (
             asyncio.get_running_loop().time() + self._settings.execution_sync_wait_timeout_seconds
         )
@@ -638,7 +668,7 @@ class ExecutionService:
             await self._queue_repo.sweep_expired_and_stale_jobs()
             sub = await self._repo.get_submission_by_id(submission_id)
             if sub is not None and sub.status in ("completed", "failed"):
-                return _to_submission_response(sub, test_map, reveal_hidden=False)
+                return _to_submission_response(sub, detached_test_map, reveal_hidden=False)
             if session is not None and hasattr(session, "rollback"):
                 await session.rollback()
 

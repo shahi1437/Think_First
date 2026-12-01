@@ -411,14 +411,17 @@ class HttpJudge0Client:
                 # Judge0 statuses 1 (In Queue) and 2 (Processing) are non-terminal
                 if status_id >= 3:
                     raw_stdout = _b64_decode(data.get("stdout"))
-                    stderr = _cap_output(_b64_decode(data.get("stderr")))
+                    raw_stderr = _b64_decode(data.get("stderr"))
+                    stderr = _cap_output(raw_stderr)
                     compile_output = _cap_output(_b64_decode(data.get("compile_output")))
                     raw_time = data.get("time")
                     runtime_ms = round(float(raw_time) * 1000) if raw_time is not None else None
                     raw_mem = data.get("memory")
                     memory_kb = int(raw_mem) if raw_mem is not None else None
 
-                    verdict = map_judge0_status_to_verdict(status_id, stderr)
+                    # Classify full decoded stderr BEFORE output truncation so late MemoryError
+                    # markers are never missed (CR2-15).
+                    verdict = map_judge0_status_to_verdict(status_id, raw_stderr)
                     # Normalize trailing whitespace safely before truncation (CR-25, CR-52)
                     if (
                         verdict == "wrong_answer"

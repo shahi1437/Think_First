@@ -654,7 +654,11 @@ class EmbeddedExecutionWorker:
                     error_backoff = min(error_backoff * 1.5, 30.0)
         finally:
             if self._inflight_tasks:
-                await asyncio.gather(*list(self._inflight_tasks), return_exceptions=True)
+                inflight = list(self._inflight_tasks)
+                if getattr(self, "_force_shutdown", False):
+                    for t in inflight:
+                        t.cancel()
+                await asyncio.gather(*inflight, return_exceptions=True)
             await self._mark_offline("graceful_shutdown")
             logger.info("embedded_worker_stopped", worker_id=self._worker_id)
 
@@ -664,6 +668,7 @@ class EmbeddedExecutionWorker:
             return
         if self.is_running:
             return
+        self._force_shutdown = False
         self._stop_event.clear()
         self._task = asyncio.create_task(
             self._run_loop(),
@@ -679,6 +684,11 @@ class EmbeddedExecutionWorker:
         try:
             await asyncio.wait_for(asyncio.shield(task), timeout=10.0)
         except TimeoutError:
+            # Forced shutdown deadline expired: cancel both loop and dispatched jobs so
+            # cancellation cleanup releases active DB claims promptly (CR2-03).
+            self._force_shutdown = True
+            for inflight_task in list(self._inflight_tasks):
+                inflight_task.cancel()
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task

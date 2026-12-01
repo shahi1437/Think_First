@@ -160,11 +160,6 @@ export function CurriculumManagerClient({
         estimated_minutes: 20,
         publish,
       });
-      const refreshedLessons = await fetchAdminLessons(accessToken);
-      setLessons(refreshedLessons);
-      setFeedback(
-        `Saved lesson '${saved.slug}' (${publish ? "published" : "draft"}).`,
-      );
       setSlug("");
       setTitleEn("");
       setTitleBn("");
@@ -172,6 +167,17 @@ export function CurriculumManagerClient({
       setSummaryBn("");
       setContentEn("");
       setContentBn("");
+      try {
+        const refreshedLessons = await fetchAdminLessons(accessToken);
+        setLessons(refreshedLessons);
+        setFeedback(
+          `Saved lesson '${saved.slug}' (${publish ? "published" : "draft"}).`,
+        );
+      } catch {
+        setFeedback(
+          `Saved lesson '${saved.slug}' (${publish ? "published" : "draft"}), but the catalog could not refresh automatically. Reload or retry to view updated items.`,
+        );
+      }
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Failed to save lesson.",

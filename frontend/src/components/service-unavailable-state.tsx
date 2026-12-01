@@ -40,22 +40,30 @@ export function ServiceUnavailableState({
 
   async function handleSignOut() {
     setSigningOut(true);
+    let confirmedSignOut = false;
     try {
       const supabase = createSupabaseBrowserClient();
-      try {
-        await supabase.auth.signOut({ scope: "global" });
-      } catch {
-        await supabase.auth.signOut();
+      const globalResult = await supabase.auth.signOut({ scope: "global" });
+      if (!globalResult.error) {
+        confirmedSignOut = true;
+      } else {
+        const localResult = await supabase.auth.signOut({ scope: "local" });
+        confirmedSignOut = !localResult.error;
       }
     } catch {
-      // Ignore client signout errors if Supabase is unconfigured
+      // If Supabase client is unconfigured, allow local cleanup/redirect
+      confirmedSignOut = true;
     } finally {
-      queryClient?.clear();
-      clearApiClientTokenCache();
-      clearClientAuthCaches();
-      broadcastLogoutEvent();
-      router.replace("/login");
-      router.refresh();
+      if (confirmedSignOut) {
+        queryClient?.clear();
+        clearApiClientTokenCache();
+        clearClientAuthCaches();
+        broadcastLogoutEvent();
+        router.replace("/login");
+        router.refresh();
+      } else {
+        setSigningOut(false);
+      }
     }
   }
 

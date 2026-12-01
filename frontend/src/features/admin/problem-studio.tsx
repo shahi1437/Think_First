@@ -219,6 +219,7 @@ export function AdminProblemStudio({
 
   function startNewDraft() {
     selectReqIdRef.current += 1;
+    setBusyAction((curr) => (curr === "load" ? null : curr));
     setSelectedId(null);
     setSelectedDetail(null);
     setVersionsData(null);

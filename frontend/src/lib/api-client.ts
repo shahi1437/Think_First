@@ -318,6 +318,21 @@ async function safeFetchOnce(
   }
 }
 
+function extractJwtSub(token: string | null | undefined): string | null {
+  if (!token) return null;
+  const parts = token.split(".");
+  if (parts.length < 2) return null;
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const json = atob(padded);
+    const payload = JSON.parse(json) as { sub?: unknown };
+    return typeof payload.sub === "string" ? payload.sub : null;
+  } catch {
+    return null;
+  }
+}
+
 async function safeFetch(
   input: string,
   init?: RequestInit,
@@ -345,7 +360,11 @@ async function safeFetch(
   ) {
     const freshToken = await refreshBrowserAccessToken();
     const sentToken = cachedReplacement ?? initialToken;
-    if (freshToken && freshToken !== sentToken) {
+    const sentSub = extractJwtSub(sentToken);
+    const freshSub = extractJwtSub(freshToken);
+    // Never retry a request under a DIFFERENT account's token after session switch (CR2-29)
+    const sameAccount = !sentSub || !freshSub || sentSub === freshSub;
+    if (freshToken && freshToken !== sentToken && sameAccount) {
       if (refreshedTokenByStale.size >= 8) {
         refreshedTokenByStale.clear();
       }

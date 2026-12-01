@@ -124,13 +124,14 @@ export function NotificationCenter({
   useEffect(() => {
     if (!accessToken) return;
     let cancelled = false;
+    const reqId = ++requestIdRef.current;
     void fetchNotifications(accessToken, {
       role: activeRole,
       unread_only: false,
       limit: 25,
     })
       .then((res) => {
-        if (cancelled) return;
+        if (cancelled || requestIdRef.current !== reqId) return;
         setItems(res.items);
         setUnreadCount(res.unread_count);
       })

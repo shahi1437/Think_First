@@ -169,9 +169,13 @@ class ClassroomRepository:
         invitation: ClassInvitation,
         initial_status: str,
     ) -> CourseMembership:
-        # Lock invitation row (FOR UPDATE) to enforce max_uses/is_active atomically (CR-20).
+        # Lock invitation row (FOR UPDATE + populate_existing) to enforce max_uses/is_active
+        # against fresh committed values even if already in identity map (CR-20, CR2-17).
         inv_res = await self._session.execute(
-            select(ClassInvitation).where(ClassInvitation.id == invitation.id).with_for_update()
+            select(ClassInvitation)
+            .where(ClassInvitation.id == invitation.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
         locked_inv = inv_res.scalar_one_or_none()
         if locked_inv is None or not locked_inv.is_active:
@@ -499,15 +503,25 @@ class ClassroomRepository:
         hints_used: int,
         is_late: bool,
         max_attempts: int | None = None,
+        allow_resubmission_on_revision: bool = False,
     ) -> tuple[AssignmentAttempt, AssignmentSubmission]:
-        # Lock AssignmentSubmission FOR UPDATE to enforce max_attempts & attempt_number (CR-21).
+        # Lock AssignmentSubmission FOR UPDATE + populate_existing to enforce max_attempts
+        # & attempt_number against fresh committed state (CR-21, CR2-17, CR2-18).
         locked_res = await self._session.execute(
             select(AssignmentSubmission)
             .where(AssignmentSubmission.id == submission.id)
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
         locked_sub = locked_res.scalar_one_or_none() or submission
-        if max_attempts is not None and locked_sub.attempts_used >= max_attempts:
+        revision_resubmit_allowed = (
+            allow_resubmission_on_revision and locked_sub.status == "revision_requested"
+        )
+        if (
+            max_attempts is not None
+            and locked_sub.attempts_used >= max_attempts
+            and not revision_resubmit_allowed
+        ):
             raise ValueError("MAX_ATTEMPTS_REACHED")
 
         max_num_res = await self._session.execute(

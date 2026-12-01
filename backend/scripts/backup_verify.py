@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from uuid import uuid4
 
 CRITICAL_TABLES = (
     "profiles",
@@ -127,7 +128,7 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="thinkfirst_bak_") as tmp_dir:
         dump_host_path = Path(tmp_dir) / "public_backup.sql"
-        dump_container_path = "/tmp/thinkfirst_public_backup.sql"
+        dump_container_path = f"/tmp/thinkfirst_public_backup_{uuid4().hex}.sql"  # nosec B108
 
         try:
             _run(
