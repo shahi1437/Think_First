@@ -9,7 +9,7 @@ interface AuthStage3DLoaderProps {
 function AuthStageFallback() {
   return (
     <div
-      className="mt-6 hidden rounded-xl border border-slate-800 bg-[#0d1629] p-4 sm:block"
+      className="mt-6 hidden min-h-[214px] rounded-xl border border-slate-800 bg-[#0d1629] p-4 sm:block"
       aria-hidden="true"
     >
       <div className="h-3 w-28 rounded bg-slate-800" />

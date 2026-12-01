@@ -113,7 +113,7 @@ export function AuthStage3D({ accent = "indigo" }: AuthStage3DProps) {
       aria-hidden="true"
     >
       <div
-        className="tf-stage-3d rounded-xl border border-slate-700/80 bg-[#0d1629] p-4 shadow-xl"
+        className="tf-stage-3d min-h-[214px] rounded-xl border border-slate-700/80 bg-[#0d1629] p-4 shadow-xl"
         style={
           allowMotion && !paused
             ? { transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)` }

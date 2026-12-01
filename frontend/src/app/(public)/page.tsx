@@ -225,7 +225,7 @@ export default function LandingPage() {
               <p className="text-xs font-medium text-slate-400">
                 Choose Your Authorized Portal
               </p>
-              <p className="font-mono text-[11px] text-slate-500">
+              <p className="font-mono text-[11px] text-slate-400">
                 Server-verified RBAC · Isolated Role Workspaces
               </p>
             </div>

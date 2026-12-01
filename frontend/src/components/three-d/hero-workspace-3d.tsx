@@ -220,7 +220,7 @@ export function HeroWorkspace3D() {
       aria-label="Interactive multi-language workspace and Socratic AI Mentor preview"
     >
       <div
-        className="tf-stage-3d relative rounded-2xl border border-slate-700/80 bg-[#0d1629] p-4 shadow-2xl sm:p-5"
+        className="tf-stage-3d relative min-h-[456px] rounded-2xl border border-slate-700/80 bg-[#0d1629] p-4 shadow-2xl sm:p-5"
         style={
           allowMotion && !paused
             ? {
@@ -281,7 +281,7 @@ export function HeroWorkspace3D() {
                     : "text-slate-200"
                 }`}
               >
-                <span className="w-4 shrink-0 select-none text-right text-[11px] text-slate-500 tabular-nums">
+                <span className="w-4 shrink-0 select-none text-right text-[11px] text-slate-400 tabular-nums">
                   {lineNum}
                 </span>
                 <code className="whitespace-pre">{line}</code>

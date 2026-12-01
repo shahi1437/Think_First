@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 function HeroWorkspaceStaticFallback() {
   return (
     <div
-      className="mx-auto w-full max-w-xl rounded-2xl border border-slate-700/80 bg-[#0d1629] p-5 shadow-2xl"
+      className="mx-auto min-h-[456px] w-full max-w-xl rounded-2xl border border-slate-700/80 bg-[#0d1629] p-4 shadow-2xl sm:p-5"
       aria-label="Multi-language coding workspace preview"
     >
       <div className="flex items-center justify-between border-b border-slate-800 pb-3">
