@@ -586,6 +586,8 @@ class ProblemRepository:
                 LearningEvent.created_at >= since,
             )
         )
+        from sqlalchemy import String, cast, exists
+
         diag_event_stmt = (
             select(func.count())
             .select_from(LearningEvent)
@@ -595,20 +597,35 @@ class ProblemRepository:
                 LearningEvent.created_at >= since,
             )
         )
-        diag_stmt = (
+        # Count legacy/unreserved diagnostic execution responses that have no correlated
+        # reservation LearningEvent in the window so distinct runs are counted exactly once
+        # while failed reservations without responses still consume quota (CR5-02).
+        matched_reservation = exists(
+            select(1).where(
+                LearningEvent.student_id == DiagnosticResponse.student_id,
+                LearningEvent.event_type == "diagnostic.code_run",
+                LearningEvent.created_at >= since,
+                LearningEvent.metadata_json["session_id"].astext
+                == cast(DiagnosticResponse.session_id, String),
+                LearningEvent.metadata_json["question_id"].astext
+                == cast(DiagnosticResponse.question_id, String),
+            )
+        )
+        legacy_diag_stmt = (
             select(func.count())
             .select_from(DiagnosticResponse)
             .where(
                 DiagnosticResponse.student_id == student_id,
                 DiagnosticResponse.execution_verdict.is_not(None),
                 DiagnosticResponse.created_at >= since,
+                ~matched_reservation,
             )
         )
         sub_cnt = int((await self._session.execute(sub_stmt)).scalar_one())
         lesson_cnt = int((await self._session.execute(lesson_stmt)).scalar_one())
         diag_event_cnt = int((await self._session.execute(diag_event_stmt)).scalar_one())
-        diag_resp_cnt = int((await self._session.execute(diag_stmt)).scalar_one())
-        return sub_cnt + lesson_cnt + max(diag_event_cnt, diag_resp_cnt)
+        legacy_diag_cnt = int((await self._session.execute(legacy_diag_stmt)).scalar_one())
+        return sub_cnt + lesson_cnt + diag_event_cnt + legacy_diag_cnt
 
     async def get_quota_counts(self, student_id: UUID) -> tuple[int, int]:
         now = datetime.now(UTC)

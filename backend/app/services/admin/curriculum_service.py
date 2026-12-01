@@ -660,6 +660,17 @@ class AdminCurriculumService:
                     publish=d_item.publish and not should_defer_diag_publish,
                 )
             else:
+                # Commit replacement content AND draft demotion atomically in one transaction
+                # so learners never read unvalidated replacement content (CR2-19, CR5-03).
+                target_status: str | None = None
+                if (
+                    d_item.validate_with_judge0
+                    and d_item.question_type == "code_execution"
+                    and existing_q.status == "published"
+                ):
+                    target_status = "draft"
+                elif d_item.publish and not should_defer_diag_publish:
+                    target_status = "published"
                 q_row = await self._admin_repo.update_diagnostic_question(
                     question=existing_q,
                     question_data={
@@ -680,17 +691,9 @@ class AdminCurriculumService:
                         "evaluation_tests": [t.model_dump() for t in d_item.evaluation_tests],
                         "reference_solution": d_item.reference_solution,
                     },
+                    status_value=target_status,
+                    actor_id=actor.id,
                 )
-                # Demote existing published code-execution diagnostics to draft BEFORE
-                # Judge0 runs so unvalidated replacement content is never live (CR2-19).
-                if should_defer_diag_publish and q_row.status == "published":
-                    q_row = await self._admin_repo.set_diagnostic_status(
-                        question=q_row, status_value="draft", actor_id=actor.id
-                    )
-                elif d_item.publish and not should_defer_diag_publish:
-                    q_row = await self._admin_repo.set_diagnostic_status(
-                        question=q_row, status_value="published", actor_id=actor.id
-                    )
             diagnostics_imported += 1
             if d_item.validate_with_judge0 and d_item.question_type == "code_execution":
                 fp_fn = getattr(self._admin_repo, "compute_diagnostic_content_fingerprint", None)

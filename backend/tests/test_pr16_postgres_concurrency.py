@@ -19,7 +19,6 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.core.config import get_settings
 from app.core.database import normalize_database_url_and_connect_args
 from app.models.classroom import Assignment, AssignmentSubmission, Course
 from app.models.learning import Lesson, LessonVersion
@@ -28,14 +27,22 @@ from app.repositories.admin import AdminRepository
 from app.repositories.classroom import ClassroomRepository
 from app.repositories.problems import ProblemRepository
 
+pytestmark = pytest.mark.live
 
-def _resolve_test_db_url() -> str:
-    return os.getenv("LIVE_TEST_DATABASE_URL") or get_settings().database_url
+
+def _resolve_test_db_url() -> str | None:
+    """Require explicit opt-in & dedicated test DB URL (never fall back to app DATABASE_URL)."""
+    if os.getenv("RUN_LIVE_TESTS", "").strip().lower() not in {"1", "true", "yes"}:
+        return None
+    raw = (os.getenv("LIVE_TEST_DATABASE_URL") or "").strip()
+    if not raw.startswith("postgresql"):
+        return None
+    return raw
 
 
 async def _try_open_session_factory() -> tuple[Any, async_sessionmaker[AsyncSession]] | None:
     raw_url = _resolve_test_db_url()
-    if not raw_url.startswith("postgresql"):
+    if raw_url is None:
         return None
     norm_url, connect_args = normalize_database_url_and_connect_args(raw_url)
     engine = create_async_engine(norm_url, connect_args=connect_args, pool_pre_ping=True)
@@ -330,18 +337,37 @@ async def test_pg_set_lesson_status_conditional_update_preserves_newer_publish()
             )
             setup.add_all([v1, v2])
             await setup.flush()
-            lesson.current_published_version_id = v2.id
+            # Commit V1 as the published version FIRST so the demotion session genuinely loads
+            # a stale Lesson(current_published_version_id=v1.id) before V2 is published (CR5-11).
+            lesson.current_published_version_id = v1.id
             await setup.commit()
             v1_id = v1.id
             v2_id = v2.id
 
-        # Simulate stale session holding lesson with v1 loaded, demoting v1 while DB points to v2
-        async with session_factory() as s:
-            repo = AdminRepository(s)
-            stale_lesson = await s.get(Lesson, lesson_id)
-            v1_obj = await s.get(LessonVersion, v1_id)
+        # Session 1 loads the lesson while V1 is still published (stale identity map state).
+        async with session_factory() as s1:
+            repo1 = AdminRepository(s1)
+            stale_lesson = await s1.get(Lesson, lesson_id)
+            v1_obj = await s1.get(LessonVersion, v1_id)
             assert stale_lesson is not None and v1_obj is not None
-            await repo.set_lesson_status(
+            assert stale_lesson.current_published_version_id == v1_id
+
+            # Session 2 concurrently publishes V2 and advances the DB pointer to v2.id.
+            async with session_factory() as s2:
+                repo2 = AdminRepository(s2)
+                lesson_s2 = await s2.get(Lesson, lesson_id)
+                v2_obj = await s2.get(LessonVersion, v2_id)
+                assert lesson_s2 is not None and v2_obj is not None
+                await repo2.set_lesson_status(
+                    lesson=lesson_s2,
+                    version=v2_obj,
+                    status_value="published",
+                    actor_id=actor_id,
+                )
+
+            # Session 1 now demotes V1 using its stale Lesson object; conditional UPDATE MUST
+            # leave lessons.current_published_version_id pointing to v2_id!
+            await repo1.set_lesson_status(
                 lesson=stale_lesson,
                 version=v1_obj,
                 status_value="draft",

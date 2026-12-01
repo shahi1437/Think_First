@@ -990,6 +990,20 @@ async def test_pr16_admin_lesson_exact_version_and_diagnostic_fingerprint_guards
     statuses_set: list[str] = []
     live_row = _make_diag_row("published")
 
+    async def _update_diag_question(
+        *,
+        question: Any,
+        question_data: dict[str, Any],
+        answer_data: dict[str, Any],
+        status_value: str | None = None,
+        actor_id: Any = None,
+    ) -> Any:
+        _ = (question_data, answer_data, actor_id)
+        if status_value is not None:
+            question.status = status_value
+            statuses_set.append(status_value)
+        return question
+
     async def _set_diag_status(*, question: Any, status_value: str, actor_id: Any) -> Any:
         _ = actor_id
         question.status = status_value
@@ -998,7 +1012,7 @@ async def test_pr16_admin_lesson_exact_version_and_diagnostic_fingerprint_guards
 
     admin_repo.get_diagnostic_question_by_slug = AsyncMock(return_value=live_row)
     admin_repo.get_diagnostic_question = AsyncMock(return_value=live_row)
-    admin_repo.update_diagnostic_question = AsyncMock(return_value=live_row)
+    admin_repo.update_diagnostic_question = AsyncMock(side_effect=_update_diag_question)
     admin_repo.set_diagnostic_status = AsyncMock(side_effect=_set_diag_status)
     admin_repo.compute_diagnostic_content_fingerprint = (
         AdminRepository.compute_diagnostic_content_fingerprint
@@ -1025,10 +1039,13 @@ async def test_pr16_admin_lesson_exact_version_and_diagnostic_fingerprint_guards
         validate_with_judge0=True,
         publish=True,
     )
-    # 4a. Judge0 fails -> demoted to draft BEFORE Judge0 and remains draft
-    judge0.execute_test_case = AsyncMock(
-        return_value=SimpleNamespace(verdict="wrong_answer", runtime_ms=5, memory_kb=2048)
-    )
+
+    # 4a. Judge0 fails -> demoted atomically to draft BEFORE Judge0 runs and remains draft
+    async def _judge0_fail_assert_draft(**_kw: Any) -> Any:
+        assert live_row.status == "draft"
+        return SimpleNamespace(verdict="wrong_answer", runtime_ms=5, memory_kb=2048)
+
+    judge0.execute_test_case = AsyncMock(side_effect=_judge0_fail_assert_draft)
     report_fail = await svc.import_curriculum_bundle(
         actor=actor,  # type: ignore[arg-type]
         payload=AdminCurriculumImportRequest(diagnostic_questions=[import_item]),
@@ -1042,9 +1059,12 @@ async def test_pr16_admin_lesson_exact_version_and_diagnostic_fingerprint_guards
     # 4b. Judge0 passes, but concurrent edit changed fingerprint -> stays draft with error
     live_row.status = "published"
     statuses_set.clear()
-    judge0.execute_test_case = AsyncMock(
-        return_value=SimpleNamespace(verdict="accepted", runtime_ms=5, memory_kb=2048)
-    )
+
+    async def _judge0_pass_assert_draft(**_kw: Any) -> Any:
+        assert live_row.status == "draft"
+        return SimpleNamespace(verdict="accepted", runtime_ms=5, memory_kb=2048)
+
+    judge0.execute_test_case = AsyncMock(side_effect=_judge0_pass_assert_draft)
     report_stale = await svc.import_curriculum_bundle(
         actor=actor,  # type: ignore[arg-type]
         payload=AdminCurriculumImportRequest(diagnostic_questions=[import_item]),
@@ -1170,8 +1190,10 @@ async def test_pr16_assignment_pinned_version_rejection_and_version_aware_dedup(
         )
     )
     problem_repo.get_published_problem = AsyncMock()
-    problem_repo.create_submission = AsyncMock(
-        side_effect=lambda **kw: SimpleNamespace(
+    created_submissions: dict[Any, Any] = {}
+
+    async def _create_sub(**kw: Any) -> Any:
+        sub = SimpleNamespace(
             id=uuid4(),
             student_id=kw["student_id"],
             problem_id=kw["problem_id"],
@@ -1192,19 +1214,30 @@ async def test_pr16_assignment_pinned_version_rejection_and_version_aware_dedup(
             results=[],
             created_at=datetime.now(UTC),
         )
-    )
+        created_submissions[sub.id] = sub
+        return sub
+
+    problem_repo.create_submission = AsyncMock(side_effect=_create_sub)
     problem_repo.save_revision = AsyncMock(return_value=None)
-    problem_repo.get_submission_by_id = AsyncMock(return_value=None)
+    problem_repo.get_submission_by_id = AsyncMock(
+        side_effect=lambda sid: created_submissions.get(sid)
+    )
 
     seen_dedup_hashes: list[str] = []
+    active_dedup_index: dict[str, Any] = {}
     queue_repo = MagicMock()
     queue_repo.sweep_expired_and_stale_jobs = AsyncMock(return_value=0)
     queue_repo.get_online_workers_summary = AsyncMock(return_value=(1, datetime.now(UTC), 0))
-    queue_repo.find_active_duplicate_submission_id = AsyncMock(return_value=None)
+    queue_repo.find_active_duplicate_submission_id = AsyncMock(
+        side_effect=lambda *, user_id, dedup_hash, window_seconds: active_dedup_index.get(
+            f"{user_id}:{dedup_hash}"
+        )
+    )
     queue_repo.count_user_active_jobs = AsyncMock(return_value=0)
 
     async def _capture_enqueue(**kw: Any) -> Any:
         seen_dedup_hashes.append(str(kw["dedup_hash"]))
+        active_dedup_index[f"{kw['requested_by']}:{kw['dedup_hash']}"] = kw["submission_id"]
         return SimpleNamespace(id=uuid4())
 
     queue_repo.enqueue_job = AsyncMock(side_effect=_capture_enqueue)
@@ -1239,18 +1272,97 @@ async def test_pr16_assignment_pinned_version_rejection_and_version_aware_dedup(
     assert missing_exc.value.code == "PROBLEM_VERSION_NOT_FOUND"
     problem_repo.get_published_problem.assert_not_awaited()
 
-    # 2. Same source code submitted against V1 vs V2 produces distinct dedup hashes
-    await svc.execute_submission(
+    # 2. Replaying V1 reuses V1's active submission, while V2 creates a distinct job
+    v1_first = await svc.execute_submission(
         user=student,  # type: ignore[arg-type]
         payload=req,
         pinned_version_id=v1_id,
         wait_for_completion=False,
     )
-    await svc.execute_submission(
+    v1_replay = await svc.execute_submission(
+        user=student,  # type: ignore[arg-type]
+        payload=req,
+        pinned_version_id=v1_id,
+        wait_for_completion=False,
+    )
+    v2_first = await svc.execute_submission(
         user=student,  # type: ignore[arg-type]
         payload=req,
         pinned_version_id=v2_id,
         wait_for_completion=False,
     )
+    assert v1_replay.id == v1_first.id
+    assert v2_first.id != v1_first.id
     assert len(seen_dedup_hashes) == 2
     assert seen_dedup_hashes[0] != seen_dedup_hashes[1]
+
+
+@pytest.mark.asyncio
+async def test_pr16_llm_leak_check_runs_before_truncation_and_worker_stop_recheck(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PR #16 CR5 outside-diff: Untruncated leak detection & post-acquire _stop_event guard."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    from app.services.execution.embedded_worker import EmbeddedExecutionWorker
+
+    # 1. Fenced code block whose closing ``` falls past the 1200-char cap must STILL be blocked
+    long_leak_reply = (
+        "Here is the full fix:\n```python\n"
+        "def solve(n):\n    return n * 2\n" + ("# filler explanation comment\n" * 55) + "```"
+    )
+    ctx = TutorPromptContext(
+        problem_title="Double",
+        problem_mode="coding",
+        verdict="wrong_answer",
+        passed_tests=0,
+        total_tests=2,
+        stderr_preview="",
+        student_code="print(0)",
+        student_message="How do I fix this?",
+        diagnosis=None,
+        citations=[],
+        explanation_language="en",
+        learner_level="beginner",
+        next_state="asking_question",
+        requested_hint_level=None,
+    )
+    llm = SocraticLLMClient(
+        Settings(app_env="test", llm_provider="gemini", llm_api_key="k", llm_model="gemini-test")
+    )
+    normalized = llm._normalize_live_reply(
+        {
+            "guiding_question": long_leak_reply,
+            "hint_text": None,
+            "concept_focus": "logic",
+            "encouragement": "Keep going",
+        },
+        ctx,
+    )
+    assert normalized.safety_blocked is True
+
+    monkeypatch.setattr(llm, "_call_live_provider", AsyncMock(return_value=normalized))
+    final_reply, mode = await llm.generate_socratic_reply(ctx)
+    assert mode == "deterministic_fallback"
+    assert "```" not in final_reply.guiding_question
+
+    # 2. Embedded worker rechecks _stop_event after semaphore acquire and releases slot cleanly
+    worker = EmbeddedExecutionWorker(
+        settings=Settings(
+            app_env="test",
+            judge0_auth_mode="worker_queue",
+            execution_worker_token="wkr_test_super_secret_token_0123456789abcdef",
+            execution_embedded_worker_concurrency=2,
+        ),
+        executor=MagicMock(),
+    )
+    worker._upstream_healthy = True
+    worker._last_probe_monotonic = 1e12
+    worker._stop_event.set()
+    sweep_mock = AsyncMock(return_value=None)
+    monkeypatch.setattr(worker, "_sweep_and_claim", sweep_mock)
+
+    processed = await worker.process_one_cycle()
+    assert processed is False
+    sweep_mock.assert_not_awaited()
+    assert worker._semaphore._value == 2

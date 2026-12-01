@@ -196,9 +196,19 @@ class AdminRepository:
         question: DiagnosticQuestion,
         question_data: dict[str, Any],
         answer_data: dict[str, Any],
+        status_value: str | None = None,
+        actor_id: UUID | None = None,
     ) -> DiagnosticQuestion:
         for k, v in question_data.items():
             setattr(question, k, v)
+        if status_value is not None:
+            question.status = status_value
+            if status_value in ("approved", "published") and actor_id is not None:
+                question.reviewed_by = actor_id
+            if status_value == "published":
+                question.published_at = datetime.now(UTC)
+            elif status_value == "draft":
+                question.published_at = None
         if question.answer_key is None:
             self._session.add(DiagnosticQuestionAnswer(question_id=question.id, **answer_data))
         else:

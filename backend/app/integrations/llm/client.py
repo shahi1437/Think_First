@@ -428,6 +428,9 @@ class SocraticLLMClient:
             reply = await self._call_live_provider(ctx)
             breaker["failures"] = 0.0
             breaker["open_until"] = 0.0
+            if reply.safety_blocked:
+                logger.warning("llm_solution_leak_blocked")
+                return self._build_deterministic_reply(ctx), "deterministic_fallback"
             combined = "\n".join(
                 part
                 for part in (
@@ -459,7 +462,33 @@ class SocraticLLMClient:
     ) -> MentorStructuredReply:
         """Normalize provider JSON while enforcing bounded Python state-machine invariants."""
         fallback = self._build_deterministic_reply(ctx)
-        guiding_question = str(parsed.get("guiding_question") or "").strip()
+        raw_guiding_question = str(parsed.get("guiding_question") or "").strip()
+        raw_hint_val = parsed.get("hint_text")
+        raw_hint = str(raw_hint_val).strip() if raw_hint_val is not None else ""
+        raw_concept_focus = str(parsed.get("concept_focus") or "").strip()
+        raw_encouragement = str(parsed.get("encouragement") or "").strip()
+
+        # Run solution-leak detection on the COMPLETE untruncated provider fields BEFORE
+        # applying length caps so truncation can never strip a closing code fence (CR5-out2).
+        raw_combined = "\n".join(
+            part
+            for part in (raw_guiding_question, raw_hint, raw_concept_focus, raw_encouragement)
+            if part
+        )
+        if raw_combined and contains_solution_leak(
+            raw_combined, ctx.reference_solution_for_leak_check
+        ):
+            return MentorStructuredReply(
+                next_state=fallback.next_state,
+                guiding_question=fallback.guiding_question,
+                hint_text=fallback.hint_text,
+                hint_level=fallback.hint_level,
+                concept_focus=fallback.concept_focus,
+                encouragement=fallback.encouragement,
+                safety_blocked=True,
+            )
+
+        guiding_question = raw_guiding_question
         if len(guiding_question) < 5:
             guiding_question = fallback.guiding_question
         guiding_question = guiding_question[:1200]
@@ -467,17 +496,16 @@ class SocraticLLMClient:
         hint_text: str | None = None
         hint_level: int | None = ctx.requested_hint_level
         if ctx.requested_hint_level is not None:
-            raw_hint = parsed.get("hint_text")
-            cleaned_hint = str(raw_hint).strip() if raw_hint is not None else ""
+            cleaned_hint = raw_hint
             if len(cleaned_hint) < 5:
                 cleaned_hint = fallback.hint_text or guiding_question
             hint_text = cleaned_hint[:1200]
 
-        concept_focus = str(parsed.get("concept_focus") or "").strip()[:120]
+        concept_focus = raw_concept_focus[:120]
         if len(concept_focus) < 2:
             concept_focus = fallback.concept_focus
 
-        encouragement = str(parsed.get("encouragement") or "").strip()[:400]
+        encouragement = raw_encouragement[:400]
         return MentorStructuredReply(
             next_state=ctx.next_state,
             guiding_question=guiding_question,

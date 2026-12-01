@@ -86,8 +86,21 @@ def resolve_embedded_upstream_settings(settings: Settings) -> Settings | None:
     chosen_url = ""
     if primary_url:
         parsed_primary = _safe_urlparse(primary_url)
+        primary_host = (
+            (parsed_primary.hostname or "").strip().lower().rstrip(".") if parsed_primary else ""
+        )
+        is_primary_public_ce = primary_host == "ce.judge0.com" or primary_host.endswith(
+            ".ce.judge0.com"
+        )
         if parsed_primary is None:
             logger.warning("embedded_worker_invalid_primary_url")
+        elif is_primary_public_ce and not settings.execution_allow_untrusted_public_judge0:
+            # Refuse untrusted public ce.judge0.com primary unless explicitly opted in,
+            # allowing fallback to an explicitly configured trusted embedded upstream URL.
+            logger.warning(
+                "embedded_worker_blocked_untrusted_public_judge0",
+                host=primary_host,
+            )
         elif not _is_loopback_url(primary_url):
             chosen_url = primary_url
         else:
@@ -588,6 +601,10 @@ class EmbeddedExecutionWorker:
 
         # Acquire slot BEFORE claiming so up to `concurrency` jobs run in parallel (CR-23).
         await self._semaphore.acquire()
+        if self._stop_event.is_set():
+            # Recheck shutdown after waiting for a slot so draining stops accepting new work.
+            self._semaphore.release()
+            return False
         try:
             job = await self._sweep_and_claim()
         except BaseException:

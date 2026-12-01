@@ -263,18 +263,29 @@ class Settings(BaseSettings):
                     self.execution_embedded_judge0_base_url
                 )
                 primary_scheme, primary_host = _parse_endpoint_scheme_and_host(self.judge0_base_url)
+                is_public_primary = primary_host == "ce.judge0.com" or primary_host.endswith(
+                    ".ce.judge0.com"
+                )
                 has_valid_primary = (
                     bool(primary_host)
                     and primary_scheme == "https"
                     and not _is_loopback_host(primary_host)
+                    and (not is_public_primary or self.execution_allow_untrusted_public_judge0)
                 )
                 is_public_emb = emb_host == "ce.judge0.com" or emb_host.endswith(".ce.judge0.com")
                 if not has_valid_primary:
                     if not emb_host or emb_scheme != "https" or _is_loopback_host(emb_host):
-                        issues.append(
-                            "EXECUTION_EMBEDDED_JUDGE0_BASE_URL must be a non-loopback HTTPS URL "
-                            "in production when embedded worker is enabled"
-                        )
+                        if is_public_primary and not self.execution_allow_untrusted_public_judge0:
+                            issues.append(
+                                "JUDGE0_BASE_URL targets untrusted public ce.judge0.com without "
+                                "EXECUTION_ALLOW_UNTRUSTED_PUBLIC_JUDGE0=true and no trusted "
+                                "EXECUTION_EMBEDDED_JUDGE0_BASE_URL fallback is configured"
+                            )
+                        else:
+                            issues.append(
+                                "EXECUTION_EMBEDDED_JUDGE0_BASE_URL must be a non-loopback HTTPS "
+                                "URL in production when embedded worker is enabled"
+                            )
                     elif is_public_emb and not self.execution_allow_untrusted_public_judge0:
                         issues.append(
                             "EXECUTION_EMBEDDED_JUDGE0_BASE_URL targets untrusted public "

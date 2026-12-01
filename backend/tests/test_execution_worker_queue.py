@@ -363,6 +363,40 @@ def test_embedded_worker_upstream_url_resolution_and_production_safety() -> None
         for w in public_without_opt_in.validate_production_readiness()
     )
 
+    # Public ce.judge0.com as primary without opt-in triggers readiness warning & falls back
+    # to a configured trusted embedded upstream URL when present (CR5-01).
+    public_primary_no_fallback = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        app_env="production",
+        database_url="postgresql+asyncpg://u:p@pooler.supabase.com:5432/postgres",
+        supabase_url="https://vsmrwfoqqjvomtjpypyv.supabase.co",
+        cors_origins=["https://think-first-pi.vercel.app"],
+        judge0_auth_mode="worker_queue",
+        judge0_base_url="https://ce.judge0.com",
+        execution_worker_token=_STRONG_WORKER_TOKEN,
+    )
+    assert resolve_embedded_upstream_settings(public_primary_no_fallback) is None
+    assert any(
+        "EXECUTION_ALLOW_UNTRUSTED_PUBLIC_JUDGE0" in w
+        for w in public_primary_no_fallback.validate_production_readiness()
+    )
+
+    public_primary_with_trusted_fallback = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        app_env="production",
+        database_url="postgresql+asyncpg://u:p@pooler.supabase.com:5432/postgres",
+        supabase_url="https://vsmrwfoqqjvomtjpypyv.supabase.co",
+        cors_origins=["https://think-first-pi.vercel.app"],
+        judge0_auth_mode="worker_queue",
+        judge0_base_url="https://ce.judge0.com",
+        execution_embedded_judge0_base_url="https://judge0.trusted.internal",
+        execution_worker_token=_STRONG_WORKER_TOKEN,
+    )
+    resolved_fallback = resolve_embedded_upstream_settings(public_primary_with_trusted_fallback)
+    assert resolved_fallback is not None
+    assert resolved_fallback.judge0_base_url == "https://judge0.trusted.internal"
+    assert public_primary_with_trusted_fallback.validate_production_readiness() == []
+
     # Trusted dedicated HTTPS embedded Judge0 host resolves safely in production
     prod_trusted = Settings(
         _env_file=None,  # type: ignore[call-arg]

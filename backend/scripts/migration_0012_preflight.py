@@ -28,6 +28,7 @@ if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
 from app.core.config import get_settings  # noqa: E402
+from app.core.database import normalize_database_url_and_connect_args  # noqa: E402
 
 OWNERSHIP_CHECKS: dict[str, str] = {
     "assignment_submissions_vs_assignments": """
@@ -104,11 +105,24 @@ CONSTRAINT_CHECKS: dict[str, str] = {
 }
 
 
-async def run_preflight(*, database_url: str, allow_active_workers: bool = False) -> dict[str, Any]:
-    engine = create_async_engine(database_url, pool_pre_ping=True)
+async def run_preflight(
+    *,
+    database_url: str,
+    allow_active_workers: bool = False,
+    heartbeat_ttl_seconds: int | None = None,
+) -> dict[str, Any]:
+    ttl_seconds = (
+        int(heartbeat_ttl_seconds)
+        if heartbeat_ttl_seconds is not None
+        else int(get_settings().execution_worker_heartbeat_ttl_seconds)
+    )
+    norm_url, connect_args = normalize_database_url_and_connect_args(database_url)
+    engine = create_async_engine(norm_url, connect_args=connect_args, pool_pre_ping=True)
     report: dict[str, Any] = {
         "ownership_conflicts": {},
         "constraint_violations": {},
+        "duplicate_execution_results": 0,
+        "heartbeat_ttl_seconds": ttl_seconds,
         "active_workers": 0,
         "inflight_execution_jobs": 0,
         "execution_jobs_total": 0,
@@ -124,23 +138,40 @@ async def run_preflight(*, database_url: str, allow_active_workers: bool = False
                 report["constraint_violations"][name] = int(
                     (await conn.execute(text(sql))).scalar_one()
                 )
+            dup_exec_res = await conn.execute(
+                text(
+                    "SELECT COUNT(*) FROM ("
+                    "  SELECT submission_id, test_case_id "
+                    "  FROM public.execution_results "
+                    "  WHERE test_case_id IS NOT NULL "
+                    "  GROUP BY submission_id, test_case_id "
+                    "  HAVING COUNT(*) > 1"
+                    ") AS dup_exec"
+                )
+            )
+            report["duplicate_execution_results"] = int(dup_exec_res.scalar_one())
             report["active_workers"] = int(
                 (
                     await conn.execute(
                         text(
                             "SELECT COUNT(*) FROM public.execution_workers "
                             "WHERE status = 'online' "
-                            "AND last_heartbeat_at >= NOW() - INTERVAL '60 seconds'"
-                        )
+                            "AND last_heartbeat_at >= NOW() - make_interval(secs => :ttl)"
+                        ),
+                        {"ttl": ttl_seconds},
                     )
                 ).scalar_one()
             )
+            # Exclude already-expired queued jobs and expired leases so un-swept dead rows
+            # do not permanently block drain retries after workers stop (CR5-06).
             report["inflight_execution_jobs"] = int(
                 (
                     await conn.execute(
                         text(
                             "SELECT COUNT(*) FROM public.execution_jobs "
-                            "WHERE status IN ('queued', 'running')"
+                            "WHERE (status = 'queued' AND expires_at > NOW()) "
+                            "OR (status = 'running' "
+                            "    AND (lease_expires_at IS NULL OR lease_expires_at > NOW()))"
                         )
                     )
                 ).scalar_one()
@@ -152,11 +183,15 @@ async def run_preflight(*, database_url: str, allow_active_workers: bool = False
 
     total_ownership = sum(report["ownership_conflicts"].values())
     total_constraints = sum(report["constraint_violations"].values())
+    total_dup_results = int(report["duplicate_execution_results"])
     workers_drained = allow_active_workers or (
         report["active_workers"] == 0 and report["inflight_execution_jobs"] == 0
     )
     report["ready_for_migration_0012"] = (
-        total_ownership == 0 and total_constraints == 0 and workers_drained
+        total_ownership == 0
+        and total_constraints == 0
+        and total_dup_results == 0
+        and workers_drained
     )
     return report
 
@@ -165,14 +200,25 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Preflight check for Migrations 0012 & 0013.")
     parser.add_argument("--database-url", default=None)
     parser.add_argument(
+        "--heartbeat-ttl-seconds",
+        type=int,
+        default=None,
+        help="Override EXECUTION_WORKER_HEARTBEAT_TTL_SECONDS for active worker detection.",
+    )
+    parser.add_argument(
         "--allow-active-workers",
         action="store_true",
         help="Inspect data integrity without requiring drained workers.",
     )
     args = parser.parse_args()
-    db_url = args.database_url or get_settings().database_url
+    settings = get_settings()
+    db_url = args.database_url or settings.database_url
     report = asyncio.run(
-        run_preflight(database_url=db_url, allow_active_workers=args.allow_active_workers)
+        run_preflight(
+            database_url=db_url,
+            allow_active_workers=args.allow_active_workers,
+            heartbeat_ttl_seconds=args.heartbeat_ttl_seconds,
+        )
     )
     print(json.dumps(report, indent=2))
     return 0 if report["ready_for_migration_0012"] else 1

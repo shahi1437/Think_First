@@ -1,6 +1,6 @@
-# Hardened Judge0 CE v1.13.1 with official IOI Isolate v2.2.1 (cgroup v2 + v1 support)
-# and explicit fail-fast startup preflight.
-# Preserves JVM-compatible cgroup RSS memory limits on modern Docker Desktop & Linux hosts.
+# Hardened Judge0 CE v1.13.1 with official IOI Isolate v2.2.1 (cgroup v2 hosts ONLY;
+# legacy cgroup-v1 hosts should use stock judge0/judge0:1.13.1) and explicit fail-fast
+# startup preflight. Preserves JVM-compatible cgroup-v2 RSS limits on Docker Desktop & Linux.
 
 FROM judge0/judge0:1.13.1
 
@@ -28,6 +28,7 @@ RUN set -eux; \
         > /usr/local/etc/isolate; \
     chmod 0644 /usr/local/etc/isolate; \
     sed -i 's/"--no-cg-timing"/""/g; s/"--cg-timing"/""/g' /api/app/jobs/isolate_job.rb; \
+    sed -i 's/metadata\[:"cg-mem"\]/(metadata[:"cg-mem"] || metadata[:"max-rss"])/g' /api/app/jobs/isolate_job.rb; \
     rm -rf /tmp/isolate.tar.gz /tmp/isolate-src
 
 COPY judge0-cgroup-entrypoint.sh /usr/local/bin/judge0-cgroup-entrypoint.sh
