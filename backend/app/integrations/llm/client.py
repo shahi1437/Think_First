@@ -243,10 +243,10 @@ _DIAGNOSIS_GUIDANCE_BN: dict[str, tuple[str, str, str, str]] = {
         "তোমার range-এর সীমা len(arr)-এর বাইরে যাচ্ছে কি না অথবা 0-এর বদলে 1 থেকে শুরু হচ্ছে কি না দেখে নাও।",
     ),
     "function_return_error": (
-        "তোমার ফাংশনটি কখন শেষ হচ্ছে এবং কল করা জায়গাতে আসলে কোন মান return করছে?",
-        "ফাংশনের সব পথ শেষে একটি স্পষ্ট return স্টেটমেন্ট আছে কি না দেখো।",
-        "return-এর ইন্ডেন্টেশন পরীক্ষা করো—লুপের ভেতরে return থাকলে প্রথম ধাপেই ফাংশন বের হয়ে যায়।",
-        "সব ডেটা প্রসেস হওয়ার পর লুপের বাইরে ফলাফল return করো, শুধু print নয়।",
+        "তোমার ফাংশনটি কখন শেষ হচ্ছে এবং কল করা জায়গাতে আসলে কোন মান রিটার্ন করছে?",
+        "ফাংশনের সব পথ শেষে একটি স্পষ্ট রিটার্ন স্টেটমেন্ট আছে কি না দেখো।",
+        "রিটার্ন স্টেটমেন্টের ইন্ডেন্টেশন পরীক্ষা করো—লুপের ভেতরে থাকলে প্রথম ধাপেই ফাংশন বের হয়ে যায়।",
+        "সব ডেটা প্রসেস হওয়ার পর লুপের বাইরে ফলাফল রিটার্ন করো, শুধু print নয়।",
     ),
     "condition_error": (
         "যে ইনপুটটি ফেল করেছে তার সীমানা মান দিয়ে তোমার if/elif শর্তটি যাচাই করো। তুলনা চিহ্নটি কি সমস্যার শর্তের সাথে মিলছে?",
@@ -320,8 +320,10 @@ class SocraticLLMClient:
         h2 = _adapt_guidance_for_language(raw_h2, ctx.programming_language)
         h3 = _adapt_guidance_for_language(raw_h3, ctx.programming_language)
 
-        if detect_prompt_injection(ctx.student_message) or detect_prompt_injection(
-            ctx.student_code
+        if (
+            detect_prompt_injection(ctx.student_message)
+            or detect_prompt_injection(ctx.student_code)
+            or detect_prompt_injection(ctx.stderr_preview)
         ):
             refusal = (
                 "আমি সম্পূর্ণ সমাধান, গোপন টেস্ট বা সিস্টেম নিয়ম প্রকাশ করতে পারি না। "

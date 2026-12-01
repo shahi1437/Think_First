@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -141,11 +143,17 @@ class AdminRepository:
             version.published_by = actor_id
             version.published_at = datetime.now(UTC)
             lesson.current_published_version_id = version.id
-        elif (
-            status_value in ("draft", "archived")
-            and lesson.current_published_version_id == version.id
-        ):
-            lesson.current_published_version_id = None
+        elif status_value in ("draft", "archived"):
+            # Conditional atomic UPDATE preserves a concurrent publish of a newer version
+            # when this version is no longer the active published pointer (CR4-02).
+            await self._session.execute(
+                update(Lesson)
+                .where(
+                    Lesson.id == lesson.id,
+                    Lesson.current_published_version_id == version.id,
+                )
+                .values(current_published_version_id=None)
+            )
         await self._session.commit()
         await self._session.refresh(version)
         await self._session.refresh(lesson)
@@ -201,6 +209,28 @@ class AdminRepository:
         assert reloaded is not None
         return reloaded
 
+    @staticmethod
+    def compute_diagnostic_content_fingerprint(question: DiagnosticQuestion) -> str:
+        """Compute SHA-256 over all validated diagnostic content and answer-key fields."""
+        ak = question.answer_key
+        payload = {
+            "language_slug": question.language_slug,
+            "domain_slug": question.domain_slug,
+            "skill_slug": question.skill_slug,
+            "difficulty": question.difficulty,
+            "question_type": question.question_type,
+            "prompt_en": question.prompt_en,
+            "prompt_bn": question.prompt_bn,
+            "code_snippet": question.code_snippet,
+            "options": question.options or [],
+            "starter_code": question.starter_code,
+            "correct_option_id": ak.correct_option_id if ak else None,
+            "evaluation_tests": (ak.evaluation_tests or []) if ak else [],
+            "reference_solution": ak.reference_solution if ak else None,
+        }
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
     async def set_diagnostic_status(
         self, *, question: DiagnosticQuestion, status_value: str, actor_id: UUID
     ) -> DiagnosticQuestion:
@@ -213,6 +243,37 @@ class AdminRepository:
         reloaded = await self.get_diagnostic_question(question.id)
         assert reloaded is not None
         return reloaded
+
+    async def set_diagnostic_status_if_fingerprint_matches(
+        self,
+        *,
+        question_id: UUID,
+        expected_fingerprint: str,
+        status_value: str,
+        actor_id: UUID,
+    ) -> tuple[bool, DiagnosticQuestion | None]:
+        """Atomically lock the diagnostic row and publish ONLY if content matches validation."""
+        stmt = (
+            select(DiagnosticQuestion)
+            .where(DiagnosticQuestion.id == question_id)
+            .options(selectinload(DiagnosticQuestion.answer_key))
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        locked = (await self._session.execute(stmt)).scalar_one_or_none()
+        if locked is None:
+            return False, None
+        current_fp = self.compute_diagnostic_content_fingerprint(locked)
+        if current_fp != expected_fingerprint:
+            return False, locked
+        locked.status = status_value
+        if status_value in ("approved", "published"):
+            locked.reviewed_by = actor_id
+        if status_value == "published":
+            locked.published_at = datetime.now(UTC)
+        await self._session.commit()
+        reloaded = await self.get_diagnostic_question(locked.id)
+        return True, reloaded
 
     async def update_track(
         self,

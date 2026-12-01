@@ -71,6 +71,7 @@ def test_production_readiness_validates_worker_queue_mode() -> None:
         cors_origins=["https://think-first-pi.vercel.app"],
         judge0_auth_mode="worker_queue",
         execution_worker_token=_STRONG_WORKER_TOKEN,
+        execution_embedded_judge0_base_url="https://judge0.trusted.internal",
     )
     assert valid.validate_production_readiness() == []
 
@@ -328,7 +329,8 @@ def test_runner_ctl_detached_creation_flags_cross_platform(
 def test_embedded_worker_upstream_url_resolution_and_production_safety() -> None:
     from app.services.execution.embedded_worker import resolve_embedded_upstream_settings
 
-    # Production worker_queue with default embedded Judge0 CE URL resolves safely to HTTPS
+    # Fail closed by default: loopback JUDGE0_BASE_URL MUST NOT silently reroute learner code
+    # and hidden test cases to untrusted public ce.judge0.com (CR4-Arch-01).
     prod_default = Settings(
         _env_file=None,  # type: ignore[call-arg]
         app_env="production",
@@ -338,10 +340,44 @@ def test_embedded_worker_upstream_url_resolution_and_production_safety() -> None
         judge0_auth_mode="worker_queue",
         execution_worker_token=_STRONG_WORKER_TOKEN,
     )
-    resolved = resolve_embedded_upstream_settings(prod_default)
+    assert resolve_embedded_upstream_settings(prod_default) is None
+    assert any(
+        "EXECUTION_EMBEDDED_JUDGE0_BASE_URL" in w
+        for w in prod_default.validate_production_readiness()
+    )
+
+    # Explicitly configured public ce.judge0.com STILL fails closed without opt-in flag
+    public_without_opt_in = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        app_env="production",
+        database_url="postgresql+asyncpg://u:p@pooler.supabase.com:5432/postgres",
+        supabase_url="https://vsmrwfoqqjvomtjpypyv.supabase.co",
+        cors_origins=["https://think-first-pi.vercel.app"],
+        judge0_auth_mode="worker_queue",
+        execution_worker_token=_STRONG_WORKER_TOKEN,
+        execution_embedded_judge0_base_url="https://ce.judge0.com",
+    )
+    assert resolve_embedded_upstream_settings(public_without_opt_in) is None
+    assert any(
+        "EXECUTION_ALLOW_UNTRUSTED_PUBLIC_JUDGE0" in w
+        for w in public_without_opt_in.validate_production_readiness()
+    )
+
+    # Trusted dedicated HTTPS embedded Judge0 host resolves safely in production
+    prod_trusted = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        app_env="production",
+        database_url="postgresql+asyncpg://u:p@pooler.supabase.com:5432/postgres",
+        supabase_url="https://vsmrwfoqqjvomtjpypyv.supabase.co",
+        cors_origins=["https://think-first-pi.vercel.app"],
+        judge0_auth_mode="worker_queue",
+        execution_worker_token=_STRONG_WORKER_TOKEN,
+        execution_embedded_judge0_base_url="https://judge0.trusted.internal",
+    )
+    resolved = resolve_embedded_upstream_settings(prod_trusted)
     assert resolved is not None
-    assert resolved.judge0_base_url == "https://ce.judge0.com"
-    assert prod_default.validate_production_readiness() == []
+    assert resolved.judge0_base_url == "https://judge0.trusted.internal"
+    assert prod_trusted.validate_production_readiness() == []
 
     # Production refuses loopback or plain HTTP embedded Judge0 URLs
     unsafe_loopback = Settings(
@@ -383,7 +419,7 @@ async def test_embedded_worker_prevents_duplicate_consumers_and_stops_cleanly(
 
     settings = _worker_settings(
         execution_embedded_worker_enabled=True,
-        execution_embedded_judge0_base_url="https://ce.judge0.com",
+        execution_embedded_judge0_base_url="https://judge0.trusted.internal",
     )
 
     # Stub probe/heartbeat/offline so no network or DB is touched in unit test
@@ -485,7 +521,8 @@ def test_embedded_worker_url_security_hardening_and_piston_https() -> None:
     )
     assert resolve_embedded_upstream_settings(staging_http_cred) is None
 
-    # 3. RapidAPI key must NEVER leak to public ce.judge0.com (CWE-201)
+    # 3. RapidAPI key & self-hosted auth token must NEVER leak to public ce.judge0.com
+    # even when the operator explicitly opts into public ce.judge0.com (CWE-201)
     ce_with_rapid_key = Settings(
         _env_file=None,  # type: ignore[call-arg]
         app_env="production",
@@ -494,6 +531,7 @@ def test_embedded_worker_url_security_hardening_and_piston_https() -> None:
         judge0_auth_token="local-secret-token",
         judge0_rapidapi_key="rapid-secret-should-not-leak",
         execution_embedded_judge0_base_url="https://ce.judge0.com",
+        execution_allow_untrusted_public_judge0=True,
         execution_worker_token=_STRONG_WORKER_TOKEN,
     )
     resolved_ce = resolve_embedded_upstream_settings(ce_with_rapid_key)

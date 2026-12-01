@@ -1031,7 +1031,11 @@ export function AdminProblemStudio({
             </div>
           ) : null}
 
-          {/* Authoring Form Fields */}
+          {/* Authoring Form Fields — disabled while loading initial problem so edits cannot be overwritten (CR4-08) */}
+          <fieldset
+            disabled={busyAction === "load"}
+            className="space-y-4 disabled:opacity-75"
+          >
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label
@@ -1488,6 +1492,7 @@ export function AdminProblemStudio({
               ))}
             </div>
           </div>
+          </fieldset>
 
           {/* Review & Audit Events */}
           {selectedDetail && selectedDetail.reviews.length > 0 ? (

@@ -1,10 +1,13 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import nextConfig from "../next.config";
+import { NotificationCenter } from "@/components/notification-center";
 import { AdminProblemStudio } from "@/features/admin/problem-studio";
 import { DiagnosticsKnowledgeClient } from "@/features/admin/diagnostics-knowledge-client";
 import { VerifiedProgressPanel } from "@/features/growth/verified-progress-panel";
 import { OnboardingForm } from "@/features/onboarding/onboarding-form";
+import { ProblemBankClient } from "@/features/problems/problem-bank-client";
 import { StudentAssignmentDetailClient } from "@/features/student-classroom/student-assignment-detail-client";
 import {
   resolvePostLoginRedirect,
@@ -35,6 +38,8 @@ const apiMocks = vi.hoisted(() => ({
   saveWorkspaceRevision: vi.fn(),
   submitStudentAssignment: vi.fn(),
   updateUserPreferences: vi.fn(),
+  fetchNotifications: vi.fn(),
+  fetchProblems: vi.fn(),
 }));
 
 vi.mock("@/lib/api-client", async (importOriginal) => {
@@ -52,6 +57,8 @@ vi.mock("@/lib/api-client", async (importOriginal) => {
     saveWorkspaceRevision: apiMocks.saveWorkspaceRevision,
     submitStudentAssignment: apiMocks.submitStudentAssignment,
     updateUserPreferences: apiMocks.updateUserPreferences,
+    fetchNotifications: apiMocks.fetchNotifications,
+    fetchProblems: apiMocks.fetchProblems,
   };
 });
 
@@ -507,5 +514,175 @@ describe("Audit remediation regressions (CR-06..CR-80)", () => {
     await waitFor(() => {
       expect(apiMocks.updateUserPreferences).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("PR #16 CR4-06: NotificationCenter preserves filter & surfaces errors when open during token replacement", async () => {
+    apiMocks.fetchNotifications
+      .mockResolvedValueOnce({ items: [], unread_count: 1 })
+      .mockResolvedValueOnce({ items: [], unread_count: 1 })
+      .mockResolvedValueOnce({ items: [], unread_count: 1 })
+      .mockRejectedValueOnce(new Error("Notification upstream down"));
+
+    const { rerender } = render(
+      <NotificationCenter accessToken="tok-1" activeRole="student" />,
+    );
+
+    await waitFor(() => {
+      expect(apiMocks.fetchNotifications).toHaveBeenCalledTimes(1);
+    });
+
+    // Open panel and switch to Unread filter
+    fireEvent.click(screen.getByRole("button", { name: /notifications/i }));
+    await waitFor(() => {
+      expect(apiMocks.fetchNotifications).toHaveBeenCalledTimes(2);
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^unread/i }));
+    await waitFor(() => {
+      expect(apiMocks.fetchNotifications).toHaveBeenLastCalledWith(
+        "tok-1",
+        expect.objectContaining({ unread_only: true }),
+      );
+    });
+
+    // Token refresh while panel is OPEN preserves unread_only=true and surfaces errors
+    rerender(<NotificationCenter accessToken="tok-2" activeRole="student" />);
+    await waitFor(() => {
+      expect(apiMocks.fetchNotifications).toHaveBeenLastCalledWith(
+        "tok-2",
+        expect.objectContaining({ unread_only: true }),
+      );
+      expect(screen.getByText(/Notification upstream down/i)).toBeInTheDocument();
+    });
+  });
+
+  it("PR #16 CR4-08: AdminProblemStudio locks authoring fields while loading while keeping New Problem active", async () => {
+    let resolveDetail: ((val: unknown) => void) | undefined;
+    apiMocks.fetchAdminProblemDetail.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveDetail = resolve;
+        }),
+    );
+
+    render(
+      <AdminProblemStudio
+        accessToken="admin-token"
+        initialProblems={[
+          {
+            problem_id: "11111111-1111-1111-1111-111111111111",
+            slug: "loading-test",
+            latest_version_id: "22222222-2222-2222-2222-222222222222",
+            latest_version_number: 1,
+            title: "Loading Test",
+            difficulty: "beginner",
+            mode: "coding",
+            status: "draft",
+            topics: ["variables"],
+            is_published: false,
+            is_archived: false,
+            updated_at: "2026-11-29T00:00:00Z",
+          },
+        ]}
+        initialSelectedProblemId="11111111-1111-1111-1111-111111111111"
+      />,
+    );
+
+    const titleInput = screen.getByLabelText("Title");
+    const newBtn = screen.getByRole("button", { name: /New Problem/i });
+
+    await waitFor(() => {
+      expect(titleInput).toBeDisabled();
+    });
+    expect(newBtn).not.toBeDisabled();
+
+    // Clicking New Problem cancels pending load and unlocks the authoring form
+    fireEvent.click(newBtn);
+    await waitFor(() => {
+      expect(titleInput).not.toBeDisabled();
+    });
+    resolveDetail?.(null);
+  });
+
+  it("PR #16 CR4-09: ProblemBankClient Retry retries failed next-page vs failed refresh appropriately", async () => {
+    const sampleProblem = {
+      problem_id: "p-1",
+      version_id: "ver-1",
+      slug: "sum-two",
+      title: "Sum Two",
+      difficulty: "beginner" as const,
+      mode: "coding" as const,
+      topics: ["variables"],
+      skills: ["variables"],
+      supported_languages: ["python"],
+      completion_status: "unattempted" as const,
+      attempts_count: 0,
+      is_recommended: false,
+      estimated_minutes: 10,
+      has_hints: true,
+    };
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    // 1. Background refresh failure triggers Retry -> refetch (offset=0)
+    // 2. Next-page failure triggers Retry -> fetchNextPage (offset=1)
+    apiMocks.fetchProblems
+      .mockRejectedValueOnce(new Error("Refresh failed"))
+      .mockResolvedValueOnce({ items: [sampleProblem], total: 2 })
+      .mockRejectedValueOnce(new Error("Page 2 timeout"))
+      .mockResolvedValueOnce({
+        items: [
+          {
+            ...sampleProblem,
+            problem_id: "p-2",
+            slug: "sum-three",
+            title: "Sum Three",
+          },
+        ],
+        total: 2,
+      });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ProblemBankClient
+          accessToken="student-token"
+          initialProblems={[sampleProblem]}
+          initialTotal={2}
+        />
+      </QueryClientProvider>,
+    );
+
+    // Background refresh fails first -> Retry calls refetch (offset=0)
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /Could not refresh problems: Refresh failed/i,
+      );
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Retry$/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+    expect(apiMocks.fetchProblems).toHaveBeenLastCalledWith(
+      "student-token",
+      expect.objectContaining({ offset: 0 }),
+    );
+
+    // Load More fails next -> Retry calls fetchNextPage (offset=1)
+    fireEvent.click(screen.getByRole("button", { name: /Load More Problems/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /Could not load more problems: Page 2 timeout/i,
+      );
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Retry$/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Sum Three")).toBeInTheDocument();
+    });
+    expect(apiMocks.fetchProblems).toHaveBeenLastCalledWith(
+      "student-token",
+      expect.objectContaining({ offset: 1 }),
+    );
   });
 });

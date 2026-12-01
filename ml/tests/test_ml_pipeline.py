@@ -493,3 +493,26 @@ def test_export_db_url_normalization_and_multilang_singleton_class_fallback() ->
     pipe = builder(1)
     assert hasattr(pipe, "predict_proba")
 
+
+def test_ml_sanitizer_secret_assign_order_trailing_backslash_and_linear_time() -> None:
+    """PR #16 CR4-10: Unterminated trailing-backslash triple quotes & prefixed secret tails."""
+    import time
+
+    # 1. Secret assignment containing a token prefix + non-word suffix must redact the full tail
+    raw_pat = "password=github_pat_AAAAAAAAAAAAAAAAAAAAAAAA!orchard_value_123"
+    cleaned_pat = sanitize_source_code(raw_pat)
+    assert "github_pat_" not in cleaned_pat
+    assert "orchard_value_123" not in cleaned_pat
+
+    # 2. Unterminated triple-quoted secrets ending in a trailing backslash must still redact
+    raw_dq = 'password = """orchard_value_123\\'
+    raw_sq = "password = '''orchard_value_456\\"
+    assert "orchard_value_123" not in sanitize_source_code(raw_dq)
+    assert "orchard_value_456" not in sanitize_source_code(raw_sq)
+
+    # 3. Pathological backslash tail stays linear-time (no ReDoS)
+    t0 = time.monotonic()
+    _ = sanitize_source_code('password = """' + ("\\" * 64))
+    assert time.monotonic() - t0 < 0.25
+
+

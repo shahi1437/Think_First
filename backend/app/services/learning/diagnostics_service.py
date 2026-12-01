@@ -478,21 +478,50 @@ class DiagnosticAssessmentService:
                     message=f"Source code exceeds the {settings.max_source_code_bytes}-byte limit.",
                     status_code=status.HTTP_400_BAD_REQUEST,
                 )
-            get_quota = getattr(self._problem_repo, "get_quota_counts", None)
-            if get_quota is not None:
-                per_minute, per_day = await get_quota(user.id)
-                if per_minute >= settings.execution_rate_limit_per_minute:
-                    raise AppError(
-                        code="RATE_LIMIT_EXCEEDED",
-                        message="Too many code execution requests. Please wait a moment and try again.",
-                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            reserve_quota = getattr(self._problem_repo, "reserve_execution_quota", None)
+            if reserve_quota is not None:
+                try:
+                    await reserve_quota(
+                        student_id=user.id,
+                        per_minute_limit=settings.execution_rate_limit_per_minute,
+                        daily_limit=settings.execution_daily_quota,
+                        event_type="diagnostic.code_run",
+                        metadata={
+                            "session_id": str(session.id),
+                            "question_id": str(question.id),
+                            "language_slug": question.language_slug,
+                        },
                     )
-                if per_day >= settings.execution_daily_quota:
-                    raise AppError(
-                        code="DAILY_QUOTA_EXCEEDED",
-                        message="Daily code execution quota reached.",
-                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    )
+                except ValueError as exc:
+                    if str(exc) == "RATE_LIMIT_EXCEEDED":
+                        raise AppError(
+                            code="RATE_LIMIT_EXCEEDED",
+                            message="Too many code execution requests. Please wait a moment and try again.",
+                            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        ) from exc
+                    if str(exc) == "DAILY_QUOTA_EXCEEDED":
+                        raise AppError(
+                            code="DAILY_QUOTA_EXCEEDED",
+                            message="Daily code execution quota reached.",
+                            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        ) from exc
+                    raise
+            else:
+                get_quota = getattr(self._problem_repo, "get_quota_counts", None)
+                if get_quota is not None:
+                    per_minute, per_day = await get_quota(user.id)
+                    if per_minute >= settings.execution_rate_limit_per_minute:
+                        raise AppError(
+                            code="RATE_LIMIT_EXCEEDED",
+                            message="Too many code execution requests. Please wait a moment and try again.",
+                            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        )
+                    if per_day >= settings.execution_daily_quota:
+                        raise AppError(
+                            code="DAILY_QUOTA_EXCEEDED",
+                            message="Daily code execution quota reached.",
+                            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        )
 
             tests = list(question.answer_key.evaluation_tests or [])
             total_tests = len(tests)

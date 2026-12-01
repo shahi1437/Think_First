@@ -89,6 +89,16 @@ export function NotificationCenter({
   const [error, setError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const requestIdRef = useRef(0);
+  const openRef = useRef(open);
+  const filterRef = useRef(filter);
+
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
+
+  useEffect(() => {
+    filterRef.current = filter;
+  }, [filter]);
 
   const loadNotifications = useCallback(
     async (unreadOnly: boolean = false) => {
@@ -125,22 +135,31 @@ export function NotificationCenter({
     if (!accessToken) return;
     let cancelled = false;
     const reqId = ++requestIdRef.current;
+    const panelOpen = openRef.current;
+    const unreadOnly = panelOpen ? filterRef.current === "unread" : false;
     void fetchNotifications(accessToken, {
       role: activeRole,
-      unread_only: false,
+      unread_only: unreadOnly,
       limit: 25,
     })
       .then((res) => {
         if (cancelled || requestIdRef.current !== reqId) return;
         setItems(res.items);
         setUnreadCount(res.unread_count);
+        if (openRef.current) {
+          setError(null);
+        }
         setLoading(false);
       })
-      .catch(() => {
-        if (!cancelled && requestIdRef.current === reqId) {
-          setLoading(false);
+      .catch((err: unknown) => {
+        if (cancelled || requestIdRef.current !== reqId) return;
+        if (openRef.current) {
+          setError(
+            err instanceof Error ? err.message : "Could not load notifications.",
+          );
         }
-        // Initial badge load fails silently; opening panel retries with error UI
+        setLoading(false);
+        // Keep badge-only failures silent when closed; surface errors when panel is open (CR4-06)
       });
     return () => {
       cancelled = true;

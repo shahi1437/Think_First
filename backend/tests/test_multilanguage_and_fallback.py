@@ -525,17 +525,27 @@ def test_production_readiness_guards_unisolated_piston_fallback() -> None:
         assert is_piston_configured(bad_cfg) is False
         assert any("PISTON_BASE_URL" in issue for issue in bad_cfg.validate_production_readiness())
 
-    # Embedded worker trailing-dot public host MUST NOT receive self-hosted token
+    # Embedded worker trailing-dot public host MUST fail closed by default (CR4-Arch-01),
+    # and even with explicit opt-in MUST NEVER receive self-hosted auth tokens (CWE-201).
     from app.services.execution.embedded_worker import resolve_embedded_upstream_settings
 
-    dotted_ce = resolve_embedded_upstream_settings(
+    dotted_ce_blocked = resolve_embedded_upstream_settings(
         Settings(
             **{**base_prod_kwargs, "judge0_base_url": "https://ce.judge0.com."},
             judge0_auth_token="self-hosted-secret-token",
         )
     )
-    assert dotted_ce is not None
-    assert dotted_ce.judge0_auth_token == ""
+    assert dotted_ce_blocked is None
+
+    dotted_ce_opted_in = resolve_embedded_upstream_settings(
+        Settings(
+            **{**base_prod_kwargs, "judge0_base_url": "https://ce.judge0.com."},
+            judge0_auth_token="self-hosted-secret-token",
+            execution_allow_untrusted_public_judge0=True,
+        )
+    )
+    assert dotted_ce_opted_in is not None
+    assert dotted_ce_opted_in.judge0_auth_token == ""
 
 
 @pytest.mark.asyncio

@@ -25,12 +25,13 @@ _TOKEN_PREFIX_RE = re.compile(
 )
 # Matches triple-quoted literals BEFORE ordinary quoted literals (CR-12), accepts optional
 # Python string-literal prefixes (r/b/u/f), consumes escaped delimiters as content (CR3-02),
-# and keeps backslash/quote branches disjoint to prevent catastrophic backtracking (ReDoS).
+# allows an optional trailing backslash before EOF (CR4-10), and keeps backslash/quote
+# branches disjoint to prevent catastrophic backtracking (ReDoS).
 _SECRET_ASSIGN_RE = re.compile(
     r"(?i)(([\"']?)\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret[_-]?key|"
     r"password|passwd|client[_-]?secret|private[_-]?key)\b\2\s*[:=]\s*)"
-    r"(?:(?:[rRbBuUfF]{1,2})?\"\"\"((?:[^\"\\]|\\[\s\S]|\"(?!\"\"))*)(?:\"\"\"|$)|"
-    r"(?:[rRbBuUfF]{1,2})?'''((?:[^'\\]|\\[\s\S]|'(?!''))*)(?:'''|$)|"
+    r"(?:(?:[rRbBuUfF]{1,2})?\"\"\"((?:[^\"\\]|\\[\s\S]|\"(?!\"\"))*)(?:\"\"\"|\\?$)|"
+    r"(?:[rRbBuUfF]{1,2})?'''((?:[^'\\]|\\[\s\S]|'(?!''))*)(?:'''|\\?$)|"
     r"(?:[rRbBuUfF]{1,2})?\"((?:[^\"\\]|\\.)*)\"|"
     r"(?:[rRbBuUfF]{1,2})?'((?:[^'\\]|\\.)*)'|"
     r"([^\s'\"`<>()\[\]{},;]{4,}))"
@@ -51,7 +52,7 @@ def _redact_secret_assign(match: re.Match[str]) -> str:
 
 
 def redact_pii_and_secrets(text: str) -> str:
-    """Strip PEM keys, emails, phones, URLs, Bearer/API tokens, and credential assignments."""
+    """Strip PEM keys, emails, phones, URLs, credential assignments, and standalone tokens."""
     if not text:
         return ""
     cleaned = _PEM_PRIVATE_KEY_RE.sub("<redacted-private-key>", text)
@@ -59,6 +60,9 @@ def redact_pii_and_secrets(text: str) -> str:
     cleaned = _PHONE_RE.sub("<redacted-phone>", cleaned)
     cleaned = _URL_RE.sub("<redacted-url>", cleaned)
     cleaned = _BEARER_RE.sub("Bearer <redacted-token>", cleaned)
-    cleaned = _TOKEN_PREFIX_RE.sub("<redacted-token>", cleaned)
+    # Redact credential assignments BEFORE standalone token placeholders so an unquoted
+    # value starting with a token prefix (e.g. password=github_pat_...suffix) cannot
+    # inject `<redacted-token>` and leave the suffix unredacted (CR4-01).
     cleaned = _SECRET_ASSIGN_RE.sub(_redact_secret_assign, cleaned)
+    cleaned = _TOKEN_PREFIX_RE.sub("<redacted-token>", cleaned)
     return cleaned

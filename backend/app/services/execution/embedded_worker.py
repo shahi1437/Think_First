@@ -90,6 +90,11 @@ def resolve_embedded_upstream_settings(settings: Settings) -> Settings | None:
             logger.warning("embedded_worker_invalid_primary_url")
         elif not _is_loopback_url(primary_url):
             chosen_url = primary_url
+        else:
+            # Primary is explicitly loopback (local sandbox). Never silently reroute to a
+            # public third-party Judge0 host; only fall back to an explicitly configured
+            # trusted embedded upstream URL (or explicitly opted-in public host) (CR4-Arch-01).
+            logger.info("embedded_worker_loopback_primary_skipped")
     if not chosen_url and embedded_url:
         chosen_url = embedded_url
 
@@ -104,6 +109,15 @@ def resolve_embedded_upstream_settings(settings: Settings) -> Settings | None:
     chosen_host = (parsed.hostname or "").strip().lower().rstrip(".")
     is_rapidapi_host = chosen_host == "rapidapi.com" or chosen_host.endswith(".rapidapi.com")
     is_public_ce_host = chosen_host == "ce.judge0.com" or chosen_host.endswith(".ce.judge0.com")
+
+    # Fail closed: refuse sending student source code and hidden test data to the shared
+    # untrusted public ce.judge0.com host unless explicitly opted in by the operator.
+    if is_public_ce_host and not settings.execution_allow_untrusted_public_judge0:
+        logger.warning(
+            "embedded_worker_blocked_untrusted_public_judge0",
+            host=chosen_host,
+        )
+        return None
 
     # Never forward RapidAPI keys to non-RapidAPI hosts, and never forward local
     # self-hosted auth tokens to the public ce.judge0.com fallback endpoint.
@@ -576,7 +590,8 @@ class EmbeddedExecutionWorker:
         await self._semaphore.acquire()
         try:
             job = await self._sweep_and_claim()
-        except Exception:
+        except BaseException:
+            # Release slot on both Exception and asyncio.CancelledError (CR4-04).
             self._semaphore.release()
             raise
         if job is None:
@@ -653,12 +668,15 @@ class EmbeddedExecutionWorker:
                     await self._wait_for_wakeup_or_stop(error_backoff)
                     error_backoff = min(error_backoff * 1.5, 30.0)
         finally:
-            if self._inflight_tasks:
-                # stop() already cancels tracked tasks on forced timeout; avoid re-cancelling
-                # here so their cancellation cleanup (_release_job) can finish cleanly (CR3-07).
-                await asyncio.gather(*list(self._inflight_tasks), return_exceptions=True)
-            await self._mark_offline("graceful_shutdown")
-            logger.info("embedded_worker_stopped", worker_id=self._worker_id)
+            try:
+                if self._inflight_tasks:
+                    # stop() already cancels tracked tasks on forced timeout; avoid re-cancelling
+                    # here so their cancellation cleanup (_release_job) can finish cleanly (CR3-07).
+                    await asyncio.gather(*list(self._inflight_tasks), return_exceptions=True)
+            finally:
+                # Always mark offline even if shutdown cancellation interrupts gather (CR4-05).
+                await self._mark_offline("graceful_shutdown")
+                logger.info("embedded_worker_stopped", worker_id=self._worker_id)
 
     def start(self) -> None:
         if self._executor is None:

@@ -80,6 +80,39 @@ describe("Design System, Theme Switching & Lightweight 3D Showcases", () => {
     expect(screen.getByText(/Socratic AI Mentor/i)).toBeInTheDocument();
   });
 
+  it("supports WAI-ARIA keyboard tab navigation and linked tabpanel in HeroWorkspace3D", () => {
+    render(<HeroWorkspace3D />);
+
+    const pyTab = screen.getByRole("tab", { name: "Python" });
+    const jsTab = screen.getByRole("tab", { name: "JS" });
+    const javaTab = screen.getByRole("tab", { name: "Java" });
+    const panel = screen.getByRole("tabpanel");
+
+    expect(pyTab).toHaveAttribute("tabindex", "0");
+    expect(jsTab).toHaveAttribute("tabindex", "-1");
+    expect(pyTab).toHaveAttribute("aria-controls", panel.id);
+    expect(panel).toHaveAttribute("aria-labelledby", pyTab.id);
+
+    pyTab.focus();
+    fireEvent.keyDown(pyTab, { key: "ArrowRight" });
+    expect(jsTab).toHaveAttribute("aria-selected", "true");
+    expect(jsTab).toHaveAttribute("tabindex", "0");
+    expect(document.activeElement).toBe(jsTab);
+    expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", jsTab.id);
+
+    fireEvent.keyDown(jsTab, { key: "End" });
+    expect(javaTab).toHaveAttribute("aria-selected", "true");
+    expect(document.activeElement).toBe(javaTab);
+
+    fireEvent.keyDown(javaTab, { key: "Home" });
+    expect(pyTab).toHaveAttribute("aria-selected", "true");
+    expect(document.activeElement).toBe(pyTab);
+
+    fireEvent.keyDown(pyTab, { key: "ArrowLeft" });
+    expect(javaTab).toHaveAttribute("aria-selected", "true");
+    expect(document.activeElement).toBe(javaTab);
+  });
+
   it("renders AuthPortalShell with a single non-duplicated primary heading and footer links", () => {
     render(
       <AuthPortalShell

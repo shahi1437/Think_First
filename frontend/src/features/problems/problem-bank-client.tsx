@@ -80,12 +80,12 @@ export function ProblemBankClient({
 
   const isFiltered = Boolean(
     debouncedSearch ||
-      mode ||
-      difficulty ||
-      languageFilter ||
-      topicFilter ||
-      statusFilter ||
-      recommendedOnly,
+    mode ||
+    difficulty ||
+    languageFilter ||
+    topicFilter ||
+    statusFilter ||
+    recommendedOnly,
   );
 
   const {
@@ -93,10 +93,12 @@ export function ProblemBankClient({
     isLoading,
     isFetching,
     isFetchingNextPage,
+    isFetchNextPageError,
     hasNextPage,
     isError,
     error,
     fetchNextPage,
+    refetch,
   } = useInfiniteQuery({
     queryKey: [
       "problems",
@@ -130,9 +132,9 @@ export function ProblemBankClient({
     },
     initialData: !isFiltered
       ? {
-          pages: [{ items: initialProblems, total: initialTotal }],
-          pageParams: [0],
-        }
+        pages: [{ items: initialProblems, total: initialTotal }],
+        pageParams: [0],
+      }
       : undefined,
   });
 
@@ -298,11 +300,10 @@ export function ProblemBankClient({
               aria-pressed={recommendedOnly}
               data-testid="problem-recommended-toggle"
               onClick={() => setRecommendedOnly((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                recommendedOnly
-                  ? "border-teal-700 bg-teal-700 text-white"
-                  : "border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100"
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${recommendedOnly
+                ? "border-teal-700 bg-teal-700 text-white"
+                : "border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100"
+                }`}
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Recommended for Weak Concepts</span>
@@ -373,11 +374,10 @@ export function ProblemBankClient({
             <article
               key={problem.problem_id}
               data-testid="problem-bank-card"
-              className={`flex flex-col justify-between rounded-xl border bg-white p-5 transition-colors ${
-                problem.is_recommended
-                  ? "border-teal-300 hover:border-teal-400"
-                  : "border-slate-200 hover:border-slate-300"
-              }`}
+              className={`flex flex-col justify-between rounded-xl border bg-white p-5 transition-colors ${problem.is_recommended
+                ? "border-teal-300 hover:border-teal-400"
+                : "border-slate-200 hover:border-slate-300"
+                }`}
             >
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -482,14 +482,22 @@ export function ProblemBankClient({
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
             <span>
-              Could not load more problems:{" "}
+              {isFetchNextPageError
+                ? "Could not load more problems: "
+                : "Could not refresh problems: "}
               {error instanceof Error ? error.message : "Unknown error"}
             </span>
           </div>
           <button
             type="button"
-            disabled={isFetchingNextPage}
-            onClick={() => void fetchNextPage()}
+            disabled={isFetching || isFetchingNextPage}
+            onClick={() => {
+              if (isFetchNextPageError) {
+                void fetchNextPage();
+              } else {
+                void refetch();
+              }
+            }}
             className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-60"
           >
             Retry

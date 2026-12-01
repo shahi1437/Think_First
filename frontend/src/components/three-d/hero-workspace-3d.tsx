@@ -138,6 +138,7 @@ const SAMPLES: LangSample[] = [
 
 export function HeroWorkspace3D() {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [activeLang, setActiveLang] = useState<DemoLang>("python");
   const [showMentorHint, setShowMentorHint] = useState(true);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
@@ -245,15 +246,38 @@ export function HeroWorkspace3D() {
             aria-label="Preview programming language"
             className="flex items-center gap-1 rounded-lg border border-slate-800 bg-[#070d1a] p-0.5"
           >
-            {SAMPLES.map((lang) => {
+            {SAMPLES.map((lang, idx) => {
               const selected = lang.id === activeLang;
               return (
                 <button
                   key={lang.id}
+                  ref={(el) => {
+                    tabRefs.current[idx] = el;
+                  }}
+                  id={`hero-lang-tab-${lang.id}`}
                   type="button"
                   role="tab"
                   aria-selected={selected}
+                  aria-controls="hero-lang-tabpanel"
+                  tabIndex={selected ? 0 : -1}
                   onClick={() => setActiveLang(lang.id)}
+                  onKeyDown={(e) => {
+                    let nextIdx: number | null = null;
+                    if (e.key === "ArrowRight") {
+                      nextIdx = (idx + 1) % SAMPLES.length;
+                    } else if (e.key === "ArrowLeft") {
+                      nextIdx = (idx - 1 + SAMPLES.length) % SAMPLES.length;
+                    } else if (e.key === "Home") {
+                      nextIdx = 0;
+                    } else if (e.key === "End") {
+                      nextIdx = SAMPLES.length - 1;
+                    }
+                    if (nextIdx !== null) {
+                      e.preventDefault();
+                      setActiveLang(SAMPLES[nextIdx].id);
+                      tabRefs.current[nextIdx]?.focus();
+                    }
+                  }}
                   className={`rounded-md px-2 py-1 font-mono text-[11px] font-medium transition-colors ${
                     selected
                       ? "bg-indigo-600 text-white"
@@ -267,6 +291,11 @@ export function HeroWorkspace3D() {
           </div>
         </div>
 
+        <div
+          id="hero-lang-tabpanel"
+          role="tabpanel"
+          aria-labelledby={`hero-lang-tab-${sample.id}`}
+        >
         {/* Code Canvas */}
         <div className="mt-3 overflow-x-auto rounded-xl border border-slate-800/90 bg-[#070d1a] p-3.5 font-mono text-xs leading-relaxed">
           {sample.lines.map((line, index) => {
@@ -360,6 +389,7 @@ export function HeroWorkspace3D() {
               Predict the trace output first, then reveal a guided question.
             </p>
           )}
+        </div>
         </div>
       </div>
     </div>

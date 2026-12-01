@@ -377,59 +377,82 @@ BEGIN
             UNIQUE (id, assignment_id, course_id);
     END IF;
 
-    -- Preflight & reconcile any historical course_id drift between assignments, submissions,
-    -- and child grading/attempt tables WITHOUT discarding attempt or grade history (CR2-12).
-    UPDATE public.assignment_submissions AS s
-    SET course_id = a.course_id
-    FROM public.assignments AS a
-    WHERE s.assignment_id = a.id
-      AND s.course_id IS DISTINCT FROM a.course_id;
+    -- FAIL-CLOSED HISTORICAL OWNERSHIP PREFLIGHT (CR4-Arch-02):
+    -- Never silently rewrite classroom or learner ownership columns on inconsistent
+    -- historical rows (which could re-attribute attempts, grades, feedback, or audit
+    -- events to the wrong teacher or student). Abort safely if any mismatch exists so
+    -- an operator can inspect and explicitly remediate before applying migration 0012.
+    DECLARE
+        v_bad_submissions BIGINT;
+        v_bad_attempts BIGINT;
+        v_bad_grades BIGINT;
+        v_bad_feedback BIGINT;
+        v_bad_audit BIGINT;
+        v_bad_plan_tasks BIGINT;
+        v_bad_ret_attempts BIGINT;
+    BEGIN
+        SELECT COUNT(*) INTO v_bad_submissions
+        FROM public.assignment_submissions AS s
+        JOIN public.assignments AS a ON s.assignment_id = a.id
+        WHERE s.course_id IS DISTINCT FROM a.course_id;
 
-    UPDATE public.assignment_attempts AS c
-    SET assignment_id = s.assignment_id,
-        course_id = s.course_id,
-        student_id = s.student_id
-    FROM public.assignment_submissions AS s
-    WHERE c.assignment_submission_id = s.id
-      AND (
-          c.assignment_id IS DISTINCT FROM s.assignment_id
-          OR c.course_id IS DISTINCT FROM s.course_id
-          OR c.student_id IS DISTINCT FROM s.student_id
-      );
+        SELECT COUNT(*) INTO v_bad_attempts
+        FROM public.assignment_attempts AS c
+        JOIN public.assignment_submissions AS s ON c.assignment_submission_id = s.id
+        WHERE c.assignment_id IS DISTINCT FROM s.assignment_id
+           OR c.course_id IS DISTINCT FROM s.course_id
+           OR c.student_id IS DISTINCT FROM s.student_id;
 
-    UPDATE public.assignment_grades AS c
-    SET assignment_id = s.assignment_id,
-        course_id = s.course_id,
-        student_id = s.student_id
-    FROM public.assignment_submissions AS s
-    WHERE c.assignment_submission_id = s.id
-      AND (
-          c.assignment_id IS DISTINCT FROM s.assignment_id
-          OR c.course_id IS DISTINCT FROM s.course_id
-          OR c.student_id IS DISTINCT FROM s.student_id
-      );
+        SELECT COUNT(*) INTO v_bad_grades
+        FROM public.assignment_grades AS c
+        JOIN public.assignment_submissions AS s ON c.assignment_submission_id = s.id
+        WHERE c.assignment_id IS DISTINCT FROM s.assignment_id
+           OR c.course_id IS DISTINCT FROM s.course_id
+           OR c.student_id IS DISTINCT FROM s.student_id;
 
-    UPDATE public.teacher_feedback AS c
-    SET assignment_id = s.assignment_id,
-        course_id = s.course_id,
-        student_id = s.student_id
-    FROM public.assignment_submissions AS s
-    WHERE c.assignment_submission_id = s.id
-      AND (
-          c.assignment_id IS DISTINCT FROM s.assignment_id
-          OR c.course_id IS DISTINCT FROM s.course_id
-          OR c.student_id IS DISTINCT FROM s.student_id
-      );
+        SELECT COUNT(*) INTO v_bad_feedback
+        FROM public.teacher_feedback AS c
+        JOIN public.assignment_submissions AS s ON c.assignment_submission_id = s.id
+        WHERE c.assignment_id IS DISTINCT FROM s.assignment_id
+           OR c.course_id IS DISTINCT FROM s.course_id
+           OR c.student_id IS DISTINCT FROM s.student_id;
 
-    UPDATE public.grading_audit_events AS c
-    SET assignment_id = s.assignment_id,
-        course_id = s.course_id
-    FROM public.assignment_submissions AS s
-    WHERE c.assignment_submission_id = s.id
-      AND (
-          c.assignment_id IS DISTINCT FROM s.assignment_id
-          OR c.course_id IS DISTINCT FROM s.course_id
-      );
+        SELECT COUNT(*) INTO v_bad_audit
+        FROM public.grading_audit_events AS c
+        JOIN public.assignment_submissions AS s ON c.assignment_submission_id = s.id
+        WHERE c.assignment_id IS DISTINCT FROM s.assignment_id
+           OR c.course_id IS DISTINCT FROM s.course_id;
+
+        SELECT COUNT(*) INTO v_bad_plan_tasks
+        FROM public.daily_plan_tasks AS t
+        JOIN public.daily_learning_plans AS p ON t.plan_id = p.id
+        WHERE t.student_id IS DISTINCT FROM p.student_id;
+
+        SELECT COUNT(*) INTO v_bad_ret_attempts
+        FROM public.retention_attempts AS ra
+        JOIN public.retention_schedules AS rs ON ra.schedule_id = rs.id
+        WHERE ra.student_id IS DISTINCT FROM rs.student_id;
+
+        IF (
+            v_bad_submissions > 0
+            OR v_bad_attempts > 0
+            OR v_bad_grades > 0
+            OR v_bad_feedback > 0
+            OR v_bad_audit > 0
+            OR v_bad_plan_tasks > 0
+            OR v_bad_ret_attempts > 0
+        ) THEN
+            RAISE EXCEPTION
+                'Migration 0012 aborted (fail-closed ownership preflight): conflicting historical ownership rows detected (assignment_submissions=%, assignment_attempts=%, assignment_grades=%, teacher_feedback=%, grading_audit_events=%, daily_plan_tasks=%, retention_attempts=%). Run backend/scripts/migration_0012_preflight.py to inspect and reconcile explicitly before re-applying.',
+                v_bad_submissions,
+                v_bad_attempts,
+                v_bad_grades,
+                v_bad_feedback,
+                v_bad_audit,
+                v_bad_plan_tasks,
+                v_bad_ret_attempts;
+        END IF;
+    END;
 
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_assignment_submissions_assignment_course') THEN
         ALTER TABLE public.assignment_submissions

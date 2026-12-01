@@ -115,7 +115,10 @@ class Settings(BaseSettings):
     execution_max_queue_depth: int = 25
     execution_sync_wait_timeout_seconds: float = 35.0
     execution_embedded_worker_enabled: bool = True
-    execution_embedded_judge0_base_url: str = "https://ce.judge0.com"
+    # Fail closed by default: never silently route learner source code & hidden tests to
+    # public ce.judge0.com unless explicitly configured and opted in (CR4-Arch-01).
+    execution_embedded_judge0_base_url: str = ""
+    execution_allow_untrusted_public_judge0: bool = False
     execution_embedded_worker_concurrency: int = Field(default=1, ge=1, le=2)
     execution_embedded_worker_poll_seconds: float = Field(default=15.0, ge=1.0, le=30.0)
     execution_embedded_worker_heartbeat_seconds: float = Field(default=15.0, ge=5.0, le=25.0)
@@ -259,11 +262,24 @@ class Settings(BaseSettings):
                 emb_scheme, emb_host = _parse_endpoint_scheme_and_host(
                     self.execution_embedded_judge0_base_url
                 )
-                if not emb_host or emb_scheme != "https" or _is_loopback_host(emb_host):
-                    issues.append(
-                        "EXECUTION_EMBEDDED_JUDGE0_BASE_URL must be a non-loopback HTTPS URL "
-                        "in production when embedded worker is enabled"
-                    )
+                primary_scheme, primary_host = _parse_endpoint_scheme_and_host(self.judge0_base_url)
+                has_valid_primary = (
+                    bool(primary_host)
+                    and primary_scheme == "https"
+                    and not _is_loopback_host(primary_host)
+                )
+                is_public_emb = emb_host == "ce.judge0.com" or emb_host.endswith(".ce.judge0.com")
+                if not has_valid_primary:
+                    if not emb_host or emb_scheme != "https" or _is_loopback_host(emb_host):
+                        issues.append(
+                            "EXECUTION_EMBEDDED_JUDGE0_BASE_URL must be a non-loopback HTTPS URL "
+                            "in production when embedded worker is enabled"
+                        )
+                    elif is_public_emb and not self.execution_allow_untrusted_public_judge0:
+                        issues.append(
+                            "EXECUTION_EMBEDDED_JUDGE0_BASE_URL targets untrusted public "
+                            "ce.judge0.com without EXECUTION_ALLOW_UNTRUSTED_PUBLIC_JUDGE0=true"
+                        )
         elif j0_mode not in {"auto", "auth_token", "rapidapi"}:
             issues.append(
                 "JUDGE0_AUTH_MODE must be one of: auto, auth_token, rapidapi, "

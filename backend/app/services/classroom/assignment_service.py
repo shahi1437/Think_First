@@ -582,17 +582,24 @@ class AssignmentService:
             )
         authoritative_hints_used = max(int(payload.hints_used), int(persisted_hints))
 
-        # Enforce hint policy server-side against authoritative persisted usage
+        # Enforce hint policy server-side against authoritative assignment-window persisted usage
+        # (counts HintEvents on this problem created on/after the assignment opened/created timestamp).
         if not asg.allow_ai_hints and authoritative_hints_used > 0:
             raise AppError(
                 code="HINTS_NOT_ALLOWED",
-                message="AI Mentor hints are disabled for this assignment.",
+                message=(
+                    "AI Mentor hints are disabled for this assignment (checked against hints "
+                    "requested on this problem since the assignment opened)."
+                ),
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
         if asg.allow_ai_hints and authoritative_hints_used > asg.hint_limit:
             raise AppError(
                 code="HINT_LIMIT_EXCEEDED",
-                message=f"This assignment allows at most {asg.hint_limit} AI hint(s).",
+                message=(
+                    f"This assignment allows at most {asg.hint_limit} AI hint(s) on this "
+                    "problem since the assignment opened."
+                ),
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 

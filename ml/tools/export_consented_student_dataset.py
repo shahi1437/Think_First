@@ -52,8 +52,8 @@ _TOKEN_PREFIX_RE = re.compile(
 # and keeps escape/ordinary branches disjoint to avoid catastrophic backtracking (ReDoS).
 _SECRET_ASSIGN_RE = re.compile(
     r"(?i)(([\"']?)\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret[_-]?key|password|passwd|client[_-]?secret|private[_-]?key)\b\2\s*[:=]\s*)"
-    r"(?:(?:[rRbBuUfF]{1,2})?\"\"\"((?:[^\"\\]|\\[\s\S]|\"(?!\"\"))*)(?:\"\"\"|$)|"
-    r"(?:[rRbBuUfF]{1,2})?'''((?:[^'\\]|\\[\s\S]|'(?!''))*)(?:'''|$)|"
+    r"(?:(?:[rRbBuUfF]{1,2})?\"\"\"((?:[^\"\\]|\\[\s\S]|\"(?!\"\"))*)(?:\"\"\"|\\?$)|"
+    r"(?:[rRbBuUfF]{1,2})?'''((?:[^'\\]|\\[\s\S]|'(?!''))*)(?:'''|\\?$)|"
     r"(?:[rRbBuUfF]{1,2})?\"((?:[^\"\\]|\\.)*)\"|"
     r"(?:[rRbBuUfF]{1,2})?'((?:[^'\\]|\\.)*)'|"
     r"([^\s'\"`<>()\[\]{},;]{4,}))"
@@ -117,8 +117,8 @@ def sanitize_source_code(source_code: str) -> str:
     cleaned = _URL_RE.sub(_redact_url_match, cleaned)
     cleaned = _EMAIL_RE.sub("<redacted-email>", cleaned)
     cleaned = _BEARER_RE.sub("Bearer <redacted-secret>", cleaned)
-    cleaned = _TOKEN_PREFIX_RE.sub("<redacted-secret>", cleaned)
     cleaned = _SECRET_ASSIGN_RE.sub(_redact_secret_assign, cleaned)
+    cleaned = _TOKEN_PREFIX_RE.sub("<redacted-secret>", cleaned)
     return cleaned
 
 

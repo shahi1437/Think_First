@@ -236,14 +236,29 @@ class AdminCurriculumService:
         request_id: str | None,
         lesson_version_id: UUID | None = None,
     ) -> AdminCurriculumValidateResponse:
-        if lesson_version_id is not None and hasattr(self._admin_repo, "get_lesson_version_by_id"):
-            found = await self._admin_repo.get_lesson_version_by_id(lesson_id, lesson_version_id)
+        if lesson_version_id is not None:
+            get_by_id = getattr(self._admin_repo, "get_lesson_version_by_id", None)
+            if get_by_id is None:
+                raise AppError(
+                    code="LESSON_VERSION_NOT_FOUND",
+                    message="Requested lesson version could not be resolved.",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+            found = await get_by_id(lesson_id, lesson_version_id)
         else:
             found = await self._admin_repo.get_lesson_latest(lesson_id)
         if found is None:
             raise AppError(
-                code="LESSON_NOT_FOUND",
-                message="Lesson not found.",
+                code=(
+                    "LESSON_VERSION_NOT_FOUND"
+                    if lesson_version_id is not None
+                    else "LESSON_NOT_FOUND"
+                ),
+                message=(
+                    "Requested lesson version not found."
+                    if lesson_version_id is not None
+                    else "Lesson not found."
+                ),
                 status_code=status.HTTP_404_NOT_FOUND,
             )
         lesson, version = found
@@ -645,7 +660,7 @@ class AdminCurriculumService:
                     publish=d_item.publish and not should_defer_diag_publish,
                 )
             else:
-                await self._admin_repo.update_diagnostic_question(
+                q_row = await self._admin_repo.update_diagnostic_question(
                     question=existing_q,
                     question_data={
                         "domain_slug": d_item.domain_slug,
@@ -666,13 +681,20 @@ class AdminCurriculumService:
                         "reference_solution": d_item.reference_solution,
                     },
                 )
-                q_row = existing_q
-                if d_item.publish and not should_defer_diag_publish:
-                    await self._admin_repo.set_diagnostic_status(
+                # Demote existing published code-execution diagnostics to draft BEFORE
+                # Judge0 runs so unvalidated replacement content is never live (CR2-19).
+                if should_defer_diag_publish and q_row.status == "published":
+                    q_row = await self._admin_repo.set_diagnostic_status(
+                        question=q_row, status_value="draft", actor_id=actor.id
+                    )
+                elif d_item.publish and not should_defer_diag_publish:
+                    q_row = await self._admin_repo.set_diagnostic_status(
                         question=q_row, status_value="published", actor_id=actor.id
                     )
             diagnostics_imported += 1
             if d_item.validate_with_judge0 and d_item.question_type == "code_execution":
+                fp_fn = getattr(self._admin_repo, "compute_diagnostic_content_fingerprint", None)
+                expected_fp = fp_fn(q_row) if fp_fn is not None else None
                 q_val = await self.validate_diagnostic_question(
                     actor=actor,
                     question_id=q_row.id,
@@ -681,9 +703,27 @@ class AdminCurriculumService:
                 )
                 if q_val.passed:
                     if should_defer_diag_publish:
-                        await self._admin_repo.set_diagnostic_status(
-                            question=q_row, status_value="published", actor_id=actor.id
+                        publish_checked = getattr(
+                            self._admin_repo,
+                            "set_diagnostic_status_if_fingerprint_matches",
+                            None,
                         )
+                        if publish_checked is not None and expected_fp is not None:
+                            matched, _ = await publish_checked(
+                                question_id=q_row.id,
+                                expected_fingerprint=expected_fp,
+                                status_value="published",
+                                actor_id=actor.id,
+                            )
+                            if not matched:
+                                errors.append(
+                                    f"Diagnostic '{d_item.slug}' changed concurrently during "
+                                    "Judge0 validation; kept in draft until re-validated."
+                                )
+                        else:
+                            await self._admin_repo.set_diagnostic_status(
+                                question=q_row, status_value="published", actor_id=actor.id
+                            )
                 else:
                     # Keep replaced diagnostic in draft if Judge0 validation fails (CR2-19)
                     if q_row.status == "published":

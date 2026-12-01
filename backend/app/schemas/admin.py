@@ -120,6 +120,7 @@ class AdminLessonExerciseValidateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     reference_solution: str = Field(..., min_length=1, max_length=20000)
+    lesson_version_id: UUID | None = None
 
 
 class AdminCurriculumValidateResponse(BaseModel):

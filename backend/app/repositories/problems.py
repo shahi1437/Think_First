@@ -564,9 +564,10 @@ class ProblemRepository:
     async def count_recent_submissions(self, *, student_id: UUID, since: datetime) -> int:
         """Count all recent sandbox executions (submissions + guided lessons + coding diagnostics).
 
-        Includes `lesson.exercise_run` learning events and `DiagnosticResponse` code executions
-        so non-submission sandbox paths share the exact per-minute and daily quotas without
-        double-counting (CR2-20).
+        Includes `lesson.exercise_run` learning events and the greater of reserved
+        `diagnostic.code_run` quota events or persisted `DiagnosticResponse` code executions
+        so non-submission sandbox paths share the exact per-minute and daily quotas atomically
+        without double-counting (CR2-20, CR4-quota).
         """
         from app.models.learning import DiagnosticResponse
         from app.models.mentor import LearningEvent
@@ -585,6 +586,15 @@ class ProblemRepository:
                 LearningEvent.created_at >= since,
             )
         )
+        diag_event_stmt = (
+            select(func.count())
+            .select_from(LearningEvent)
+            .where(
+                LearningEvent.student_id == student_id,
+                LearningEvent.event_type == "diagnostic.code_run",
+                LearningEvent.created_at >= since,
+            )
+        )
         diag_stmt = (
             select(func.count())
             .select_from(DiagnosticResponse)
@@ -596,8 +606,9 @@ class ProblemRepository:
         )
         sub_cnt = int((await self._session.execute(sub_stmt)).scalar_one())
         lesson_cnt = int((await self._session.execute(lesson_stmt)).scalar_one())
-        diag_cnt = int((await self._session.execute(diag_stmt)).scalar_one())
-        return sub_cnt + lesson_cnt + diag_cnt
+        diag_event_cnt = int((await self._session.execute(diag_event_stmt)).scalar_one())
+        diag_resp_cnt = int((await self._session.execute(diag_stmt)).scalar_one())
+        return sub_cnt + lesson_cnt + max(diag_event_cnt, diag_resp_cnt)
 
     async def get_quota_counts(self, student_id: UUID) -> tuple[int, int]:
         now = datetime.now(UTC)
@@ -608,6 +619,45 @@ class ProblemRepository:
             student_id=student_id, since=now - timedelta(hours=24)
         )
         return last_minute, last_day
+
+    async def reserve_execution_quota(
+        self,
+        *,
+        student_id: UUID,
+        per_minute_limit: int,
+        daily_limit: int,
+        event_type: str = "diagnostic.code_run",
+        metadata: dict[str, Any] | None = None,
+    ) -> tuple[int, int]:
+        """Atomically check and reserve one sandbox execution slot under a per-user PG lock.
+
+        Serializes concurrent requests for the same student via `pg_advisory_xact_lock`,
+        checks both per-minute and 24-hour shared quotas, and persists a `LearningEvent`
+        BEFORE invoking Judge0 so concurrent callers or failed runs cannot bypass quotas.
+        """
+        from sqlalchemy import text
+
+        from app.models.mentor import LearningEvent
+
+        await self._session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
+            {"lock_key": f"exec_quota:{student_id}"},
+        )
+        per_minute, per_day = await self.get_quota_counts(student_id)
+        if per_minute >= per_minute_limit:
+            raise ValueError("RATE_LIMIT_EXCEEDED")
+        if per_day >= daily_limit:
+            raise ValueError("DAILY_QUOTA_EXCEEDED")
+
+        self._session.add(
+            LearningEvent(
+                student_id=student_id,
+                event_type=event_type,
+                metadata_json=dict(metadata or {}),
+            )
+        )
+        await self._session.commit()
+        return per_minute + 1, per_day + 1
 
     async def create_submission(
         self,
