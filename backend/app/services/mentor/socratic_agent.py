@@ -113,6 +113,12 @@ class SocraticMentorService:
                     message="You cannot inspect another student's submission.",
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
+            if sub.problem_id != problem_id:
+                raise AppError(
+                    code="SUBMISSION_PROBLEM_MISMATCH",
+                    message="Referenced submission does not belong to this problem.",
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
             return sub
 
         subs, _ = await self._problem_repo.list_student_submissions(
@@ -135,16 +141,33 @@ class SocraticMentorService:
         first_compile = ""
         first_actual = ""
         first_expected = ""
-        for res in submission.results:
-            if res.verdict != "accepted":
-                if not res.is_hidden:
-                    tc = test_map.get(res.test_case_id)
-                    first_actual = res.stdout or ""
-                    first_expected = tc.expected_output if tc else ""
-                    first_stderr = res.stderr or ""
-                first_compile = res.compile_output or first_compile
-                if first_stderr or first_actual or first_compile:
-                    break
+        # Sort results deterministically by test ordinal; prefer first failing public test,
+        # falling back to first failing hidden test strictly for internal ML feature extraction
+        # (raw hidden I/O is NEVER returned to the student; CR-27).
+        ordered_results = sorted(
+            submission.results,
+            key=lambda r: (
+                getattr(test_map.get(r.test_case_id), "ordinal", 9999),
+                1 if r.is_hidden else 0,
+            ),
+        )
+        public_fail = next(
+            (r for r in ordered_results if r.verdict != "accepted" and not r.is_hidden), None
+        )
+        hidden_fail = next(
+            (r for r in ordered_results if r.verdict != "accepted" and r.is_hidden), None
+        )
+        chosen_fail = public_fail or hidden_fail
+        if chosen_fail is not None:
+            tc = test_map.get(chosen_fail.test_case_id)
+            first_actual = chosen_fail.stdout or ""
+            first_expected = tc.expected_output if tc else ""
+            first_stderr = chosen_fail.stderr or ""
+            first_compile = chosen_fail.compile_output or ""
+        for res in ordered_results:
+            if res.compile_output and not first_compile:
+                first_compile = res.compile_output
+                break
 
         sample = ExecutionSample(
             source_code=submission.source_code,
@@ -179,7 +202,7 @@ class SocraticMentorService:
         )
         saved = await self._mentor_repo.save_diagnosis(
             submission_id=submission.id,
-            student_id=user.id,
+            student_id=submission.student_id,
             model_version_id=mv.id,
             model_version_tag=prediction.model_version,
             predicted_error_code=prediction.predicted_error_code,
@@ -299,8 +322,8 @@ class SocraticMentorService:
         problem, version = found
 
         # Ensure approved RAG knowledge base is seeded for fresh databases
-        existing_docs = await self._mentor_repo.list_knowledge_documents(approved_only=True)
-        if not existing_docs:
+        has_approved = await self._mentor_repo.has_approved_knowledge_documents()
+        if not has_approved:
             await self._rag.seed_approved_corpus()
 
         pref_lang: Literal["en", "bn"] = payload.explanation_language or (
@@ -373,15 +396,6 @@ class SocraticMentorService:
 
         await self._check_rate_limit(user.id)
 
-        found = await self._problem_repo.get_published_problem(session.problem_id)
-        if found is None:
-            raise AppError(
-                code="PROBLEM_NOT_FOUND",
-                message="Problem not found.",
-                status_code=status.HTTP_404_NOT_FOUND,
-            )
-        problem, version = found
-
         lang: Literal["en", "bn"] = (
             payload.explanation_language or session.explanation_language  # type: ignore[assignment]
         )
@@ -389,9 +403,32 @@ class SocraticMentorService:
 
         submission = await self._resolve_submission(
             user=user,
-            problem_id=problem.id,
+            problem_id=session.problem_id,
             submission_id=payload.submission_id or session.latest_submission_id,
         )
+
+        target_version_id = (
+            submission.problem_version_id if submission is not None else session.problem_version_id
+        )
+        version_found = (
+            await self._problem_repo.get_problem_version_for_execution(
+                problem_id=session.problem_id,
+                problem_version_id=target_version_id,
+            )
+            if target_version_id is not None
+            else None
+        )
+        if version_found is not None:
+            problem, version = version_found
+        else:
+            found = await self._problem_repo.get_published_problem(session.problem_id)
+            if found is None:
+                raise AppError(
+                    code="PROBLEM_NOT_FOUND",
+                    message="Problem not found.",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+            problem, version = found
         if submission is None:
             msg = (
                 "প্রথমে একবার Run Code বা Submit Code চালিয়ে দেখো, যাতে আসল Judge0 ফলাফলের ভিত্তিতে তোমাকে সাহায্য করতে পারি।"
@@ -517,16 +554,23 @@ class SocraticMentorService:
 
         mentor_message = reply.guiding_question
         if reply.hint_text:
-            mentor_message = (
-                f"Hint (Level {reply.hint_level}): {reply.hint_text}\n\n{reply.guiding_question}"
+            hint_prefix = (
+                f"ইঙ্গিত (ধাপ {reply.hint_level})"
+                if lang == "bn"
+                else f"Hint (Level {reply.hint_level})"
             )
+            mentor_message = f"{hint_prefix}: {reply.hint_text}\n\n{reply.guiding_question}"
 
         structured_payload = {
             **reply.model_dump(),
             "rag_matched": rag_result.matched,
             "rag_fallback_note": rag_result.fallback_note,
             "citation_scores": citation_scores,
-            "injection_detected": detect_prompt_injection(payload.student_message),
+            "injection_detected": (
+                detect_prompt_injection(payload.student_message)
+                or detect_prompt_injection(submission.source_code)
+                or detect_prompt_injection(stderr_preview)
+            ),
         }
 
         await self._mentor_repo.append_turn(
@@ -545,7 +589,7 @@ class SocraticMentorService:
         if requested_hint_level is not None and reply.hint_text and not reply.safety_blocked:
             await self._mentor_repo.record_hint_event(
                 session_id=session.id,
-                student_id=user.id,
+                student_id=session.student_id,
                 submission_id=submission.id,
                 hint_level=requested_hint_level,
                 hint_text=reply.hint_text,

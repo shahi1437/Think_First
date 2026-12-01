@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from sqlalchemy import text
@@ -69,9 +70,9 @@ def normalize_database_url_and_connect_args(raw_url: str) -> tuple[str, dict[str
     is_supabase_pooler = host.endswith(".pooler.supabase.com")
     is_supabase_cloud = host.endswith(".supabase.co") or is_supabase_pooler
 
-    if raw_sslmode in {"require", "verify-ca", "verify-full"} or (
-        is_supabase_cloud and raw_sslmode != "disable"
-    ):
+    if raw_sslmode in {"require", "verify-ca", "verify-full"}:
+        connect_args["ssl"] = raw_sslmode
+    elif is_supabase_cloud and raw_sslmode != "disable":
         connect_args["ssl"] = "require"
 
     # Disable asyncpg prepared statement cache on Supavisor / PgBouncer poolers
@@ -110,6 +111,12 @@ class DatabaseManager:
         return self._engine
 
     async def session(self) -> AsyncIterator[AsyncSession]:
+        async with self._session_factory() as session:
+            yield session
+
+    @asynccontextmanager
+    async def session_scope(self) -> AsyncIterator[AsyncSession]:
+        """Deterministic async context manager for short-lived non-Depends DB sessions."""
         async with self._session_factory() as session:
             yield session
 

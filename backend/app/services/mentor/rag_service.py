@@ -46,6 +46,22 @@ def _to_doc_response(doc: KnowledgeDocument) -> KnowledgeDocumentResponse:
     )
 
 
+def format_rag_chunk_embedding_text(
+    *,
+    language_slug: str,
+    title: str,
+    topic: str,
+    error_codes: list[str] | tuple[str, ...],
+    heading: str,
+    body: str,
+) -> str:
+    """Single canonical chunk embedding formatter shared across seed, admin CRUD & eval (CR-27)."""
+    return (
+        f"Language: {language_slug}\n{title}\nTopic: {topic}\n"
+        f"Errors: {' '.join(error_codes)}\n{heading}\n{body}"
+    )
+
+
 class RagKnowledgeService:
     """Manages approved knowledge ingestion, semantic chunking, pgvector retrieval, and citations."""
 
@@ -61,9 +77,13 @@ class RagKnowledgeService:
             raw_chunks = chunk_markdown_document(doc.content_md)
             embedded_chunks: list[tuple[int, str, str, list[float]]] = []
             for idx, (heading, body) in enumerate(raw_chunks):
-                embed_input = (
-                    f"Language: {doc.language_slug}\n{doc.title}\nTopic: {doc.topic}\n"
-                    f"Errors: {' '.join(doc.error_codes)}\n{heading}\n{body}"
+                embed_input = format_rag_chunk_embedding_text(
+                    language_slug=doc.language_slug,
+                    title=doc.title,
+                    topic=doc.topic,
+                    error_codes=doc.error_codes,
+                    heading=heading,
+                    body=body,
                 )
                 embedded_chunks.append((idx, heading, body, self._embedder.embed(embed_input)))
 
@@ -99,9 +119,13 @@ class RagKnowledgeService:
 
         embedded_chunks: list[tuple[int, str, str, list[float]]] = []
         for idx, (heading, body) in enumerate(raw_chunks):
-            embed_input = (
-                f"{payload.title}\nTopic: {payload.topic}\n"
-                f"Errors: {' '.join(payload.error_codes)}\n{heading}\n{body}"
+            embed_input = format_rag_chunk_embedding_text(
+                language_slug=payload.language_slug,
+                title=payload.title,
+                topic=payload.topic,
+                error_codes=payload.error_codes,
+                heading=heading,
+                body=body,
             )
             embedded_chunks.append((idx, heading, body, self._embedder.embed(embed_input)))
 

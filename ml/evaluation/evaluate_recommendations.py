@@ -653,6 +653,39 @@ def _task_matches_language(
     return False
 
 
+_WEAK_SKILL_STATES = frozenset({"unobserved", "introduced", "guided"})
+_DOMAIN_TO_SKILL = {
+    "variables": "variables",
+    "syntax_runtime_debugging": "debugging_basics",
+    "conditions": "conditions",
+    "loop_boundaries": "loops",
+    "arrays_lists": "lists",
+    "indexing": "indexing",
+    "functions": "functions",
+    "mixed_logic": "mixed_problem_solving",
+}
+
+
+def _derive_evidence_backed_skills(cohort: dict[str, Any]) -> set[str]:
+    """Derive weak/due skills strictly from learner skill graph, diagnostic gaps, and due retention."""
+    skills: set[str] = set()
+    sg: SkillGraphView = cohort["skill_graph"]
+    for node in sg.nodes:
+        if node.state in _WEAK_SKILL_STATES:
+            skills.add(node.slug)
+    for diag in cohort["diag_sessions"]:
+        if diag.status != "completed":
+            continue
+        for ev in diag.domain_evidence:
+            if ev.evidence_status in ("gap_detected", "guided_needed"):
+                skills.add(_DOMAIN_TO_SKILL.get(ev.domain_slug, ev.domain_slug))
+    ret: RetentionOverviewView = cohort["retention"]
+    for sched in ret.schedules:
+        if sched.is_due_now:
+            skills.add(sched.skill_slug)
+    return skills
+
+
 async def _evaluate_cohorts_with_production_service() -> list[dict[str, Any]]:
     cohorts = _build_realistic_cohorts()
     details: list[dict[str, Any]] = []
@@ -711,9 +744,27 @@ async def _evaluate_cohorts_with_production_service() -> list[dict[str, Any]]:
             _task_matches_language(t, lang, problem_lang_by_id, lesson_lang_by_id)
             for t in tasks
         )
-        relevant = set(cohort["expected_relevant_skills"])
-        targeted = sum(1 for t in tasks if t.get("skill_slug") in relevant)
-        prec = targeted / max(len(tasks), 1)
+
+        # Derive weak/due skills strictly from learner evidence (no hardcoded generic credit!).
+        # Diagnostic tasks are evaluated separately from skill-targeted tasks.
+        evidence_skills = _derive_evidence_backed_skills(cohort)
+        non_diag_tasks = [t for t in tasks if t["task_type"] != "diagnostic"]
+        diag_tasks = [t for t in tasks if t["task_type"] == "diagnostic"]
+        diag_expected = not bool(cohort["diag_sessions"])
+        diag_ok = (
+            (len(diag_tasks) > 0)
+            if (diag_expected and cohort["expected_first_type"] == "diagnostic")
+            else (len(diag_tasks) == 0)
+        )
+
+        targeted_non_diag = sum(
+            1 for t in non_diag_tasks if t.get("skill_slug") in evidence_skills
+        )
+        prec = (
+            targeted_non_diag / len(non_diag_tasks)
+            if non_diag_tasks
+            else (1.0 if diag_ok else 0.0)
+        )
 
         details.append(
             {
@@ -726,6 +777,10 @@ async def _evaluate_cohorts_with_production_service() -> list[dict[str, Any]]:
                 "first_priority_ok": first_ok,
                 "within_budget": within_budget,
                 "language_isolated": isolated,
+                "diagnostic_alignment_ok": diag_ok,
+                "evidence_backed_skills": sorted(evidence_skills),
+                "evidence_targeted_non_diag_tasks": targeted_non_diag,
+                "non_diag_tasks_count": len(non_diag_tasks),
                 "targeting_precision": round(prec, 4),
             }
         )

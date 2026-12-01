@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { publicEnv } from "@/lib/env";
+import { isSupabaseConfigured, publicEnv } from "@/lib/env";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   userMeResponseSchema,
   type OnboardingFormValues,
@@ -211,7 +212,70 @@ const DEFAULT_TIMEOUT_MS = 45_000;
 const HEALTH_TIMEOUT_MS = 25_000;
 const EXECUTION_TIMEOUT_MS = 60_000;
 
-async function safeFetch(
+const refreshedTokenByStale = new Map<string, string>();
+let inFlightBrowserRefresh: Promise<string | null> | null = null;
+
+export function clearApiClientTokenCache(): void {
+  refreshedTokenByStale.clear();
+  inFlightBrowserRefresh = null;
+}
+
+function extractBearerToken(headers?: HeadersInit): string | null {
+  if (!headers) return null;
+  let authValue: string | null = null;
+  if (headers instanceof Headers) {
+    authValue = headers.get("Authorization");
+  } else if (Array.isArray(headers)) {
+    const found = headers.find(([k]) => k.toLowerCase() === "authorization");
+    authValue = found ? found[1] : null;
+  } else {
+    for (const [k, v] of Object.entries(headers)) {
+      if (k.toLowerCase() === "authorization") {
+        authValue = v;
+        break;
+      }
+    }
+  }
+  if (!authValue || !authValue.startsWith("Bearer ")) return null;
+  const token = authValue.slice("Bearer ".length).trim();
+  return token || null;
+}
+
+function replaceBearerHeader(
+  headers: HeadersInit | undefined,
+  nextToken: string,
+): Headers {
+  const next = new Headers(headers);
+  next.set("Authorization", `Bearer ${nextToken}`);
+  return next;
+}
+
+async function refreshBrowserAccessToken(): Promise<string | null> {
+  if (typeof window === "undefined" || !isSupabaseConfigured()) {
+    return null;
+  }
+  if (inFlightBrowserRefresh) {
+    return inFlightBrowserRefresh;
+  }
+  inFlightBrowserRefresh = (async () => {
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { data, error } = await supabase.auth.refreshSession();
+      if (!error && data.session?.access_token) {
+        return data.session.access_token;
+      }
+      const fallback = await supabase.auth.getSession();
+      return fallback.data.session?.access_token ?? null;
+    } catch {
+      return null;
+    } finally {
+      inFlightBrowserRefresh = null;
+    }
+  })();
+  return inFlightBrowserRefresh;
+}
+
+async function safeFetchOnce(
   input: string,
   init?: RequestInit,
   timeoutMs: number = DEFAULT_TIMEOUT_MS,
@@ -252,6 +316,70 @@ async function safeFetch(
       externalSignal.removeEventListener("abort", onExternalAbort);
     }
   }
+}
+
+function extractJwtSub(token: string | null | undefined): string | null {
+  if (!token) return null;
+  const parts = token.split(".");
+  if (parts.length < 2) return null;
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const json = atob(padded);
+    const payload = JSON.parse(json) as { sub?: unknown };
+    return typeof payload.sub === "string" ? payload.sub : null;
+  } catch {
+    return null;
+  }
+}
+
+async function safeFetch(
+  input: string,
+  init?: RequestInit,
+  timeoutMs: number = DEFAULT_TIMEOUT_MS,
+): Promise<Response> {
+  const initialToken = extractBearerToken(init?.headers);
+  const cachedReplacement =
+    initialToken && typeof window !== "undefined"
+      ? refreshedTokenByStale.get(initialToken)
+      : undefined;
+  const effectiveInit =
+    cachedReplacement && init
+      ? {
+          ...init,
+          headers: replaceBearerHeader(init.headers, cachedReplacement),
+        }
+      : init;
+
+  const response = await safeFetchOnce(input, effectiveInit, timeoutMs);
+  if (
+    response.status === 401 &&
+    initialToken &&
+    typeof window !== "undefined" &&
+    isSupabaseConfigured()
+  ) {
+    const freshToken = await refreshBrowserAccessToken();
+    const sentToken = cachedReplacement ?? initialToken;
+    const sentSub = extractJwtSub(sentToken);
+    const freshSub = extractJwtSub(freshToken);
+    // Never retry a request under a DIFFERENT account's token after session switch (CR2-29)
+    const sameAccount = !sentSub || !freshSub || sentSub === freshSub;
+    if (freshToken && freshToken !== sentToken && sameAccount) {
+      if (refreshedTokenByStale.size >= 8) {
+        refreshedTokenByStale.clear();
+      }
+      refreshedTokenByStale.set(initialToken, freshToken);
+      return safeFetchOnce(
+        input,
+        {
+          ...init,
+          headers: replaceBearerHeader(init?.headers, freshToken),
+        },
+        timeoutMs,
+      );
+    }
+  }
+  return response;
 }
 
 async function parseErrorResponse(response: Response): Promise<ApiClientError> {

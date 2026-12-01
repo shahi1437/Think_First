@@ -113,8 +113,17 @@ class DebuggingTimelineService:
             first_sub, _, first_ver = ordered_subs[0]
             steps: list[DebuggingTimelineStepView] = []
 
-            # 1. Original coding problem anchor
-            starter_code = getattr(first_ver, "starter_code", None)
+            # 1. Original coding problem anchor (read matching variant starter_code; CR-43)
+            starter_code: str | None = None
+            variants = getattr(first_ver, "variants", None) or []
+            for v in variants:
+                if getattr(v, "language_slug", None) == lang_slug:
+                    starter_code = getattr(v, "buggy_starter_code", None) or getattr(
+                        v, "starter_code", None
+                    )
+                    break
+            if starter_code is None:
+                starter_code = getattr(first_ver, "starter_code", None)
             steps.append(
                 DebuggingTimelineStepView(
                     id=f"start:{pid}",
@@ -138,7 +147,14 @@ class DebuggingTimelineService:
                 passed = int(sub.passed_tests)
                 total = int(sub.total_tests)
                 ev = sub.execution_evidence if isinstance(sub.execution_evidence, dict) else {}
-                err_excerpt = str(ev.get("compile_output") or ev.get("stderr") or "").strip()[:180]
+                err_excerpt = str(
+                    ev.get("compile_output_preview")
+                    or ev.get("stderr_preview")
+                    or ev.get("compile_output")
+                    or ev.get("stderr")
+                    or ""
+                ).strip()[:180]
+                is_verified_solve = verdict == "accepted" and str(sub.submission_kind) == "submit"
                 detail = (
                     f"{sub.submission_kind.title()} verdict: {verdict} "
                     f"({passed}/{total} tests passed)"
@@ -149,15 +165,15 @@ class DebuggingTimelineService:
                 if idx == 0:
                     kind: Literal[
                         "initial_attempt", "student_correction", "successful_execution"
-                    ] = "successful_execution" if verdict == "accepted" else "initial_attempt"
+                    ] = "successful_execution" if is_verified_solve else "initial_attempt"
                     step_title = (
-                        "Initial attempt passed all tests"
-                        if verdict == "accepted"
+                        "Initial submit passed all tests"
+                        if is_verified_solve
                         else f"Initial attempt ({verdict.replace('_', ' ')})"
                     )
-                    if verdict == "accepted":
+                    if is_verified_solve:
                         first_accepted_seen = True
-                elif verdict == "accepted" and not first_accepted_seen:
+                elif is_verified_solve and not first_accepted_seen:
                     kind = "successful_execution"
                     step_title = f"Successful execution on attempt #{idx + 1}"
                     first_accepted_seen = True

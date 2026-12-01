@@ -32,7 +32,7 @@ test.describe("Phase 3 Live Student Journey & Responsive UI", () => {
     await page.goto("/");
     await expect(
       page.getByRole("heading", {
-        name: /Master Python programming through practice, error diagnosis, and guided reasoning/i,
+        name: /Learn programming through real execution, error diagnosis, and Socratic reasoning/i,
       }),
     ).toBeVisible();
     await expect(

@@ -207,6 +207,7 @@ class ExecutionQueueRepository:
         expired_jobs = list((await self._session.execute(expired_stmt)).scalars().all())
         for job in expired_jobs:
             was_running = job.status == "running"
+            prev_worker_id = job.claimed_by_worker_id
             job.status = "timed_out"
             job.completed_at = now
             job.error_code = "EXECUTION_TIMEOUT"
@@ -218,6 +219,15 @@ class ExecutionQueueRepository:
                     "did not pick it up in time."
                 )
             )
+            if was_running and prev_worker_id:
+                await self._session.execute(
+                    update(ExecutionWorker)
+                    .where(ExecutionWorker.worker_id == prev_worker_id)
+                    .values(
+                        active_job_count=func.greatest(ExecutionWorker.active_job_count - 1, 0),
+                        updated_at=now,
+                    )
+                )
             if job.submission_id is not None:
                 await self._fail_submission_if_unfinished(
                     submission_id=job.submission_id,
@@ -241,6 +251,16 @@ class ExecutionQueueRepository:
         )
         stale_jobs = list((await self._session.execute(stale_stmt)).scalars().all())
         for job in stale_jobs:
+            prev_worker_id = job.claimed_by_worker_id
+            if prev_worker_id:
+                await self._session.execute(
+                    update(ExecutionWorker)
+                    .where(ExecutionWorker.worker_id == prev_worker_id)
+                    .values(
+                        active_job_count=func.greatest(ExecutionWorker.active_job_count - 1, 0),
+                        updated_at=now,
+                    )
+                )
             if job.attempt_count < job.max_attempts:
                 job.status = "queued"
                 job.claimed_by_worker_id = None
@@ -456,6 +476,23 @@ class ExecutionQueueRepository:
             )
             await self._session.commit()
             return job, overall_verdict
+
+        # Reject duplicate resolved test_case_id outcomes BEFORE mutating job state (CR2-23).
+        if job.job_type == "submission" and job.submission_id is not None:
+            payload_tcs_check = job.payload_json.get("test_cases") or []
+            allowed_check: dict[int, UUID | None] = {
+                int(ptc.get("ordinal", 0)): (
+                    UUID(str(ptc["test_case_id"])) if ptc.get("test_case_id") else None
+                )
+                for ptc in payload_tcs_check
+            }
+            seen_tc_ids: set[UUID] = set()
+            for out in outcomes:
+                resolved_tc_id = allowed_check.get(out.ordinal, out.test_case_id)
+                if resolved_tc_id is not None:
+                    if resolved_tc_id in seen_tc_ids:
+                        raise ValueError(f"DUPLICATE_TEST_CASE_RESULT:{resolved_tc_id}")
+                    seen_tc_ids.add(resolved_tc_id)
 
         serialized_outcomes = [o.model_dump(mode="json") for o in outcomes]
         job.status = "completed"
@@ -684,7 +721,7 @@ class ExecutionQueueRepository:
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
-    async def cancel_submission_job(self, *, submission_id: UUID, user_id: UUID) -> bool:
+    async def cancel_submission_job(self, *, submission_id: UUID, user_id: UUID) -> UUID | None:
         now = datetime.now(UTC)
         job = (
             await self._session.execute(
@@ -698,7 +735,8 @@ class ExecutionQueueRepository:
             )
         ).scalar_one_or_none()
         if job is None:
-            return False
+            return None
+        cancelled_job_id = job.id
         job.status = "cancelled"
         job.completed_at = now
         job.error_code = "CANCELLED_BY_USER"
@@ -710,4 +748,4 @@ class ExecutionQueueRepository:
             user_message="Execution was cancelled before starting.",
         )
         await self._session.commit()
-        return True
+        return cancelled_job_id

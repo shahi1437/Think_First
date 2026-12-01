@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -121,6 +123,18 @@ class AdminRepository:
         row = (await self._session.execute(stmt)).one_or_none()
         return (row[0], row[1]) if row else None
 
+    async def get_lesson_version_by_id(
+        self, lesson_id: UUID, version_id: UUID
+    ) -> tuple[Lesson, LessonVersion] | None:
+        stmt = (
+            select(Lesson, LessonVersion)
+            .join(LessonVersion, LessonVersion.lesson_id == Lesson.id)
+            .where(Lesson.id == lesson_id, LessonVersion.id == version_id)
+            .execution_options(populate_existing=True)
+        )
+        row = (await self._session.execute(stmt)).one_or_none()
+        return (row[0], row[1]) if row else None
+
     async def set_lesson_status(
         self, *, lesson: Lesson, version: LessonVersion, status_value: str, actor_id: UUID
     ) -> LessonVersion:
@@ -129,8 +143,17 @@ class AdminRepository:
             version.published_by = actor_id
             version.published_at = datetime.now(UTC)
             lesson.current_published_version_id = version.id
-        elif status_value == "archived" and lesson.current_published_version_id == version.id:
-            lesson.current_published_version_id = None
+        elif status_value in ("draft", "archived"):
+            # Conditional atomic UPDATE preserves a concurrent publish of a newer version
+            # when this version is no longer the active published pointer (CR4-02).
+            await self._session.execute(
+                update(Lesson)
+                .where(
+                    Lesson.id == lesson.id,
+                    Lesson.current_published_version_id == version.id,
+                )
+                .values(current_published_version_id=None)
+            )
         await self._session.commit()
         await self._session.refresh(version)
         await self._session.refresh(lesson)
@@ -173,18 +196,66 @@ class AdminRepository:
         question: DiagnosticQuestion,
         question_data: dict[str, Any],
         answer_data: dict[str, Any],
+        status_value: str | None = None,
+        demote_if_published: bool = False,
+        actor_id: UUID | None = None,
     ) -> DiagnosticQuestion:
+        # Lock and reload the row inside this transaction using the same FOR UPDATE row
+        # lock as set_diagnostic_status_if_fingerprint_matches so concurrent publish and
+        # replacement serialize cleanly and status decisions use the live DB value (CR6-03).
+        lock_stmt = (
+            select(DiagnosticQuestion)
+            .where(DiagnosticQuestion.id == question.id)
+            .options(selectinload(DiagnosticQuestion.answer_key))
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        locked = (await self._session.execute(lock_stmt)).scalar_one_or_none()
+        target = locked if locked is not None else question
         for k, v in question_data.items():
-            setattr(question, k, v)
-        if question.answer_key is None:
-            self._session.add(DiagnosticQuestionAnswer(question_id=question.id, **answer_data))
+            setattr(target, k, v)
+        effective_status: str | None = status_value
+        if demote_if_published and target.status == "published":
+            effective_status = "draft"
+        if effective_status is not None:
+            target.status = effective_status
+            if effective_status in ("approved", "published") and actor_id is not None:
+                target.reviewed_by = actor_id
+            if effective_status == "published":
+                target.published_at = datetime.now(UTC)
+            elif effective_status == "draft":
+                target.published_at = None
+        if target.answer_key is None:
+            self._session.add(DiagnosticQuestionAnswer(question_id=target.id, **answer_data))
         else:
             for k, v in answer_data.items():
-                setattr(question.answer_key, k, v)
+                setattr(target.answer_key, k, v)
         await self._session.commit()
-        reloaded = await self.get_diagnostic_question(question.id)
+        reloaded = await self.get_diagnostic_question(target.id)
         assert reloaded is not None
         return reloaded
+
+    @staticmethod
+    def compute_diagnostic_content_fingerprint(question: DiagnosticQuestion) -> str:
+        """Compute SHA-256 over all validated diagnostic content and answer-key fields."""
+        ak = question.answer_key
+        payload = {
+            "language_slug": question.language_slug,
+            "domain_slug": question.domain_slug,
+            "skill_slug": question.skill_slug,
+            "difficulty": question.difficulty,
+            "question_type": question.question_type,
+            "prompt_en": question.prompt_en,
+            "prompt_bn": question.prompt_bn,
+            "code_snippet": question.code_snippet,
+            "options": question.options or [],
+            "starter_code": question.starter_code,
+            "correct_option_id": ak.correct_option_id if ak else None,
+            "evaluation_tests": (ak.evaluation_tests or []) if ak else [],
+            "reference_solution": ak.reference_solution if ak else None,
+        }
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
     async def set_diagnostic_status(
         self, *, question: DiagnosticQuestion, status_value: str, actor_id: UUID
@@ -198,6 +269,37 @@ class AdminRepository:
         reloaded = await self.get_diagnostic_question(question.id)
         assert reloaded is not None
         return reloaded
+
+    async def set_diagnostic_status_if_fingerprint_matches(
+        self,
+        *,
+        question_id: UUID,
+        expected_fingerprint: str,
+        status_value: str,
+        actor_id: UUID,
+    ) -> tuple[bool, DiagnosticQuestion | None]:
+        """Atomically lock the diagnostic row and publish ONLY if content matches validation."""
+        stmt = (
+            select(DiagnosticQuestion)
+            .where(DiagnosticQuestion.id == question_id)
+            .options(selectinload(DiagnosticQuestion.answer_key))
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        locked = (await self._session.execute(stmt)).scalar_one_or_none()
+        if locked is None:
+            return False, None
+        current_fp = self.compute_diagnostic_content_fingerprint(locked)
+        if current_fp != expected_fingerprint:
+            return False, locked
+        locked.status = status_value
+        if status_value in ("approved", "published"):
+            locked.reviewed_by = actor_id
+        if status_value == "published":
+            locked.published_at = datetime.now(UTC)
+        await self._session.commit()
+        reloaded = await self.get_diagnostic_question(locked.id)
+        return True, reloaded
 
     async def update_track(
         self,

@@ -104,7 +104,9 @@ export function AcceptTeacherInviteClient({
   }
 
   const nextParam = token
-    ? encodeURIComponent(`/accept-teacher-invite?token=${token}`)
+    ? encodeURIComponent(
+        `/accept-teacher-invite?token=${encodeURIComponent(token)}`,
+      )
     : "";
 
   if (inspectState === "loading") {

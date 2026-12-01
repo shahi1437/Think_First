@@ -171,6 +171,11 @@ class MentorRepository:
         reloaded = (await self._session.execute(stmt)).scalar_one()
         return reloaded
 
+    async def has_approved_knowledge_documents(self) -> bool:
+        """Lightweight existence check without loading chunk bodies or pgvector embeddings."""
+        stmt = select(KnowledgeDocument.id).where(KnowledgeDocument.status == "approved").limit(1)
+        return (await self._session.execute(stmt)).scalar_one_or_none() is not None
+
     async def list_knowledge_documents(
         self, *, approved_only: bool = False
     ) -> list[KnowledgeDocument]:
@@ -483,7 +488,20 @@ class MentorRepository:
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
-    async def count_hints_used_for_problem(self, *, student_id: UUID, problem_id: UUID) -> int:
+    async def count_hints_used_for_problem(
+        self, *, student_id: UUID, problem_id: UUID, since: datetime | None = None
+    ) -> int:
+        if since is not None:
+            stmt = (
+                select(func.count(HintEvent.id))
+                .join(MentorSession, MentorSession.id == HintEvent.session_id)
+                .where(
+                    MentorSession.student_id == student_id,
+                    MentorSession.problem_id == problem_id,
+                    HintEvent.created_at >= since,
+                )
+            )
+            return int((await self._session.execute(stmt)).scalar_one())
         stmt = select(func.coalesce(func.sum(MentorSession.hints_used), 0)).where(
             MentorSession.student_id == student_id,
             MentorSession.problem_id == problem_id,

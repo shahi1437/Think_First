@@ -32,6 +32,10 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from ml.preprocessing.features import ERROR_TAXONOMY, extract_exception_name
 
+_PEM_PRIVATE_KEY_RE = re.compile(
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----",
+    re.IGNORECASE,
+)
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 # Recognizes IPv4, domain, and bracketed IPv6 URLs including semicolon-delimited
 # path/query parameters while stopping at surrounding quotes/brackets/whitespace.
@@ -40,11 +44,34 @@ _URL_RE = re.compile(
 )
 _BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._\-~+/]+=*", re.IGNORECASE)
 _TOKEN_PREFIX_RE = re.compile(
-    r"\b(?:sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b"
+    r"\b(?:sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|"
+    r"github_pat_[A-Za-z0-9_]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b"
 )
+# Matches triple-quoted literals BEFORE single/double-quoted literals (CR-12), accepts
+# optional Python string prefixes (r/b/u/f), consumes escaped delimiters as content (CR3-02),
+# and keeps escape/ordinary branches disjoint to avoid catastrophic backtracking (ReDoS).
 _SECRET_ASSIGN_RE = re.compile(
-    r"(?i)(\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret[_-]?key|password|passwd)\b\s*[:=]\s*)(['\"]?)([^\s'\"`<>()\[\]{},;]{4,})\2"
+    r"(?i)(([\"']?)\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|secret[_-]?key|password|passwd|client[_-]?secret|private[_-]?key)\b\2\s*[:=]\s*)"
+    r"(?:(?:[rRbBuUfF]{1,2})?\"\"\"((?:[^\"\\]|\\[\s\S]|\"(?!\"\"))*)(?:\"\"\"|\\?$)|"
+    r"(?:[rRbBuUfF]{1,2})?'''((?:[^'\\]|\\[\s\S]|'(?!''))*)(?:'''|\\?$)|"
+    r"(?:[rRbBuUfF]{1,2})?\"((?:[^\"\\]|\\.)*)\"|"
+    r"(?:[rRbBuUfF]{1,2})?'((?:[^'\\]|\\.)*)'|"
+    r"([^\s'\"`<>()\[\]{},;]{4,}))"
 )
+
+
+def _redact_secret_assign(match: re.Match[str]) -> str:
+    prefix = match.group(1)
+    if match.group(3) is not None:
+        return f'{prefix}"""<redacted-secret>"""'
+    if match.group(4) is not None:
+        return f"{prefix}'''<redacted-secret>'''"
+    if match.group(5) is not None:
+        return f'{prefix}"<redacted-secret>"'
+    if match.group(6) is not None:
+        return f"{prefix}'<redacted-secret>'"
+    return f"{prefix}<redacted-secret>"
+
 
 CONSENT_EVENT_TYPE = "ml_data_consent_updated"
 DEFAULT_OUTPUT_PATH = (
@@ -86,11 +113,12 @@ def _redact_url_match(match: re.Match[str]) -> str:
 
 def sanitize_source_code(source_code: str) -> str:
     """Redact potential PII (emails, URLs incl. IPv6/semicolon params) and credentials."""
-    cleaned = _URL_RE.sub(_redact_url_match, source_code)
+    cleaned = _PEM_PRIVATE_KEY_RE.sub("<redacted-private-key>", source_code)
+    cleaned = _URL_RE.sub(_redact_url_match, cleaned)
     cleaned = _EMAIL_RE.sub("<redacted-email>", cleaned)
     cleaned = _BEARER_RE.sub("Bearer <redacted-secret>", cleaned)
+    cleaned = _SECRET_ASSIGN_RE.sub(_redact_secret_assign, cleaned)
     cleaned = _TOKEN_PREFIX_RE.sub("<redacted-secret>", cleaned)
-    cleaned = _SECRET_ASSIGN_RE.sub(r"\1\2<redacted-secret>\2", cleaned)
     return cleaned
 
 
@@ -100,13 +128,48 @@ def pseudonymize_student_id(student_id: str, salt: str) -> str:
     return f"stu_{digest[:16]}"
 
 
+def normalize_async_db_url_and_connect_args(raw_url: str) -> tuple[str, dict[str, Any]]:
+    """Normalize PostgreSQL URLs for asyncpg + Supabase PgBouncer/SSL parameters (CR-13)."""
+    from sqlalchemy.engine import make_url
+
+    url = make_url(raw_url.strip())
+    if url.drivername in {"postgres", "postgresql"}:
+        url = url.set(drivername="postgresql+asyncpg")
+    query = dict(url.query)
+    connect_args: dict[str, Any] = {}
+    raw_sslmode = str(query.pop("sslmode", "")).strip().lower()
+    raw_pgbouncer = str(query.pop("pgbouncer", "")).strip().lower()
+    host = (url.host or "").lower()
+    is_supabase_pooler = host.endswith(".pooler.supabase.com")
+    is_supabase_cloud = host.endswith(".supabase.co") or is_supabase_pooler
+    if raw_sslmode in {"require", "verify-ca", "verify-full"}:
+        connect_args["ssl"] = raw_sslmode
+    elif is_supabase_cloud and raw_sslmode != "disable":
+        connect_args["ssl"] = "require"
+    if url.port == 6543 or raw_pgbouncer == "true" or is_supabase_pooler:
+        connect_args["statement_cache_size"] = 0
+    return url.set(query=query).render_as_string(hide_password=False), connect_args
+
+
 def normalize_async_db_url(raw_url: str) -> str:
-    url = raw_url.strip()
-    if url.startswith("postgresql://"):
-        return "postgresql+asyncpg://" + url[len("postgresql://") :]
-    if url.startswith("postgres://"):
-        return "postgresql+asyncpg://" + url[len("postgres://") :]
-    return url
+    normalized, _ = normalize_async_db_url_and_connect_args(raw_url)
+    return normalized
+
+
+def allowed_consent_scopes_for_language(language_slug: str) -> tuple[str, ...]:
+    """Return consent scopes authorizing export for `language_slug` (CR-13)."""
+    lang = language_slug.strip().lower()
+    if lang == "python":
+        return (
+            "anonymized_python_debugging_events",
+            "anonymized_multilang_debugging_events",
+            "anonymized_all_debugging_events",
+        )
+    return (
+        f"anonymized_{lang}_debugging_events",
+        "anonymized_multilang_debugging_events",
+        "anonymized_all_debugging_events",
+    )
 
 
 async def export_consented_student_events(
@@ -118,7 +181,9 @@ async def export_consented_student_events(
     limit: int = 5000,
 ) -> dict[str, Any]:
     """Query PostgreSQL for opt-in consented failing submissions and write anonymized CSV."""
-    engine = create_async_engine(normalize_async_db_url(database_url), future=True)
+    normalized_url, connect_args = normalize_async_db_url_and_connect_args(database_url)
+    engine = create_async_engine(normalized_url, connect_args=connect_args, future=True)
+    allowed_scopes = list(allowed_consent_scopes_for_language(language_slug))
 
     sql = text(
         """
@@ -126,10 +191,11 @@ async def export_consented_student_events(
             SELECT DISTINCT ON (student_id)
                 student_id,
                 COALESCE((metadata->>'consent_granted')::boolean, false) AS consent_granted,
+                COALESCE(metadata->>'scope', 'anonymized_python_debugging_events') AS consent_scope,
                 created_at AS consent_updated_at
             FROM public.learning_events
             WHERE event_type = :consent_event_type
-            ORDER BY student_id, created_at DESC
+            ORDER BY student_id, created_at DESC, id DESC
         ),
         first_public_fail AS (
             SELECT DISTINCT ON (er.submission_id)
@@ -172,6 +238,7 @@ async def export_consented_student_events(
         INNER JOIN latest_consent lc
             ON lc.student_id = s.student_id
            AND lc.consent_granted = true
+           AND lc.consent_scope = ANY(:allowed_scopes)
         LEFT JOIN public.problems p ON p.id = s.problem_id
         LEFT JOIN public.problem_versions pv ON pv.id = s.problem_version_id
         LEFT JOIN first_public_fail f ON f.submission_id = s.id
@@ -190,6 +257,7 @@ async def export_consented_student_events(
                 sql,
                 {
                     "consent_event_type": CONSENT_EVENT_TYPE,
+                    "allowed_scopes": allowed_scopes,
                     "language_slug": language_slug,
                     "row_limit": limit,
                 },
@@ -268,7 +336,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=5000)
     parser.add_argument(
         "--salt",
-        default=os.environ.get("ML_EXPORT_PSEUDONYM_SALT", "thinkfirst-local-dev-salt"),
+        default=os.environ.get("ML_EXPORT_PSEUDONYM_SALT", ""),
+        help="High-entropy salt (>=16 chars) for SHA-256 student pseudonymization.",
+    )
+    parser.add_argument(
+        "--allow-dev-salt",
+        action="store_true",
+        help="Explicitly allow a local development salt when ML_EXPORT_PSEUDONYM_SALT is unset.",
     )
     args = parser.parse_args(argv)
     if not args.database_url:
@@ -277,12 +351,29 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
+    salt = (args.salt or "").strip()
+    if not salt:
+        if args.allow_dev_salt:
+            salt = "thinkfirst-local-dev-salt"
+        else:
+            print(
+                "Error: --salt or ML_EXPORT_PSEUDONYM_SALT (>=16 chars) is required "
+                "(or pass --allow-dev-salt for local dev only).",
+                file=sys.stderr,
+            )
+            return 1
+    if len(salt) < 16 and not args.allow_dev_salt:
+        print(
+            "Error: pseudonym salt must be at least 16 characters.",
+            file=sys.stderr,
+        )
+        return 1
 
     summary = asyncio.run(
         export_consented_student_events(
             database_url=args.database_url,
             output_csv=args.output,
-            pseudonym_salt=args.salt,
+            pseudonym_salt=salt,
             language_slug=args.language,
             limit=args.limit,
         )

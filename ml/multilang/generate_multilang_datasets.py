@@ -93,7 +93,7 @@ def resolve_judge0_connection(
     """
     cleaned_url = (base_url or "").strip().rstrip("/")
     parsed = urlparse(cleaned_url)
-    host = (parsed.hostname or "").strip().lower()
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
     if parsed.scheme not in ("http", "https") or not parsed.netloc or not host:
         raise ValueError(f"Invalid Judge0 base URL: {cleaned_url!r}")
 
@@ -1497,6 +1497,18 @@ async def generate_all_multilang_datasets(output_dir: Path) -> dict[str, Any]:
         rows, dropped = await _validate_language_families(
             fams, base_url=base_url, headers=headers
         )
+        if not rows:
+            summaries[lang] = {
+                "dataset_version": f"{lang}_errors_v1",
+                "language_slug": lang,
+                "total_families": len(fams),
+                "validated_samples": 0,
+                "dropped_samples": len(dropped),
+                "skipped_write": True,
+                "reason": "No validated rows produced; preserved existing dataset and metadata unchanged.",
+                "dropped_details": dropped,
+            }
+            continue
         df = pd.DataFrame(rows)
         csv_path = output_dir / f"{lang}_errors_v1.csv"
         df.to_csv(csv_path, index=False)

@@ -160,7 +160,6 @@ export async function GET(request: NextRequest) {
     } catch {
       return createNoStoreRedirect(
         loginFailureUrl("verification_unavailable"),
-        pendingCookies,
       );
     }
   }

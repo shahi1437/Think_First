@@ -21,6 +21,13 @@ interface CodeEditorProps {
   usePlainTextarea?: boolean;
 }
 
+interface FallbackMonacoModel {
+  getValue: () => string;
+  setValue: (v: string) => void;
+}
+
+const fallbackEditorModels = new Set<FallbackMonacoModel>();
+
 export function CodeEditor({
   language,
   value,
@@ -52,10 +59,7 @@ export function CodeEditor({
       monaco?: {
         editor?: {
           create?: unknown;
-          getModels: () => Array<{
-            getValue: () => string;
-            setValue: (v: string) => void;
-          }>;
+          getModels: () => FallbackMonacoModel[];
         };
       };
     };
@@ -63,14 +67,24 @@ export function CodeEditor({
     if (typeof win.monaco?.editor?.create === "function") {
       return;
     }
+    const model: FallbackMonacoModel = {
+      getValue: () => valueRef.current,
+      setValue: (nextVal: string) => onChangeRef.current(nextVal),
+    };
+    fallbackEditorModels.add(model);
     win.monaco = win.monaco ?? {};
     win.monaco.editor = {
-      getModels: () => [
-        {
-          getValue: () => valueRef.current,
-          setValue: (nextVal: string) => onChangeRef.current(nextVal),
-        },
-      ],
+      getModels: () => Array.from(fallbackEditorModels),
+    };
+    return () => {
+      fallbackEditorModels.delete(model);
+      if (
+        fallbackEditorModels.size === 0 &&
+        win.monaco?.editor &&
+        typeof win.monaco.editor.create !== "function"
+      ) {
+        delete win.monaco.editor;
+      }
     };
   }, [fallbackToTextarea, monacoMounted]);
 

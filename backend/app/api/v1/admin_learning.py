@@ -133,6 +133,7 @@ async def validate_admin_lesson_exercise(
         lesson_id=lesson_id,
         reference_solution=payload.reference_solution,
         request_id=request_id,
+        lesson_version_id=payload.lesson_version_id,
     )
 
 

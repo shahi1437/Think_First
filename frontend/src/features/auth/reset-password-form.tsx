@@ -316,16 +316,16 @@ export function ResetPasswordForm({
     return (
       <div
         role="status"
-        className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-6 py-10 text-center"
+        className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-6 py-10 text-center dark:border-slate-800 dark:bg-slate-950/60"
       >
         <Loader2
-          className="h-6 w-6 animate-spin text-indigo-600"
+          className="h-6 w-6 animate-spin text-blue-600 dark:text-blue-400"
           aria-hidden="true"
         />
-        <p className="text-sm font-semibold text-slate-800">
+        <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
           Verifying your recovery link...
         </p>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
           Confirming your secure password reset session.
         </p>
       </div>
@@ -334,24 +334,24 @@ export function ResetPasswordForm({
 
   if (recoveryState === "invalid") {
     return (
-      <div className="space-y-4 rounded-2xl border border-rose-200 bg-rose-50/80 p-6 text-slate-900">
+      <div className="space-y-4 rounded-2xl border border-rose-200 bg-rose-50/80 p-6 text-slate-900 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-slate-100">
         <div role="alert" className="flex items-start gap-2.5">
           <AlertCircle
-            className="mt-0.5 h-5 w-5 shrink-0 text-rose-600"
+            className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400"
             aria-hidden="true"
           />
           <div className="space-y-1.5">
-            <p className="font-bold text-rose-950">
+            <p className="font-bold text-rose-950 dark:text-rose-100">
               Password recovery link unavailable
             </p>
-            <p className="text-sm leading-relaxed text-rose-900">
+            <p className="text-sm leading-relaxed text-rose-900 dark:text-rose-200">
               {recoveryError ??
                 "Your password recovery link is invalid, expired, or has already been used. Please request a fresh link."}
             </p>
           </div>
         </div>
 
-        <p className="rounded-xl border border-rose-200/80 bg-white/80 px-3.5 py-2.5 text-xs leading-relaxed text-slate-700">
+        <p className="rounded-xl border border-rose-200/80 bg-white/80 px-3.5 py-2.5 text-xs leading-relaxed text-slate-700 dark:border-rose-500/20 dark:bg-slate-950/60 dark:text-slate-300">
           Password reset links are single-use and time-limited. If you opened an
           older email or switched devices/browsers mid-recovery, request a new
           link below and open it right away.
@@ -360,14 +360,14 @@ export function ResetPasswordForm({
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <Link
             href={forgotHref}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#0b1221] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+            className="tf-btn-press inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>Request a New Reset Link</span>
           </Link>
           <Link
             href={loginHref}
-            className="inline-flex items-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            className="inline-flex items-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             Back to Login
           </Link>
@@ -409,10 +409,10 @@ export function ResetPasswordForm({
       {serverError ? (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900"
+          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200"
         >
           <AlertCircle
-            className="mt-0.5 h-4 w-4 shrink-0 text-rose-600"
+            className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
             aria-hidden="true"
           />
           <span>{serverError}</span>
@@ -422,7 +422,7 @@ export function ResetPasswordForm({
       <div>
         <label
           htmlFor="new-password"
-          className="block text-[15px] font-medium text-slate-800"
+          className="block text-[15px] font-medium text-slate-800 dark:text-slate-200"
         >
           New password
         </label>
@@ -432,7 +432,7 @@ export function ResetPasswordForm({
             type={showPassword ? "text" : "password"}
             autoComplete="new-password"
             {...register("password")}
-            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-11 text-base text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none"
+            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-11 text-base text-slate-900 placeholder:text-slate-400 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 dark:focus:ring-blue-400/20"
             placeholder="At least 8 characters with letters & numbers"
           />
           <button
@@ -440,7 +440,7 @@ export function ResetPasswordForm({
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label="Toggle visibility"
             aria-pressed={showPassword}
-            className="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 transition hover:text-slate-800"
+            className="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           >
             {showPassword ? (
               <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -450,7 +450,7 @@ export function ResetPasswordForm({
           </button>
         </div>
         {errors.password ? (
-          <p className="mt-1 text-sm text-rose-600">
+          <p className="mt-1 text-sm text-rose-600 dark:text-rose-400">
             {errors.password.message}
           </p>
         ) : null}
@@ -459,7 +459,9 @@ export function ResetPasswordForm({
             <li
               key={rule.label}
               className={`flex items-center gap-1 ${
-                rule.met ? "font-medium text-teal-700" : "text-slate-400"
+                rule.met
+                  ? "font-medium text-emerald-700 dark:text-emerald-400"
+                  : "text-slate-400 dark:text-slate-500"
               }`}
             >
               <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -472,7 +474,7 @@ export function ResetPasswordForm({
       <div>
         <label
           htmlFor="confirm-new-password"
-          className="block text-[15px] font-medium text-slate-800"
+          className="block text-[15px] font-medium text-slate-800 dark:text-slate-200"
         >
           Confirm new password
         </label>
@@ -482,7 +484,7 @@ export function ResetPasswordForm({
             type={showConfirm ? "text" : "password"}
             autoComplete="new-password"
             {...register("confirm_password")}
-            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-11 text-base text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none"
+            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-11 text-base text-slate-900 placeholder:text-slate-400 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 dark:focus:ring-blue-400/20"
             placeholder="Re-enter your new password"
           />
           <button
@@ -490,7 +492,7 @@ export function ResetPasswordForm({
             onClick={() => setShowConfirm((prev) => !prev)}
             aria-label="Toggle confirm field visibility"
             aria-pressed={showConfirm}
-            className="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 transition hover:text-slate-800"
+            className="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           >
             {showConfirm ? (
               <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -500,7 +502,7 @@ export function ResetPasswordForm({
           </button>
         </div>
         {errors.confirm_password ? (
-          <p className="mt-1 text-sm text-rose-600">
+          <p className="mt-1 text-sm text-rose-600 dark:text-rose-400">
             {errors.confirm_password.message}
           </p>
         ) : null}
@@ -509,7 +511,7 @@ export function ResetPasswordForm({
       <button
         type="submit"
         disabled={isSubmitting}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0b1221] px-5 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        className="tf-btn-press inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500"
       >
         {isSubmitting ? (
           <>
@@ -521,11 +523,11 @@ export function ResetPasswordForm({
         )}
       </button>
 
-      <p className="text-center text-sm text-slate-600">
+      <p className="text-center text-sm text-slate-600 dark:text-slate-400">
         Need a fresh recovery email?{" "}
         <Link
           href={forgotHref}
-          className="font-semibold text-indigo-700 hover:underline"
+          className="font-semibold text-blue-700 hover:underline dark:text-blue-400"
         >
           Request reset link again
         </Link>

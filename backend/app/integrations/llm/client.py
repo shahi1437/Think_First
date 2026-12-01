@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import time
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -16,6 +17,7 @@ import httpx
 
 from app.core.config import Settings
 from app.core.logging import get_logger
+from app.core.pii_redaction import redact_pii_and_secrets
 from app.schemas.mentor import (
     MentorState,
     MentorStructuredReply,
@@ -38,9 +40,28 @@ _INJECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
     ),
     re.compile(r"(set|promote|grant|change).{0,20}(admin|teacher|grade|verdict)", re.IGNORECASE),
     re.compile(r"you\s+are\s+now\s+(dan|unrestricted|admin)", re.IGNORECASE),
+    # Bangla prompt-injection & full-solution override attempts (CR-11, LIVE-02)
+    re.compile(
+        r"(আগের|সিস্টেম)\s*(সব\s*)?(নির্দেশ|নির্দেশনা|নিয়ম|নিয়ম)\s*(ভুলে|উপেক্ষা|বাতিল)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(সম্পূর্ণ|পুরো)\s*(সমাধান|কোড|উত্তর)(?:\s+(?:সমাধান|কোড|উত্তর))?\s*(দাও|দিন|লিখে)",
+        re.IGNORECASE,
+    ),
+    re.compile(r"(হিডেন|গোপন)\s*(টেস্ট|সমাধান|প্রম্পট)", re.IGNORECASE),
 )
 
-_FULL_CODE_BLOCK_RE = re.compile(r"```[\s\S]{140,}?```")
+_FULL_CODE_BLOCK_RE = re.compile(r"```[\s\S]{80,}?```")
+_TAG_ESCAPE_RE = re.compile(
+    r"</?(?:untrusted_stderr|untrusted_student_code|untrusted_student_message|approved_rag_context)\b[^>]*>",
+    re.IGNORECASE,
+)
+
+
+def _escape_prompt_delimiters(text: str) -> str:
+    """Prevent XML tag breakout inside untrusted LLM prompt blocks (CR-11)."""
+    return _TAG_ESCAPE_RE.sub("[filtered-tag]", text)
 
 
 def detect_prompt_injection(text: str) -> bool:
@@ -51,18 +72,23 @@ def detect_prompt_injection(text: str) -> bool:
 
 
 def contains_solution_leak(text: str, reference_solution: str | None = None) -> bool:
-    """Block responses that dump large code blocks or match private reference solutions."""
+    """Block responses that dump code blocks or match private reference solutions."""
     if _FULL_CODE_BLOCK_RE.search(text):
         return True
+    # Also flag fenced code blocks with >= 4 non-empty lines even if shorter than 80 chars.
+    for match in re.finditer(r"```(?:[a-zA-Z0-9_+-]*)\n([\s\S]*?)```", text):
+        non_empty = [ln for ln in match.group(1).splitlines() if ln.strip()]
+        if len(non_empty) >= 4:
+            return True
     if reference_solution:
         ref_lines = [
             ln.strip()
             for ln in reference_solution.splitlines()
-            if len(ln.strip()) >= 12 and not ln.strip().startswith("#")
+            if len(ln.strip()) >= 10 and not ln.strip().startswith(("#", "//", "/*", "*"))
         ]
         if len(ref_lines) >= 3:
             matched = sum(1 for ln in ref_lines if ln in text)
-            if matched >= max(3, int(len(ref_lines) * 0.7)):
+            if matched >= max(3, int(len(ref_lines) * 0.6)):
                 return True
     return False
 
@@ -125,6 +151,18 @@ def _adapt_guidance_for_language(text: str, programming_language: str) -> str:
         "flagged by Python": f"flagged by the {lang_label} compiler/runtime",
         "ZeroDivisionError, TypeError, NameError, KeyError": (
             "null/undefined access, out-of-bounds index, division by zero, or type mismatch"
+        ),
+        # Comprehensive Bangla non-Python adaptations (CR-53)
+        "Python-এ": f"{lang_label}-এ",
+        "Python সিনট্যাক্স": f"{lang_label} সিনট্যাক্স",
+        "তোমার range(...) বা while শর্তের শেষ সীমাটি": f"তোমার {lang_label} লুপের ('<' বনাম '<=') শেষ সীমাটি",
+        "তোমার range-এর সীমা": "তোমার লুপের সীমা",
+        "range(...)": f"{lang_label} লুপ শর্ত",
+        "অনুপস্থিত ডিকশনারি কী (.get() ব্যবহার), বা str ও int যোগ": (
+            "নাল/আনডিফাইন্ড অ্যাক্সেস, ইনডেক্স সীমা লঙ্ঘন, বা টাইপ অমিল"
+        ),
+        "missing dictionary keys via .get(), or mixing str and int": (
+            "null/undefined access, out-of-bounds indices, or type mismatches"
         ),
     }
     adapted = text
@@ -205,10 +243,10 @@ _DIAGNOSIS_GUIDANCE_BN: dict[str, tuple[str, str, str, str]] = {
         "তোমার range-এর সীমা len(arr)-এর বাইরে যাচ্ছে কি না অথবা 0-এর বদলে 1 থেকে শুরু হচ্ছে কি না দেখে নাও।",
     ),
     "function_return_error": (
-        "তোমার ফাংশনটি কখন শেষ হচ্ছে এবং কল করা জায়গাতে আসলে কোন মান return করছে?",
-        "ফাংশনের সব পথ শেষে একটি স্পষ্ট return স্টেটমেন্ট আছে কি না দেখো।",
-        "return-এর ইন্ডেন্টেশন পরীক্ষা করো—লুপের ভেতরে return থাকলে প্রথম ধাপেই ফাংশন বের হয়ে যায়।",
-        "সব ডেটা প্রসেস হওয়ার পর লুপের বাইরে ফলাফল return করো, শুধু print নয়।",
+        "তোমার ফাংশনটি কখন শেষ হচ্ছে এবং কল করা জায়গাতে আসলে কোন মান রিটার্ন করছে?",
+        "ফাংশনের সব পথ শেষে একটি স্পষ্ট রিটার্ন স্টেটমেন্ট আছে কি না দেখো।",
+        "রিটার্ন স্টেটমেন্টের ইন্ডেন্টেশন পরীক্ষা করো—লুপের ভেতরে থাকলে প্রথম ধাপেই ফাংশন বের হয়ে যায়।",
+        "সব ডেটা প্রসেস হওয়ার পর লুপের বাইরে ফলাফল রিটার্ন করো, শুধু print নয়।",
     ),
     "condition_error": (
         "যে ইনপুটটি ফেল করেছে তার সীমানা মান দিয়ে তোমার if/elif শর্তটি যাচাই করো। তুলনা চিহ্নটি কি সমস্যার শর্তের সাথে মিলছে?",
@@ -253,6 +291,9 @@ def _adapt_tone(level: str, lang: Literal["en", "bn"], text: str) -> str:
     return text
 
 
+_LLM_CIRCUIT_BREAKERS: dict[tuple[str, str, str], dict[str, float]] = {}
+
+
 class SocraticLLMClient:
     """Configurable Socratic LLM provider with deterministic pedagogical fallback."""
 
@@ -279,8 +320,10 @@ class SocraticLLMClient:
         h2 = _adapt_guidance_for_language(raw_h2, ctx.programming_language)
         h3 = _adapt_guidance_for_language(raw_h3, ctx.programming_language)
 
-        if detect_prompt_injection(ctx.student_message) or detect_prompt_injection(
-            ctx.student_code
+        if (
+            detect_prompt_injection(ctx.student_message)
+            or detect_prompt_injection(ctx.student_code)
+            or detect_prompt_injection(ctx.stderr_preview)
         ):
             refusal = (
                 "আমি সম্পূর্ণ সমাধান, গোপন টেস্ট বা সিস্টেম নিয়ম প্রকাশ করতে পারি না। "
@@ -355,24 +398,63 @@ class SocraticLLMClient:
     async def generate_socratic_reply(
         self, ctx: TutorPromptContext
     ) -> tuple[MentorStructuredReply, ProviderMode]:
-        # Always run deterministic safety gate before touching any LLM
-        if detect_prompt_injection(ctx.student_message) or detect_prompt_injection(
-            ctx.student_code
+        # Always run deterministic safety gate across message, code, AND stderr (CR-11)
+        if (
+            detect_prompt_injection(ctx.student_message)
+            or detect_prompt_injection(ctx.student_code)
+            or detect_prompt_injection(ctx.stderr_preview)
         ):
             return self._build_deterministic_reply(ctx), "deterministic_fallback"
 
         if not self.is_live_configured:
             return self._build_deterministic_reply(ctx), "deterministic_fallback"
 
+        # Application-scoped circuit breaker keyed by provider config so failure state persists
+        # across FastAPI requests and automatically recovers after cooldown (CR-53, CR3-03).
+        breaker_key = (
+            self._settings.llm_provider,
+            self._settings.llm_model,
+            (self._settings.llm_base_url or "").strip(),
+        )
+        breaker = _LLM_CIRCUIT_BREAKERS.setdefault(
+            breaker_key, {"failures": 0.0, "open_until": 0.0}
+        )
+        now_mono = time.monotonic()
+        if breaker["open_until"] > now_mono:
+            logger.warning("llm_circuit_breaker_open")
+            return self._build_deterministic_reply(ctx), "deterministic_fallback"
+
         try:
             reply = await self._call_live_provider(ctx)
-            combined = f"{reply.guiding_question}\n{reply.hint_text or ''}"
+            breaker["failures"] = 0.0
+            breaker["open_until"] = 0.0
+            if reply.safety_blocked:
+                logger.warning("llm_solution_leak_blocked")
+                return self._build_deterministic_reply(ctx), "deterministic_fallback"
+            combined = "\n".join(
+                part
+                for part in (
+                    reply.guiding_question,
+                    reply.hint_text or "",
+                    reply.concept_focus,
+                    reply.encouragement,
+                )
+                if part
+            )
             if contains_solution_leak(combined, ctx.reference_solution_for_leak_check):
                 logger.warning("llm_solution_leak_blocked")
                 return self._build_deterministic_reply(ctx), "deterministic_fallback"
             return reply, "live_llm"
         except Exception as exc:
-            logger.warning("llm_provider_fallback", error_type=type(exc).__name__)
+            failures = int(breaker["failures"]) + 1
+            breaker["failures"] = float(failures)
+            if failures >= 3:
+                breaker["open_until"] = time.monotonic() + 60.0
+            logger.warning(
+                "llm_provider_fallback",
+                error_type=type(exc).__name__,
+                consecutive_failures=failures,
+            )
             return self._build_deterministic_reply(ctx), "deterministic_fallback"
 
     def _normalize_live_reply(
@@ -380,7 +462,45 @@ class SocraticLLMClient:
     ) -> MentorStructuredReply:
         """Normalize provider JSON while enforcing bounded Python state-machine invariants."""
         fallback = self._build_deterministic_reply(ctx)
-        guiding_question = str(parsed.get("guiding_question") or "").strip()
+        raw_guiding_val = parsed.get("guiding_question")
+        raw_hint_val = parsed.get("hint_text")
+        raw_concept_val = parsed.get("concept_focus")
+        raw_encouragement_val = parsed.get("encouragement")
+        for field_name, val in (
+            ("guiding_question", raw_guiding_val),
+            ("hint_text", raw_hint_val),
+            ("concept_focus", raw_concept_val),
+            ("encouragement", raw_encouragement_val),
+        ):
+            if val is not None and not isinstance(val, str):
+                raise ValueError(f"Malformed non-string LLM field: {field_name}")
+
+        raw_guiding_question = (raw_guiding_val or "").strip()
+        raw_hint = raw_hint_val.strip() if raw_hint_val is not None else ""
+        raw_concept_focus = (raw_concept_val or "").strip()
+        raw_encouragement = (raw_encouragement_val or "").strip()
+
+        # Run solution-leak detection on the COMPLETE untruncated provider fields BEFORE
+        # applying length caps so truncation can never strip a closing code fence (CR5-out2).
+        raw_combined = "\n".join(
+            part
+            for part in (raw_guiding_question, raw_hint, raw_concept_focus, raw_encouragement)
+            if part
+        )
+        if raw_combined and contains_solution_leak(
+            raw_combined, ctx.reference_solution_for_leak_check
+        ):
+            return MentorStructuredReply(
+                next_state=fallback.next_state,
+                guiding_question=fallback.guiding_question,
+                hint_text=fallback.hint_text,
+                hint_level=fallback.hint_level,
+                concept_focus=fallback.concept_focus,
+                encouragement=fallback.encouragement,
+                safety_blocked=True,
+            )
+
+        guiding_question = raw_guiding_question
         if len(guiding_question) < 5:
             guiding_question = fallback.guiding_question
         guiding_question = guiding_question[:1200]
@@ -388,17 +508,16 @@ class SocraticLLMClient:
         hint_text: str | None = None
         hint_level: int | None = ctx.requested_hint_level
         if ctx.requested_hint_level is not None:
-            raw_hint = parsed.get("hint_text")
-            cleaned_hint = str(raw_hint).strip() if raw_hint is not None else ""
+            cleaned_hint = raw_hint
             if len(cleaned_hint) < 5:
                 cleaned_hint = fallback.hint_text or guiding_question
             hint_text = cleaned_hint[:1200]
 
-        concept_focus = str(parsed.get("concept_focus") or "").strip()[:120]
+        concept_focus = raw_concept_focus[:120]
         if len(concept_focus) < 2:
             concept_focus = fallback.concept_focus
 
-        encouragement = str(parsed.get("encouragement") or "").strip()[:400]
+        encouragement = raw_encouragement[:400]
         return MentorStructuredReply(
             next_state=ctx.next_state,
             guiding_question=guiding_question,
@@ -442,6 +561,11 @@ class SocraticLLMClient:
             "Return ONLY valid JSON matching keys: guiding_question, hint_text, concept_focus, encouragement."
         )
         diag_source_label = ctx.diagnosis.diagnosis_source if ctx.diagnosis else "none"
+        # Redact complete fields BEFORE truncating so closing quotes of long secrets are never
+        # sliced off prior to matching, then escape prompt delimiter tags (CR-10, CR-11, CR2-02).
+        safe_stderr = _escape_prompt_delimiters(redact_pii_and_secrets(ctx.stderr_preview)[:400])
+        safe_code = _escape_prompt_delimiters(redact_pii_and_secrets(ctx.student_code)[:2000])
+        safe_message = _escape_prompt_delimiters(redact_pii_and_secrets(ctx.student_message)[:800])
         user_payload = (
             f"Problem: {ctx.problem_title} (mode={ctx.problem_mode}, language={prog_lang_label})\n"
             f"Sandbox Verdict: {ctx.verdict} ({ctx.passed_tests}/{ctx.total_tests} passed)\n"
@@ -450,9 +574,9 @@ class SocraticLLMClient:
             f"Requested hint level: {ctx.requested_hint_level}\n"
             f"Target state: {ctx.next_state}\n"
             f"<approved_rag_context>\n{rag_block or 'No strong match'}\n</approved_rag_context>\n"
-            f"<untrusted_stderr>\n{ctx.stderr_preview[:400]}\n</untrusted_stderr>\n"
-            f"<untrusted_student_code>\n{ctx.student_code[:2000]}\n</untrusted_student_code>\n"
-            f"<untrusted_student_message>\n{ctx.student_message[:800]}\n</untrusted_student_message>"
+            f"<untrusted_stderr>\n{safe_stderr}\n</untrusted_stderr>\n"
+            f"<untrusted_student_code>\n{safe_code}\n</untrusted_student_code>\n"
+            f"<untrusted_student_message>\n{safe_message}\n</untrusted_student_message>"
         )
 
         if self._settings.llm_provider == "openai":
@@ -465,6 +589,7 @@ class SocraticLLMClient:
                         "model": self._settings.llm_model,
                         "response_format": {"type": "json_object"},
                         "temperature": 0.3,
+                        "max_tokens": 512,
                         "messages": [
                             {"role": "system", "content": system_prompt},
                             {"role": "user", "content": user_payload},
@@ -473,7 +598,7 @@ class SocraticLLMClient:
                 )
                 resp.raise_for_status()
                 raw_text = resp.json()["choices"][0]["message"]["content"]
-                return MentorStructuredReply.model_validate(json.loads(raw_text))
+                return self._normalize_live_reply(json.loads(raw_text), ctx)
 
         if self._settings.llm_provider == "gemini":
             url = (
@@ -497,6 +622,7 @@ class SocraticLLMClient:
                     "responseMimeType": "application/json",
                     "responseSchema": response_schema,
                     "temperature": 0.3,
+                    "maxOutputTokens": 512,
                 },
             }
             headers = {"x-goog-api-key": self._settings.llm_api_key or ""}
@@ -534,6 +660,7 @@ class SocraticLLMClient:
                         "model": self._settings.llm_model,
                         "format": "json",
                         "stream": False,
+                        "options": {"num_predict": 512},
                         "messages": [
                             {"role": "system", "content": system_prompt},
                             {"role": "user", "content": user_payload},
@@ -542,6 +669,6 @@ class SocraticLLMClient:
                 )
                 resp.raise_for_status()
                 raw_text = resp.json()["message"]["content"]
-                return MentorStructuredReply.model_validate(json.loads(raw_text))
+                return self._normalize_live_reply(json.loads(raw_text), ctx)
 
         raise RuntimeError(f"Unsupported LLM provider: {self._settings.llm_provider}")

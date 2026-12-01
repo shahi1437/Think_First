@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 import httpx
 from fastapi import status
 
-from app.core.config import Settings
+from app.core.config import Settings, is_loopback_host
 from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.integrations.judge0.client import Judge0ExecutionOutcome, Verdict
@@ -114,11 +114,11 @@ def is_piston_configured(settings: Settings) -> bool:
     if parsed.scheme not in ("https", "http") or not parsed.netloc:
         return False
     if settings.app_env == "production":
-        host = (parsed.hostname or "").strip().lower()
+        host = (parsed.hostname or "").strip().lower().rstrip(".")
         if (
             not settings.piston_isolated_host_verified
             or parsed.scheme != "https"
-            or host in _LOOPBACK_HOSTS
+            or is_loopback_host(host)
         ):
             return False
     return True
@@ -329,10 +329,8 @@ class HttpPistonClient:
                 )
 
         run_stage = data.get("run") or {}
-        stdout = _truncate_output(
-            str(run_stage.get("stdout")) if run_stage.get("stdout") is not None else "",
-            self._max_output,
-        )
+        raw_stdout = str(run_stage.get("stdout")) if run_stage.get("stdout") is not None else ""
+        stdout = _truncate_output(raw_stdout, self._max_output)
         stderr = _truncate_output(
             str(run_stage.get("stderr")) if run_stage.get("stderr") else None,
             self._max_output,
@@ -352,20 +350,33 @@ class HttpPistonClient:
             or "memoryerror" in lower_err
             or "outofmemoryerror" in lower_err
             or "std::bad_alloc" in lower_err
+            or "heap out of memory" in lower_err
+            or "allocation failed" in lower_err
         ):
             verdict = "memory_limit_exceeded"
             status_id = 11
             status_desc = "Memory Limit Exceeded (Piston)"
-        elif run_signal == "SIGKILL" or "timed out" in lower_msg or "timeout" in lower_msg:
+        elif "timed out" in lower_msg or "timeout" in lower_msg:
             verdict = "time_limit_exceeded"
             status_id = 5
             status_desc = "Time Limit Exceeded (Piston)"
+        elif run_signal == "SIGKILL":
+            # Disambiguate fast cgroup OOM SIGKILL from wall-clock timeout (CR-52).
+            if elapsed_ms < int(run_timeout_ms * 0.7):
+                verdict = "memory_limit_exceeded"
+                status_id = 11
+                status_desc = "Memory Limit Exceeded (Piston SIGKILL)"
+            else:
+                verdict = "time_limit_exceeded"
+                status_id = 5
+                status_desc = "Time Limit Exceeded (Piston)"
         elif (run_code is not None and run_code != 0) or run_signal:
             verdict = "runtime_error"
             status_id = 11
             status_desc = f"Runtime Error (Piston, exit={run_code}, signal={run_signal})"
         else:
-            if (stdout or "").strip() == expected_output.strip():
+            # Compare raw stdout BEFORE truncation so valid large outputs are accepted (CR-52).
+            if raw_stdout.strip() == expected_output.strip():
                 verdict = "accepted"
                 status_id = 3
                 status_desc = "Accepted (Piston)"

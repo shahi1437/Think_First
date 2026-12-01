@@ -1,15 +1,45 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================================
+   Think_First Design System — Precision Engineering Light & Dark Tokens
+   ============================================================================ */
+
 :root {
-  --surface-navy: #0b1221;
-  --surface-navy-elevated: #111b31;
-  --surface-neutral: #f7f8fa;
+  --surface-canvas: #f8fafc;
   --surface-card: #ffffff;
+  --surface-subtle: #f1f5f9;
+  --surface-navy: #070d1a;
+  --surface-navy-elevated: #0f172a;
+  --surface-navy-panel: #131f38;
   --ink-primary: #0f172a;
   --ink-secondary: #475569;
+  --ink-muted: #64748b;
+  --accent-primary: #2563eb;
   --accent-indigo: #4f46e5;
+  --accent-violet: #6366f1;
   --accent-teal: #0f766e;
-  --border-subtle: #e5e7eb;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+  --shadow-elevated: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+html.dark {
+  --surface-canvas: #070d1a;
+  --surface-card: #0f172a;
+  --surface-subtle: #162136;
+  --ink-primary: #f1f5f9;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #94a3b8;
+  --accent-primary: #60a5fa;
+  --accent-indigo: #818cf8;
+  --accent-violet: #a78bfa;
+  --border-subtle: #1e293b;
+  --border-strong: #334155;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
 @layer base {
@@ -20,20 +50,22 @@
   }
 
   body {
-    background-color: var(--surface-neutral);
+    background-color: var(--surface-canvas);
     color: var(--ink-primary);
     font-family:
+      var(--font-sans),
+      "Plus Jakarta Sans",
       "Inter",
       "Noto Sans Bengali",
       "Hind Siliguri",
-      "Segoe UI",
       system-ui,
       -apple-system,
       BlinkMacSystemFont,
+      "Segoe UI",
       Roboto,
       sans-serif;
     font-size: 1rem;
-    line-height: 1.65;
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -41,7 +73,7 @@
   h1,
   h2,
   h3 {
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
   }
 
   code,
@@ -49,6 +81,7 @@
   kbd,
   samp {
     font-family:
+      var(--font-mono),
       "JetBrains Mono",
       "Fira Code",
       "Cascadia Code",
@@ -61,13 +94,70 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent-teal);
+    outline: 2px solid var(--accent-indigo);
     outline-offset: 2px;
   }
 }
 
 /* ============================================================================
-   Think_First Motion Language — Lightweight, GPU-friendly, accessible animations
+   Cohesive Dark Theme Surface & Typography Harmony for Portal Pages
+   (Keeps existing utility-styled feature components legible in Dark Mode)
+   ============================================================================ */
+
+html.dark .tf-portal-canvas {
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
+}
+
+html.dark .tf-portal-canvas .bg-white,
+html.dark .tf-portal-canvas .bg-white\/95 {
+  background-color: #0f172a;
+}
+
+html.dark .tf-portal-canvas .bg-\[\#f7f8fa\],
+html.dark .tf-portal-canvas .bg-slate-50,
+html.dark .tf-portal-canvas .bg-slate-50\/70,
+html.dark .tf-portal-canvas .bg-slate-100,
+html.dark .tf-portal-canvas .bg-slate-100\/80 {
+  background-color: #162136;
+}
+
+html.dark .tf-portal-canvas .border-slate-200,
+html.dark .tf-portal-canvas .border-slate-300 {
+  border-color: #1e293b;
+}
+
+html.dark .tf-portal-canvas .text-slate-950,
+html.dark .tf-portal-canvas .text-slate-900,
+html.dark .tf-portal-canvas .text-slate-800 {
+  color: #f1f5f9;
+}
+
+html.dark .tf-portal-canvas .text-slate-700,
+html.dark .tf-portal-canvas .text-slate-600 {
+  color: #cbd5e1;
+}
+
+html.dark .tf-portal-canvas .text-slate-500 {
+  color: #94a3b8;
+}
+
+html.dark .tf-portal-canvas input,
+html.dark .tf-portal-canvas select,
+html.dark .tf-portal-canvas textarea {
+  background-color: #0b1221;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+html.dark .tf-portal-canvas input::placeholder,
+html.dark .tf-portal-canvas textarea::placeholder {
+  color: #64748b;
+}
+
+/* ============================================================================
+   Think_First Motion & Lightweight CSS 3D Depth Utilities
+   (GPU-composited transform/opacity only; auto-paused off-screen & reduced motion)
    ============================================================================ */
 
 @keyframes tf-fade-up {
@@ -127,6 +217,49 @@
   }
 }
 
+@keyframes tf-float-subtle {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 26px);
+  }
+  50% {
+    transform: translate3d(0, -5px, 26px);
+  }
+}
+
+@keyframes tf-float-mid {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 14px);
+  }
+  50% {
+    transform: translate3d(0, -3px, 14px);
+  }
+}
+
+.tf-scene-3d {
+  perspective: 1200px;
+}
+
+.tf-stage-3d {
+  transform-style: preserve-3d;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.tf-layer-float-front {
+  transform: translate3d(0, 0, 22px);
+}
+
+.tf-layer-float-mid {
+  transform: translate3d(0, 0, 12px);
+}
+
+.tf-scene-3d[data-paused="true"] .tf-layer-float-front,
+.tf-scene-3d[data-paused="true"] .tf-layer-float-mid {
+  animation-play-state: paused;
+}
+
 .tf-animate-enter {
   animation: tf-fade-up 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -159,7 +292,7 @@
 }
 
 .tf-card-interactive:hover {
-  border-color: #cbd5e1;
+  border-color: var(--border-strong);
 }
 
 .tf-btn-press {
@@ -167,6 +300,7 @@
     transform 120ms ease,
     background-color 160ms ease,
     border-color 160ms ease,
+    color 160ms ease,
     box-shadow 160ms ease;
 }
 
@@ -184,6 +318,11 @@
   animation: tf-shimmer 1.4s ease-in-out infinite;
 }
 
+html.dark .tf-skeleton {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+
 /* Strictly honor prefers-reduced-motion for accessibility (WCAG 2.2 AA) */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -196,10 +335,13 @@
   .tf-scale-in,
   .tf-drawer-enter,
   .tf-celebrate-pop,
-  .tf-skeleton {
+  .tf-skeleton,
+  .tf-layer-float-front,
+  .tf-layer-float-mid {
     animation: none !important;
   }
 
+  .tf-stage-3d,
   .tf-card-interactive,
   .tf-btn-press,
   .tf-progress-fill {

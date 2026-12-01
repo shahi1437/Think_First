@@ -354,6 +354,24 @@ class LessonsAndTracksService:
     async def run_guided_exercise(
         self, *, user: UserRecord, lesson_id: UUID, source_code: str
     ) -> LessonExerciseRunResponse:
+        # Enforce shared sandbox admission controls: allowlist, UTF-8 byte cap, rate & daily quota (CR-09)
+        from app.core.config import get_settings
+
+        settings = get_settings()
+        if settings.execution_allowed_emails:
+            allowed = {e.lower() for e in settings.execution_allowed_emails}
+            if user.email.lower() not in allowed and "admin" not in user.roles:
+                raise AppError(
+                    code="EXECUTION_RESTRICTED",
+                    message="Live code execution is currently restricted to approved accounts.",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
+        if len(source_code.encode("utf-8")) > settings.max_source_code_bytes:
+            raise AppError(
+                code="SOURCE_CODE_TOO_LARGE",
+                message=f"Source code exceeds the {settings.max_source_code_bytes}-byte limit.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
         found = await self._learning_repo.get_published_lesson_by_id(lesson_id)
         if found is None:
             raise AppError(
@@ -370,6 +388,56 @@ class LessonsAndTracksService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
+        # Atomically check and reserve one shared sandbox slot under per-student PG lock
+        # BEFORE invoking Judge0 so concurrent lesson runs cannot bypass quotas (CR6-02).
+        quota_reserved = False
+        reserve_quota = getattr(self._problem_repo, "reserve_execution_quota", None)
+        if reserve_quota is not None:
+            try:
+                await reserve_quota(
+                    student_id=user.id,
+                    per_minute_limit=settings.execution_rate_limit_per_minute,
+                    daily_limit=settings.execution_daily_quota,
+                    event_type="lesson.exercise_run",
+                    metadata={
+                        "lesson_id": str(lesson.id),
+                        "lesson_version_id": str(version.id),
+                        "reserved": True,
+                    },
+                )
+                quota_reserved = True
+            except ValueError as exc:
+                code_name = str(exc)
+                if code_name == "RATE_LIMIT_EXCEEDED":
+                    raise AppError(
+                        code="RATE_LIMIT_EXCEEDED",
+                        message="Too many code execution requests. Please wait a moment and try again.",
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    ) from exc
+                if code_name == "DAILY_QUOTA_EXCEEDED":
+                    raise AppError(
+                        code="DAILY_QUOTA_EXCEEDED",
+                        message="Daily code execution quota reached.",
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    ) from exc
+                raise
+        else:
+            get_quota = getattr(self._problem_repo, "get_quota_counts", None)
+            if get_quota is not None:
+                per_minute, per_day = await get_quota(user.id)
+                if per_minute >= settings.execution_rate_limit_per_minute:
+                    raise AppError(
+                        code="RATE_LIMIT_EXCEEDED",
+                        message="Too many code execution requests. Please wait a moment and try again.",
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    )
+                if per_day >= settings.execution_daily_quota:
+                    raise AppError(
+                        code="DAILY_QUOTA_EXCEEDED",
+                        message="Daily code execution quota reached.",
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    )
+
         effective_lang = exercise.language_slug or lesson.language_slug or "python"
         lang_row = await self._problem_repo.get_language_by_slug(effective_lang)
         judge0_lang_id = lang_row.judge0_language_id if lang_row else DEFAULT_PYTHON_JUDGE0_ID
@@ -381,7 +449,7 @@ class LessonsAndTracksService:
         first_stdout: str | None = None
         first_stderr: str | None = None
 
-        for tc in exercise.test_cases:
+        for idx, tc in enumerate(exercise.test_cases):
             outcome = await self._judge0.execute_test_case(
                 source_code=source_code,
                 judge0_language_id=judge0_lang_id,
@@ -414,6 +482,21 @@ class LessonsAndTracksService:
                     passed=passed,
                 )
             )
+            if outcome.verdict == "compilation_error":
+                for rem_tc in exercise.test_cases[idx + 1 :]:
+                    case_results.append(
+                        LessonExerciseCaseResult(
+                            name=rem_tc.name,
+                            input_data=rem_tc.input_data,
+                            expected_output=rem_tc.expected_output,
+                            actual_output=None,
+                            stderr=None,
+                            compile_output=outcome.compile_output,
+                            verdict="compilation_error",
+                            passed=False,
+                        )
+                    )
+                break
 
         effective_provider = "piston" if "piston" in providers_used else "judge0"
         all_passed = passed_count == len(exercise.test_cases)
@@ -470,7 +553,7 @@ class LessonsAndTracksService:
             language_slug=effective_lang,
             submission_id=None,
             diagnosis_id=None,
-            event_type="lesson.exercise_run",
+            event_type="lesson.exercise_completed" if quota_reserved else "lesson.exercise_run",
             hints_used=0,
             verdict=overall_verdict,
             metadata={

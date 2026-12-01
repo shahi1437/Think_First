@@ -10,7 +10,7 @@
    - Only `status = 'approved'` documents in `knowledge_documents` are embedded (256-dim deterministic domain-aligned feature hashing + pgvector cosine distance) and retrieved.
    - Enforces similarity thresholding (`rag_similarity_threshold = 0.22`) and **explicit no-match fallback** rather than fabricating citations.
 4. **Bounded Socratic AI Mentor (`SocraticMentorService` + Live Gemini):**
-   - Uses a strict progressive state machine (`hint_level = 1 -> 4`: Observation Nudge -> Concept Pointer -> Minimal Counterexample -> Focused Repair Scaffold).
+   - Uses a strict progressive state machine (`hint_level = 1 -> 3`, `max_hints = 3`: Observation Nudge -> Concept Pointer -> Focused Repair Scaffold).
    - Enforces **prompt-injection filtering** and **solution-leakage prevention** (output validator rejects leaked full solutions or code dumps, safely degrading to structured guidance).
    - Supports authentic bilingual **English (`en`)** and **Bangla (`bn`)** tutoring grounded in real Judge0 output + ML diagnosis + RAG citations, reporting `provider_mode = "live_llm"`.
 5. **Independent Transfer & Delayed Retention Verification:**

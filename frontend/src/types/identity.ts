@@ -74,6 +74,10 @@ export const onboardingFormSchema = z.object({
   starting_preference: startingPreferenceSchema,
 });
 
+export const preferencesFormSchema = onboardingFormSchema.extend({
+  full_name: z.string().trim().max(120, "Name must be 120 characters or fewer."),
+});
+
 export type RoleName = z.infer<typeof roleNameSchema>;
 export type UserPreferencesResponse = z.infer<
   typeof userPreferencesResponseSchema

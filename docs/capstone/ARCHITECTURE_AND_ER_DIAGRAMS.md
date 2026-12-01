@@ -7,9 +7,9 @@ flowchart TB
     Vercel -->|"Supabase SSR + Anon Key"| SupaAuth["Supabase Cloud Auth (JWKS RS256/ES256)"]
     Vercel -->|"HTTPS REST + Bearer JWT"| FastAPI["FastAPI Modular Monolith (backend.Dockerfile)"]
     FastAPI -->|"Verify JWT via JWKS + Enforce DB RBAC"| SupaAuth
-    FastAPI -->|"AsyncPG + FORCE RLS (55 tables)"| PG["Supabase PostgreSQL 17 + pgvector"]
+    FastAPI -->|"AsyncPG + FORCE RLS (58 tables)"| PG["Supabase PostgreSQL 17 + pgvector"]
     FastAPI -->|"Isolated Untrusted Code Execution"| Judge0["Isolated Judge0 CE Sandbox + Workers"]
-    FastAPI -->|"Calibrated Inference"| ML["Own scikit-learn Classifier (error-clf-v1.0.0)"]
+    FastAPI -->|"Calibrated Inference"| ML["Own scikit-learn Classifier (error-clf-v1.1.0)"]
     FastAPI -->|"Cosine Similarity (status='approved')"| PG
     FastAPI -->|"Server-Side API Key + Leakage Guard"| Gemini["Google Gemini Socratic LLM"]
 ```
@@ -37,7 +37,7 @@ sequenceDiagram
     ML-->>API: Top error class + uncertainty flag (<0.55 or margin <0.12)
     API->>RAG: Query approved knowledge_chunks (cosine >= 0.22)
     RAG-->>API: Top approved chunks (or explicit no-match fallback)
-    API->>LLM: Prompt-injection filtered context + progressive hint state (1..4)
+    API->>LLM: Prompt-injection filtered context + progressive hint state (1..3)
     LLM-->>API: Bilingual EN/BN Socratic nudge (solution-leakage checked)
     API-->>UI: Coach response + ML diagnosis + citations (provider_mode=live_llm)
     S->>UI: Fix bug -> Accepted -> Unlock unseen Transfer Challenge

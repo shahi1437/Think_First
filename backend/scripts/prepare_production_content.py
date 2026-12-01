@@ -14,11 +14,11 @@ from app.core.database import get_db_manager
 # be treated as demo-only (not real unseen assessment items) on public deployments.
 PUBLIC_DEMO_PROBLEM_SLUGS: tuple[str, ...] = (
     "sum-of-even-numbers",
-    "count-vowels",
+    "word-frequency-counter",
     "debug-range-sum-off-by-one",
     "debug-max-negative-init",
     "transfer-step-range-sum",
-    "transfer-negative-threshold-min",
+    "transfer-min-temperature",
 )
 
 

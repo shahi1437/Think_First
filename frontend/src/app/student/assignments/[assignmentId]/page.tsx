@@ -1,5 +1,7 @@
+import { notFound } from "next/navigation";
 import { StudentAssignmentDetailClient } from "@/features/student-classroom/student-assignment-detail-client";
 import {
+  ApiClientError,
   fetchProblemDetail,
   fetchStudentAssignmentDetail,
 } from "@/lib/api-client";
@@ -19,7 +21,18 @@ export default async function StudentAssignmentDetailPage({
     currentPath: `/student/assignments/${assignmentId}`,
   });
 
-  const detail = await fetchStudentAssignmentDetail(accessToken, assignmentId);
+  let detail;
+  try {
+    detail = await fetchStudentAssignmentDetail(accessToken, assignmentId);
+  } catch (err) {
+    if (
+      err instanceof ApiClientError &&
+      (err.status === 404 || err.status === 403 || err.status === 422)
+    ) {
+      notFound();
+    }
+    throw err;
+  }
   const problemDetails = await Promise.all(
     detail.problems.map((p) => fetchProblemDetail(accessToken, p.problem_id)),
   );

@@ -250,10 +250,11 @@ def test_judge0_connection_security_and_status_classification() -> None:
     assert url3 == "https://judge0.internal.example"
     assert hdrs3 == {"X-Auth-Token": "tok123"}
 
-    # 3. Public ce.judge0.com MUST NEVER receive self-hosted auth token
-    url4, hdrs4 = resolve_judge0_connection("https://ce.judge0.com", "leaked-token")
-    assert url4 == "https://ce.judge0.com"
-    assert hdrs4 == {}
+    # 3. Public ce.judge0.com (including trailing-dot FQDN) MUST NEVER receive self-hosted auth token
+    for pub_url in ("https://ce.judge0.com", "https://ce.judge0.com."):
+        url4, hdrs4 = resolve_judge0_connection(pub_url, "leaked-token")
+        assert url4 == pub_url
+        assert hdrs4 == {}
 
     # 4. Non-loopback HTTP MUST be rejected (and error message must NOT leak token)
     with pytest.raises(ValueError) as exc_info:
@@ -288,6 +289,8 @@ def test_student_privacy_ipv6_semicolon_urls_and_secret_redaction() -> None:
         'const u4 = "http://192.168.1.5:8080/login?user=alice";',
         'const auth = "Bearer eyJhbGciOiJIUzI1NiJ9.payload12345.sig67890";',
         'api_key = "sk-live-secretvalue1234567890"',
+        'config = {"password": "my;semi\\"quoted!pass"}',
+        "password = 'plain;semicolon_pass'",
     ]
     joined = "\n".join(samples)
     cleaned = sanitize_source_code(joined)
@@ -298,10 +301,14 @@ def test_student_privacy_ipv6_semicolon_urls_and_secret_redaction() -> None:
         "192.168.1.5",
         "eyJhbGciOiJIUzI1NiJ9",
         "sk-live-secretvalue1234567890",
+        "my;semi",
+        "quoted!pass",
+        "plain;semicolon_pass",
     ):
         assert leaked not in cleaned, f"Sensitive data leaked: {leaked} in {cleaned}"
     assert '"<redacted-url>";' in cleaned
-    assert "<redacted-secret>" in cleaned
+    assert '{"password": "<redacted-secret>"}' in cleaned
+    assert "password = '<redacted-secret>'" in cleaned
 
 
 def test_quixbugs_uses_pinned_commit_without_master_lookup() -> None:
@@ -317,7 +324,8 @@ def test_quixbugs_uses_pinned_commit_without_master_lookup() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         url = str(request.url)
         requested_urls.append(url)
-        if url.endswith("/license"):
+        if request.url.path.endswith("/license"):
+            assert request.url.params.get("ref") == PINNED_COMMIT_SHA
             return httpx.Response(200, json={"license": {"spdx_id": "MIT"}})
         if f"/{PINNED_COMMIT_SHA}/LICENSE" in url:
             return httpx.Response(200, text="MIT License\n")
@@ -398,7 +406,14 @@ def test_production_recommendation_evaluation_uses_daily_plan_service() -> None:
     assert report["priority_ordering_accuracy"] == 1.0
     assert report["time_budget_adherence_rate"] == 1.0
     assert report["language_scoping_isolation_rate"] == 1.0
-    assert report["mean_skill_targeting_precision"] >= 0.9
+    # Evidence-derived targeting must honestly score general-practice fill tasks
+    # below 1.0 when they do not match an explicit weak/due skill
+    java_cohort = next(
+        c for c in report["cohorts"] if c["cohort_id"] == "retention_and_weak_java"
+    )
+    assert java_cohort["evidence_backed_skills"] == ["functions", "indexing"]
+    assert java_cohort["targeting_precision"] < 1.0
+    assert 0.5 <= report["mean_skill_targeting_precision"] <= 1.0
 
 
 def test_ml_evaluation_report_uses_accurate_4fold_inner_cv_labels() -> None:
@@ -409,3 +424,95 @@ def test_ml_evaluation_report_uses_accurate_4fold_inner_cv_labels() -> None:
     assert "4-Fold Inner Grouped CV Macro F1" in md
     assert "Selected Model 4-Fold Inner Grouped CV Folds:" in md
     assert "5-Fold CV Macro F1" not in md
+
+
+def test_multilang_generator_preserves_existing_csv_when_all_rows_drop(
+    tmp_path: Path, monkeypatch: object
+) -> None:
+    import asyncio
+
+    import ml.multilang.generate_multilang_datasets as gen_mod
+
+    existing_csv = tmp_path / "javascript_errors_v1.csv"
+    existing_meta = tmp_path / "javascript_errors_v1_metadata.json"
+    existing_csv.write_text("sample_id,label\ns1,logic_error\n", encoding="utf-8")
+    existing_meta.write_text('{"validated_samples": 1}', encoding="utf-8")
+
+    async def _fake_validate(
+        *args: object, **kwargs: object
+    ) -> tuple[list[dict[str, object]], list[dict[str, str]]]:
+        _ = (args, kwargs)
+        return [], [
+            {"family_id": "js_01", "mutation": "m1", "reason": "infrastructure_error"}
+        ]
+
+    monkeypatch.setattr(gen_mod, "_validate_language_families", _fake_validate)  # type: ignore[attr-defined]
+    monkeypatch.setenv("JUDGE0_BASE_URL", "http://127.0.0.1:2359")  # type: ignore[attr-defined]
+
+    summaries = asyncio.run(gen_mod.generate_all_multilang_datasets(tmp_path))
+    assert summaries["javascript"]["skipped_write"] is True
+    assert (
+        existing_csv.read_text(encoding="utf-8") == "sample_id,label\ns1,logic_error\n"
+    )
+    assert existing_meta.read_text(encoding="utf-8") == '{"validated_samples": 1}'
+
+
+def test_student_privacy_redacts_pem_and_triple_quoted_secrets() -> None:
+    """CR-12: Multi-line triple-quoted secrets and PEM blocks must be fully redacted."""
+    pem = (
+        'private_key = """-----BEGIN RSA PRIVATE KEY-----\n'
+        "MIIEowIBAAKCAQEAsecretline1\n"
+        "MIIEowIBAAKCAQEAsecretline2\n"
+        '-----END RSA PRIVATE KEY-----"""\n'
+        "secret_key = '''multi\nline\nsecret_value_123'''\n"
+    )
+    cleaned = sanitize_source_code(pem)
+    assert "secretline1" not in cleaned
+    assert "secretline2" not in cleaned
+    assert "secret_value_123" not in cleaned
+    assert "BEGIN RSA PRIVATE KEY" not in cleaned
+
+
+def test_export_db_url_normalization_and_multilang_singleton_class_fallback() -> None:
+    """CR-13 & CR-28: PgBouncer URL normalization and probabilistic fallback for min_class_count=1."""
+    from ml.multilang.train_multilang import _candidates
+    from ml.tools.export_consented_student_dataset import (
+        normalize_async_db_url_and_connect_args,
+    )
+
+    url, connect_args = normalize_async_db_url_and_connect_args(
+        "postgresql://user:pass@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?sslmode=require"
+    )
+    assert url.startswith("postgresql+asyncpg://")
+    assert "sslmode=" not in url
+    assert connect_args.get("statement_cache_size") == 0
+    assert "ssl" in connect_args
+
+    # CR-28: LinearSVC candidate falls back to probabilistic classifier when min_class_count == 1
+    _, builder = _candidates()["tfidf_calibrated_linear_svc"]
+    pipe = builder(1)
+    assert hasattr(pipe, "predict_proba")
+
+
+def test_ml_sanitizer_secret_assign_order_trailing_backslash_and_linear_time() -> None:
+    """PR #16 CR4-10: Unterminated trailing-backslash triple quotes & prefixed secret tails."""
+    import time
+
+    # 1. Secret assignment containing a token prefix + non-word suffix must redact the full tail
+    raw_pat = "password=github_pat_AAAAAAAAAAAAAAAAAAAAAAAA!orchard_value_123"
+    cleaned_pat = sanitize_source_code(raw_pat)
+    assert "github_pat_" not in cleaned_pat
+    assert "orchard_value_123" not in cleaned_pat
+
+    # 2. Unterminated triple-quoted secrets ending in a trailing backslash must still redact
+    raw_dq = 'password = """orchard_value_123\\'
+    raw_sq = "password = '''orchard_value_456\\"
+    assert "orchard_value_123" not in sanitize_source_code(raw_dq)
+    assert "orchard_value_456" not in sanitize_source_code(raw_sq)
+
+    # 3. Pathological backslash tail stays linear-time (no ReDoS)
+    t0 = time.monotonic()
+    _ = sanitize_source_code('password = """' + ("\\" * 64))
+    assert time.monotonic() - t0 < 0.25
+
+

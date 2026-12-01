@@ -234,12 +234,31 @@ class AdminCurriculumService:
         lesson_id: UUID,
         reference_solution: str,
         request_id: str | None,
+        lesson_version_id: UUID | None = None,
     ) -> AdminCurriculumValidateResponse:
-        found = await self._admin_repo.get_lesson_latest(lesson_id)
+        if lesson_version_id is not None:
+            get_by_id = getattr(self._admin_repo, "get_lesson_version_by_id", None)
+            if get_by_id is None:
+                raise AppError(
+                    code="LESSON_VERSION_NOT_FOUND",
+                    message="Requested lesson version could not be resolved.",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+            found = await get_by_id(lesson_id, lesson_version_id)
+        else:
+            found = await self._admin_repo.get_lesson_latest(lesson_id)
         if found is None:
             raise AppError(
-                code="LESSON_NOT_FOUND",
-                message="Lesson not found.",
+                code=(
+                    "LESSON_VERSION_NOT_FOUND"
+                    if lesson_version_id is not None
+                    else "LESSON_NOT_FOUND"
+                ),
+                message=(
+                    "Requested lesson version not found."
+                    if lesson_version_id is not None
+                    else "Lesson not found."
+                ),
                 status_code=status.HTTP_404_NOT_FOUND,
             )
         lesson, version = found
@@ -503,7 +522,10 @@ class AdminCurriculumService:
         errors: list[str] = []
 
         for l_item in payload.lessons:
-            lesson, _ver = await self._learning_repo.create_admin_lesson(
+            # Always defer publish when validate_with_judge0 is requested, even when
+            # reference_solution is missing (CR-42, CR2-19).
+            should_defer_publish = bool(l_item.publish and l_item.validate_with_judge0)
+            lesson, ver = await self._learning_repo.create_admin_lesson(
                 actor_id=actor.id,
                 slug=l_item.slug,
                 language_slug=l_item.language_slug,
@@ -523,22 +545,36 @@ class AdminCurriculumService:
                     "guided_exercise": l_item.guided_exercise.model_dump(),
                     "estimated_minutes": l_item.estimated_minutes,
                 },
-                publish=l_item.publish,
+                publish=l_item.publish and not should_defer_publish,
             )
             lessons_imported += 1
-            if l_item.validate_with_judge0 and l_item.reference_solution:
-                v_res = await self.validate_lesson_exercise(
-                    actor=actor,
-                    lesson_id=lesson.id,
-                    reference_solution=l_item.reference_solution,
-                    request_id=request_id,
-                )
-                if v_res.passed:
-                    lessons_validated += 1
-                else:
+            if l_item.validate_with_judge0:
+                if not l_item.reference_solution:
                     errors.append(
-                        f"Lesson '{l_item.slug}' Judge0 check failed: {'; '.join(v_res.errors)}"
+                        f"Lesson '{l_item.slug}' requested Judge0 validation without "
+                        "a reference_solution; kept as draft."
                     )
+                else:
+                    v_res = await self.validate_lesson_exercise(
+                        actor=actor,
+                        lesson_id=lesson.id,
+                        reference_solution=l_item.reference_solution,
+                        request_id=request_id,
+                        lesson_version_id=ver.id,
+                    )
+                    if v_res.passed:
+                        lessons_validated += 1
+                        if should_defer_publish:
+                            await self._admin_repo.set_lesson_status(
+                                lesson=lesson,
+                                version=ver,
+                                status_value="published",
+                                actor_id=actor.id,
+                            )
+                    else:
+                        errors.append(
+                            f"Lesson '{l_item.slug}' Judge0 check failed: {'; '.join(v_res.errors)}"
+                        )
 
         for p_item in payload.problems:
             existing = await self._problem_repo.get_problem_by_slug(p_item.slug)
@@ -592,6 +628,11 @@ class AdminCurriculumService:
                     errors.append(f"Problem '{p_item.slug}' failed Judge0 validation: {errs}")
 
         for d_item in payload.diagnostic_questions:
+            should_defer_diag_publish = bool(
+                d_item.publish
+                and d_item.validate_with_judge0
+                and d_item.question_type == "code_execution"
+            )
             existing_q = await self._admin_repo.get_diagnostic_question_by_slug(d_item.slug)
             if existing_q is None:
                 q_row = await self._learning_repo.create_admin_diagnostic_question(
@@ -616,10 +657,18 @@ class AdminCurriculumService:
                         "evaluation_tests": [t.model_dump() for t in d_item.evaluation_tests],
                         "reference_solution": d_item.reference_solution,
                     },
-                    publish=d_item.publish,
+                    publish=d_item.publish and not should_defer_diag_publish,
                 )
             else:
-                await self._admin_repo.update_diagnostic_question(
+                # Lock, reload, and commit replacement content + draft demotion atomically
+                # inside one row-locked transaction serialized with checked publish (CR6-03).
+                will_validate_diag = bool(
+                    d_item.validate_with_judge0 and d_item.question_type == "code_execution"
+                )
+                target_status: str | None = (
+                    "published" if (d_item.publish and not should_defer_diag_publish) else None
+                )
+                q_row = await self._admin_repo.update_diagnostic_question(
                     question=existing_q,
                     question_data={
                         "domain_slug": d_item.domain_slug,
@@ -639,21 +688,49 @@ class AdminCurriculumService:
                         "evaluation_tests": [t.model_dump() for t in d_item.evaluation_tests],
                         "reference_solution": d_item.reference_solution,
                     },
+                    status_value=target_status,
+                    demote_if_published=will_validate_diag,
+                    actor_id=actor.id,
                 )
-                q_row = existing_q
-                if d_item.publish:
-                    await self._admin_repo.set_diagnostic_status(
-                        question=q_row, status_value="published", actor_id=actor.id
-                    )
             diagnostics_imported += 1
             if d_item.validate_with_judge0 and d_item.question_type == "code_execution":
+                fp_fn = getattr(self._admin_repo, "compute_diagnostic_content_fingerprint", None)
+                expected_fp = fp_fn(q_row) if fp_fn is not None else None
                 q_val = await self.validate_diagnostic_question(
                     actor=actor,
                     question_id=q_row.id,
                     reference_solution=d_item.reference_solution,
                     request_id=request_id,
                 )
-                if not q_val.passed:
+                if q_val.passed:
+                    if should_defer_diag_publish:
+                        publish_checked = getattr(
+                            self._admin_repo,
+                            "set_diagnostic_status_if_fingerprint_matches",
+                            None,
+                        )
+                        if publish_checked is not None and expected_fp is not None:
+                            matched, _ = await publish_checked(
+                                question_id=q_row.id,
+                                expected_fingerprint=expected_fp,
+                                status_value="published",
+                                actor_id=actor.id,
+                            )
+                            if not matched:
+                                errors.append(
+                                    f"Diagnostic '{d_item.slug}' changed concurrently during "
+                                    "Judge0 validation; kept in draft until re-validated."
+                                )
+                        else:
+                            await self._admin_repo.set_diagnostic_status(
+                                question=q_row, status_value="published", actor_id=actor.id
+                            )
+                else:
+                    # Keep replaced diagnostic in draft if Judge0 validation fails (CR2-19)
+                    if q_row.status == "published":
+                        await self._admin_repo.set_diagnostic_status(
+                            question=q_row, status_value="draft", actor_id=actor.id
+                        )
                     errors.append(
                         f"Diagnostic '{d_item.slug}' failed Judge0 validation: {q_val.errors}"
                     )

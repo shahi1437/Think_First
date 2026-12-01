@@ -102,7 +102,14 @@ def _candidates() -> dict[str, tuple[str, Callable[[int], Pipeline]]]:
                 method="sigmoid",
             )
         else:
-            clf = base_svc
+            # LinearSVC lacks predict_proba; fall back to probabilistic LogisticRegression when a
+            # class has <2 samples so evaluation & inference never raise AttributeError (CR-28).
+            clf = LogisticRegression(
+                C=1.0,
+                max_iter=1000,
+                class_weight="balanced",
+                random_state=42,
+            )
         return Pipeline([("features", _build_vectorizer()), ("clf", clf)])
 
     return {

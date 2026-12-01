@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from dataclasses import dataclass
 
 
@@ -17,12 +17,12 @@ class RateLimitDecision:
 
 
 class InMemorySlidingWindowRateLimiter:
-    """Thread-safe per-key sliding-window rate limiter bounded by key capacity."""
+    """Thread-safe per-key sliding-window rate limiter with bounded LRU key capacity."""
 
     def __init__(self, *, window_seconds: float = 60.0, max_keys: int = 8192) -> None:
         self._window_seconds = window_seconds
-        self._max_keys = max_keys
-        self._buckets: dict[str, deque[float]] = {}
+        self._max_keys = max(max_keys, 1)
+        self._buckets: OrderedDict[str, deque[float]] = OrderedDict()
         self._lock = threading.Lock()
 
     def check(self, key: str, *, limit: int) -> RateLimitDecision:
@@ -34,13 +34,16 @@ class InMemorySlidingWindowRateLimiter:
         cutoff = now - self._window_seconds
 
         with self._lock:
-            if len(self._buckets) > self._max_keys:
-                self._evict_expired(cutoff)
-
             bucket = self._buckets.get(key)
             if bucket is None:
+                if len(self._buckets) >= self._max_keys:
+                    self._evict_expired(cutoff)
+                while len(self._buckets) >= self._max_keys:
+                    self._buckets.popitem(last=False)
                 bucket = deque()
                 self._buckets[key] = bucket
+            else:
+                self._buckets.move_to_end(key)
 
             while bucket and bucket[0] <= cutoff:
                 bucket.popleft()

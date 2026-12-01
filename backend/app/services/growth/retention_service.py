@@ -107,24 +107,21 @@ class RetentionVerificationService:
                 await self._growth_repo.update_retention_schedule(schedule=sched, status="due")
                 mutated = True
 
-        # Create a 24h retention schedule for each skill that reached guided/independent/transferred
+        # Create a 24h retention schedule only for independently verified/transferred skills
+        # (which have first_verified_at set, preventing guided -> retained deadlocks: CR-26).
         for st in skill_states:
             if st.skill_slug in existing_by_skill:
                 continue
-            if STATE_RANK.get(st.state, 0) < STATE_RANK["guided"]:
+            if STATE_RANK.get(st.state, 0) < STATE_RANK["independent"]:
+                continue
+            if st.first_verified_at is None:
                 continue
             prob_id = await self._pick_problem_for_skill(st.skill_slug, language_slug=lang)
             if prob_id is None:
                 continue
-            verified_at = st.first_verified_at or st.last_evidence_at or now
+            verified_at = st.first_verified_at
             due_at = verified_at + timedelta(hours=24)
-            src_type = (
-                "phase4_transfer"
-                if st.state == "transferred"
-                else "zero_hint_submit"
-                if st.state == "independent"
-                else "lesson_guided_pass"
-            )
+            src_type = "phase4_transfer" if st.state == "transferred" else "zero_hint_submit"
             await self._growth_repo.create_retention_schedule(
                 student_id=user.id,
                 language_slug=lang,
@@ -267,11 +264,26 @@ class RetentionVerificationService:
                 message="Retention schedule was not found.",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
-        if sched.student_id != user.id and "admin" not in user.roles:
+        if sched.student_id != user.id:
             raise AppError(
                 code="FORBIDDEN",
                 message="You cannot submit an attempt for another student's retention schedule.",
                 status_code=status.HTTP_403_FORBIDDEN,
+            )
+        if sched.status == "passed_retained":
+            raise AppError(
+                code="RETENTION_ALREADY_VERIFIED",
+                message="This retention check has already been verified as retained.",
+                status_code=status.HTTP_409_CONFLICT,
+            )
+        if sched.language_slug and payload.language_slug != sched.language_slug:
+            raise AppError(
+                code="RETENTION_LANGUAGE_MISMATCH",
+                message=(
+                    f"This retention check must be solved in '{sched.language_slug}', "
+                    f"not '{payload.language_slug}'."
+                ),
+                status_code=status.HTTP_400_BAD_REQUEST,
             )
 
         # Execute ALL public & hidden test cases on real Judge0 via ExecutionService
@@ -285,16 +297,26 @@ class RetentionVerificationService:
                 explanation_text=payload.student_explanation,
             ),
         )
+        # Never persist a bogus failure if worker_queue returned pending (CR-51)
+        if submission_resp.status in ("queued", "running") or submission_resp.verdict == "pending":
+            raise AppError(
+                code="EXECUTION_STILL_PENDING",
+                message="Retention code execution is still queued. Please retry shortly.",
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
         now = datetime.now(UTC)
         elapsed_hours = max(0.0, (now - sched.source_verified_at).total_seconds() / 3600.0)
+        required_hours = max(
+            float(sched.interval_hours or MIN_RETENTION_HOURS), MIN_RETENTION_HOURS
+        )
         passed_all = (
             submission_resp.verdict == "accepted"
             and submission_resp.total_tests > 0
             and submission_resp.passed_tests == submission_resp.total_tests
         )
 
-        if passed_all and elapsed_hours >= MIN_RETENTION_HOURS:
+        if passed_all and elapsed_hours >= required_hours:
             outcome = "retained_verified"
             summary = (
                 f"Retention verified! Passed {submission_resp.passed_tests}/{submission_resp.total_tests} "
@@ -306,7 +328,7 @@ class RetentionVerificationService:
                 last_attempt_at=now,
             )
             await self._skill_graph.record_evidence(
-                student_id=user.id,
+                student_id=sched.student_id,
                 language_slug=sched.language_slug or payload.language_slug,
                 skill_slug=sched.skill_slug,
                 target_state="retained",
@@ -319,7 +341,7 @@ class RetentionVerificationService:
             )
         elif passed_all:
             outcome = "passed_too_early"
-            remaining = max(0.0, MIN_RETENTION_HOURS - elapsed_hours)
+            remaining = max(0.0, required_hours - elapsed_hours)
             summary = (
                 f"Passed {submission_resp.passed_tests}/{submission_resp.total_tests} Judge0 tests, "
                 f"but only {elapsed_hours:.1f}h elapsed since initial verification. Wait {remaining:.1f}h "

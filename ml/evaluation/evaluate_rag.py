@@ -292,7 +292,7 @@ def run_rag_evaluation(threshold: float = 0.22) -> dict[str, Any]:
         languages_covered.add(doc.language_slug)
         for idx, (heading, body) in enumerate(chunk_markdown_document(doc.content_md)):
             embed_input = (
-                f"{doc.title}\nLanguage: {doc.language_slug}\nTopic: {doc.topic}\n"
+                f"Language: {doc.language_slug}\n{doc.title}\nTopic: {doc.topic}\n"
                 f"Errors: {' '.join(doc.error_codes)}\n{heading}\n{body}"
             )
             indexed_chunks.append(

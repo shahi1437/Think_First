@@ -24,7 +24,7 @@ from uuid import UUID
 
 import httpx
 
-from app.core.config import Settings
+from app.core.config import Settings, is_loopback_host
 from app.core.database import DatabaseManager, get_db_manager
 from app.core.errors import AppError
 from app.core.logging import get_logger
@@ -71,8 +71,8 @@ def _is_loopback_url(url: str) -> bool:
     parsed = _safe_urlparse(url)
     if parsed is None:
         return False
-    host = (parsed.hostname or "").strip().lower()
-    return host in _LOOPBACK_HOSTS
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    return is_loopback_host(host)
 
 
 def resolve_embedded_upstream_settings(settings: Settings) -> Settings | None:
@@ -86,10 +86,35 @@ def resolve_embedded_upstream_settings(settings: Settings) -> Settings | None:
     chosen_url = ""
     if primary_url:
         parsed_primary = _safe_urlparse(primary_url)
+        primary_host = (
+            (parsed_primary.hostname or "").strip().lower().rstrip(".") if parsed_primary else ""
+        )
+        is_primary_public_ce = primary_host == "ce.judge0.com" or primary_host.endswith(
+            ".ce.judge0.com"
+        )
         if parsed_primary is None:
             logger.warning("embedded_worker_invalid_primary_url")
+        elif is_primary_public_ce and not settings.execution_allow_untrusted_public_judge0:
+            # Refuse untrusted public ce.judge0.com primary unless explicitly opted in,
+            # allowing fallback to an explicitly configured trusted embedded upstream URL.
+            logger.warning(
+                "embedded_worker_blocked_untrusted_public_judge0",
+                host=primary_host,
+            )
+        elif settings.app_env == "production" and parsed_primary.scheme != "https":
+            # Align with production readiness: skip non-HTTPS primary in production so an
+            # explicitly configured trusted HTTPS fallback can be used (CR6-Arch-01).
+            logger.warning(
+                "embedded_worker_non_https_primary_skipped",
+                scheme=parsed_primary.scheme,
+            )
         elif not _is_loopback_url(primary_url):
             chosen_url = primary_url
+        else:
+            # Primary is explicitly loopback (local sandbox). Never silently reroute to a
+            # public third-party Judge0 host; only fall back to an explicitly configured
+            # trusted embedded upstream URL (or explicitly opted-in public host) (CR4-Arch-01).
+            logger.info("embedded_worker_loopback_primary_skipped")
     if not chosen_url and embedded_url:
         chosen_url = embedded_url
 
@@ -101,9 +126,18 @@ def resolve_embedded_upstream_settings(settings: Settings) -> Settings | None:
         logger.warning("embedded_worker_invalid_upstream_url")
         return None
 
-    chosen_host = (parsed.hostname or "").strip().lower()
+    chosen_host = (parsed.hostname or "").strip().lower().rstrip(".")
     is_rapidapi_host = chosen_host == "rapidapi.com" or chosen_host.endswith(".rapidapi.com")
-    is_public_ce_host = chosen_host == "ce.judge0.com"
+    is_public_ce_host = chosen_host == "ce.judge0.com" or chosen_host.endswith(".ce.judge0.com")
+
+    # Fail closed: refuse sending student source code and hidden test data to the shared
+    # untrusted public ce.judge0.com host unless explicitly opted in by the operator.
+    if is_public_ce_host and not settings.execution_allow_untrusted_public_judge0:
+        logger.warning(
+            "embedded_worker_blocked_untrusted_public_judge0",
+            host=chosen_host,
+        )
+        return None
 
     # Never forward RapidAPI keys to non-RapidAPI hosts, and never forward local
     # self-hosted auth tokens to the public ce.judge0.com fallback endpoint.
@@ -284,7 +318,7 @@ class EmbeddedExecutionWorker:
         return False, None
 
     async def _send_heartbeat(self, *, active_job_count: int | None = None) -> None:
-        async for session in self._manager().session():
+        async with self._manager().session_scope() as session:
             repo = ExecutionQueueRepository(session)
             await repo.upsert_worker_heartbeat(
                 worker_id=self._worker_id,
@@ -294,14 +328,12 @@ class EmbeddedExecutionWorker:
                 active_job_count=active_job_count,
             )
             self._last_heartbeat_monotonic = time.monotonic()
-            break
 
     async def _mark_offline(self, reason: str) -> None:
         try:
-            async for session in self._manager().session():
+            async with self._manager().session_scope() as session:
                 repo = ExecutionQueueRepository(session)
                 await repo.mark_worker_offline(worker_id=self._worker_id, reason=reason)
-                break
         except Exception as exc:
             logger.warning(
                 "embedded_worker_mark_offline_failed",
@@ -310,7 +342,7 @@ class EmbeddedExecutionWorker:
             )
 
     async def _sweep_and_claim(self) -> ExecutionJob | None:
-        async for session in self._manager().session():
+        async with self._manager().session_scope() as session:
             repo = ExecutionQueueRepository(session)
             await repo.sweep_expired_and_stale_jobs()
             now_mono = time.monotonic()
@@ -322,12 +354,10 @@ class EmbeddedExecutionWorker:
                     supported_languages=SUPPORTED_LANGUAGES,
                 )
                 self._last_heartbeat_monotonic = now_mono
-            job = await repo.claim_next_job(
+            return await repo.claim_next_job(
                 worker_id=self._worker_id,
                 lease_seconds=self._settings.execution_job_lease_seconds,
             )
-            return job
-        return None
 
     async def _lease_keeper(
         self,
@@ -344,7 +374,7 @@ class EmbeddedExecutionWorker:
             except TimeoutError:
                 pass
             try:
-                async for session in self._manager().session():
+                async with self._manager().session_scope() as session:
                     repo = ExecutionQueueRepository(session)
                     renewed, _ = await repo.renew_job_lease(
                         job_id=job_id,
@@ -356,7 +386,6 @@ class EmbeddedExecutionWorker:
                         self._last_heartbeat_monotonic = time.monotonic()
                     else:
                         return
-                    break
             except Exception as exc:
                 logger.warning(
                     "embedded_worker_lease_renew_failed",
@@ -367,7 +396,7 @@ class EmbeddedExecutionWorker:
 
     async def _release_job(self, *, job_id: UUID, claim_token: UUID, reason: str) -> None:
         try:
-            async for session in self._manager().session():
+            async with self._manager().session_scope() as session:
                 repo = ExecutionQueueRepository(session)
                 job = await repo.release_job(
                     job_id=job_id,
@@ -380,7 +409,6 @@ class EmbeddedExecutionWorker:
                     self._hub.notify_new_job()
                 else:
                     self._hub.notify_job_done(job.id)
-                break
         except Exception as exc:
             logger.warning(
                 "embedded_worker_release_failed",
@@ -530,7 +558,7 @@ class EmbeddedExecutionWorker:
             return
 
         try:
-            async for session in self._manager().session():
+            async with self._manager().session_scope() as session:
                 repo = ExecutionQueueRepository(session)
                 completed_job, overall_verdict = await repo.complete_job(
                     job_id=job_id,
@@ -549,7 +577,6 @@ class EmbeddedExecutionWorker:
                     status=completed_job.status,
                     verdict=overall_verdict,
                 )
-                break
         except AppError as exc:
             if exc.status_code == 409:
                 logger.warning(
@@ -565,20 +592,43 @@ class EmbeddedExecutionWorker:
                 code=exc.code,
             )
 
+    async def _run_job_with_release(self, job: ExecutionJob) -> None:
+        try:
+            await self.execute_claimed_job(job)
+        finally:
+            self._semaphore.release()
+
     async def process_one_cycle(self) -> bool:
-        """Execute one sweep/heartbeat/claim cycle; returns True if a job was executed."""
+        """Execute one sweep/heartbeat/claim cycle; returns True if a job was dispatched."""
         if not self._upstream_healthy or (time.monotonic() - self._last_probe_monotonic) >= 60.0:
             ok, _ = await self.probe_upstream()
             if not ok:
                 await self._mark_offline("upstream_sandbox_unreachable")
                 return False
 
-        job = await self._sweep_and_claim()
+        # Acquire slot BEFORE claiming so up to `concurrency` jobs run in parallel (CR-23).
+        await self._semaphore.acquire()
+        if self._stop_event.is_set():
+            # Recheck shutdown after waiting for a slot so draining stops accepting new work.
+            self._semaphore.release()
+            return False
+        try:
+            job = await self._sweep_and_claim()
+        except BaseException:
+            # Release slot on both Exception and asyncio.CancelledError (CR4-04).
+            self._semaphore.release()
+            raise
         if job is None:
+            self._semaphore.release()
             return False
 
-        async with self._semaphore:
-            await self.execute_claimed_job(job)
+        if self._concurrency <= 1:
+            await self._run_job_with_release(job)
+            return True
+
+        task = asyncio.create_task(self._run_job_with_release(job), name=f"embedded-job-{job.id}")
+        self._inflight_tasks.add(task)
+        task.add_done_callback(self._inflight_tasks.discard)
         return True
 
     async def _wait_for_wakeup_or_stop(self, timeout_seconds: float) -> None:
@@ -642,8 +692,15 @@ class EmbeddedExecutionWorker:
                     await self._wait_for_wakeup_or_stop(error_backoff)
                     error_backoff = min(error_backoff * 1.5, 30.0)
         finally:
-            await self._mark_offline("graceful_shutdown")
-            logger.info("embedded_worker_stopped", worker_id=self._worker_id)
+            try:
+                if self._inflight_tasks:
+                    # stop() already cancels tracked tasks on forced timeout; avoid re-cancelling
+                    # here so their cancellation cleanup (_release_job) can finish cleanly (CR3-07).
+                    await asyncio.gather(*list(self._inflight_tasks), return_exceptions=True)
+            finally:
+                # Always mark offline even if shutdown cancellation interrupts gather (CR4-05).
+                await self._mark_offline("graceful_shutdown")
+                logger.info("embedded_worker_stopped", worker_id=self._worker_id)
 
     def start(self) -> None:
         if self._executor is None:
@@ -651,6 +708,7 @@ class EmbeddedExecutionWorker:
             return
         if self.is_running:
             return
+        self._force_shutdown = False
         self._stop_event.clear()
         self._task = asyncio.create_task(
             self._run_loop(),
@@ -666,6 +724,11 @@ class EmbeddedExecutionWorker:
         try:
             await asyncio.wait_for(asyncio.shield(task), timeout=10.0)
         except TimeoutError:
+            # Forced shutdown deadline expired: cancel both loop and dispatched jobs so
+            # cancellation cleanup releases active DB claims promptly (CR2-03).
+            self._force_shutdown = True
+            for inflight_task in list(self._inflight_tasks):
+                inflight_task.cancel()
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task

@@ -26,11 +26,18 @@ export function LanguageSelector({
   onLanguageChanged,
 }: LanguageSelectorProps) {
   const router = useRouter();
-  const [overview, setOverview] =
-    useState<LanguageProgressOverview>(initialOverview);
+  const [optimisticState, setOptimisticState] = useState<{
+    base: LanguageProgressOverview;
+    value: LanguageProgressOverview;
+  } | null>(null);
   const [switchingSlug, setSwitchingSlug] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  const overview =
+    optimisticState && optimisticState.base === initialOverview
+      ? optimisticState.value
+      : initialOverview;
 
   const isBn = explanationLanguage === "bn";
 
@@ -43,7 +50,7 @@ export function LanguageSelector({
         accessToken,
         slug as LanguageSlug,
       );
-      setOverview(updated);
+      setOptimisticState({ base: initialOverview, value: updated });
       onLanguageChanged?.(updated);
       startTransition(() => {
         router.refresh();
@@ -62,9 +69,8 @@ export function LanguageSelector({
   return (
     <section
       aria-label="Programming language selector"
-      className={`rounded-2xl border border-slate-200 bg-white shadow-sm ${
-        compact ? "p-4" : "p-5"
-      }`}
+      className={`rounded-2xl border border-slate-200 bg-white shadow-sm ${compact ? "p-4" : "p-5"
+        }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -111,17 +117,15 @@ export function LanguageSelector({
               onClick={() => {
                 void handleSelect(lang.slug);
               }}
-              className={`tf-card-interactive tf-btn-press flex min-h-[68px] flex-col items-start justify-between rounded-xl border px-3.5 py-3 text-left focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                isActive
-                  ? "border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600"
-                  : "border-slate-200 bg-slate-50/50 hover:border-indigo-300 hover:bg-white"
-              } disabled:cursor-wait disabled:opacity-75`}
+              className={`tf-card-interactive tf-btn-press flex min-h-[68px] flex-col items-start justify-between rounded-xl border px-3.5 py-3 text-left focus:outline-none focus:ring-2 focus:ring-indigo-500 ${isActive
+                ? "border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600"
+                : "border-slate-200 bg-slate-50/50 hover:border-indigo-300 hover:bg-white"
+                } disabled:cursor-wait disabled:opacity-75`}
             >
               <div className="flex w-full items-center justify-between gap-2">
                 <span
-                  className={`text-sm font-bold sm:text-[15px] ${
-                    isActive ? "text-indigo-950" : "text-slate-900"
-                  }`}
+                  className={`text-sm font-bold sm:text-[15px] ${isActive ? "text-indigo-950" : "text-slate-900"
+                    }`}
                 >
                   {getLanguageShortLabel(lang.slug)}
                 </span>
@@ -152,17 +156,15 @@ export function LanguageSelector({
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
                   <div
-                    className={`tf-progress-fill h-full rounded-full ${
-                      isActive ? "bg-indigo-600" : "bg-teal-500"
-                    }`}
+                    className={`tf-progress-fill h-full rounded-full ${isActive ? "bg-indigo-600" : "bg-teal-500"
+                      }`}
                     style={{
-                      width: `${
-                        lang.lessons_total > 0
-                          ? Math.round(
-                              (lang.lessons_completed / lang.lessons_total) * 100,
-                            )
-                          : 0
-                      }%`,
+                      width: `${lang.lessons_total > 0
+                        ? Math.round(
+                          (lang.lessons_completed / lang.lessons_total) * 100,
+                        )
+                        : 0
+                        }%`,
                     }}
                   />
                 </div>

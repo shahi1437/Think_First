@@ -20,8 +20,8 @@ jobs:
 
       - name: Verify no protected local bundles or env files are tracked
         run: |
-          if git ls-files | grep -E '(\.local\.json$|^\.env$|^backend/\.env$|^frontend/\.env\.local$)'; then
-            echo "ERROR: Protected local curriculum bundle or environment file is tracked in Git!"
+          if git ls-files | grep -E '(\.local\.json$|\.pem$|\.key$|^runner\.env$|judge0\.conf$|^supabase/\.temp/|^\.env($|\.)|^backend/\.env($|\.)|^frontend/\.env($|\.))' | grep -v '\.example$'; then
+            echo "ERROR: Protected local bundle, private key, or environment file is tracked in Git!"
             exit 1
           fi
 
@@ -29,12 +29,101 @@ jobs:
         run: |
           ls -1 supabase/migrations/*.sql | sort
           python3 -c '
-          import pathlib, sys
+          import pathlib
           files = sorted(p.name for p in pathlib.Path("supabase/migrations").glob("*.sql"))
-          assert len(files) >= 11, f"Expected >= 11 migrations, found {len(files)}"
+          assert len(files) >= 12, f"Expected >= 12 migrations, found {len(files)}"
           assert len(files) == len(set(f[:14] for f in files)), "Duplicate migration timestamp prefix!"
           print(f"Verified {len(files)} ordered SQL migrations.")
           '
+
+  postgres-migrations-and-rls:
+    name: PostgreSQL Migrations & RLS Enforcement Verification
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_postgres_password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Apply all SQL migrations & verify RLS security invariants
+        env:
+          PGPASSWORD: ci_postgres_password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE EXTENSION IF NOT EXISTS pgcrypto;
+          CREATE EXTENSION IF NOT EXISTS vector;
+          DO $$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS; END IF;
+          END $$;
+          CREATE SCHEMA IF NOT EXISTS auth;
+          CREATE TABLE IF NOT EXISTS auth.users (
+            id uuid PRIMARY KEY,
+            email text,
+            raw_user_meta_data jsonb DEFAULT '{}'::jsonb
+          );
+          CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+            SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid;
+          $$;
+          CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$
+            SELECT COALESCE(NULLIF(current_setting('request.jwt.claim.role', true), ''), current_user::text);
+          $$;
+          GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+          SQL
+
+          for f in $(ls -1 supabase/migrations/*.sql | sort); do
+            echo "Applying $f ..."
+            psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$f"
+          done
+
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          DECLARE
+            unprotected_rls int;
+            public_policies int;
+            bad_search_path int;
+          BEGIN
+            SELECT count(*) INTO unprotected_rls
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind = 'r'
+              AND NOT (c.relrowsecurity AND c.relforcerowsecurity);
+            IF unprotected_rls > 0 THEN
+              RAISE EXCEPTION 'Found % public tables without ENABLE + FORCE RLS!', unprotected_rls;
+            END IF;
+
+            SELECT count(*) INTO public_policies
+            FROM pg_policies
+            WHERE schemaname = 'public' AND roles = ARRAY['public']::name[];
+            IF public_policies > 0 THEN
+              RAISE EXCEPTION 'Found % RLS policies scoped to {public} instead of {authenticated}!', public_policies;
+            END IF;
+
+            SELECT count(*) INTO bad_search_path
+            FROM pg_proc p
+            JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public' AND p.prosecdef = true
+              AND (p.proconfig IS NULL OR NOT EXISTS (
+                SELECT 1 FROM unnest(p.proconfig) cfg WHERE cfg LIKE 'search_path=%pg_temp%'
+              ));
+            IF bad_search_path > 0 THEN
+              RAISE EXCEPTION 'Found % SECURITY DEFINER functions without pg_temp in search_path!', bad_search_path;
+            END IF;
+          END $$;
+          SQL
 
   backend:
     name: Backend Lint, Typecheck & Tests

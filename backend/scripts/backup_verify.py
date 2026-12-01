@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from uuid import uuid4
 
 CRITICAL_TABLES = (
     "profiles",
@@ -113,6 +114,13 @@ def main() -> int:
     parser.add_argument("--source-db", default="postgres")
     parser.add_argument("--temp-db", default="thinkfirst_backup_verify_tmp")
     args = parser.parse_args()
+    import re
+
+    _IDENT_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]{0,62}$")
+    if not _IDENT_RE.match(args.temp_db) or not _IDENT_RE.match(args.source_db):
+        raise ValueError(
+            "Database names must be valid PostgreSQL identifiers (^[a-zA-Z_][a-zA-Z0-9_]{0,62}$)."
+        )
 
     source_counts = _query_counts_via_docker(args.container, args.source_db)
     total_tables, rls_tables = _verify_rls_count_via_docker(args.container, args.source_db)
@@ -120,7 +128,7 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="thinkfirst_bak_") as tmp_dir:
         dump_host_path = Path(tmp_dir) / "public_backup.sql"
-        dump_container_path = "/tmp/thinkfirst_public_backup.sql"
+        dump_container_path = f"/tmp/thinkfirst_public_backup_{uuid4().hex}.sql"  # nosec B108
 
         try:
             _run(

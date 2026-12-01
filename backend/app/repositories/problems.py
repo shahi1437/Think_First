@@ -100,12 +100,16 @@ class ProblemRepository:
         rows = (await self._session.execute(stmt)).all()
         return {row[0]: (int(row[1]), bool(row[2])) for row in rows}
 
-    async def list_student_weak_skills(self, student_id: UUID) -> set[str]:
-        """Return developing skill slugs for adaptive problem recommendations."""
+    async def list_student_weak_skills(
+        self, student_id: UUID, *, language_slug: str | None = None
+    ) -> set[str]:
+        """Return developing skill slugs for adaptive problem recommendations (CR-76)."""
         stmt = select(StudentSkillState.skill_slug).where(
             StudentSkillState.student_id == student_id,
-            StudentSkillState.state.in_(["unobserved", "introduced", "guided", "emerging"]),
+            StudentSkillState.state.in_(["unobserved", "introduced", "guided"]),
         )
+        if language_slug:
+            stmt = stmt.where(StudentSkillState.language_slug == language_slug)
         rows = (await self._session.execute(stmt)).scalars().all()
         return {str(s) for s in rows}
 
@@ -182,6 +186,37 @@ class ProblemRepository:
         if row is None:
             return None
         return row[0], row[1]
+
+    async def get_problem_version_for_execution(
+        self,
+        *,
+        problem_id: UUID,
+        problem_version_id: UUID,
+    ) -> tuple[Problem, ProblemVersion] | None:
+        """Load an exact pinned ProblemVersion (for assignments) even if archived (CR-19)."""
+        stmt = (
+            select(Problem, ProblemVersion)
+            .join(ProblemVersion, ProblemVersion.problem_id == Problem.id)
+            .where(
+                Problem.id == problem_id,
+                ProblemVersion.id == problem_version_id,
+                ProblemVersion.status.in_(("published", "archived")),
+            )
+            .options(
+                selectinload(ProblemVersion.variants),
+                selectinload(ProblemVersion.test_cases),
+            )
+            .execution_options(populate_existing=True)
+        )
+        row = (await self._session.execute(stmt)).one_or_none()
+        if row is None:
+            return None
+        return row[0], row[1]
+
+    async def get_problem_version_by_id(self, problem_version_id: UUID) -> ProblemVersion | None:
+        """Load a ProblemVersion row by ID to validate revision/submission references (CR-40)."""
+        stmt = select(ProblemVersion).where(ProblemVersion.id == problem_version_id)
+        return (await self._session.execute(stmt)).scalar_one_or_none()
 
     # --- Admin Problem Queries & Mutations ---
 
@@ -527,12 +562,69 @@ class ProblemRepository:
     # --- Submissions, Execution Results, Quotas & Revisions ---
 
     async def count_recent_submissions(self, *, student_id: UUID, since: datetime) -> int:
-        stmt = (
+        """Count all recent sandbox executions (submissions + guided lessons + coding diagnostics).
+
+        Includes reserved `lesson.exercise_run` and `diagnostic.code_run` learning events plus
+        unmatched legacy `DiagnosticResponse` code executions so non-submission sandbox paths
+        share exact per-minute and daily quotas atomically without double-counting (CR2-20, CR5-02).
+        """
+        from app.models.learning import DiagnosticResponse
+        from app.models.mentor import LearningEvent
+
+        sub_stmt = (
             select(func.count())
             .select_from(Submission)
             .where(Submission.student_id == student_id, Submission.created_at >= since)
         )
-        return int((await self._session.execute(stmt)).scalar_one())
+        lesson_stmt = (
+            select(func.count())
+            .select_from(LearningEvent)
+            .where(
+                LearningEvent.student_id == student_id,
+                LearningEvent.event_type == "lesson.exercise_run",
+                LearningEvent.created_at >= since,
+            )
+        )
+        from sqlalchemy import String, cast, exists
+
+        diag_event_stmt = (
+            select(func.count())
+            .select_from(LearningEvent)
+            .where(
+                LearningEvent.student_id == student_id,
+                LearningEvent.event_type == "diagnostic.code_run",
+                LearningEvent.created_at >= since,
+            )
+        )
+        # Count legacy/unreserved diagnostic execution responses that have no correlated
+        # reservation LearningEvent in the window so distinct runs are counted exactly once
+        # while failed reservations without responses still consume quota (CR5-02).
+        matched_reservation = exists(
+            select(1).where(
+                LearningEvent.student_id == DiagnosticResponse.student_id,
+                LearningEvent.event_type == "diagnostic.code_run",
+                LearningEvent.created_at >= since,
+                LearningEvent.metadata_json["session_id"].astext
+                == cast(DiagnosticResponse.session_id, String),
+                LearningEvent.metadata_json["question_id"].astext
+                == cast(DiagnosticResponse.question_id, String),
+            )
+        )
+        legacy_diag_stmt = (
+            select(func.count())
+            .select_from(DiagnosticResponse)
+            .where(
+                DiagnosticResponse.student_id == student_id,
+                DiagnosticResponse.execution_verdict.is_not(None),
+                DiagnosticResponse.created_at >= since,
+                ~matched_reservation,
+            )
+        )
+        sub_cnt = int((await self._session.execute(sub_stmt)).scalar_one())
+        lesson_cnt = int((await self._session.execute(lesson_stmt)).scalar_one())
+        diag_event_cnt = int((await self._session.execute(diag_event_stmt)).scalar_one())
+        legacy_diag_cnt = int((await self._session.execute(legacy_diag_stmt)).scalar_one())
+        return sub_cnt + lesson_cnt + diag_event_cnt + legacy_diag_cnt
 
     async def get_quota_counts(self, student_id: UUID) -> tuple[int, int]:
         now = datetime.now(UTC)
@@ -543,6 +635,45 @@ class ProblemRepository:
             student_id=student_id, since=now - timedelta(hours=24)
         )
         return last_minute, last_day
+
+    async def reserve_execution_quota(
+        self,
+        *,
+        student_id: UUID,
+        per_minute_limit: int,
+        daily_limit: int,
+        event_type: str = "diagnostic.code_run",
+        metadata: dict[str, Any] | None = None,
+    ) -> tuple[int, int]:
+        """Atomically check and reserve one sandbox execution slot under a per-user PG lock.
+
+        Serializes concurrent requests for the same student via `pg_advisory_xact_lock`,
+        checks both per-minute and 24-hour shared quotas, and persists a `LearningEvent`
+        BEFORE invoking Judge0 so concurrent callers or failed runs cannot bypass quotas.
+        """
+        from sqlalchemy import text
+
+        from app.models.mentor import LearningEvent
+
+        await self._session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
+            {"lock_key": f"exec_quota:{student_id}"},
+        )
+        per_minute, per_day = await self.get_quota_counts(student_id)
+        if per_minute >= per_minute_limit:
+            raise ValueError("RATE_LIMIT_EXCEEDED")
+        if per_day >= daily_limit:
+            raise ValueError("DAILY_QUOTA_EXCEEDED")
+
+        self._session.add(
+            LearningEvent(
+                student_id=student_id,
+                event_type=event_type,
+                metadata_json=dict(metadata or {}),
+            )
+        )
+        await self._session.commit()
+        return per_minute + 1, per_day + 1
 
     async def create_submission(
         self,

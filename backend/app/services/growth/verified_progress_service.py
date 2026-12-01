@@ -82,14 +82,14 @@ class VerifiedProgressService:
             lang = str(sub.language_slug)
             lang_attempted[lang].add(prob.id)
             lang_total_subs[lang] += 1
-            if str(sub.verdict) == "accepted":
+            if str(sub.verdict) == "accepted" and str(sub.submission_kind) == "submit":
                 accepted_submissions += 1
                 solved_problems.add(prob.id)
                 lang_solved[lang].add(prob.id)
             ev_day = sub.created_at.date()
             if ev_day in day_subs:
                 day_subs[ev_day] += 1
-                if str(sub.verdict) == "accepted":
+                if str(sub.verdict) == "accepted" and str(sub.submission_kind) == "submit":
                     day_acc[ev_day] += 1
 
         lessons_completed = 0
@@ -114,12 +114,15 @@ class VerifiedProgressService:
             for lg in all_langs
         ]
 
-        # 2. Concepts mastered (verified) vs in-progress (guided/estimated)
-        mastered = sorted(
-            {st.skill_slug for st in skill_states if st.state in _VERIFIED_SKILL_STATES}
-        )
+        # 2. Concepts mastered (verified) vs in-progress (guided/estimated), disjoint sets (CR-76)
+        mastered_set = {st.skill_slug for st in skill_states if st.state in _VERIFIED_SKILL_STATES}
+        mastered = sorted(mastered_set)
         in_progress = sorted(
-            {st.skill_slug for st in skill_states if st.state in _IN_PROGRESS_SKILL_STATES}
+            {
+                st.skill_slug
+                for st in skill_states
+                if st.state in _IN_PROGRESS_SKILL_STATES and st.skill_slug not in mastered_set
+            }
         )
 
         # 3. Classroom assignments completion & published grades

@@ -42,7 +42,7 @@ from app.services.learning.lessons_service import (
     LessonsAndTracksService,
     resolve_user_language,
 )
-from app.services.learning.skill_graph import SkillGraphService
+from app.services.learning.skill_graph import SKILL_FOCUS_TO_NODE, SkillGraphService
 
 
 def _strip_leading_prefixes(title: str, prefixes: tuple[str, ...]) -> str:
@@ -380,9 +380,10 @@ class DailyPlanService:
                         tasks.append(
                             {
                                 "task_type": "transfer",
-                                "skill_slug": "loops"
-                                if "loop" in link.skill_focus
-                                else "variables",
+                                "skill_slug": SKILL_FOCUS_TO_NODE.get(
+                                    link.skill_focus,
+                                    "loops" if "loop" in link.skill_focus else "variables",
+                                ),
                                 "target_id": str(prob.id),
                                 "target_slug": prob.slug,
                                 "title_en": _format_task_title(

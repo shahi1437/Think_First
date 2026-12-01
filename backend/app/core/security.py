@@ -1,3 +1,4 @@
+import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -47,11 +48,16 @@ class SupabaseJWTVerifier:
         self,
         settings: Settings,
         jwks_fetcher: JWKSFetcher | None = None,
+        *,
+        force_refresh_cooldown_seconds: float = 30.0,
     ) -> None:
         self._settings = settings
         self._jwks_fetcher = jwks_fetcher
         self._cached_keys: dict[str, dict[str, Any]] = {}
         self._cached_at: float = 0.0
+        self._last_force_refresh_at: float = 0.0
+        self._force_refresh_cooldown_seconds = max(force_refresh_cooldown_seconds, 0.0)
+        self._refresh_lock = asyncio.Lock()
 
     def _require_supabase_url(self) -> str:
         if not self._settings.supabase_url:
@@ -71,31 +77,58 @@ class SupabaseJWTVerifier:
         ):
             return self._cached_keys
 
-        base_url = self._require_supabase_url()
-        jwks_url = f"{base_url}/auth/v1/.well-known/jwks.json"
-        try:
-            if self._jwks_fetcher is not None:
-                data = await self._jwks_fetcher(jwks_url)
-            else:
-                data = await _default_jwks_fetcher(
-                    jwks_url, timeout=self._settings.jwks_fetch_timeout_seconds
-                )
-        except Exception as exc:
-            logger.error("supabase_jwks_fetch_failed", error_type=type(exc).__name__)
-            raise AppError(
-                code="AUTH_PROVIDER_UNAVAILABLE",
-                message="Unable to fetch authentication signing keys.",
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            ) from exc
+        # Debounce unknown-kid force refreshes to prevent outbound JWKS amplification DoS (CR-07).
+        if (
+            force_refresh
+            and self._cached_keys
+            and self._last_force_refresh_at > 0.0
+            and (now - self._last_force_refresh_at) < self._force_refresh_cooldown_seconds
+        ):
+            return self._cached_keys
 
-        keys_by_kid: dict[str, dict[str, Any]] = {}
-        for item in data.get("keys", []):
-            if isinstance(item, dict) and isinstance(item.get("kid"), str):
-                keys_by_kid[item["kid"]] = item
+        async with self._refresh_lock:
+            now = time.monotonic()
+            if (
+                not force_refresh
+                and self._cached_keys
+                and (now - self._cached_at) < self._settings.jwks_cache_ttl_seconds
+            ):
+                return self._cached_keys
+            if (
+                force_refresh
+                and self._cached_keys
+                and self._last_force_refresh_at > 0.0
+                and (now - self._last_force_refresh_at) < self._force_refresh_cooldown_seconds
+            ):
+                return self._cached_keys
 
-        self._cached_keys = keys_by_kid
-        self._cached_at = now
-        return self._cached_keys
+            base_url = self._require_supabase_url()
+            jwks_url = f"{base_url}/auth/v1/.well-known/jwks.json"
+            try:
+                if self._jwks_fetcher is not None:
+                    data = await self._jwks_fetcher(jwks_url)
+                else:
+                    data = await _default_jwks_fetcher(
+                        jwks_url, timeout=self._settings.jwks_fetch_timeout_seconds
+                    )
+            except Exception as exc:
+                logger.error("supabase_jwks_fetch_failed", error_type=type(exc).__name__)
+                raise AppError(
+                    code="AUTH_PROVIDER_UNAVAILABLE",
+                    message="Unable to fetch authentication signing keys.",
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                ) from exc
+
+            keys_by_kid: dict[str, dict[str, Any]] = {}
+            for item in data.get("keys", []):
+                if isinstance(item, dict) and isinstance(item.get("kid"), str):
+                    keys_by_kid[item["kid"]] = item
+
+            self._cached_keys = keys_by_kid
+            self._cached_at = now
+            if force_refresh:
+                self._last_force_refresh_at = now
+            return self._cached_keys
 
     async def verify_token(self, token: str) -> AuthenticatedPrincipal:
         """Cryptographically verify a Bearer JWT and extract the authenticated principal."""

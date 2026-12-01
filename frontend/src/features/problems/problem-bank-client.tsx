@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
   ArrowRight,
@@ -13,7 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { fetchProblems } from "@/lib/api-client";
 import type {
@@ -40,6 +40,8 @@ const difficultyVariant: Record<
   advanced: "rose",
 };
 
+const PAGE_SIZE = 40;
+
 export function ProblemBankClient({
   accessToken,
   initialProblems,
@@ -47,6 +49,7 @@ export function ProblemBankClient({
   activeLanguageSlug,
 }: ProblemBankClientProps) {
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [mode, setMode] = useState<ProblemMode | "">("");
   const [difficulty, setDifficulty] = useState<Difficulty | "">("");
   const [languageFilter, setLanguageFilter] = useState<string>("");
@@ -55,6 +58,17 @@ export function ProblemBankClient({
     ProblemCompletionStatus | ""
   >("");
   const [recommendedOnly, setRecommendedOnly] = useState(false);
+
+  useEffect(() => {
+    const trimmed = search.trim();
+    const timer = window.setTimeout(
+      () => {
+        setDebouncedSearch(trimmed);
+      },
+      trimmed ? 300 : 0,
+    );
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const availableTopics = useMemo(() => {
     const set = new Set<string>();
@@ -65,19 +79,30 @@ export function ProblemBankClient({
   }, [initialProblems]);
 
   const isFiltered = Boolean(
-    search.trim() ||
-      mode ||
-      difficulty ||
-      languageFilter ||
-      topicFilter ||
-      statusFilter ||
-      recommendedOnly,
+    debouncedSearch ||
+    mode ||
+    difficulty ||
+    languageFilter ||
+    topicFilter ||
+    statusFilter ||
+    recommendedOnly,
   );
 
-  const { data, isLoading, isError, error } = useQuery({
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    hasNextPage,
+    isError,
+    error,
+    fetchNextPage,
+    refetch,
+  } = useInfiniteQuery({
     queryKey: [
       "problems",
-      search.trim(),
+      debouncedSearch,
       mode,
       difficulty,
       languageFilter,
@@ -85,23 +110,50 @@ export function ProblemBankClient({
       statusFilter,
       recommendedOnly,
     ],
-    queryFn: () =>
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
       fetchProblems(accessToken, {
-        search: search.trim() || undefined,
+        search: debouncedSearch || undefined,
         mode: mode || undefined,
         difficulty: difficulty || undefined,
         language: languageFilter || undefined,
         topic: topicFilter || undefined,
         completion_status: statusFilter || undefined,
         recommended_only: recommendedOnly || undefined,
-        limit: 40,
+        limit: PAGE_SIZE,
+        offset: pageParam,
       }),
+    getNextPageParam: (lastPage, allPages) => {
+      const loaded = allPages.reduce((sum, p) => sum + p.items.length, 0);
+      if (loaded >= lastPage.total || lastPage.items.length === 0) {
+        return undefined;
+      }
+      return loaded;
+    },
     initialData: !isFiltered
-      ? { items: initialProblems, total: initialTotal }
+      ? {
+        pages: [{ items: initialProblems, total: initialTotal }],
+        pageParams: [0],
+      }
       : undefined,
   });
 
-  const items = data?.items ?? [];
+  const items = useMemo(() => {
+    const seen = new Set<string>();
+    const merged: StudentProblemListItem[] = [];
+    for (const page of data?.pages ?? []) {
+      for (const item of page.items) {
+        if (!seen.has(item.problem_id)) {
+          seen.add(item.problem_id);
+          merged.push(item);
+        }
+      }
+    }
+    return merged;
+  }, [data]);
+  const latestPage = data?.pages?.[data.pages.length - 1];
+  const totalCount = latestPage?.total ?? initialTotal;
+  const hasMore = Boolean(hasNextPage);
   const solvedCount = initialProblems.filter(
     (p) => p.completion_status === "solved",
   ).length;
@@ -111,6 +163,7 @@ export function ProblemBankClient({
 
   function clearAllFilters() {
     setSearch("");
+    setDebouncedSearch("");
     setMode("");
     setDifficulty("");
     setLanguageFilter("");
@@ -144,7 +197,7 @@ export function ProblemBankClient({
             {recommendedCount} recommended
           </span>
           <span className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-600">
-            Showing {items.length} of {data?.total ?? 0}
+            Showing {items.length} of {totalCount}
           </span>
         </div>
       </div>
@@ -247,11 +300,10 @@ export function ProblemBankClient({
               aria-pressed={recommendedOnly}
               data-testid="problem-recommended-toggle"
               onClick={() => setRecommendedOnly((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                recommendedOnly
-                  ? "border-teal-700 bg-teal-700 text-white"
-                  : "border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100"
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${recommendedOnly
+                ? "border-teal-700 bg-teal-700 text-white"
+                : "border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100"
+                }`}
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Recommended for Weak Concepts</span>
@@ -293,7 +345,7 @@ export function ProblemBankClient({
           />
           <span>Loading published problems...</span>
         </div>
-      ) : isError ? (
+      ) : isError && items.length === 0 ? (
         <div
           role="alert"
           className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-900"
@@ -322,11 +374,10 @@ export function ProblemBankClient({
             <article
               key={problem.problem_id}
               data-testid="problem-bank-card"
-              className={`flex flex-col justify-between rounded-xl border bg-white p-5 transition-colors ${
-                problem.is_recommended
-                  ? "border-teal-300 hover:border-teal-400"
-                  : "border-slate-200 hover:border-slate-300"
-              }`}
+              className={`flex flex-col justify-between rounded-xl border bg-white p-5 transition-colors ${problem.is_recommended
+                ? "border-teal-300 hover:border-teal-400"
+                : "border-slate-200 hover:border-slate-300"
+                }`}
             >
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -422,6 +473,55 @@ export function ProblemBankClient({
           ))}
         </div>
       )}
+
+      {isError && items.length > 0 ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
+            <span>
+              {isFetchNextPageError
+                ? "Could not load more problems: "
+                : "Could not refresh problems: "}
+              {error instanceof Error ? error.message : "Unknown error"}
+            </span>
+          </div>
+          <button
+            type="button"
+            disabled={isFetching || isFetchingNextPage}
+            onClick={() => {
+              if (isFetchNextPageError) {
+                void fetchNextPage();
+              } else {
+                void refetch();
+              }
+            }}
+            className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-60"
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
+
+      {hasMore && !isLoading ? (
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            disabled={isFetching || isFetchingNextPage}
+            onClick={() => void fetchNextPage()}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
+          >
+            {isFetching || isFetchingNextPage ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : null}
+            <span>
+              Load More Problems ({items.length} / {totalCount})
+            </span>
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

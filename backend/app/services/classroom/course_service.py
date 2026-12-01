@@ -398,6 +398,12 @@ class ClassroomCourseService:
                 message="You are already enrolled in this class.",
                 status_code=status.HTTP_409_CONFLICT,
             )
+        if existing is not None and existing.status == "pending":
+            raise AppError(
+                code="ALREADY_PENDING",
+                message="Your enrollment request for this class is already pending teacher approval.",
+                status_code=status.HTTP_409_CONFLICT,
+            )
         if existing is not None and existing.status == "removed":
             raise AppError(
                 code="MEMBERSHIP_REMOVED",
@@ -406,12 +412,50 @@ class ClassroomCourseService:
             )
 
         initial_status = "pending" if course.enrollment_policy == "approval_required" else "active"
-        membership = await self._repo.upsert_membership_from_invite(
-            course_id=course.id,
-            student_id=student.id,
-            invitation=inv,
-            initial_status=initial_status,
-        )
+        try:
+            membership = await self._repo.upsert_membership_from_invite(
+                course_id=course.id,
+                student_id=student.id,
+                invitation=inv,
+                initial_status=initial_status,
+            )
+        except ValueError as exc:
+            code_key = str(exc)
+            if code_key == "INVITE_CODE_EXHAUSTED":
+                raise AppError(
+                    code="INVITE_CODE_EXHAUSTED",
+                    message="This class invitation code has reached its maximum number of uses.",
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                ) from exc
+            if code_key == "INVITE_CODE_EXPIRED":
+                raise AppError(
+                    code="INVITE_CODE_EXPIRED",
+                    message="This class invitation code has expired.",
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                ) from exc
+            if code_key == "ALREADY_PENDING":
+                raise AppError(
+                    code="ALREADY_PENDING",
+                    message="Your enrollment request for this class is already pending teacher approval.",
+                    status_code=status.HTTP_409_CONFLICT,
+                ) from exc
+            if code_key == "ALREADY_ENROLLED":
+                raise AppError(
+                    code="ALREADY_ENROLLED",
+                    message="You are already enrolled in this class.",
+                    status_code=status.HTTP_409_CONFLICT,
+                ) from exc
+            if code_key == "MEMBERSHIP_REMOVED":
+                raise AppError(
+                    code="MEMBERSHIP_REMOVED",
+                    message="Your membership was removed by the instructor. Contact your teacher for re-approval.",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                ) from exc
+            raise AppError(
+                code="INVALID_INVITE_CODE",
+                message="Class invitation code is invalid or has been revoked.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            ) from exc
         profiles = await self._repo.get_profiles_map([course.teacher_id])
         tp = profiles.get(course.teacher_id)
         published_asgs = await self._repo.list_assignments_for_courses(

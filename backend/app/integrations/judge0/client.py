@@ -77,6 +77,17 @@ def _b64_decode(value: str | None) -> str | None:
         return value
 
 
+_MAX_JUDGE0_OUTPUT_CHARS = 131_072
+
+
+def _cap_output(value: str | None, max_chars: int = _MAX_JUDGE0_OUTPUT_CHARS) -> str | None:
+    if value is None:
+        return None
+    if len(value) <= max_chars:
+        return value
+    return value[:max_chars] + "\n...[output truncated]"
+
+
 def map_judge0_status_to_verdict(status_id: int, stderr: str | None) -> Verdict:
     """Map Judge0 CE numeric status codes to canonical platform verdicts."""
     if status_id == 3:
@@ -88,7 +99,17 @@ def map_judge0_status_to_verdict(status_id: int, stderr: str | None) -> Verdict:
     if status_id == 6:
         return "compilation_error"
     if status_id in (7, 8, 9, 10, 11, 12):
-        if stderr and "MemoryError" in stderr:
+        lower_err = (stderr or "").lower()
+        if any(
+            marker in lower_err
+            for marker in (
+                "memoryerror",
+                "outofmemoryerror",
+                "std::bad_alloc",
+                "heap out of memory",
+                "allocation failed",
+            )
+        ):
             return "memory_limit_exceeded"
         return "runtime_error"
     return "internal_error"
@@ -322,6 +343,7 @@ class HttpJudge0Client:
             "wall_time_limit": effective_wall,
             "memory_limit": effective_memory_kb,
             "max_processes_and_or_threads": effective_procs,
+            "max_file_size": 1024,
             "enable_network": False,
         }
 
@@ -388,22 +410,26 @@ class HttpJudge0Client:
 
                 # Judge0 statuses 1 (In Queue) and 2 (Processing) are non-terminal
                 if status_id >= 3:
-                    stdout = _b64_decode(data.get("stdout"))
-                    stderr = _b64_decode(data.get("stderr"))
-                    compile_output = _b64_decode(data.get("compile_output"))
+                    raw_stdout = _b64_decode(data.get("stdout"))
+                    raw_stderr = _b64_decode(data.get("stderr"))
+                    stderr = _cap_output(raw_stderr)
+                    compile_output = _cap_output(_b64_decode(data.get("compile_output")))
                     raw_time = data.get("time")
                     runtime_ms = round(float(raw_time) * 1000) if raw_time is not None else None
                     raw_mem = data.get("memory")
                     memory_kb = int(raw_mem) if raw_mem is not None else None
 
-                    verdict = map_judge0_status_to_verdict(status_id, stderr)
-                    # Normalize trailing whitespace differences safely when Judge0 returned 4
+                    # Classify full decoded stderr BEFORE output truncation so late MemoryError
+                    # markers are never missed (CR2-15).
+                    verdict = map_judge0_status_to_verdict(status_id, raw_stderr)
+                    # Normalize trailing whitespace safely before truncation (CR-25, CR-52)
                     if (
                         verdict == "wrong_answer"
-                        and stdout is not None
-                        and stdout.strip() == expected_output.strip()
+                        and raw_stdout is not None
+                        and raw_stdout.strip() == expected_output.strip()
                     ):
                         verdict = "accepted"
+                    stdout = _cap_output(raw_stdout)
 
                     return Judge0ExecutionOutcome(
                         token=token,

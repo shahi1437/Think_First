@@ -200,7 +200,11 @@ export function CodingWorkspace({
   }, [compareRevisionId, initialStarter, code, revisions]);
 
   const lastSavedCodeRef = useRef<string>(code);
+  const draftsByLangRef = useRef<Record<string, string>>({
+    [selectedLang]: code,
+  });
   const activePollRunRef = useRef<number>(0);
+  const inspectReqIdRef = useRef<number>(0);
   const isMountedRef = useRef<boolean>(true);
   const isDebugging = problem.mode === "debugging";
 
@@ -275,6 +279,7 @@ export function CodingWorkspace({
   }, [code, persistRevision]);
 
   function handleLanguageSwitch(nextSlug: string) {
+    draftsByLangRef.current[selectedLang] = code;
     setSelectedLang(nextSlug);
     const variant = problem.variants.find((v) => v.language_slug === nextSlug);
     const existingRev = revisions.find((r) => r.language_slug === nextSlug);
@@ -282,10 +287,11 @@ export function CodingWorkspace({
       problem.mode === "debugging" && variant?.buggy_starter_code
         ? variant.buggy_starter_code
         : (variant?.starter_code ?? "");
-    const nextCode = existingRev?.source_code ?? starter;
+    const nextCode =
+      draftsByLangRef.current[nextSlug] ?? existingRev?.source_code ?? starter;
     setCode(nextCode);
-    lastSavedCodeRef.current = nextCode;
-    setAutosaveState("idle");
+    lastSavedCodeRef.current = existingRev?.source_code ?? starter;
+    setAutosaveState(nextCode === lastSavedCodeRef.current ? "idle" : "dirty");
   }
 
   function handleResetStarter() {
@@ -493,23 +499,39 @@ export function CodingWorkspace({
   }
 
   async function handleInspectSubmission(submissionId: string) {
+    const reqId = ++inspectReqIdRef.current;
     setLoadingSubId(submissionId);
     setErrorMessage(null);
     try {
       const detail = await fetchSubmissionDetail(accessToken, submissionId);
-      setActiveSubmission(detail);
-      setBottomTab("results");
-      setMobileTab("results");
+      if (isMountedRef.current && inspectReqIdRef.current === reqId) {
+        setActiveSubmission(detail);
+        setBottomTab("results");
+        setMobileTab("results");
+      }
     } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : "Could not load submission.",
-      );
+      if (isMountedRef.current && inspectReqIdRef.current === reqId) {
+        setErrorMessage(
+          err instanceof Error ? err.message : "Could not load submission.",
+        );
+      }
     } finally {
-      setLoadingSubId(null);
+      if (isMountedRef.current && inspectReqIdRef.current === reqId) {
+        setLoadingSubId(null);
+      }
     }
   }
 
   function handleRestoreRevision(rev: RevisionResponse) {
+    draftsByLangRef.current[selectedLang] = code;
+    if (
+      rev.language_slug &&
+      rev.language_slug !== selectedLang &&
+      problem.variants.some((v) => v.language_slug === rev.language_slug)
+    ) {
+      setSelectedLang(rev.language_slug);
+    }
+    draftsByLangRef.current[rev.language_slug || selectedLang] = rev.source_code;
     setCode(rev.source_code);
     if (rev.prediction_text) setPredictionText(rev.prediction_text);
     if (rev.explanation_text) setExplanationText(rev.explanation_text);

@@ -8,7 +8,7 @@ JUDGE0_AUTH_MODE=worker_queue.
 from __future__ import annotations
 
 import asyncio
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import status
 
@@ -64,7 +64,7 @@ class WorkerQueueJudge0Client:
     ) -> Judge0ExecutionOutcome:
         language_slug = JUDGE0_ID_TO_SLUG.get(judge0_language_id, "python")
 
-        async for session in self._manager().session():
+        async with self._manager().session_scope() as session:
             repo = ExecutionQueueRepository(session)
             await repo.sweep_expired_and_stale_jobs()
             active_workers, _, queue_depth = await repo.get_online_workers_summary(
@@ -114,21 +114,17 @@ class WorkerQueueJudge0Client:
                 max_attempts=2,
             )
             job_id = job.id
-            break
 
         self._hub.notify_new_job()
 
         deadline = (
             asyncio.get_running_loop().time() + self._settings.execution_sync_wait_timeout_seconds
         )
-        while asyncio.get_running_loop().time() < deadline:
-            remaining = max(0.1, min(1.5, deadline - asyncio.get_running_loop().time()))
-            await self._hub.wait_for_job_done(job_id, remaining)
-            async for session in self._manager().session():
+        while True:
+            async with self._manager().session_scope() as session:
                 repo = ExecutionQueueRepository(session)
                 await repo.sweep_expired_and_stale_jobs()
                 current = await repo.get_job_by_id(job_id)
-                break
             if current is None:
                 break
             if current.status == "completed":
@@ -136,6 +132,10 @@ class WorkerQueueJudge0Client:
                 outcomes = result_json.get("outcomes") or []
                 if outcomes:
                     o = outcomes[0]
+                    raw_provider = str(o.get("execution_provider") or "judge0")
+                    provider_val: Literal["judge0", "piston"] = (
+                        "piston" if raw_provider == "piston" else "judge0"
+                    )
                     return Judge0ExecutionOutcome(
                         token=str(o.get("token", "worker-judge0")),
                         status_id=int(o.get("status_id", 13)),
@@ -146,7 +146,7 @@ class WorkerQueueJudge0Client:
                         compile_output=o.get("compile_output"),
                         runtime_ms=o.get("runtime_ms"),
                         memory_kb=o.get("memory_kb"),
-                        execution_provider="judge0",
+                        execution_provider=provider_val,
                     )
                 break
             if current.status in ("failed", "cancelled", "timed_out"):
@@ -156,6 +156,10 @@ class WorkerQueueJudge0Client:
                     or "Local Judge0 runner could not finish execution.",
                     status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 )
+            remaining = deadline - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                break
+            await self._hub.wait_for_job_done(job_id, max(0.05, min(1.5, remaining)))
 
         raise AppError(
             code="EXECUTION_TIMEOUT",

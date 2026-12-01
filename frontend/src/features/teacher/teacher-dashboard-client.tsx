@@ -35,10 +35,10 @@ export function TeacherDashboardClient({
 
   return (
     <div className="space-y-6" lang={lang}>
-      <section className="tf-animate-enter rounded-2xl border border-slate-200 bg-white p-6 sm:p-7">
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-400">
               <GraduationCap className="h-4 w-4" aria-hidden="true" />
               <span>
                 {isBn
@@ -64,11 +64,10 @@ export function TeacherDashboardClient({
                 type="button"
                 onClick={() => setLang("en")}
                 aria-pressed={lang === "en"}
-                className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${
-                  lang === "en"
-                    ? "bg-[#0b1221] text-white"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+                className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${lang === "en"
+                  ? "bg-[#0b1221] text-white"
+                  : "text-slate-600 hover:text-slate-900"
+                  }`}
               >
                 English
               </button>
@@ -76,11 +75,10 @@ export function TeacherDashboardClient({
                 type="button"
                 onClick={() => setLang("bn")}
                 aria-pressed={lang === "bn"}
-                className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${
-                  lang === "bn"
-                    ? "bg-[#0b1221] text-white"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+                className={`rounded-md px-2.5 py-1.5 font-semibold transition-colors ${lang === "bn"
+                  ? "bg-[#0b1221] text-white"
+                  : "text-slate-600 hover:text-slate-900"
+                  }`}
               >
                 বাংলা
               </button>
@@ -400,7 +398,7 @@ export function TeacherDashboardClient({
 
       {/* Class Performance Comparison & Grading Overview */}
       {initialDashboard.class_comparison &&
-      initialDashboard.class_comparison.length > 0 ? (
+        initialDashboard.class_comparison.length > 0 ? (
         <section
           aria-label="Class performance comparison"
           data-testid="teacher-class-comparison"

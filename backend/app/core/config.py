@@ -2,12 +2,49 @@ import ipaddress
 import json
 from functools import lru_cache
 from typing import Annotated, Literal
+from urllib.parse import urlparse
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
 _ALLOWED_PROXY_IP_HEADERS = frozenset({"cf-connecting-ip", "true-client-ip", "x-real-ip"})
+
+
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def _parse_endpoint_scheme_and_host(raw_url: str) -> tuple[str, str]:
+    """Return normalized (scheme, host_without_trailing_dot) or ('', '') if invalid."""
+    cleaned = (raw_url or "").strip()
+    if not cleaned:
+        return "", ""
+    try:
+        parsed = urlparse(cleaned)
+    except ValueError:
+        return "", ""
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    return (parsed.scheme or "").lower(), host
+
+
+def _is_loopback_host(host: str) -> bool:
+    cleaned = (host or "").strip().lower().rstrip(".")
+    if not cleaned:
+        return False
+    if cleaned == "localhost":
+        return True
+    try:
+        addr = ipaddress.ip_address(cleaned)
+    except ValueError:
+        return cleaned in _LOOPBACK_HOSTS
+    if addr.is_loopback or addr.is_unspecified:
+        return True
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        return addr.ipv4_mapped.is_loopback or addr.ipv4_mapped.is_unspecified
+    return False
+
+
+is_loopback_host = _is_loopback_host
 
 
 class Settings(BaseSettings):
@@ -78,7 +115,10 @@ class Settings(BaseSettings):
     execution_max_queue_depth: int = 25
     execution_sync_wait_timeout_seconds: float = 35.0
     execution_embedded_worker_enabled: bool = True
-    execution_embedded_judge0_base_url: str = "https://ce.judge0.com"
+    # Fail closed by default: never silently route learner source code & hidden tests to
+    # public ce.judge0.com unless explicitly configured and opted in (CR4-Arch-01).
+    execution_embedded_judge0_base_url: str = ""
+    execution_allow_untrusted_public_judge0: bool = False
     execution_embedded_worker_concurrency: int = Field(default=1, ge=1, le=2)
     execution_embedded_worker_poll_seconds: float = Field(default=15.0, ge=1.0, le=30.0)
     execution_embedded_worker_heartbeat_seconds: float = Field(default=15.0, ge=5.0, le=25.0)
@@ -209,7 +249,6 @@ class Settings(BaseSettings):
         ):
             issues.append("CORS_ORIGINS allows wildcard or localhost in production")
 
-        j0 = self.judge0_base_url.strip().lower()
         j0_mode = (self.judge0_auth_mode or "auto").strip().lower()
         if j0_mode == "disabled":
             issues.append("JUDGE0_AUTH_MODE is disabled (code execution unavailable)")
@@ -220,45 +259,64 @@ class Settings(BaseSettings):
                     "for worker_queue mode"
                 )
             if self.execution_embedded_worker_enabled:
-                emb_url = self.execution_embedded_judge0_base_url.strip().lower()
-                if (
-                    not emb_url
-                    or not emb_url.startswith("https://")
-                    or "127.0.0.1" in emb_url
-                    or "localhost" in emb_url
-                ):
-                    issues.append(
-                        "EXECUTION_EMBEDDED_JUDGE0_BASE_URL must be a non-loopback HTTPS URL "
-                        "in production when embedded worker is enabled"
-                    )
+                emb_scheme, emb_host = _parse_endpoint_scheme_and_host(
+                    self.execution_embedded_judge0_base_url
+                )
+                primary_scheme, primary_host = _parse_endpoint_scheme_and_host(self.judge0_base_url)
+                is_public_primary = primary_host == "ce.judge0.com" or primary_host.endswith(
+                    ".ce.judge0.com"
+                )
+                has_valid_primary = (
+                    bool(primary_host)
+                    and primary_scheme == "https"
+                    and not _is_loopback_host(primary_host)
+                    and (not is_public_primary or self.execution_allow_untrusted_public_judge0)
+                )
+                is_public_emb = emb_host == "ce.judge0.com" or emb_host.endswith(".ce.judge0.com")
+                if not has_valid_primary:
+                    if not emb_host or emb_scheme != "https" or _is_loopback_host(emb_host):
+                        if is_public_primary and not self.execution_allow_untrusted_public_judge0:
+                            issues.append(
+                                "JUDGE0_BASE_URL targets untrusted public ce.judge0.com without "
+                                "EXECUTION_ALLOW_UNTRUSTED_PUBLIC_JUDGE0=true and no trusted "
+                                "EXECUTION_EMBEDDED_JUDGE0_BASE_URL fallback is configured"
+                            )
+                        else:
+                            issues.append(
+                                "EXECUTION_EMBEDDED_JUDGE0_BASE_URL must be a non-loopback HTTPS "
+                                "URL in production when embedded worker is enabled"
+                            )
+                    elif is_public_emb and not self.execution_allow_untrusted_public_judge0:
+                        issues.append(
+                            "EXECUTION_EMBEDDED_JUDGE0_BASE_URL targets untrusted public "
+                            "ce.judge0.com without EXECUTION_ALLOW_UNTRUSTED_PUBLIC_JUDGE0=true"
+                        )
         elif j0_mode not in {"auto", "auth_token", "rapidapi"}:
             issues.append(
                 "JUDGE0_AUTH_MODE must be one of: auto, auth_token, rapidapi, "
                 "worker_queue, disabled"
             )
         else:
-            if not j0 or "127.0.0.1" in j0 or "localhost" in j0:
+            j0_scheme, j0_host = _parse_endpoint_scheme_and_host(self.judge0_base_url)
+            if not j0_host or _is_loopback_host(j0_host):
                 issues.append("JUDGE0_BASE_URL points to local loopback in production")
-            if j0_mode == "rapidapi" or (j0_mode == "auto" and "rapidapi.com" in j0):
+            if j0_mode == "rapidapi" or (
+                j0_mode == "auto"
+                and (j0_host == "rapidapi.com" or j0_host.endswith(".rapidapi.com"))
+            ):
                 if not (self.judge0_rapidapi_key or "").strip():
                     issues.append("JUDGE0_RAPIDAPI_KEY is missing for RapidAPI Judge0 mode")
-                if j0 and not j0.startswith("https://"):
+                if j0_host and j0_scheme != "https":
                     issues.append("JUDGE0_BASE_URL must use HTTPS for RapidAPI Judge0 mode")
 
         if self.execution_fallback_enabled and self.piston_enabled:
-            piston_url = self.piston_base_url.strip()
-            piston_lower = piston_url.lower()
-            if (
-                not piston_url
-                or "127.0.0.1" in piston_lower
-                or "localhost" in piston_lower
-                or "::1" in piston_lower
-            ):
+            piston_scheme, piston_host = _parse_endpoint_scheme_and_host(self.piston_base_url)
+            if not piston_host or _is_loopback_host(piston_host):
                 issues.append(
                     "PISTON_BASE_URL points to local loopback in production; disable Piston "
                     "(PISTON_ENABLED=false) or host Piston on a dedicated isolated VM"
                 )
-            elif not piston_lower.startswith("https://"):
+            elif piston_scheme != "https":
                 issues.append(
                     "PISTON_BASE_URL must use HTTPS in production; disable Piston "
                     "(PISTON_ENABLED=false) or configure an HTTPS isolated endpoint"

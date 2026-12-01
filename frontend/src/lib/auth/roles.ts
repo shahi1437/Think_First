@@ -100,16 +100,57 @@ export function resolveDefaultPortalPath(roles: readonly RoleName[]): string {
   return "/student";
 }
 
-export function sanitizeInternalPath(rawPath?: string | null): string | null {
+const INTERNAL_BASE_ORIGIN = "http://internal.thinkfirst.local";
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+
+/**
+ * Strictly validate an internal relative URL path for links/redirects (CR-06, CR-61).
+ * Rejects protocol-relative (`//`), backslash (`/\evil`), control chars, and non-relative URLs.
+ */
+export function safeInternalHref(rawPath?: string | null): string | null {
   if (!rawPath) return null;
   const trimmed = rawPath.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) {
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\") ||
+    CONTROL_CHAR_RE.test(trimmed)
+  ) {
     return null;
   }
-  if (trimmed.startsWith("/login") || trimmed.startsWith("/register")) {
+  try {
+    const parsed = new URL(trimmed, INTERNAL_BASE_ORIGIN);
+    if (parsed.origin !== INTERNAL_BASE_ORIGIN) {
+      return null;
+    }
+    if (
+      !parsed.pathname.startsWith("/") ||
+      parsed.pathname.startsWith("//") ||
+      parsed.pathname.includes("\\")
+    ) {
+      return null;
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
     return null;
   }
-  return trimmed;
+}
+
+export function sanitizeInternalPath(rawPath?: string | null): string | null {
+  const safe = safeInternalHref(rawPath);
+  if (!safe) return null;
+  const pathname = new URL(safe, INTERNAL_BASE_ORIGIN).pathname;
+  if (
+    pathname === "/login" ||
+    pathname.startsWith("/login/") ||
+    pathname === "/register" ||
+    pathname.startsWith("/register/") ||
+    pathname === "/auth/callback" ||
+    pathname.startsWith("/auth/callback/")
+  ) {
+    return null;
+  }
+  return safe;
 }
 
 export function resolvePostLoginRedirect(
@@ -121,16 +162,14 @@ export function resolvePostLoginRedirect(
   if (!safeNext) {
     return defaultPath;
   }
-  if (safeNext === "/admin" || safeNext.startsWith("/admin/")) {
+  const pathname = new URL(safeNext, INTERNAL_BASE_ORIGIN).pathname;
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     return canAccessPortal(roles, "admin") ? safeNext : defaultPath;
   }
-  if (safeNext === "/teacher" || safeNext.startsWith("/teacher/")) {
+  if (pathname === "/teacher" || pathname.startsWith("/teacher/")) {
     return canAccessPortal(roles, "teacher") ? safeNext : defaultPath;
   }
-  if (
-    safeNext === "/accept-teacher-invite" ||
-    safeNext.startsWith("/accept-teacher-invite?")
-  ) {
+  if (pathname === "/accept-teacher-invite") {
     return safeNext;
   }
   return safeNext;

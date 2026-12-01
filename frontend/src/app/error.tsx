@@ -15,7 +15,7 @@ export default function GlobalPortalError({
     error.message.toLowerCase().includes("unable to reach");
 
   return (
-    <main className="min-h-screen bg-slate-50">
+    <main className="min-h-screen bg-[#f8fafc] dark:bg-[#070d1a]">
       <ServiceUnavailableState
         title={
           isBackendError

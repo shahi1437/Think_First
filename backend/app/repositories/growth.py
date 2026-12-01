@@ -7,6 +7,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import desc, func, select, text, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -284,10 +285,27 @@ class GrowthRepository:
             interval_hours=max(interval_hours, 24),
             status=initial_status,
         )
-        self._session.add(sched)
-        await self._session.commit()
-        await self._session.refresh(sched)
-        return sched
+        # Conflict-safe insert via nested savepoint so concurrent overview requests converge
+        # on the winning schedule WITHOUT rolling back the caller's outer session (CR2-24, CR3-04).
+        try:
+            async with self._session.begin_nested():
+                self._session.add(sched)
+                await self._session.flush()
+            await self._session.commit()
+            await self._session.refresh(sched)
+            return sched
+        except IntegrityError:
+            existing_res = await self._session.execute(
+                select(RetentionSchedule).where(
+                    RetentionSchedule.student_id == student_id,
+                    RetentionSchedule.language_slug == language_slug,
+                    RetentionSchedule.skill_slug == skill_slug,
+                )
+            )
+            existing = existing_res.scalar_one_or_none()
+            if existing is not None:
+                return existing
+            raise
 
     async def update_retention_schedule(
         self,
@@ -370,6 +388,7 @@ class GrowthRepository:
             select(Submission, Problem, ProblemVersion)
             .join(Problem, Problem.id == Submission.problem_id)
             .join(ProblemVersion, ProblemVersion.id == Submission.problem_version_id)
+            .options(selectinload(ProblemVersion.variants))
             .where(Submission.student_id == student_id)
         )
         if language_slug is not None:

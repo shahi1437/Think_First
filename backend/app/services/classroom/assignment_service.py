@@ -565,17 +565,41 @@ class AssignmentService:
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Enforce hint policy server-side
-        if not asg.allow_ai_hints and payload.hints_used > 0:
+        # Derive authoritative assignment-window hint usage from persisted Mentor HintEvents
+        # created after the assignment existed so prior unrelated practice hints do not block
+        # assignment eligibility (CR-16, CR2-18).
+        persisted_hints = 0
+        session = getattr(self._repo, "_session", None)
+        if session is not None:
+            from app.repositories.mentor import MentorRepository
+
+            mentor_repo = MentorRepository(session)
+            hint_since = asg.opens_at or asg.created_at
+            persisted_hints = await mentor_repo.count_hints_used_for_problem(
+                student_id=student.id,
+                problem_id=linked.problem_id,
+                since=hint_since,
+            )
+        authoritative_hints_used = max(int(payload.hints_used), int(persisted_hints))
+
+        # Enforce hint policy server-side against authoritative assignment-window persisted usage
+        # (counts HintEvents on this problem created on/after the assignment opened/created timestamp).
+        if not asg.allow_ai_hints and authoritative_hints_used > 0:
             raise AppError(
                 code="HINTS_NOT_ALLOWED",
-                message="AI Mentor hints are disabled for this assignment.",
+                message=(
+                    "AI Mentor hints are disabled for this assignment (checked against hints "
+                    "requested on this problem since the assignment opened)."
+                ),
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
-        if asg.allow_ai_hints and payload.hints_used > asg.hint_limit:
+        if asg.allow_ai_hints and authoritative_hints_used > asg.hint_limit:
             raise AppError(
                 code="HINT_LIMIT_EXCEEDED",
-                message=f"This assignment allows at most {asg.hint_limit} AI hint(s).",
+                message=(
+                    f"This assignment allows at most {asg.hint_limit} AI hint(s) on this "
+                    "problem since the assignment opened."
+                ),
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -593,36 +617,84 @@ class AssignmentService:
                 status_code=status.HTTP_409_CONFLICT,
             )
 
-        # Evaluate on real isolated Judge0 CE against public + hidden tests (hidden inputs masked!)
-        exec_resp = await self._execution.execute_submission(
-            user=student,
-            payload=SubmissionCreateRequest(
-                problem_id=linked.problem_id,
+        # Snapshot ORM attributes BEFORE execute_submission() because worker_queue polling calls
+        # session.expire_all()/rollback(), which would otherwise expire `linked`/`asg`/`sub` (CR3-06).
+        pinned_problem_id = linked.problem_id
+        pinned_version_id = linked.problem_version_id
+        asg_max_attempts = asg.max_attempts
+        asg_allow_resubmission_on_revision = asg.allow_resubmission_on_revision
+        sub_id = sub.id
+
+        # Evaluate on real isolated Judge0 CE against exact pinned problem_version_id (CR-19)
+        exec_kwargs: dict[str, object] = {
+            "user": student,
+            "payload": SubmissionCreateRequest(
+                problem_id=pinned_problem_id,
                 language_slug=payload.language_slug,
                 submission_kind="submit",
                 source_code=payload.source_code,
                 explanation_text=payload.student_notes or None,
             ),
-        )
+        }
+        import inspect
 
-        attempt, updated_sub = await self._repo.record_assignment_attempt(
-            submission=sub,
-            problem_id=linked.problem_id,
-            problem_version_id=linked.problem_version_id,
-            execution_submission_id=exec_resp.id,
-            language_slug=payload.language_slug,
-            source_code=payload.source_code,
-            student_notes=payload.student_notes,
-            verdict=exec_resp.verdict,
-            passed_tests=exec_resp.passed_tests,
-            total_tests=exec_resp.total_tests,
-            hints_used=payload.hints_used,
-            is_late=is_late,
-        )
+        if "pinned_version_id" in inspect.signature(self._execution.execute_submission).parameters:
+            exec_kwargs["pinned_version_id"] = pinned_version_id
+        exec_resp = await self._execution.execute_submission(**exec_kwargs)  # type: ignore[arg-type]
+
+        # Verify executed submission version matches pinned assignment version (CR2-05 Arch #1)
+        if (
+            getattr(exec_resp, "problem_version_id", None) is not None
+            and exec_resp.problem_version_id != pinned_version_id
+        ):
+            raise AppError(
+                code="PROBLEM_VERSION_MISMATCH",
+                message="Execution did not evaluate against the pinned assignment problem version.",
+                status_code=status.HTTP_409_CONFLICT,
+            )
+
+        # Reload AssignmentSubmission explicitly after execution so post-polling ORM state is fresh.
+        get_sub_by_id = getattr(self._repo, "get_assignment_submission_by_id", None)
+        if get_sub_by_id is not None:
+            reloaded_sub = await get_sub_by_id(sub_id)
+            if reloaded_sub is not None:
+                sub = reloaded_sub
+
+        try:
+            # Store client-declared attempt hints (NOT persisted mentor hints) so teacher
+            # analytics (which sums mentor_hints + attempt hints) never double-counts (CR2-18).
+            record_kwargs: dict[str, object] = {
+                "submission": sub,
+                "problem_id": pinned_problem_id,
+                "problem_version_id": pinned_version_id,
+                "execution_submission_id": exec_resp.id,
+                "language_slug": payload.language_slug,
+                "source_code": payload.source_code,
+                "student_notes": payload.student_notes,
+                "verdict": exec_resp.verdict,
+                "passed_tests": exec_resp.passed_tests,
+                "total_tests": exec_resp.total_tests,
+                "hints_used": int(payload.hints_used),
+                "is_late": is_late,
+            }
+            record_params = inspect.signature(self._repo.record_assignment_attempt).parameters
+            if "max_attempts" in record_params:
+                record_kwargs["max_attempts"] = asg_max_attempts
+            if "allow_resubmission_on_revision" in record_params:
+                record_kwargs["allow_resubmission_on_revision"] = asg_allow_resubmission_on_revision
+            attempt, updated_sub = await self._repo.record_assignment_attempt(**record_kwargs)  # type: ignore[arg-type]
+        except ValueError as exc:
+            if str(exc) == "MAX_ATTEMPTS_REACHED":
+                raise AppError(
+                    code="ASSIGNMENT_SUBMISSION_BLOCKED",
+                    message=f"Maximum submission attempts ({asg_max_attempts}) reached.",
+                    status_code=status.HTTP_409_CONFLICT,
+                ) from exc
+            raise
 
         return StudentAssignmentAttemptResponse(
             attempt=_attempt_to_view(attempt),
             workflow_status=updated_sub.status,
             attempts_used=updated_sub.attempts_used,
-            attempts_remaining=max(0, asg.max_attempts - updated_sub.attempts_used),
+            attempts_remaining=max(0, asg_max_attempts - updated_sub.attempts_used),
         )

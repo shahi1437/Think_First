@@ -117,17 +117,17 @@ export function NavLinks({
     return (
       <>
         {/* Desktop Sidebar Navigation */}
-        <div className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r md:border-slate-200 md:bg-white">
+        <div className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r md:border-slate-200 md:bg-white dark:md:border-slate-800 dark:md:bg-[#0b1221]">
           <div className="sticky top-16 flex max-h-[calc(100vh-4rem)] flex-col overflow-y-auto px-3.5 py-5">
             {showPortalSwitcher ? (
               <div className="mb-5">
-                <p className="mb-2 px-2 text-xs font-medium text-slate-500">
+                <p className="mb-2 px-2 text-xs font-medium text-slate-500 dark:text-slate-400">
                   Authorized Portals
                 </p>
                 <div
                   role="group"
                   aria-label="Portal switcher"
-                  className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-100/80 p-1"
+                  className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-100/80 p-1 dark:border-slate-800 dark:bg-slate-900"
                 >
                   {portals.map((portal) => {
                     const isActivePortal = activeRole === portal;
@@ -137,15 +137,14 @@ export function NavLinks({
                         href={PORTAL_PATHS[portal]}
                         onClick={() => handleNavClick(PORTAL_PATHS[portal])}
                         aria-current={isActivePortal ? "true" : undefined}
-                        className={`rounded-md px-2 py-1.5 text-center text-xs font-semibold transition-colors ${
-                          isActivePortal
+                        className={`rounded-md px-2 py-1.5 text-center text-xs font-semibold transition-colors ${isActivePortal
                             ? portal === "admin"
-                              ? "bg-slate-900 text-white shadow-xs"
+                              ? "bg-slate-900 text-white shadow-xs dark:bg-slate-100 dark:text-slate-950"
                               : portal === "teacher"
-                                ? "bg-teal-700 text-white shadow-xs"
-                                : "bg-[#0b1221] text-white shadow-xs"
-                            : "text-slate-600 hover:bg-white hover:text-slate-900"
-                        }`}
+                                ? "bg-indigo-600 text-white shadow-xs"
+                                : "bg-blue-600 text-white shadow-xs"
+                            : "text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                          }`}
                       >
                         {PORTAL_LABELS[portal]}
                       </Link>
@@ -155,7 +154,7 @@ export function NavLinks({
               </div>
             ) : null}
 
-            <p className="mb-2 px-2 text-xs font-medium text-slate-500">
+            <p className="mb-2 px-2 text-xs font-medium text-slate-500 dark:text-slate-400">
               {PORTAL_LABELS[activeRole]} Workspace
             </p>
             <nav
@@ -173,23 +172,21 @@ export function NavLinks({
                     onClick={() => handleNavClick(item.href)}
                     aria-current={active ? "page" : undefined}
                     aria-busy={isPending || undefined}
-                    className={`group flex items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                      active
-                        ? "bg-teal-50/90 text-teal-950 ring-1 ring-inset ring-teal-200"
+                    className={`group flex items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${active
+                        ? "bg-indigo-50/90 text-indigo-950 ring-1 ring-inset ring-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-200 dark:ring-indigo-800/70"
                         : isPending
-                          ? "bg-slate-100 text-slate-900"
-                          : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-950"
-                    }`}
+                          ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white"
+                          : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                      }`}
                   >
                     <span className="flex items-center gap-2.5">
                       <Icon
-                        className={`h-4 w-4 shrink-0 transition-colors ${
-                          active
-                            ? "text-teal-700"
+                        className={`h-4 w-4 shrink-0 transition-colors ${active
+                            ? "text-teal-700 dark:text-indigo-300"
                             : isPending
-                              ? "text-teal-700"
-                              : "text-slate-400 group-hover:text-slate-700"
-                        }`}
+                              ? "text-teal-700 dark:text-indigo-300"
+                              : "text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200"
+                          }`}
                         aria-hidden="true"
                       />
                       <span>{item.label}</span>
@@ -273,15 +270,14 @@ export function NavLinks({
                         href={PORTAL_PATHS[portal]}
                         onClick={() => handleNavClick(PORTAL_PATHS[portal])}
                         aria-current={isActivePortal ? "true" : undefined}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                          isActivePortal
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${isActivePortal
                             ? portal === "admin"
                               ? "bg-indigo-600 text-white"
                               : portal === "teacher"
                                 ? "bg-teal-600 text-white"
                                 : "bg-[#0b1221] text-white"
                             : "border border-slate-300 text-slate-700 hover:bg-slate-100"
-                        }`}
+                          }`}
                       >
                         {PORTAL_LABELS[portal]}
                       </Link>
@@ -300,11 +296,10 @@ export function NavLinks({
                     href={item.href}
                     onClick={() => handleNavClick(item.href)}
                     aria-current={active ? "page" : undefined}
-                    className={`flex items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-[15px] font-medium transition ${
-                      active
+                    className={`flex items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-[15px] font-medium transition ${active
                         ? "bg-[#0b1221] text-white"
                         : "text-slate-700 hover:bg-slate-100"
-                    }`}
+                      }`}
                   >
                     <span className="flex items-center gap-3">
                       <Icon
@@ -344,13 +339,12 @@ export function NavLinks({
               href={item.href}
               onClick={() => handleNavClick(item.href)}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                active
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${active
                   ? "bg-slate-800 text-teal-300"
                   : isPending
                     ? "bg-slate-800/80 text-white"
                     : "text-slate-300 hover:bg-slate-800/70 hover:text-white"
-              }`}
+                }`}
             >
               <span>{item.label}</span>
               {isPending ? (
@@ -373,15 +367,14 @@ export function NavLinks({
                   key={portal}
                   href={PORTAL_PATHS[portal]}
                   aria-current={isActivePortal ? "true" : undefined}
-                  className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                    isActivePortal
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${isActivePortal
                       ? portal === "admin"
                         ? "bg-indigo-600 text-white"
                         : portal === "teacher"
                           ? "bg-teal-500 text-slate-950"
                           : "bg-slate-700 text-white"
                       : "text-slate-300 hover:bg-slate-800 hover:text-white"
-                  }`}
+                    }`}
                 >
                   {PORTAL_LABELS[portal]}
                 </Link>
@@ -432,15 +425,14 @@ export function NavLinks({
                     href={PORTAL_PATHS[portal]}
                     onClick={() => setMobileOpen(false)}
                     aria-current={isActivePortal ? "true" : undefined}
-                    className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                      isActivePortal
+                    className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${isActivePortal
                         ? portal === "admin"
                           ? "bg-indigo-600 text-white"
                           : portal === "teacher"
                             ? "bg-teal-500 text-slate-950"
                             : "bg-slate-700 text-white"
                         : "border border-slate-700 text-slate-300 hover:bg-slate-800"
-                    }`}
+                      }`}
                   >
                     {PORTAL_LABELS[portal]}
                   </Link>
@@ -457,11 +449,10 @@ export function NavLinks({
                 href={item.href}
                 onClick={() => handleNavClick(item.href)}
                 aria-current={active ? "page" : undefined}
-                className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-                  active
+                className={`rounded-lg px-3 py-2 text-sm font-medium transition ${active
                     ? "bg-slate-800 text-teal-300"
                     : "text-slate-300 hover:bg-slate-800/70 hover:text-white"
-                }`}
+                  }`}
               >
                 {item.label}
               </Link>

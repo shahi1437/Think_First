@@ -5,7 +5,10 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import UUID
 
+from fastapi import status
+
 from app.core.config import Settings
+from app.core.errors import AppError
 from app.integrations.judge0.client import is_judge0_configured
 from app.integrations.piston.client import is_piston_configured
 from app.repositories.execution_queue import ExecutionQueueRepository
@@ -132,6 +135,11 @@ class ExecutionWorkerService:
             lease_seconds=self._settings.execution_job_lease_seconds,
         )
         if job is None and payload.wait_seconds > 0:
+            # Release DB transaction before long-polling wait so no idle-in-transaction
+            # connection is held open during wait_for_new_job (CR-23).
+            session = getattr(self._repo, "_session", None)
+            if session is not None and hasattr(session, "rollback"):
+                await session.rollback()
             woken = await self._hub.wait_for_new_job(float(payload.wait_seconds))
             if woken:
                 job = await self._repo.claim_next_job(
@@ -165,14 +173,23 @@ class ExecutionWorkerService:
     async def submit_result(
         self, *, worker_id: str, job_id: UUID, payload: WorkerJobResultRequest
     ) -> WorkerJobResultResponse:
-        job, overall_verdict = await self._repo.complete_job(
-            job_id=job_id,
-            worker_id=worker_id,
-            claim_token=payload.claim_token,
-            outcomes=payload.outcomes,
-            engine_error=payload.engine_error,
-            error_code=payload.error_code,
-        )
+        try:
+            job, overall_verdict = await self._repo.complete_job(
+                job_id=job_id,
+                worker_id=worker_id,
+                claim_token=payload.claim_token,
+                outcomes=payload.outcomes,
+                engine_error=payload.engine_error,
+                error_code=payload.error_code,
+            )
+        except ValueError as exc:
+            if str(exc).startswith("DUPLICATE_TEST_CASE_RESULT:"):
+                raise AppError(
+                    code="DUPLICATE_TEST_CASE_RESULT",
+                    message="Worker job result contains duplicate outcomes for the same test case.",
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                ) from exc
+            raise
         self._hub.notify_job_done(job.id)
         return WorkerJobResultResponse(
             job_id=job.id,
