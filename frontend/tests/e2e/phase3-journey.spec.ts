@@ -90,7 +90,7 @@ test.describe("Phase 3 Live Student Journey & Responsive UI", () => {
 
     // 6. Predict & Run buggy starter code -> Real Judge0 Wrong Answer (0/2)
     await page
-      .getByLabel(/Output prediction/i)
+      .getByLabel(/Predict Output Before Running/i)
       .fill("range(3, 5) will print 7 instead of 12.");
     await page.getByRole("button", { name: /Run Code/i }).click();
     await expect(page.getByText("0 / 2 tests passed")).toBeVisible({
@@ -100,7 +100,7 @@ test.describe("Phase 3 Live Student Journey & Responsive UI", () => {
 
     // 7. Explain bug, fix code in Monaco via model API, and Submit -> Real Judge0 Accepted (5/5)
     await page
-      .getByLabel(/Bug explanation/i)
+      .getByLabel(/Explain the Root Cause/i)
       .fill("Python range excludes upper bound; changed range(a, b) to range(a, b + 1).");
 
     await page.evaluate(() => {

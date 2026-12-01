@@ -236,11 +236,7 @@ describe("TeacherManagementSection (Admin Dashboard)", () => {
       expect(name).not.toBe("");
       expect(ids.has(id)).toBe(false);
       ids.add(id);
-      const escapedId = id.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const hasLabel =
-        container.querySelector(`label[for="${escapedId}"]`) !== null ||
-        (input.getAttribute("aria-label")?.trim() ?? "").length > 0;
-      expect(hasLabel).toBe(true);
+      expect(input).toHaveAccessibleName();
     }
     expect(
       container.querySelector("#teacher-mgmt-email")?.getAttribute("autocomplete"),

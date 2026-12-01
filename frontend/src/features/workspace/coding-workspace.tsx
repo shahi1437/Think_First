@@ -838,12 +838,11 @@ export function CodingWorkspace({
           {isDebugging ? (
             <div className="space-y-4 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4">
               <div>
-                <label
-                  htmlFor="workspace-output-prediction"
-                  className="block text-sm font-semibold text-indigo-950"
-                >
-                  Step 2 — Predict Output Before Running
-                </label>
+                <h3 className="text-sm font-semibold text-indigo-950">
+                  <label htmlFor="workspace-output-prediction" className="block">
+                    Step 2 — Predict Output Before Running
+                  </label>
+                </h3>
                 {activeVariant?.debugging_prompt ? (
                   <p className="mt-1 text-xs text-indigo-900">
                     {activeVariant.debugging_prompt}
@@ -852,7 +851,6 @@ export function CodingWorkspace({
                 <textarea
                   id="workspace-output-prediction"
                   name="predictionText"
-                  aria-label="Output prediction"
                   rows={2}
                   value={predictionText}
                   onChange={(e) => setPredictionText(e.target.value)}
@@ -862,16 +860,14 @@ export function CodingWorkspace({
               </div>
 
               <div>
-                <label
-                  htmlFor="workspace-bug-explanation"
-                  className="block text-sm font-semibold text-indigo-950"
-                >
-                  Step 5 — Explain the Root Cause
-                </label>
+                <h3 className="text-sm font-semibold text-indigo-950">
+                  <label htmlFor="workspace-bug-explanation" className="block">
+                    Step 5 — Explain the Root Cause
+                  </label>
+                </h3>
                 <textarea
                   id="workspace-bug-explanation"
                   name="explanationText"
-                  aria-label="Bug explanation"
                   rows={3}
                   value={explanationText}
                   onChange={(e) => setExplanationText(e.target.value)}
