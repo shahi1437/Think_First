@@ -248,13 +248,11 @@ html.dark .tf-portal-canvas textarea::placeholder {
 }
 
 .tf-layer-float-front {
-  transform: translate3d(0, 0, 26px);
-  animation: tf-float-subtle 7s ease-in-out infinite;
+  transform: translate3d(0, 0, 22px);
 }
 
 .tf-layer-float-mid {
-  transform: translate3d(0, 0, 14px);
-  animation: tf-float-mid 8.5s ease-in-out infinite;
+  transform: translate3d(0, 0, 12px);
 }
 
 .tf-scene-3d[data-paused="true"] .tf-layer-float-front,

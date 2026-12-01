@@ -1,5 +1,6 @@
+import { notFound } from "next/navigation";
 import { TeacherAssignmentReviewClient } from "@/features/teacher/teacher-assignment-review-client";
-import { fetchTeacherAssignmentDetail } from "@/lib/api-client";
+import { ApiClientError, fetchTeacherAssignmentDetail } from "@/lib/api-client";
 import { requireAuthenticatedUser } from "@/lib/auth/server-guard";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,18 @@ export default async function TeacherAssignmentDetailPage({
     currentPath: `/teacher/assignments/${assignmentId}`,
   });
 
-  const detail = await fetchTeacherAssignmentDetail(accessToken, assignmentId);
+  let detail;
+  try {
+    detail = await fetchTeacherAssignmentDetail(accessToken, assignmentId);
+  } catch (err) {
+    if (
+      err instanceof ApiClientError &&
+      (err.status === 404 || err.status === 403 || err.status === 422)
+    ) {
+      notFound();
+    }
+    throw err;
+  }
 
   return (
     <TeacherAssignmentReviewClient
