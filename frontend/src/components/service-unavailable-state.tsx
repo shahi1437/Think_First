@@ -9,8 +9,6 @@ import {
   broadcastLogoutEvent,
   clearClientAuthCaches,
 } from "@/lib/auth/auth-helpers";
-import { clearApiClientTokenCache } from "@/lib/api-client";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 interface ServiceUnavailableStateProps {
   title?: string;
@@ -42,6 +40,9 @@ export function ServiceUnavailableState({
     setSigningOut(true);
     let confirmedSignOut = false;
     try {
+      const { createSupabaseBrowserClient } = await import(
+        "@/lib/supabase/client"
+      );
       const supabase = createSupabaseBrowserClient();
       const globalResult = await supabase.auth.signOut({ scope: "global" });
       if (!globalResult.error) {
@@ -56,11 +57,11 @@ export function ServiceUnavailableState({
     } finally {
       if (confirmedSignOut) {
         queryClient?.clear();
+        const { clearApiClientTokenCache } = await import("@/lib/api-client");
         clearApiClientTokenCache();
         clearClientAuthCaches();
         broadcastLogoutEvent();
         router.replace("/login");
-        router.refresh();
       } else {
         setSigningOut(false);
       }

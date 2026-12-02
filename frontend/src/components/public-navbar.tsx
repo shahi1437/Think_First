@@ -51,6 +51,7 @@ export function PublicNavbar() {
           <ThemeToggle variant="dark-bar" />
           <Link
             href="/login"
+            prefetch={false}
             className="tf-btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/80 px-3.5 py-1.5 text-sm font-medium text-slate-100 transition-colors hover:border-slate-500 hover:bg-slate-800"
           >
             <LogIn className="h-4 w-4 text-indigo-300" aria-hidden="true" />
@@ -58,6 +59,7 @@ export function PublicNavbar() {
           </Link>
           <Link
             href="/register"
+            prefetch={false}
             className="tf-btn-press inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
           >
             <GraduationCap className="h-4 w-4" aria-hidden="true" />
@@ -105,6 +107,7 @@ export function PublicNavbar() {
             <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-800 pt-3">
               <Link
                 href="/login"
+                prefetch={false}
                 onClick={() => setMobileOpen(false)}
                 className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800"
               >
@@ -113,6 +116,7 @@ export function PublicNavbar() {
               </Link>
               <Link
                 href="/register"
+                prefetch={false}
                 onClick={() => setMobileOpen(false)}
                 className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
               >

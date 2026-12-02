@@ -149,7 +149,7 @@ class Settings(BaseSettings):
     piston_isolated_host_verified: bool = False
     piston_http_timeout_seconds: float = 15.0
     piston_compile_timeout_ms: int = 10000
-    piston_run_timeout_ms: int = 3000
+    piston_run_timeout_ms: int = 5000
     piston_max_output_bytes: int = 65536
     max_source_code_bytes: int = 65536
     execution_rate_limit_per_minute: int = 20

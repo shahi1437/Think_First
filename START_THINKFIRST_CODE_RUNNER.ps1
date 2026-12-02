@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-    Starts the ThinkFirst Local Judge0 Execution Stack and Outbound Worker safely.
+    Starts the ThinkFirst Local Execution Stack (Judge0 Primary + Piston Fallback) and Outbound Worker safely.
+    Companion commands: STATUS_THINKFIRST_CODE_RUNNER.ps1, RESTART_THINKFIRST_CODE_RUNNER.ps1, STOP_THINKFIRST_CODE_RUNNER.ps1
 #>
 
 [CmdletBinding()]

@@ -211,6 +211,30 @@ export class BackendUnavailableError extends Error {
 const DEFAULT_TIMEOUT_MS = 45_000;
 const HEALTH_TIMEOUT_MS = 25_000;
 const EXECUTION_TIMEOUT_MS = 60_000;
+const COLD_START_RETRY_DELAY_MS = 2_000;
+const RETRYABLE_COLD_START_STATUSES = new Set([502, 503, 504]);
+
+function isIdempotentMethod(method?: string): boolean {
+  const normalized = (method || "GET").trim().toUpperCase();
+  return normalized === "GET" || normalized === "HEAD";
+}
+
+async function sleepWithAbort(ms: number, signal?: AbortSignal | null): Promise<void> {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException("Aborted", "AbortError");
+  }
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason ?? new DOMException("Aborted", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
 const refreshedTokenByStale = new Map<string, string>();
 let inFlightBrowserRefresh: Promise<string | null> | null = null;
@@ -351,7 +375,31 @@ async function safeFetch(
         }
       : init;
 
-  const response = await safeFetchOnce(input, effectiveInit, timeoutMs);
+  let response: Response;
+  try {
+    response = await safeFetchOnce(input, effectiveInit, timeoutMs);
+  } catch (err) {
+    // Bounded single cold-start retry strictly for idempotent GET/HEAD reads when
+    // Render free-tier wakes from sleep. Never auto-retry mutating requests.
+    if (
+      err instanceof BackendUnavailableError &&
+      isIdempotentMethod(effectiveInit?.method) &&
+      !effectiveInit?.signal?.aborted
+    ) {
+      await sleepWithAbort(COLD_START_RETRY_DELAY_MS, effectiveInit?.signal);
+      response = await safeFetchOnce(input, effectiveInit, timeoutMs);
+    } else {
+      throw err;
+    }
+  }
+  if (
+    RETRYABLE_COLD_START_STATUSES.has(response.status) &&
+    isIdempotentMethod(effectiveInit?.method) &&
+    !effectiveInit?.signal?.aborted
+  ) {
+    await sleepWithAbort(COLD_START_RETRY_DELAY_MS, effectiveInit?.signal);
+    response = await safeFetchOnce(input, effectiveInit, timeoutMs);
+  }
   if (
     response.status === 401 &&
     initialToken &&
