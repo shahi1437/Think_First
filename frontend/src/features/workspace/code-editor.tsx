@@ -121,7 +121,29 @@ export function CodeEditor({
           language={language}
           theme="vs-dark"
           value={value}
-          onMount={() => setMonacoMounted(true)}
+          onMount={(editor) => {
+            setMonacoMounted(true);
+            const textareas = editor
+              .getDomNode()
+              ?.querySelectorAll<HTMLTextAreaElement>("textarea");
+            textareas?.forEach((textarea, idx) => {
+              if (!textarea.id) {
+                textarea.id =
+                  idx === 0
+                    ? `code-editor-monaco-${editorId}`
+                    : `code-editor-monaco-${editorId}-${idx}`;
+              }
+              if (!textarea.name) {
+                textarea.name = idx === 0 ? "sourceCode" : `sourceCode_${idx}`;
+              }
+              if (
+                textarea.getAttribute("aria-hidden") !== "true" &&
+                !textarea.getAttribute("aria-label")
+              ) {
+                textarea.setAttribute("aria-label", "Editor content");
+              }
+            });
+          }}
           onChange={(next) => onChange(next ?? "")}
           options={{
             minimap: { enabled: false },

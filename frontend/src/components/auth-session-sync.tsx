@@ -44,7 +44,6 @@ export function AuthSessionSync({ activeRole }: AuthSessionSyncProps) {
       const target =
         reason === "expired" ? `${loginPath}?error=session_expired` : "/login";
       router.replace(target);
-      router.refresh();
     };
 
     const verifyActiveSession = async () => {

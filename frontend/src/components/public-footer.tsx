@@ -24,7 +24,7 @@ export function PublicFooter() {
         </div>
 
         <div>
-          <h3 className="text-xs font-semibold text-slate-200">Platform</h3>
+          <h2 className="text-xs font-semibold text-slate-200">Platform</h2>
           <ul className="mt-3 space-y-2 text-sm">
             <li>
               <Link href="/" className="transition-colors hover:text-white">
@@ -59,9 +59,9 @@ export function PublicFooter() {
         </div>
 
         <div>
-          <h3 className="text-xs font-semibold text-slate-200">
+          <h2 className="text-xs font-semibold text-slate-200">
             Authorized Portals
-          </h3>
+          </h2>
           <ul className="mt-3 space-y-2 text-sm">
             <li>
               <Link
