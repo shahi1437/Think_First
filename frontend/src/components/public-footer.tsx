@@ -66,6 +66,7 @@ export function PublicFooter() {
             <li>
               <Link
                 href="/login/student"
+                prefetch={false}
                 className="transition-colors hover:text-indigo-300"
               >
                 Student Login
@@ -74,6 +75,7 @@ export function PublicFooter() {
             <li>
               <Link
                 href="/login/teacher"
+                prefetch={false}
                 className="transition-colors hover:text-indigo-300"
               >
                 Teacher Login
@@ -82,6 +84,7 @@ export function PublicFooter() {
             <li>
               <Link
                 href="/login/admin"
+                prefetch={false}
                 className="transition-colors hover:text-indigo-300"
               >
                 Admin Login
@@ -90,6 +93,7 @@ export function PublicFooter() {
             <li>
               <Link
                 href="/register"
+                prefetch={false}
                 className="transition-colors hover:text-indigo-300"
               >
                 Create Student Account

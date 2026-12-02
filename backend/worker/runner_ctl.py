@@ -1,7 +1,15 @@
-"""Cross-process lifecycle controller for ThinkFirst Local Judge0 Code Runner.
+"""Cross-process lifecycle controller for ThinkFirst Local Code Execution Runner.
 
-Invoked by START_THINKFIRST_CODE_RUNNER.ps1 and STOP_THINKFIRST_CODE_RUNNER.ps1.
-Never prints or logs any secret tokens.
+Invoked by:
+- START_THINKFIRST_CODE_RUNNER.ps1
+- STOP_THINKFIRST_CODE_RUNNER.ps1
+- STATUS_THINKFIRST_CODE_RUNNER.ps1
+- RESTART_THINKFIRST_CODE_RUNNER.ps1
+
+Security invariants:
+- Never prints or logs secret tokens or private credentials.
+- Verifies localhost-only bindings (127.0.0.1) for Judge0 and Piston.
+- Never removes Docker containers or volumes.
 """
 
 from __future__ import annotations
@@ -9,11 +17,14 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import json
 import os
 import subprocess
 import sys
 import time
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import httpx
 
@@ -22,7 +33,27 @@ _REPO_ROOT = _BACKEND_DIR.parent
 if str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
 
-from worker.execution_worker import OutboundExecutionWorker, _default_env_path  # noqa: E402
+from app.integrations.piston.client import _LANGUAGE_SPECS_BY_SLUG  # noqa: E402
+from worker.execution_worker import (  # noqa: E402
+    SUPPORTED_SLUGS,
+    OutboundExecutionWorker,
+    _default_env_path,
+)
+
+_JUDGE0_CONTAINERS = (
+    "think_first-judge0-db-1",
+    "think_first-judge0-redis-1",
+    "think_first-judge0-server-1",
+    "think_first-judge0-workers-1",
+)
+_PISTON_CONTAINER = "think_first-piston-api"
+_DISPLAY_LANG_LABELS: dict[str, str] = {
+    "python": "Python",
+    "javascript": "JavaScript",
+    "c": "C",
+    "cpp": "C++",
+    "java": "Java",
+}
 
 
 def _read_env(path: Path) -> dict[str, str]:
@@ -36,6 +67,10 @@ def _read_env(path: Path) -> dict[str, str]:
         k, v = s.split("=", 1)
         out[k.strip()] = v.strip().strip('"').strip("'")
     return out
+
+
+def _is_truthy(raw: str | None) -> bool:
+    return (raw or "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def _is_pid_running(pid: int) -> bool:
@@ -83,14 +118,152 @@ def _windows_detached_creation_flags() -> int:
     return flags
 
 
+def _status_file_path(env_file: Path) -> Path:
+    return env_file.parent / "worker_status.json"
+
+
+def _read_status_state(env_file: Path) -> dict[str, Any]:
+    path = _status_file_path(env_file)
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _write_status_state(env_file: Path, updates: dict[str, Any]) -> None:
+    path = _status_file_path(env_file)
+    state = _read_status_state(env_file)
+    state.update(updates)
+    state["updated_at"] = datetime.now(UTC).isoformat()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state, indent=2), encoding="utf-8")
+
+
+def _docker_available() -> bool:
+    res = subprocess.run(["docker", "info"], capture_output=True, text=True, check=False)
+    return res.returncode == 0
+
+
+def _container_state(name: str) -> str:
+    """Return RUNNING, STOPPED, or NOT CREATED for a Docker container."""
+    res = subprocess.run(
+        ["docker", "inspect", "-f", "{{.State.Status}}", name],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        return "NOT CREATED"
+    raw = (res.stdout or "").strip().lower()
+    if raw == "running":
+        return "RUNNING"
+    return "STOPPED"
+
+
+def _inspect_piston_runtimes(piston_base: str) -> tuple[bool, list[str], list[str]]:
+    """Return (healthy, installed_display_langs, missing_slugs) for Piston."""
+    try:
+        with httpx.Client(timeout=6.0) as client:
+            resp = client.get(f"{piston_base.rstrip('/')}/api/v2/runtimes")
+            if resp.status_code != 200:
+                return False, [], list(SUPPORTED_SLUGS)
+            runtimes = resp.json()
+    except Exception:
+        return False, [], list(SUPPORTED_SLUGS)
+
+    if not isinstance(runtimes, list):
+        return False, [], list(SUPPORTED_SLUGS)
+
+    by_alias: dict[str, str] = {}
+    for rt in runtimes:
+        if not isinstance(rt, dict):
+            continue
+        lang = str(rt.get("language", "")).strip().lower()
+        ver = str(rt.get("version", "")).strip()
+        if lang and ver:
+            by_alias[lang] = ver
+        for alias in rt.get("aliases") or []:
+            a = str(alias).strip().lower()
+            if a and ver:
+                by_alias[a] = ver
+
+    installed: list[str] = []
+    missing: list[str] = []
+    for slug in SUPPORTED_SLUGS:
+        spec = _LANGUAGE_SPECS_BY_SLUG.get(slug)
+        candidates = (
+            [spec.piston_language.lower(), *(a.lower() for a in spec.aliases)]
+            if spec is not None
+            else [slug]
+        )
+        matched_ver = next((by_alias[c] for c in candidates if c in by_alias), None)
+        if matched_ver:
+            installed.append(f"{_DISPLAY_LANG_LABELS.get(slug, slug)} ({matched_ver})")
+        else:
+            missing.append(slug)
+    return True, installed, missing
+
+
+def _check_judge0_api(j0_base: str, j0_token: str) -> tuple[bool, str | None]:
+    headers = {"X-Auth-Token": j0_token} if j0_token else {}
+    try:
+        with httpx.Client(timeout=6.0) as client:
+            r = client.get(f"{j0_base.rstrip('/')}/config_info", headers=headers)
+            if r.status_code != 200:
+                return False, None
+            about = client.get(f"{j0_base.rstrip('/')}/about", headers=headers)
+            ver = (
+                str(about.json().get("version", "1.13.1")) if about.status_code == 200 else "1.13.1"
+            )
+            return True, ver
+    except Exception:
+        return False, None
+
+
 def _print_banner(ok: bool, lines: list[str]) -> None:
-    bar = "=" * 60
+    bar = "=" * 64
     print("")
     print(bar)
     print(f"  THINKFIRST CODE RUNNER STATUS: {'READY' if ok else 'ERROR'}")
     for line in lines:
         print(f"  {line}")
     print(bar)
+
+
+def _run_self_check_with_cold_start_retry(worker: OutboundExecutionWorker) -> dict[str, Any]:
+    """Verify local providers and production heartbeat with bounded Render cold-start retry."""
+    last_exc: Exception | None = None
+    for attempt in range(1, 3):
+        try:
+
+            async def _probe() -> dict[str, Any]:
+                ver = await worker.check_local_providers()
+                async with httpx.AsyncClient(timeout=60.0) as client:
+                    ready_resp = await client.get(f"{worker._api_base}/health/ready")
+                    ready_resp.raise_for_status()
+                    ready_json = ready_resp.json()
+                    if ready_json.get("database") != "ok":
+                        raise RuntimeError(f"Production backend database not ready: {ready_json}")
+                    hb = await worker.send_heartbeat(client)
+                    return {
+                        "provider_version": ver,
+                        "heartbeat": hb,
+                    }
+
+            return asyncio.run(_probe())
+        except Exception as exc:
+            last_exc = exc
+            if attempt < 2:
+                print(
+                    "      Production backend may be waking from cold start; "
+                    f"retrying handshake ({type(exc).__name__})..."
+                )
+                time.sleep(3.0)
+    assert last_exc is not None
+    raise last_exc
 
 
 def start_runner(env_file: Path, *, self_check_only: bool = False) -> int:
@@ -100,7 +273,7 @@ def start_runner(env_file: Path, *, self_check_only: bool = False) -> int:
     log_file = runner_dir / "worker.log"
     err_file = runner_dir / "worker.err.log"
 
-    print("Starting ThinkFirst Local Judge0 Code Runner...")
+    print("Starting ThinkFirst Local Execution Stack & Outbound Worker...")
     cfg = _read_env(env_file)
     j0_token = cfg.get("JUDGE0_AUTH_TOKEN", "").strip()
     worker_token = cfg.get("EXECUTION_WORKER_TOKEN", "").strip()
@@ -109,33 +282,28 @@ def start_runner(env_file: Path, *, self_check_only: bool = False) -> int:
         "THINKFIRST_API_BASE_URL", "https://codementor-ai-backend-6sbr.onrender.com"
     ).strip()
     j0_base = cfg.get("JUDGE0_BASE_URL", "http://127.0.0.1:2359").strip()
+    piston_base = cfg.get("PISTON_BASE_URL", "http://127.0.0.1:2000").strip()
+    piston_enabled = _is_truthy(cfg.get("PISTON_ENABLED", "false"))
 
     if not j0_token or not worker_token:
         raise RuntimeError(f"Missing JUDGE0_AUTH_TOKEN or EXECUTION_WORKER_TOKEN in {env_file}.")
 
     # 1. Check Docker Desktop
-    print("[1/6] Checking Docker Desktop...")
-    dinfo = subprocess.run(["docker", "info"], capture_output=True, text=True, check=False)
-    if dinfo.returncode != 0:
+    print("[1/7] Checking Docker Desktop...")
+    if not _docker_available():
         raise RuntimeError(
             "Docker Desktop is not running. Please open Docker Desktop and wait until ready."
         )
 
     # 2. Verify Judge0 PostgreSQL, Redis, Server, and Workers (never delete volumes)
-    print("[2/6] Verifying Judge0 PostgreSQL, Redis, Server, and Workers...")
-    required = [
-        "think_first-judge0-db-1",
-        "think_first-judge0-redis-1",
-        "think_first-judge0-server-1",
-        "think_first-judge0-workers-1",
-    ]
+    print("[2/7] Verifying Judge0 PostgreSQL, Redis, Server, and Workers...")
     ps_out = subprocess.run(
         ["docker", "ps", "--format", "{{.Names}}"],
         capture_output=True,
         text=True,
         check=True,
     ).stdout.splitlines()
-    missing = [c for c in required if c not in ps_out]
+    missing = [c for c in _JUDGE0_CONTAINERS if c not in ps_out]
     if missing:
         print(f"      Starting Judge0 containers: {', '.join(missing)}...")
         comp_env = os.environ.copy()
@@ -203,7 +371,7 @@ def start_runner(env_file: Path, *, self_check_only: bool = False) -> int:
         raise RuntimeError("Security check failed: judge0-server is not bound to 127.0.0.1.")
 
     # 3. Verify local Judge0 auth & readiness
-    print(f"[3/6] Verifying local Judge0 authentication and readiness ({j0_base})...")
+    print(f"[3/7] Verifying local Judge0 authentication and readiness ({j0_base})...")
     ready = False
     with httpx.Client(timeout=5.0) as client:
         for _ in range(20):
@@ -227,24 +395,91 @@ def start_runner(env_file: Path, *, self_check_only: bool = False) -> int:
                 f"({unauth.status_code})."
             )
 
-    # 4. Verify worker authentication & production execution queue access
-    print(f"[4/6] Verifying outbound worker authentication against {api_base}...")
+    # 4. Verify Piston fallback when enabled (loopback-only + 5 runtimes)
+    piston_status_line = "Piston Fallback: DISABLED"
+    if piston_enabled:
+        print(f"[4/7] Verifying local Piston fallback container & runtimes ({piston_base})...")
+        p_state = _container_state(_PISTON_CONTAINER)
+        if p_state != "RUNNING":
+            piston_compose = _REPO_ROOT / "infrastructure" / "piston" / "docker-compose.piston.yml"
+            if piston_compose.exists():
+                up_p = subprocess.run(
+                    ["docker", "compose", "-f", str(piston_compose), "up", "-d"],
+                    cwd=str(_REPO_ROOT),
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                if up_p.returncode != 0:
+                    raise RuntimeError(f"Failed to start Piston container: {up_p.stderr.strip()}")
+                time.sleep(2.0)
+        p_port = subprocess.run(
+            [
+                "docker",
+                "inspect",
+                _PISTON_CONTAINER,
+                "--format",
+                "{{json .HostConfig.PortBindings}}",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout
+        if p_port and '"HostIp":"127.0.0.1"' not in p_port:
+            raise RuntimeError("Security check failed: piston-api is not bound to 127.0.0.1.")
+        p_ok, p_langs, p_missing = _inspect_piston_runtimes(piston_base)
+        if not p_ok or p_missing:
+            raise RuntimeError(
+                f"Piston fallback enabled but unavailable/missing runtimes: {p_missing}"
+            )
+        piston_status_line = f"Piston Fallback: ENABLED ({', '.join(p_langs)})"
+    else:
+        print("[4/7] Piston fallback disabled in runner.env (skipping Piston start).")
+
+    # 5. Verify worker authentication & production execution queue access
+    print(f"[5/7] Verifying outbound worker authentication against {api_base}...")
     worker = OutboundExecutionWorker(
         api_base_url=api_base,
         worker_id=worker_id,
         worker_token=worker_token,
         judge0_base_url=j0_base,
         judge0_auth_token=j0_token,
+        piston_base_url=piston_base if piston_enabled else None,
+        piston_fallback_enabled=piston_enabled,
     )
-    asyncio.run(worker.self_check())
-    print("      READY: Local Judge0 and production execution queue verified.")
+    probe = _run_self_check_with_cold_start_retry(worker)
+    hb = probe["heartbeat"]
+    hb_ts = datetime.now(UTC).isoformat()
+    _write_status_state(
+        env_file,
+        {
+            "worker_id": worker_id,
+            "api_base": api_base,
+            "last_heartbeat_at": hb_ts,
+            "queue_depth": hb.get("queue_depth", 0),
+            "primary_provider": f"Judge0 CE ({probe['provider_version']})",
+            "piston_fallback_enabled": piston_enabled,
+        },
+    )
+    print(
+        f"      READY: Local providers & production queue verified "
+        f"(worker_id={worker_id}, queue_depth={hb.get('queue_depth', 0)})."
+    )
 
     if self_check_only:
-        _print_banner(True, ["Self-check completed cleanly."])
+        _print_banner(
+            True,
+            [
+                "Self-check completed cleanly.",
+                f"Local Judge0   : {j0_base} (127.0.0.1 authenticated)",
+                piston_status_line,
+                f"Production API : {api_base} (heartbeat verified at {hb_ts})",
+            ],
+        )
         return 0
 
-    # 5. Start outbound worker safely (or confirm already running)
-    print("[5/6] Starting outbound local execution worker...")
+    # 6. Start outbound worker safely (or confirm already running)
+    print("[6/7] Starting outbound local execution worker...")
     stop_signal.unlink(missing_ok=True)
     if pid_file.exists():
         raw_pid = pid_file.read_text(encoding="utf-8").strip()
@@ -252,9 +487,10 @@ def start_runner(env_file: Path, *, self_check_only: bool = False) -> int:
             _print_banner(
                 True,
                 [
-                    f"Worker PID  : {raw_pid} (already running)",
-                    f"Local Judge0: {j0_base} (127.0.0.1 authenticated)",
-                    f"Production  : {api_base} (outbound HTTPS only)",
+                    f"Worker PID     : {raw_pid} (already running)",
+                    f"Local Judge0   : {j0_base} (127.0.0.1 authenticated)",
+                    piston_status_line,
+                    f"Production API : {api_base} (outbound HTTPS only)",
                 ],
             )
             return 0
@@ -275,22 +511,28 @@ def start_runner(env_file: Path, *, self_check_only: bool = False) -> int:
 
     pid_file.write_text(str(proc.pid), encoding="ascii")
 
-    # 6. Verify process stability
-    print("[6/6] Confirming worker process stability...")
-    time.sleep(2.0)
+    # 7. Verify process stability
+    print("[7/7] Confirming worker process stability...")
+    time.sleep(2.5)
     if not _is_pid_running(proc.pid):
         pid_file.unlink(missing_ok=True)
         err_tail = err_file.read_text(encoding="utf-8", errors="replace")[-400:]
         raise RuntimeError(f"Worker exited immediately after startup. {err_tail}")
 
+    _write_status_state(
+        env_file, {"worker_pid": proc.pid, "worker_started_at": datetime.now(UTC).isoformat()}
+    )
+
     _print_banner(
         True,
         [
-            f"Worker PID  : {proc.pid}",
-            f"Local Judge0: {j0_base} (127.0.0.1 authenticated)",
-            f"Production  : {api_base} (outbound HTTPS only)",
-            f"Logs        : {log_file}",
-            "Stop command: .\\STOP_THINKFIRST_CODE_RUNNER.ps1",
+            f"Worker PID     : {proc.pid}",
+            f"Local Judge0   : {j0_base} (127.0.0.1 authenticated)",
+            piston_status_line,
+            f"Production API : {api_base} (outbound HTTPS only)",
+            f"Logs           : {log_file}",
+            "Status command : .\\STATUS_THINKFIRST_CODE_RUNNER.ps1",
+            "Stop command   : .\\STOP_THINKFIRST_CODE_RUNNER.ps1",
         ],
     )
     return 0
@@ -301,7 +543,7 @@ def stop_runner(env_file: Path) -> int:
     pid_file = runner_dir / "worker.pid"
     stop_signal = runner_dir / "stop.signal"
 
-    print("Stopping ThinkFirst Local Judge0 Code Runner...")
+    print("Stopping ThinkFirst Local Execution Worker...")
     if not pid_file.exists():
         stop_signal.unlink(missing_ok=True)
         print("No active worker PID file found. Docker volumes and containers preserved untouched.")
@@ -335,24 +577,167 @@ def stop_runner(env_file: Path) -> int:
 
     pid_file.unlink(missing_ok=True)
     stop_signal.unlink(missing_ok=True)
+    _write_status_state(
+        env_file, {"worker_pid": None, "worker_stopped_at": datetime.now(UTC).isoformat()}
+    )
     print("")
-    print("=" * 60)
+    print("=" * 64)
     print("  THINKFIRST CODE RUNNER STATUS: STOPPED SAFELY")
     print("  All Docker containers and volumes were preserved untouched.")
-    print("=" * 60)
+    print("=" * 64)
     return 0
 
 
+def restart_runner(env_file: Path) -> int:
+    print("Restarting ThinkFirst Local Execution Worker...")
+    stop_runner(env_file)
+    return start_runner(env_file, self_check_only=False)
+
+
+def status_runner(env_file: Path, *, probe_production: bool = True) -> int:
+    """Display accurate, non-secret status across Docker, Judge0, Piston, Worker & Production."""
+    docker_on = _docker_available()
+    cfg: dict[str, str] = {}
+    if env_file.exists():
+        with contextlib.suppress(Exception):
+            cfg = _read_env(env_file)
+
+    j0_base = cfg.get("JUDGE0_BASE_URL", "http://127.0.0.1:2359").strip()
+    j0_token = cfg.get("JUDGE0_AUTH_TOKEN", "").strip()
+    piston_base = cfg.get("PISTON_BASE_URL", "http://127.0.0.1:2000").strip()
+    piston_enabled = _is_truthy(cfg.get("PISTON_ENABLED", "false"))
+    api_base = cfg.get(
+        "THINKFIRST_API_BASE_URL", "https://codementor-ai-backend-6sbr.onrender.com"
+    ).strip()
+    worker_id = cfg.get("EXECUTION_WORKER_ID", "win-runner").strip()
+    worker_token = cfg.get("EXECUTION_WORKER_TOKEN", "").strip()
+
+    j0_container = _container_state("think_first-judge0-server-1") if docker_on else "UNKNOWN"
+    j0_healthy, j0_ver = _check_judge0_api(j0_base, j0_token) if docker_on else (False, None)
+
+    piston_container = _container_state(_PISTON_CONTAINER) if docker_on else "UNKNOWN"
+    piston_healthy, piston_langs, _ = (
+        _inspect_piston_runtimes(piston_base) if docker_on else (False, [], list(SUPPORTED_SLUGS))
+    )
+
+    if piston_langs:
+        langs_display = " / ".join(piston_langs)
+    elif j0_healthy:
+        langs_display = "Python / JavaScript / C / C++ / Java (Judge0 CE)"
+    else:
+        langs_display = "UNAVAILABLE"
+
+    pid_file = env_file.parent / "worker.pid"
+    worker_running = False
+    active_pid: int | None = None
+    if pid_file.exists():
+        raw_pid = pid_file.read_text(encoding="utf-8").strip()
+        if raw_pid.isdigit() and _is_pid_running(int(raw_pid)):
+            worker_running = True
+            active_pid = int(raw_pid)
+
+    state = _read_status_state(env_file)
+    last_hb = str(state.get("last_heartbeat_at") or "NEVER")
+    prod_connected = False
+    queue_available = False
+
+    if probe_production and worker_token and api_base:
+        try:
+            with httpx.Client(timeout=20.0) as client:
+                ready = client.get(f"{api_base.rstrip('/')}/health/ready")
+                if ready.status_code == 200 and ready.json().get("database") == "ok":
+                    if worker_running:
+                        hb = client.post(
+                            f"{api_base.rstrip('/')}/api/v1/internal/execution-worker/heartbeat",
+                            headers={
+                                "Accept": "application/json",
+                                "Content-Type": "application/json",
+                                "X-Worker-Id": worker_id,
+                                "X-Worker-Token": worker_token,
+                            },
+                            json={
+                                "display_name": f"Windows Judge0 Runner ({worker_id})",
+                                "judge0_version": j0_ver or "1.13.1",
+                                "supported_languages": SUPPORTED_SLUGS,
+                                "active_job_count": 0,
+                            },
+                        )
+                        if hb.status_code == 200:
+                            prod_connected = True
+                            queue_available = True
+                            last_hb = datetime.now(UTC).isoformat()
+                            _write_status_state(
+                                env_file,
+                                {
+                                    "last_heartbeat_at": last_hb,
+                                    "queue_depth": hb.json().get("queue_depth", 0),
+                                },
+                            )
+                    else:
+                        queue_available = False
+        except Exception:
+            prod_connected = False
+
+    prod_exec_verified_at = state.get("last_verified_execution_at")
+    if prod_connected and (j0_healthy or (piston_enabled and piston_healthy)):
+        prod_exec_label = (
+            f"VERIFIED (last live run: {prod_exec_verified_at})"
+            if prod_exec_verified_at
+            else "NOT VERIFIED (connected; run a live code check to verify end-to-end execution)"
+        )
+    else:
+        prod_exec_label = "UNAVAILABLE"
+
+    bar = "=" * 68
+    print("")
+    print(bar)
+    print("  THINKFIRST CODE EXECUTION CONTROL STATUS")
+    print(bar)
+    print(f"  Docker Desktop             : {'ON' if docker_on else 'OFF'}")
+    print(f"  Judge0 Container           : {j0_container}")
+    print(
+        f"  Judge0 API                 : "
+        f"{f'HEALTHY (v{j0_ver}, {j0_base})' if j0_healthy else 'UNAVAILABLE'}"
+    )
+    print(f"  Piston Container           : {piston_container}")
+    print(
+        f"  Piston API                 : "
+        f"{f'HEALTHY ({piston_base})' if piston_healthy else 'UNAVAILABLE'}"
+    )
+    print(f"  Installed Languages        : {langs_display}")
+    print(
+        f"  External Worker            : "
+        f"{f'RUNNING (PID {active_pid}, id={worker_id})' if worker_running else 'STOPPED'}"
+    )
+    print(f"  Production Connection      : {'CONNECTED' if prod_connected else 'DISCONNECTED'}")
+    print(f"  Last Successful Heartbeat  : {last_hb}")
+    print(f"  Execution Queue            : {'AVAILABLE' if queue_available else 'UNAVAILABLE'}")
+    print(f"  Primary Execution Provider : Judge0 CE ({j0_base})")
+    print(f"  Piston Fallback            : {'ENABLED' if piston_enabled else 'DISABLED'}")
+    print(f"  Production Execution       : {prod_exec_label}")
+    print(bar)
+    return 0 if (docker_on and j0_healthy and worker_running and prod_connected) else 1
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="ThinkFirst Local Judge0 Code Runner Controller")
-    parser.add_argument("action", choices=["start", "stop", "self-check"])
+    parser = argparse.ArgumentParser(description="ThinkFirst Local Code Runner Controller")
+    parser.add_argument("action", choices=["start", "stop", "restart", "status", "self-check"])
     parser.add_argument("--env-file", type=Path, default=_default_env_path())
+    parser.add_argument(
+        "--no-prod-probe",
+        action="store_true",
+        help="Skip live HTTPS check during status command",
+    )
     args = parser.parse_args()
     try:
         if args.action == "start":
             return start_runner(args.env_file, self_check_only=False)
         if args.action == "self-check":
             return start_runner(args.env_file, self_check_only=True)
+        if args.action == "restart":
+            return restart_runner(args.env_file)
+        if args.action == "status":
+            return status_runner(args.env_file, probe_production=not args.no_prod_probe)
         return stop_runner(args.env_file)
     except Exception as exc:
         _print_banner(False, [str(exc)])

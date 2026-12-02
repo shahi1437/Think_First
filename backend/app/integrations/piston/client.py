@@ -232,15 +232,28 @@ class HttpPistonClient:
 
         piston_lang, piston_version = await self._resolve_runtime(spec)
 
-        # Piston `run_timeout` is wall-clock (includes JVM / Node runtime cold startup),
-        # whereas Judge0's limit is CPU time. Add a bounded startup buffer for heavy VMs
-        # while strictly capping at `piston_run_timeout_ms`.
+        # Piston `run_timeout` is wall-clock (includes JVM / Node runtime cold startup) and
+        # Piston's Java 15 package runs JEP 330 single-file compile+run inside the `run` stage,
+        # whereas Judge0 compiles separately and measures run CPU time alone. Add a bounded
+        # VM startup buffer while keeping strict per-problem limits for Python/C/C++ and
+        # enforcing strict hard ceilings (never unlimited).
         vm_startup_buffer_ms = (
-            1500 if spec.slug == "java" else (500 if spec.slug == "javascript" else 0)
+            2500 if spec.slug == "java" else (500 if spec.slug == "javascript" else 0)
         )
+        vm_cpu_buffer_ms = (
+            3500 if spec.slug == "java" else (500 if spec.slug == "javascript" else 0)
+        )
+        max_run_timeout_ms = max(self._settings.piston_run_timeout_ms, 1000)
         run_timeout_ms = min(
             max(int(cpu_time_limit_seconds * 1000) + vm_startup_buffer_ms, 1000),
-            max(self._settings.piston_run_timeout_ms, 1000),
+            max_run_timeout_ms,
+        )
+        max_run_cpu_ms = (
+            max(max_run_timeout_ms + 1000, 6000) if spec.slug == "java" else max_run_timeout_ms
+        )
+        run_cpu_time_ms = min(
+            max(int(cpu_time_limit_seconds * 1000) + vm_cpu_buffer_ms, 1000),
+            max_run_cpu_ms,
         )
         compile_timeout_ms = max(self._settings.piston_compile_timeout_ms, 3000)
 
@@ -251,6 +264,7 @@ class HttpPistonClient:
             "stdin": stdin,
             "compile_timeout": compile_timeout_ms,
             "run_timeout": run_timeout_ms,
+            "run_cpu_time": run_cpu_time_ms,
         }
         # Never send -1 ("unlimited"): hardened Piston servers with positive cgroup v2
         # memory limits reject negative overrides with HTTP 400. For Python/C/C++, pass
@@ -337,6 +351,7 @@ class HttpPistonClient:
         )
         run_code = run_stage.get("code")
         run_signal = run_stage.get("signal")
+        run_status = str(run_stage.get("status") or "").strip().upper()
         run_message = str(run_stage.get("message") or "")
 
         verdict: Verdict
@@ -356,13 +371,23 @@ class HttpPistonClient:
             verdict = "memory_limit_exceeded"
             status_id = 11
             status_desc = "Memory Limit Exceeded (Piston)"
-        elif "timed out" in lower_msg or "timeout" in lower_msg:
+        elif (
+            run_status == "TO"
+            or "time limit" in lower_msg
+            or "timed out" in lower_msg
+            or "timeout" in lower_msg
+        ):
             verdict = "time_limit_exceeded"
             status_id = 5
             status_desc = "Time Limit Exceeded (Piston)"
-        elif run_signal == "SIGKILL":
-            # Disambiguate fast cgroup OOM SIGKILL from wall-clock timeout (CR-52).
-            if elapsed_ms < int(run_timeout_ms * 0.7):
+        elif run_status == "OL" or "output limit" in lower_msg:
+            verdict = "runtime_error"
+            status_id = 11
+            status_desc = "Output Limit Exceeded (Piston)"
+        elif run_signal == "SIGKILL" or run_code == 137:
+            # Disambiguate fast cgroup OOM SIGKILL (direct or bash wrapper exit 128+9=137)
+            # from wall-clock timeout (CR-52).
+            if elapsed_ms < int(run_timeout_ms * 0.8):
                 verdict = "memory_limit_exceeded"
                 status_id = 11
                 status_desc = "Memory Limit Exceeded (Piston SIGKILL)"

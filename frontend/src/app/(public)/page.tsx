@@ -180,7 +180,7 @@ export default function LandingPage() {
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Link
                   href="/register"
-                  prefetch={true}
+                  prefetch={false}
                   className="tf-btn-press inline-flex min-h-[46px] items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-500 sm:text-base"
                 >
                   <GraduationCap className="h-4 w-4" aria-hidden="true" />
@@ -255,7 +255,7 @@ export default function LandingPage() {
 
                     <Link
                       href={portal.href}
-                      prefetch={true}
+                      prefetch={false}
                       className={`tf-btn-press mt-5 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${portal.buttonStyle}`}
                     >
                       <Icon className="h-4 w-4" aria-hidden="true" />
@@ -500,6 +500,7 @@ export default function LandingPage() {
               <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
                 <Link
                   href="/register"
+                  prefetch={false}
                   className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-700 transition-colors hover:text-indigo-600 hover:underline dark:text-indigo-300 dark:hover:text-indigo-200"
                 >
                   Start as a Student
