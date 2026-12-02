@@ -628,3 +628,139 @@ def test_database_safe_error_context_classifies_supavisor_xx000_internal_error()
     ctx = _extract_safe_db_error_context(_WrappedDBError())
     assert ctx["sqlstate"] == "XX000"
     assert ctx["hint"] == "supavisor_internal_or_circuit_breaker"
+
+
+def test_map_judge0_status_detects_cgroup_v2_oom_sigkill_without_misclassifying_tle() -> None:
+    from app.integrations.judge0.client import map_judge0_status_to_verdict
+
+    # Real cgroup-v2 OOM kill: status 11 (NZEC), exit_code=137 (SIGKILL), memory at 100% cap
+    assert (
+        map_judge0_status_to_verdict(
+            11,
+            "run: line 1: 3 Killed /usr/local/openjdk13/bin/java Main\n",
+            memory_kb=262144,
+            memory_limit_kb=262144,
+            exit_code=137,
+        )
+        == "memory_limit_exceeded"
+    )
+    # Real SIGKILL status_id=9 at 96% cap -> memory_limit_exceeded
+    assert (
+        map_judge0_status_to_verdict(
+            9,
+            None,
+            memory_kb=126000,
+            memory_limit_kb=131072,
+            exit_signal=9,
+        )
+        == "memory_limit_exceeded"
+    )
+    # NEVER classify status_id=5 (TLE) as MLE even if memory is near cap
+    assert (
+        map_judge0_status_to_verdict(
+            5,
+            None,
+            memory_kb=512000,
+            memory_limit_kb=512000,
+            exit_code=0,
+        )
+        == "time_limit_exceeded"
+    )
+    # Non-OOM SIGKILL at low memory stays runtime_error
+    assert (
+        map_judge0_status_to_verdict(
+            11,
+            "Killed",
+            memory_kb=16000,
+            memory_limit_kb=262144,
+            exit_code=137,
+        )
+        == "runtime_error"
+    )
+    # Non-SIGKILL crash (SIGSEGV exit 139) at high memory stays runtime_error
+    assert (
+        map_judge0_status_to_verdict(
+            11,
+            "Segmentation fault",
+            memory_kb=260000,
+            memory_limit_kb=262144,
+            exit_code=139,
+        )
+        == "runtime_error"
+    )
+
+
+async def test_http_judge0_client_uses_tight_256mb_rss_cap_on_cgroup_v2_and_classifies_oom(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """On cgroup-v2 RSS servers, JS/Java use 256 MiB directly (no 422) and report OOM as MLE."""
+    posted_payloads: list[dict[str, object]] = []
+    config_calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal config_calls
+        if request.method == "GET" and request.url.path == "/config_info":
+            config_calls += 1
+            return httpx.Response(
+                200,
+                json={
+                    "enable_per_process_and_thread_memory_limit": False,
+                    "max_memory_limit": 524288,
+                    "max_max_processes_and_or_threads": 120,
+                },
+            )
+        if request.method == "POST" and request.url.path == "/submissions":
+            body = json.loads(request.content.decode("utf-8"))
+            posted_payloads.append(body)
+            return httpx.Response(201, json={"token": f"cgv2-{body['language_id']}"})
+        if request.method == "GET" and request.url.path.startswith("/submissions/cgv2-"):
+            return httpx.Response(
+                200,
+                json={
+                    "token": request.url.path.rsplit("/", 1)[-1],
+                    "status": {"id": 11, "description": "Runtime Error (NZEC)"},
+                    "stdout": None,
+                    "stderr": _b64("run: line 1: 3 Killed /usr/local/openjdk13/bin/java Main\n"),
+                    "compile_output": None,
+                    "time": "0.850",
+                    "memory": 262144,
+                    "exit_code": 137,
+                    "exit_signal": None,
+                },
+            )
+        return httpx.Response(404)
+
+    transport = httpx.MockTransport(handler)
+    real_async_client = httpx.AsyncClient
+
+    def mock_client(*args: object, **kwargs: object) -> httpx.AsyncClient:
+        kwargs["transport"] = transport
+        return real_async_client(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(httpx, "AsyncClient", mock_client)
+
+    settings = Settings(
+        judge0_base_url="http://127.0.0.1:2359",
+        judge0_auth_mode="auth_token",
+        judge0_auth_token="local-cgv2-token",
+        judge0_poll_interval_seconds=0.1,
+    )
+    client = HttpJudge0Client(settings)
+
+    for lang_id in (63, 62):
+        outcome = await client.execute_test_case(
+            source_code="oom()",
+            judge0_language_id=lang_id,
+            stdin="",
+            expected_output="42",
+            cpu_time_limit_seconds=2.0,
+            memory_limit_kb=131072,
+        )
+        assert outcome.verdict == "memory_limit_exceeded"
+        assert outcome.memory_kb == 262144
+
+    # /config_info probed only once and cached; zero 422 retries; tight 262144 KB cap sent
+    assert config_calls == 1
+    assert len(posted_payloads) == 2
+    assert posted_payloads[0]["memory_limit"] == 262144
+    assert posted_payloads[1]["memory_limit"] == 262144
