@@ -99,10 +99,10 @@ def map_judge0_status_to_verdict(
 ) -> Verdict:
     """Map Judge0 CE numeric status codes to canonical platform verdicts.
 
-    Never reclassifies timeouts (`status_id == 5`) as memory-limit exceeded.
-    Only promotes kernel-killed runtime errors (`SIGKILL`, `exit_code == 137`, or
-    `status_id == 9`) to `memory_limit_exceeded` when measured RSS/cgroup memory
-    reaches >= 95% of the active sandbox memory cap.
+    Never reclassifies timeouts (`status_id == 5`) or arithmetic faults (`status_id == 9`,
+    `SIGFPE`) as memory-limit exceeded. Only promotes kernel-killed runtime errors
+    (`exit_code == 137` or `exit_signal == 9`) to `memory_limit_exceeded` when measured
+    RSS/cgroup memory reaches >= 95% of the active sandbox memory cap.
     """
     if status_id == 3:
         return "accepted"
@@ -125,7 +125,7 @@ def map_judge0_status_to_verdict(
             )
         ):
             return "memory_limit_exceeded"
-        is_sigkill = status_id == 9 or exit_code == 137 or exit_signal == 9
+        is_sigkill = exit_code == 137 or exit_signal == 9
         if (
             is_sigkill
             and memory_kb is not None
@@ -226,6 +226,7 @@ class HttpJudge0Client:
         self._poll_timeout = max(settings.judge0_poll_timeout_seconds, 1.0)
         self._max_retries = max(settings.judge0_max_retries, 0)
         self._config_info_checked: bool = False
+        self._config_info_lock = asyncio.Lock()
         self._cgroup_rss_mode: bool = False
         self._server_max_memory_kb: int | None = None
         self._server_max_procs: int | None = None
@@ -234,30 +235,39 @@ class HttpJudge0Client:
         """Best-effort inspect Judge0 `/config_info` once to distinguish cgroup RSS vs RLIMIT_AS."""
         if self._config_info_checked:
             return
-        self._config_info_checked = True
-        try:
-            resp = await client.get(
-                f"{self._base_url}/config_info",
-                headers=self._headers(),
-                timeout=min(self._http_timeout, 3.0),
-            )
+        async with self._config_info_lock:
+            if self._config_info_checked:
+                return
+            try:
+                resp = await client.get(
+                    f"{self._base_url}/config_info",
+                    headers=self._headers(),
+                    timeout=min(self._http_timeout, 3.0),
+                )
+            except Exception:
+                # Transient network error or timeout: keep safe defaults and allow later retry.
+                return
+            if resp.status_code in (401, 403, 404, 405):
+                # Managed providers (e.g. RapidAPI) permanently disallow /config_info.
+                self._config_info_checked = True
+                return
             if resp.status_code != 200:
                 return
-            info = resp.json()
-            if not isinstance(info, dict):
+            try:
+                info = resp.json()
+            except Exception:
                 return
-            per_proc_mem = info.get("enable_per_process_and_thread_memory_limit")
-            if per_proc_mem is False:
-                self._cgroup_rss_mode = True
-                max_mem = info.get("max_memory_limit")
-                if isinstance(max_mem, int) and max_mem >= 16384:
-                    self._server_max_memory_kb = max_mem
-                max_procs = info.get("max_max_processes_and_or_threads")
-                if isinstance(max_procs, int) and max_procs >= 16:
-                    self._server_max_procs = max_procs
-        except Exception:
-            # Managed providers (e.g. RapidAPI) may disallow /config_info; keep safe defaults.
-            return
+            if isinstance(info, dict):
+                per_proc_mem = info.get("enable_per_process_and_thread_memory_limit")
+                if per_proc_mem is False:
+                    self._cgroup_rss_mode = True
+                    max_mem = info.get("max_memory_limit")
+                    if isinstance(max_mem, int) and max_mem >= 16384:
+                        self._server_max_memory_kb = max_mem
+                    max_procs = info.get("max_max_processes_and_or_threads")
+                    if isinstance(max_procs, int) and max_procs >= 16:
+                        self._server_max_procs = max_procs
+            self._config_info_checked = True
 
     def _ensure_configured(self) -> None:
         if not is_judge0_configured(self._settings):

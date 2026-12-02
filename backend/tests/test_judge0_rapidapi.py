@@ -644,16 +644,27 @@ def test_map_judge0_status_detects_cgroup_v2_oom_sigkill_without_misclassifying_
         )
         == "memory_limit_exceeded"
     )
-    # Real SIGKILL status_id=9 at 96% cap -> memory_limit_exceeded
+    # Real SIGKILL signal 9 (status 12 Other) at 96% cap -> memory_limit_exceeded
     assert (
         map_judge0_status_to_verdict(
-            9,
+            12,
             None,
             memory_kb=126000,
             memory_limit_kb=131072,
             exit_signal=9,
         )
         == "memory_limit_exceeded"
+    )
+    # Judge0 status 9 is SIGFPE (arithmetic fault, signal 8) — NEVER misclassify as MLE
+    assert (
+        map_judge0_status_to_verdict(
+            9,
+            "Floating point exception",
+            memory_kb=126000,
+            memory_limit_kb=131072,
+            exit_signal=8,
+        )
+        == "runtime_error"
     )
     # NEVER classify status_id=5 (TLE) as MLE even if memory is near cap
     assert (
@@ -747,19 +758,31 @@ async def test_http_judge0_client_uses_tight_256mb_rss_cap_on_cgroup_v2_and_clas
     )
     client = HttpJudge0Client(settings)
 
-    for lang_id in (63, 62):
-        outcome = await client.execute_test_case(
+    import asyncio
+
+    outcomes = await asyncio.gather(
+        client.execute_test_case(
             source_code="oom()",
-            judge0_language_id=lang_id,
+            judge0_language_id=63,
             stdin="",
             expected_output="42",
             cpu_time_limit_seconds=2.0,
             memory_limit_kb=131072,
-        )
+        ),
+        client.execute_test_case(
+            source_code="oom()",
+            judge0_language_id=62,
+            stdin="",
+            expected_output="42",
+            cpu_time_limit_seconds=2.0,
+            memory_limit_kb=131072,
+        ),
+    )
+    for outcome in outcomes:
         assert outcome.verdict == "memory_limit_exceeded"
         assert outcome.memory_kb == 262144
 
-    # /config_info probed only once and cached; zero 422 retries; tight 262144 KB cap sent
+    # /config_info probed only once under lock across concurrent jobs; both use tight 262144 KB cap
     assert config_calls == 1
     assert len(posted_payloads) == 2
     assert posted_payloads[0]["memory_limit"] == 262144
