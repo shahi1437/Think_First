@@ -333,3 +333,102 @@ async def test_admin_operations_health_enforces_rbac_and_masks_secrets() -> None
     check_names = {c["name"] for c in body["checks"]}
     assert {"postgresql", "ml_classifier", "judge0", "socratic_llm"}.issubset(check_names)
     assert "api_key" not in admin_res.text.lower()
+
+
+@pytest.mark.asyncio
+async def test_production_cors_allows_configured_origin_and_blocks_preview_subdomains() -> None:
+    """PR #16 Phase 1.1: Exact CORS origin allowlist passes production and blocks preview hosts."""
+    prod_origin = "https://think-first-pi.vercel.app"
+    preview_origin = (
+        "https://think-first-git-audit-think-first-complete-qual-a86030-staysafe.vercel.app"
+    )
+    app = create_app(
+        Settings(
+            app_env="production",
+            rate_limit_enabled=False,
+            cors_origins=[prod_origin],
+        )
+    )
+
+    class _FakeDbManager:
+        async def check_health(self) -> bool:
+            return True
+
+    app.dependency_overrides[get_db_manager] = lambda: _FakeDbManager()
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="https://api.test") as client:
+        # 1. Allowed exact production origin succeeds with ACAO + HSTS on all 3 audited routes
+        meta_ok = await client.get("/api/v1/meta", headers={"Origin": prod_origin})
+        ready_ok = await client.get("/health/ready", headers={"Origin": prod_origin})
+        notif_preflight_ok = await client.options(
+            "/api/v1/notifications?role=admin&limit=25",
+            headers={
+                "Origin": prod_origin,
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "authorization",
+            },
+        )
+        assert meta_ok.status_code == 200
+        assert ready_ok.status_code == 200
+        assert notif_preflight_ok.status_code == 200
+        for resp in (meta_ok, ready_ok, notif_preflight_ok):
+            assert resp.headers.get("access-control-allow-origin") == prod_origin
+        assert "max-age=31536000" in meta_ok.headers.get("strict-transport-security", "")
+
+        # 2. Unauthorized preview & arbitrary *.vercel.app origins are strictly rejected
+        for blocked_origin in (preview_origin, "https://untrusted.vercel.app"):
+            meta_bad = await client.get("/api/v1/meta", headers={"Origin": blocked_origin})
+            ready_bad = await client.get("/health/ready", headers={"Origin": blocked_origin})
+            notif_preflight_bad = await client.options(
+                "/api/v1/notifications?role=admin&limit=25",
+                headers={
+                    "Origin": blocked_origin,
+                    "Access-Control-Request-Method": "GET",
+                    "Access-Control-Request-Headers": "authorization",
+                },
+            )
+            assert "access-control-allow-origin" not in meta_bad.headers
+            assert "access-control-allow-origin" not in ready_bad.headers
+            assert notif_preflight_bad.status_code == 400
+            assert "access-control-allow-origin" not in notif_preflight_bad.headers
+
+
+@pytest.mark.asyncio
+async def test_independent_role_authorization_blocks_cross_role_and_unauthenticated_api() -> None:
+    """PR #16 Phase 1.4: Verify isolated unauthenticated, student, and teacher API boundaries."""
+    app = create_app(Settings(app_env="test", rate_limit_enabled=False))
+
+    # 1. Unauthenticated requests rejected with 401 across student, teacher, admin, notifications
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        for path in (
+            "/api/v1/users/me",
+            "/api/v1/notifications",
+            "/api/v1/teacher/classes",
+            "/api/v1/admin/overview",
+            "/api/v1/admin/users",
+        ):
+            res = await client.get(path)
+            assert res.status_code == 401, f"Expected 401 for unauthenticated {path}"
+
+    # 2. Isolated Student-only user blocked with 403 from Teacher & Admin endpoints
+    app.dependency_overrides[get_current_user] = lambda: _fake_user("student")
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        for path in (
+            "/api/v1/teacher/classes",
+            "/api/v1/admin/overview",
+            "/api/v1/admin/users",
+            "/api/v1/admin/problems",
+        ):
+            res = await client.get(path)
+            assert res.status_code == 403, f"Expected 403 for student on {path}"
+
+    # 3. Isolated Teacher-only user blocked with 403 from Admin endpoints
+    app.dependency_overrides[get_current_user] = lambda: _fake_user("teacher")
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        for path in (
+            "/api/v1/admin/overview",
+            "/api/v1/admin/users",
+            "/api/v1/admin/problems",
+        ):
+            res = await client.get(path)
+            assert res.status_code == 403, f"Expected 403 for teacher on {path}"

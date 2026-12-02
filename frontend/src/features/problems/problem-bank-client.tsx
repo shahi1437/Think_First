@@ -211,7 +211,10 @@ export function ProblemBankClient({
               aria-hidden="true"
             />
             <input
+              id="problem-bank-search"
+              name="problemSearch"
               type="search"
+              autoComplete="off"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by title, slug, or concept..."
@@ -222,6 +225,8 @@ export function ProblemBankClient({
 
           <div className="sm:col-span-2">
             <select
+              id="problem-bank-language"
+              name="languageFilter"
               aria-label="Filter by programming language"
               value={languageFilter}
               onChange={(e) => setLanguageFilter(e.target.value)}
@@ -243,6 +248,8 @@ export function ProblemBankClient({
 
           <div className="sm:col-span-2">
             <select
+              id="problem-bank-topic"
+              name="topicFilter"
               aria-label="Filter by topic"
               data-testid="problem-topic-filter"
               value={topicFilter}
@@ -260,6 +267,8 @@ export function ProblemBankClient({
 
           <div className="sm:col-span-2">
             <select
+              id="problem-bank-difficulty"
+              name="difficultyFilter"
               aria-label="Filter by difficulty"
               value={difficulty}
               onChange={(e) => setDifficulty(e.target.value as Difficulty | "")}
@@ -275,6 +284,8 @@ export function ProblemBankClient({
 
           <div className="sm:col-span-2">
             <select
+              id="problem-bank-status"
+              name="statusFilter"
               aria-label="Filter by completion status"
               data-testid="problem-status-filter"
               value={statusFilter}
@@ -310,6 +321,8 @@ export function ProblemBankClient({
             </button>
 
             <select
+              id="problem-bank-mode"
+              name="modeFilter"
               aria-label="Filter by mode"
               value={mode}
               onChange={(e) => setMode(e.target.value as ProblemMode | "")}

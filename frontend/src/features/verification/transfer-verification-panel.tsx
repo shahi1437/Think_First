@@ -384,9 +384,14 @@ export function TransferVerificationPanel({
               Transfer Challenge Editor ({effectiveLangLabel} · No Hints)
             </span>
             {availableVariants.length > 1 ? (
-              <label className="inline-flex items-center gap-2 text-xs text-slate-300">
+              <label
+                htmlFor="transfer-challenge-language"
+                className="inline-flex items-center gap-2 text-xs text-slate-300"
+              >
                 <span>Language:</span>
                 <select
+                  id="transfer-challenge-language"
+                  name="transferLanguage"
                   aria-label="Transfer challenge language"
                   value={transferLang}
                   onChange={(e) => handleTransferLangChange(e.target.value)}

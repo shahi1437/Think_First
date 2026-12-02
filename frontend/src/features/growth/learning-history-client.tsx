@@ -208,7 +208,10 @@ export function LearningHistoryClient({
                 aria-hidden="true"
               />
               <input
+                id="history-search-query"
+                name="historyQuery"
                 type="search"
+                autoComplete="off"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label={isBn ? "ইতিহাস অনুসন্ধান" : "Search learning history"}
@@ -236,6 +239,8 @@ export function LearningHistoryClient({
 
           <div className="grid gap-2 sm:grid-cols-4">
             <select
+              id="history-language-filter"
+              name="historyLanguage"
               aria-label="Filter history by language"
               data-testid="history-language-filter"
               value={languageFilter}
@@ -254,6 +259,8 @@ export function LearningHistoryClient({
             </select>
 
             <select
+              id="history-status-filter"
+              name="historyStatus"
               aria-label="Filter history by status"
               data-testid="history-status-filter"
               value={statusFilter}
@@ -277,6 +284,8 @@ export function LearningHistoryClient({
             </select>
 
             <input
+              id="history-date-from"
+              name="historyDateFrom"
               type="date"
               aria-label="Filter history from date"
               data-testid="history-date-from"
@@ -289,6 +298,8 @@ export function LearningHistoryClient({
             />
 
             <input
+              id="history-date-to"
+              name="historyDateTo"
               type="date"
               aria-label="Filter history to date"
               data-testid="history-date-to"

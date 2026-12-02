@@ -458,6 +458,8 @@ export function StudentAssignmentDetailClient({
                   </span>
                   {availableVariants.length > 1 ? (
                     <select
+                      id="student-assignment-language"
+                      name="assignmentLanguage"
                       aria-label="Assignment programming language"
                       value={activeLang}
                       onChange={(e) => handleLanguageChange(e.target.value)}

@@ -154,7 +154,7 @@ describe("CodingWorkspace", () => {
     expect(screen.getByText("Verify")).toBeInTheDocument();
 
     // Fill prediction & Run Code
-    fireEvent.change(screen.getByLabelText(/Output prediction/i), {
+    fireEvent.change(screen.getByLabelText(/Predict Output Before Running/i), {
       target: { value: "It will print 7 because 5 is excluded." },
     });
     fireEvent.click(screen.getByRole("button", { name: /Run Code/i }));
@@ -170,7 +170,7 @@ describe("CodingWorkspace", () => {
     );
 
     // Explain & Fix code & Submit
-    fireEvent.change(screen.getByLabelText(/Bug explanation/i), {
+    fireEvent.change(screen.getByLabelText(/Explain the Root Cause/i), {
       target: { value: "Changed range upper bound to b + 1." },
     });
     fireEvent.change(screen.getByRole("textbox", { name: /^Code editor$/i }), {

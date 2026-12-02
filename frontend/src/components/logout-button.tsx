@@ -30,8 +30,9 @@ export function LogoutButton() {
       clearApiClientTokenCache();
       clearClientAuthCaches();
       broadcastLogoutEvent();
+      // Navigate cleanly to /login without calling router.refresh() on the departing
+      // protected route (which races proxy.ts and redirects to /login/<portal>?next=...).
       router.replace("/login");
-      router.refresh();
     }
   }
 

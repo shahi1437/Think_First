@@ -487,8 +487,8 @@ describe("LogoutButton, AuthSessionSync & proxy session protection", () => {
       expect(mockSignOut).toHaveBeenCalledWith({ scope: "global" });
       expect(clearSpy).toHaveBeenCalled();
       expect(replaceMock).toHaveBeenCalledWith("/login");
-      expect(refreshMock).toHaveBeenCalled();
     });
+    expect(refreshMock).not.toHaveBeenCalled();
   });
 
   it("synchronizes logout across tabs via storage event", async () => {

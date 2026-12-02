@@ -88,8 +88,22 @@ def _cap_output(value: str | None, max_chars: int = _MAX_JUDGE0_OUTPUT_CHARS) ->
     return value[:max_chars] + "\n...[output truncated]"
 
 
-def map_judge0_status_to_verdict(status_id: int, stderr: str | None) -> Verdict:
-    """Map Judge0 CE numeric status codes to canonical platform verdicts."""
+def map_judge0_status_to_verdict(
+    status_id: int,
+    stderr: str | None,
+    *,
+    memory_kb: int | None = None,
+    memory_limit_kb: int | None = None,
+    exit_code: int | None = None,
+    exit_signal: int | None = None,
+) -> Verdict:
+    """Map Judge0 CE numeric status codes to canonical platform verdicts.
+
+    Never reclassifies timeouts (`status_id == 5`) or arithmetic faults (`status_id == 9`,
+    `SIGFPE`) as memory-limit exceeded. Only promotes kernel-killed runtime errors
+    (`exit_code == 137` or `exit_signal == 9`) to `memory_limit_exceeded` when measured
+    RSS/cgroup memory reaches >= 95% of the active sandbox memory cap.
+    """
     if status_id == 3:
         return "accepted"
     if status_id == 4:
@@ -109,6 +123,15 @@ def map_judge0_status_to_verdict(status_id: int, stderr: str | None) -> Verdict:
                 "heap out of memory",
                 "allocation failed",
             )
+        ):
+            return "memory_limit_exceeded"
+        is_sigkill = exit_code == 137 or exit_signal == 9
+        if (
+            is_sigkill
+            and memory_kb is not None
+            and memory_limit_kb is not None
+            and memory_limit_kb > 0
+            and memory_kb >= int(memory_limit_kb * 0.95)
         ):
             return "memory_limit_exceeded"
         return "runtime_error"
@@ -202,6 +225,49 @@ class HttpJudge0Client:
         self._poll_interval = max(settings.judge0_poll_interval_seconds, 0.1)
         self._poll_timeout = max(settings.judge0_poll_timeout_seconds, 1.0)
         self._max_retries = max(settings.judge0_max_retries, 0)
+        self._config_info_checked: bool = False
+        self._config_info_lock = asyncio.Lock()
+        self._cgroup_rss_mode: bool = False
+        self._server_max_memory_kb: int | None = None
+        self._server_max_procs: int | None = None
+
+    async def _probe_server_memory_mode(self, client: httpx.AsyncClient) -> None:
+        """Best-effort inspect Judge0 `/config_info` once to distinguish cgroup RSS vs RLIMIT_AS."""
+        if self._config_info_checked:
+            return
+        async with self._config_info_lock:
+            if self._config_info_checked:
+                return
+            try:
+                resp = await client.get(
+                    f"{self._base_url}/config_info",
+                    headers=self._headers(),
+                    timeout=min(self._http_timeout, 3.0),
+                )
+            except Exception:
+                # Transient network error or timeout: keep safe defaults and allow later retry.
+                return
+            if resp.status_code in (401, 403, 404, 405):
+                # Managed providers (e.g. RapidAPI) permanently disallow /config_info.
+                self._config_info_checked = True
+                return
+            if resp.status_code != 200:
+                return
+            try:
+                info = resp.json()
+            except Exception:
+                return
+            if isinstance(info, dict):
+                per_proc_mem = info.get("enable_per_process_and_thread_memory_limit")
+                if per_proc_mem is False:
+                    self._cgroup_rss_mode = True
+                    max_mem = info.get("max_memory_limit")
+                    if isinstance(max_mem, int) and max_mem >= 16384:
+                        self._server_max_memory_kb = max_mem
+                    max_procs = info.get("max_max_processes_and_or_threads")
+                    if isinstance(max_procs, int) and max_procs >= 16:
+                        self._server_max_procs = max_procs
+            self._config_info_checked = True
 
     def _ensure_configured(self) -> None:
         if not is_judge0_configured(self._settings):
@@ -313,41 +379,56 @@ class HttpJudge0Client:
         memory_limit_kb: int,
     ) -> Judge0ExecutionOutcome:
         self._ensure_configured()
-        # V8 (Node.js id=63) and OpenJDK (Java id=62) reserve >1GB virtual address space
-        # under RLIMIT_AS on cgroups-v2 hosts even while using <64MB resident RAM, and need
-        # bounded startup headroom for JIT/GC threads to avoid spurious TLEs.
-        effective_memory_kb = min(max(memory_limit_kb, 16384), 524288)
-        effective_procs = 32
-        min_cpu_seconds = 0.5
-        min_wall_seconds = 2.0
-        if judge0_language_id == 63:
-            effective_memory_kb = max(effective_memory_kb, 2097152)
-            effective_procs = 64
-            min_cpu_seconds = 2.5
-            min_wall_seconds = 6.0
-        elif judge0_language_id == 62:
-            effective_memory_kb = max(effective_memory_kb, 4194304)
-            effective_procs = 64
-            min_cpu_seconds = 3.0
-            min_wall_seconds = 8.0
-
-        effective_cpu = min(max(cpu_time_limit_seconds, min_cpu_seconds), 10.0)
-        effective_wall = min(max(effective_cpu * 3.0, min_wall_seconds), 15.0)
-
-        payload: dict[str, Any] = {
-            "source_code": _b64_encode(source_code),
-            "language_id": judge0_language_id,
-            "stdin": _b64_encode(stdin),
-            "expected_output": _b64_encode(expected_output),
-            "cpu_time_limit": effective_cpu,
-            "wall_time_limit": effective_wall,
-            "memory_limit": effective_memory_kb,
-            "max_processes_and_or_threads": effective_procs,
-            "max_file_size": 1024,
-            "enable_network": False,
-        }
-
         async with httpx.AsyncClient(timeout=self._http_timeout) as client:
+            if judge0_language_id in (62, 63):
+                await self._probe_server_memory_mode(client)
+
+            # Under legacy RLIMIT_AS, V8 (Node.js id=63) and OpenJDK (Java id=62) reserve
+            # >1GB virtual address space even while using <120MB resident RAM. When Judge0
+            # confirms cgroup RSS mode (`enable_per_process_and_thread_memory_limit=false`),
+            # enforce tight RSS limits (256 MiB floor) directly without 422 round-trips.
+            effective_memory_kb = min(max(memory_limit_kb, 16384), 524288)
+            effective_procs = 32
+            min_cpu_seconds = 0.5
+            min_wall_seconds = 2.0
+            if judge0_language_id == 63:
+                if self._cgroup_rss_mode:
+                    max_mem = self._server_max_memory_kb or 524288
+                    effective_memory_kb = min(max(effective_memory_kb, 262144), max_mem)
+                    effective_procs = min(64, self._server_max_procs or 64)
+                else:
+                    effective_memory_kb = max(effective_memory_kb, 2097152)
+                    effective_procs = 64
+                min_cpu_seconds = 2.5
+                min_wall_seconds = 6.0
+            elif judge0_language_id == 62:
+                if self._cgroup_rss_mode:
+                    max_mem = self._server_max_memory_kb or 524288
+                    effective_memory_kb = min(max(effective_memory_kb, 262144), max_mem)
+                    effective_procs = min(64, self._server_max_procs or 64)
+                else:
+                    effective_memory_kb = max(effective_memory_kb, 4194304)
+                    effective_procs = 64
+                min_cpu_seconds = 3.0
+                min_wall_seconds = 8.0
+
+            effective_cpu = min(max(cpu_time_limit_seconds, min_cpu_seconds), 10.0)
+            effective_wall = min(max(effective_cpu * 3.0, min_wall_seconds), 15.0)
+
+            payload: dict[str, Any] = {
+                "source_code": _b64_encode(source_code),
+                "language_id": judge0_language_id,
+                "stdin": _b64_encode(stdin),
+                "expected_output": _b64_encode(expected_output),
+                "cpu_time_limit": effective_cpu,
+                "wall_time_limit": effective_wall,
+                "memory_limit": effective_memory_kb,
+                "max_processes_and_or_threads": effective_procs,
+                "max_file_size": 1024,
+                "enable_network": False,
+            }
+            submitted_memory_kb: int | None = effective_memory_kb
+
             submit_url = f"{self._base_url}/submissions?base64_encoded=true&wait=false"
             try:
                 create_resp = await self._request_with_retry(
@@ -356,11 +437,13 @@ class HttpJudge0Client:
             except _Judge0ValidationError:
                 # Managed providers (e.g. RapidAPI Judge0 CE) & cgroup-v1 Linux hosts cap
                 # RSS memory at 512000 KB and threads at 60; retry with compatible bounds.
+                clamped_mem = min(effective_memory_kb, 512000)
                 clamped_payload = {
                     **payload,
-                    "memory_limit": min(effective_memory_kb, 512000),
+                    "memory_limit": clamped_mem,
                     "max_processes_and_or_threads": min(effective_procs, 60),
                 }
+                submitted_memory_kb = clamped_mem
                 try:
                     create_resp = await self._request_with_retry(
                         client, "POST", submit_url, json=clamped_payload
@@ -372,6 +455,7 @@ class HttpJudge0Client:
                         for k, v in payload.items()
                         if k not in {"memory_limit", "max_processes_and_or_threads"}
                     }
+                    submitted_memory_kb = None
                     try:
                         create_resp = await self._request_with_retry(
                             client, "POST", submit_url, json=minimal_payload
@@ -396,7 +480,10 @@ class HttpJudge0Client:
                 )
 
             deadline = asyncio.get_running_loop().time() + self._poll_timeout
-            fields = "token,status,stdout,stderr,compile_output,time,memory,message"
+            fields = (
+                "token,status,stdout,stderr,compile_output,"
+                "time,memory,message,exit_code,exit_signal"
+            )
             while True:
                 poll_resp = await self._request_with_retry(
                     client,
@@ -418,10 +505,21 @@ class HttpJudge0Client:
                     runtime_ms = round(float(raw_time) * 1000) if raw_time is not None else None
                     raw_mem = data.get("memory")
                     memory_kb = int(raw_mem) if raw_mem is not None else None
+                    raw_exit_code = data.get("exit_code")
+                    exit_code = int(raw_exit_code) if raw_exit_code is not None else None
+                    raw_exit_signal = data.get("exit_signal")
+                    exit_signal = int(raw_exit_signal) if raw_exit_signal is not None else None
 
-                    # Classify full decoded stderr BEFORE output truncation so late MemoryError
-                    # markers are never missed (CR2-15).
-                    verdict = map_judge0_status_to_verdict(status_id, raw_stderr)
+                    # Classify full decoded stderr & kernel OOM metadata BEFORE output truncation
+                    # so late MemoryError markers or cgroup-v2 SIGKILL OOM kills are never missed.
+                    verdict = map_judge0_status_to_verdict(
+                        status_id,
+                        raw_stderr,
+                        memory_kb=memory_kb,
+                        memory_limit_kb=submitted_memory_kb,
+                        exit_code=exit_code,
+                        exit_signal=exit_signal,
+                    )
                     # Normalize trailing whitespace safely before truncation (CR-25, CR-52)
                     if (
                         verdict == "wrong_answer"

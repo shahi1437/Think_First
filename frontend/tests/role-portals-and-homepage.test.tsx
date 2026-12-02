@@ -2,7 +2,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import LandingPage from "@/app/(public)/page";
 import { NavLinks } from "@/components/nav-links";
+import { PublicFooter } from "@/components/public-footer";
 import { formatAuthError, LoginForm } from "@/features/auth/login-form";
+import { RegisterForm } from "@/features/auth/register-form";
+import { CodeEditor } from "@/features/workspace/code-editor";
 import {
   getPortalMismatchMessage,
   isAuthorizedForLoginPortal,
@@ -135,5 +138,36 @@ describe("Public Homepage & Strict Role Portal Isolation", () => {
 
     const unconfirmedMsg = formatAuthError("Email not confirmed", "student");
     expect(unconfirmedMsg).toContain("not confirmed");
+  });
+
+  it("maintains accessible footer headings, register contrast classes, and code editor metadata", () => {
+    const footer = render(<PublicFooter />);
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Platform" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Authorized Portals" }),
+    ).toBeInTheDocument();
+    expect(footer.container.querySelectorAll("h3")).toHaveLength(0);
+    footer.unmount();
+
+    const reg = render(<RegisterForm />);
+    const ruleItem = screen.getByText(/At least 8 characters/i).closest("li");
+    expect(ruleItem?.className).toContain("text-slate-600");
+    expect(ruleItem?.className).not.toContain("text-slate-400");
+    reg.unmount();
+
+    const editor = render(
+      <CodeEditor
+        language="python"
+        value="print(1)"
+        onChange={vi.fn()}
+        usePlainTextarea
+      />,
+    );
+    const textarea = screen.getByRole("textbox", { name: "Code editor" });
+    expect(textarea).toHaveAttribute("name", "sourceCode");
+    expect(textarea.getAttribute("id")).toMatch(/^code-editor-/);
+    editor.unmount();
   });
 });

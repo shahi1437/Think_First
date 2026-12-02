@@ -219,6 +219,32 @@ describe("TeacherManagementSection (Admin Dashboard)", () => {
       expect(mockResendInvite).toHaveBeenCalledWith("admin-jwt", "inv-202");
     });
   });
+
+  it("provides unique id, name, autoComplete, and accessible labels on all TeacherManagementSection controls", () => {
+    const { container } = render(
+      <TeacherManagementSection accessToken="admin-jwt" />,
+    );
+    const controls = Array.from(
+      container.querySelectorAll<HTMLInputElement>("input"),
+    );
+    expect(controls.length).toBeGreaterThanOrEqual(3);
+    const ids = new Set<string>();
+    for (const input of controls) {
+      const id = input.getAttribute("id")?.trim() ?? "";
+      const name = input.getAttribute("name")?.trim() ?? "";
+      expect(id).not.toBe("");
+      expect(name).not.toBe("");
+      expect(ids.has(id)).toBe(false);
+      ids.add(id);
+      expect(input).toHaveAccessibleName();
+    }
+    expect(
+      container.querySelector("#teacher-mgmt-email")?.getAttribute("autocomplete"),
+    ).toBe("email");
+    expect(
+      container.querySelector("#teacher-mgmt-name")?.getAttribute("autocomplete"),
+    ).toBe("name");
+  });
 });
 
 describe("AcceptTeacherInviteClient", () => {

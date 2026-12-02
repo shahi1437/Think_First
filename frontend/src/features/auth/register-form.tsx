@@ -372,7 +372,7 @@ export function RegisterForm() {
               className={`flex items-center gap-1 ${
                 rule.met
                   ? "font-medium text-emerald-700 dark:text-emerald-400"
-                  : "text-slate-400 dark:text-slate-500"
+                  : "text-slate-600 dark:text-slate-300"
               }`}
             >
               <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

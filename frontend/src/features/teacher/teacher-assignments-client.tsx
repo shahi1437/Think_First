@@ -296,24 +296,39 @@ export function TeacherAssignmentsClient({
             </div>
 
             <div className="flex flex-col justify-center gap-1.5 pt-3 text-xs text-slate-700">
-              <label className="inline-flex items-center gap-2">
+              <label
+                htmlFor="asg-allow-hints"
+                className="inline-flex items-center gap-2"
+              >
                 <input
+                  id="asg-allow-hints"
+                  name="allowHints"
                   type="checkbox"
                   checked={allowHints}
                   onChange={(e) => setAllowHints(e.target.checked)}
                 />
                 <span>Allow Socratic AI hints</span>
               </label>
-              <label className="inline-flex items-center gap-2">
+              <label
+                htmlFor="asg-allow-late"
+                className="inline-flex items-center gap-2"
+              >
                 <input
+                  id="asg-allow-late"
+                  name="allowLate"
                   type="checkbox"
                   checked={allowLate}
                   onChange={(e) => setAllowLate(e.target.checked)}
                 />
                 <span>Allow late submissions</span>
               </label>
-              <label className="inline-flex items-center gap-2">
+              <label
+                htmlFor="asg-allow-resubmit"
+                className="inline-flex items-center gap-2"
+              >
                 <input
+                  id="asg-allow-resubmit"
+                  name="allowResubmit"
                   type="checkbox"
                   checked={allowResubmit}
                   onChange={(e) => setAllowResubmit(e.target.checked)}
@@ -332,6 +347,7 @@ export function TeacherAssignmentsClient({
             </label>
             <textarea
               id="asg-instructions"
+              name="instructions"
               rows={2}
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
@@ -351,6 +367,7 @@ export function TeacherAssignmentsClient({
                 return (
                   <label
                     key={prob.problem_id}
+                    htmlFor={`asg-problem-${prob.problem_id}`}
                     className={`flex cursor-pointer items-start gap-2 rounded-xl border p-2.5 text-xs transition ${
                       checked
                         ? "border-indigo-600 bg-indigo-50/60"
@@ -358,6 +375,8 @@ export function TeacherAssignmentsClient({
                     }`}
                   >
                     <input
+                      id={`asg-problem-${prob.problem_id}`}
+                      name={`asgProblem_${prob.problem_id}`}
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleProblem(prob.problem_id)}

@@ -310,13 +310,20 @@ export function DiagnosticsKnowledgeClient({
 
         <div className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:grid-cols-4">
           <input
+            id="diag-question-slug"
+            name="diagSlug"
+            aria-label="Diagnostic question slug"
             type="text"
+            autoComplete="off"
             value={qSlug}
             onChange={(e) => setQSlug(e.target.value)}
             placeholder="diag-slug-kebab"
             className="rounded-lg border border-slate-300 bg-white px-3 py-2"
           />
           <select
+            id="diag-domain-slug"
+            name="diagDomainSlug"
+            aria-label="Diagnostic domain"
             value={domainSlug}
             onChange={(e) => setDomainSlug(e.target.value)}
             className="rounded-lg border border-slate-300 bg-white px-2.5 py-2"
@@ -328,6 +335,9 @@ export function DiagnosticsKnowledgeClient({
             ))}
           </select>
           <select
+            id="diag-difficulty"
+            name="diagDifficulty"
+            aria-label="Diagnostic difficulty"
             value={qDiff}
             onChange={(e) =>
               setQDiff(e.target.value as "foundation" | "core" | "stretch")
@@ -339,6 +349,9 @@ export function DiagnosticsKnowledgeClient({
             <option value="stretch">stretch</option>
           </select>
           <select
+            id="diag-question-type"
+            name="diagQuestionType"
+            aria-label="Diagnostic question type"
             value={qType}
             onChange={(e) =>
               setQType(e.target.value as "mcq" | "code_execution")
@@ -350,35 +363,55 @@ export function DiagnosticsKnowledgeClient({
           </select>
 
           <input
+            id="diag-skill-slug"
+            name="diagSkillSlug"
+            aria-label="Diagnostic skill slug"
             type="text"
+            autoComplete="off"
             value={skillSlug}
             onChange={(e) => setSkillSlug(e.target.value)}
             placeholder="skill_slug"
             className="rounded-lg border border-slate-300 bg-white px-3 py-2"
           />
           <input
+            id="diag-prompt-en"
+            name="diagPromptEn"
+            aria-label="Diagnostic prompt (English)"
             type="text"
+            autoComplete="off"
             value={promptEn}
             onChange={(e) => setPromptEn(e.target.value)}
             placeholder="Prompt (English)"
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 sm:col-span-2"
           />
           <input
+            id="diag-prompt-bn"
+            name="diagPromptBn"
+            aria-label="Diagnostic prompt (Bangla)"
             type="text"
+            autoComplete="off"
             value={promptBn}
             onChange={(e) => setPromptBn(e.target.value)}
             placeholder="Prompt (বাংলা)"
             className="rounded-lg border border-slate-300 bg-white px-3 py-2"
           />
           <input
+            id="diag-explanation-en"
+            name="diagExplanationEn"
+            aria-label="Private answer explanation (English)"
             type="text"
+            autoComplete="off"
             value={explanationEn}
             onChange={(e) => setExplanationEn(e.target.value)}
             placeholder="Private Answer Explanation (EN)"
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 sm:col-span-2"
           />
           <input
+            id="diag-explanation-bn"
+            name="diagExplanationBn"
+            aria-label="Private answer explanation (Bangla)"
             type="text"
+            autoComplete="off"
             value={explanationBn}
             onChange={(e) => setExplanationBn(e.target.value)}
             placeholder="Private Answer Explanation (বাংলা)"
@@ -387,7 +420,10 @@ export function DiagnosticsKnowledgeClient({
           {qType === "mcq" ? (
             <>
               <input
+                id="diag-opt-a-en"
+                name="diagOptAEn"
                 type="text"
+                autoComplete="off"
                 aria-label="Option A (English)"
                 value={optAEn}
                 onChange={(e) => setOptAEn(e.target.value)}
@@ -395,7 +431,10 @@ export function DiagnosticsKnowledgeClient({
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2"
               />
               <input
+                id="diag-opt-a-bn"
+                name="diagOptABn"
                 type="text"
+                autoComplete="off"
                 aria-label="Option A (Bangla)"
                 value={optABn}
                 onChange={(e) => setOptABn(e.target.value)}
@@ -403,7 +442,10 @@ export function DiagnosticsKnowledgeClient({
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2"
               />
               <input
+                id="diag-opt-b-en"
+                name="diagOptBEn"
                 type="text"
+                autoComplete="off"
                 aria-label="Option B (English)"
                 value={optBEn}
                 onChange={(e) => setOptBEn(e.target.value)}
@@ -411,7 +453,10 @@ export function DiagnosticsKnowledgeClient({
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2"
               />
               <input
+                id="diag-opt-b-bn"
+                name="diagOptBBn"
                 type="text"
+                autoComplete="off"
                 aria-label="Option B (Bangla)"
                 value={optBBn}
                 onChange={(e) => setOptBBn(e.target.value)}
@@ -419,7 +464,10 @@ export function DiagnosticsKnowledgeClient({
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2"
               />
               <input
+                id="diag-opt-c-en"
+                name="diagOptCEn"
                 type="text"
+                autoComplete="off"
                 aria-label="Option C (English)"
                 value={optCEn}
                 onChange={(e) => setOptCEn(e.target.value)}
@@ -427,7 +475,10 @@ export function DiagnosticsKnowledgeClient({
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2"
               />
               <input
+                id="diag-opt-c-bn"
+                name="diagOptCBn"
                 type="text"
+                autoComplete="off"
                 aria-label="Option C (Bangla)"
                 value={optCBn}
                 onChange={(e) => setOptCBn(e.target.value)}
@@ -435,6 +486,8 @@ export function DiagnosticsKnowledgeClient({
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2"
               />
               <select
+                id="diag-correct-opt"
+                name="diagCorrectOption"
                 aria-label="Correct MCQ option"
                 value={correctOpt}
                 onChange={(e) => setCorrectOpt(e.target.value)}
@@ -448,21 +501,33 @@ export function DiagnosticsKnowledgeClient({
           ) : (
             <>
               <input
+                id="diag-starter-code"
+                name="diagStarterCode"
+                aria-label="Diagnostic starter code"
                 type="text"
+                autoComplete="off"
                 value={starterCode}
                 onChange={(e) => setStarterCode(e.target.value)}
                 placeholder="Starter code"
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono sm:col-span-2"
               />
               <input
+                id="diag-eval-stdin"
+                name="diagEvalStdin"
+                aria-label="Diagnostic evaluation stdin"
                 type="text"
+                autoComplete="off"
                 value={testIn}
                 onChange={(e) => setTestIn(e.target.value)}
                 placeholder="Eval stdin"
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono"
               />
               <input
+                id="diag-eval-stdout"
+                name="diagEvalStdout"
+                aria-label="Diagnostic evaluation expected stdout"
                 type="text"
+                autoComplete="off"
                 value={testOut}
                 onChange={(e) => setTestOut(e.target.value)}
                 placeholder="Eval expected stdout"
@@ -565,20 +630,30 @@ export function DiagnosticsKnowledgeClient({
 
         <div className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:grid-cols-3">
           <input
+            id="rag-doc-slug"
+            name="ragDocSlug"
+            aria-label="Knowledge document slug"
             type="text"
+            autoComplete="off"
             value={kSlug}
             onChange={(e) => setKSlug(e.target.value)}
             placeholder="doc-slug-kebab"
             className="rounded-lg border border-slate-300 bg-white px-3 py-2"
           />
           <input
+            id="rag-doc-title"
+            name="ragDocTitle"
+            aria-label="Knowledge document title"
             type="text"
+            autoComplete="off"
             value={kTitle}
             onChange={(e) => setKTitle(e.target.value)}
             placeholder="Document Title"
             className="rounded-lg border border-slate-300 bg-white px-3 py-2"
           />
           <select
+            id="rag-doc-language"
+            name="ragDocLanguage"
             aria-label="RAG document programming language"
             value={kLangSlug}
             onChange={(e) => setKLangSlug(e.target.value)}
@@ -591,27 +666,42 @@ export function DiagnosticsKnowledgeClient({
             <option value="java">Java (OpenJDK)</option>
           </select>
           <input
+            id="rag-doc-topic"
+            name="ragDocTopic"
+            aria-label="Knowledge document topic"
             type="text"
+            autoComplete="off"
             value={kTopic}
             onChange={(e) => setKTopic(e.target.value)}
             placeholder="Topic (e.g. recursion, graphs)"
             className="rounded-lg border border-slate-300 bg-white px-3 py-2"
           />
           <input
+            id="rag-doc-errors-csv"
+            name="ragDocErrorsCsv"
+            aria-label="Error taxonomy codes CSV"
             type="text"
+            autoComplete="off"
             value={kErrorsCsv}
             onChange={(e) => setKErrorsCsv(e.target.value)}
             placeholder="Error taxonomy codes CSV"
             className="rounded-lg border border-slate-300 bg-white px-3 py-2"
           />
           <input
+            id="rag-doc-source"
+            name="ragDocSource"
+            aria-label="Source attribution"
             type="text"
+            autoComplete="off"
             value={kSource}
             onChange={(e) => setKSource(e.target.value)}
             placeholder="Source attribution"
             className="rounded-lg border border-slate-300 bg-white px-3 py-2"
           />
           <textarea
+            id="rag-doc-content-md"
+            name="ragDocContentMd"
+            aria-label="Conceptual explanation in Markdown"
             rows={3}
             value={kContentMd}
             onChange={(e) => setKContentMd(e.target.value)}

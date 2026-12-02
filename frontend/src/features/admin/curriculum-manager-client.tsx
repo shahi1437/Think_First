@@ -319,20 +319,31 @@ export function CurriculumManagerClient({
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <input
+                id="curriculum-track-title-en"
+                name="trackTitleEn"
+                aria-label="Track title (English)"
                 type="text"
+                autoComplete="off"
                 value={trackTitleEn}
                 onChange={(e) => setTrackTitleEn(e.target.value)}
                 placeholder="Title (EN)"
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2"
               />
               <input
+                id="curriculum-track-title-bn"
+                name="trackTitleBn"
+                aria-label="Track title (Bangla)"
                 type="text"
+                autoComplete="off"
                 value={trackTitleBn}
                 onChange={(e) => setTrackTitleBn(e.target.value)}
                 placeholder="Title (BN)"
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2"
               />
               <textarea
+                id="curriculum-track-summary-en"
+                name="trackSummaryEn"
+                aria-label="Track summary (English)"
                 rows={2}
                 value={trackSummaryEn}
                 onChange={(e) => setTrackSummaryEn(e.target.value)}
@@ -340,6 +351,9 @@ export function CurriculumManagerClient({
                 className="rounded-lg border border-slate-300 bg-white p-2"
               />
               <textarea
+                id="curriculum-track-summary-bn"
+                name="trackSummaryBn"
+                aria-label="Track summary (Bangla)"
                 rows={2}
                 value={trackSummaryBn}
                 onChange={(e) => setTrackSummaryBn(e.target.value)}
@@ -347,7 +361,11 @@ export function CurriculumManagerClient({
                 className="rounded-lg border border-slate-300 bg-white p-2"
               />
               <input
+                id="curriculum-track-skills-csv"
+                name="trackSkillsCsv"
+                aria-label="Focus skill slugs CSV"
                 type="text"
+                autoComplete="off"
                 value={trackSkillsCsv}
                 onChange={(e) => setTrackSkillsCsv(e.target.value)}
                 placeholder="Focus skill slugs CSV"
@@ -383,20 +401,31 @@ export function CurriculumManagerClient({
         </h2>
         <div className="mt-4 grid gap-3 text-xs sm:grid-cols-3">
           <input
+            id="curriculum-lesson-slug"
+            name="lessonSlug"
+            aria-label="Lesson slug"
             type="text"
+            autoComplete="off"
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
             placeholder="lesson-slug-kebab"
             className="rounded-lg border border-slate-300 px-3 py-2"
           />
           <input
+            id="curriculum-lesson-skill-slug"
+            name="lessonSkillSlug"
+            aria-label="Lesson skill slug"
             type="text"
+            autoComplete="off"
             value={skillSlug}
             onChange={(e) => setSkillSlug(e.target.value)}
             placeholder="skill_slug (e.g. recursion_fundamentals)"
             className="rounded-lg border border-slate-300 px-3 py-2"
           />
           <input
+            id="curriculum-lesson-display-order"
+            name="lessonDisplayOrder"
+            aria-label="Display order"
             type="number"
             value={displayOrder}
             onChange={(e) => setDisplayOrder(e.target.value)}
@@ -404,34 +433,53 @@ export function CurriculumManagerClient({
             className="rounded-lg border border-slate-300 px-3 py-2"
           />
           <input
+            id="curriculum-lesson-title-en"
+            name="lessonTitleEn"
+            aria-label="Lesson title (English)"
             type="text"
+            autoComplete="off"
             value={titleEn}
             onChange={(e) => setTitleEn(e.target.value)}
             placeholder="Lesson Title (English)"
             className="rounded-lg border border-slate-300 px-3 py-2 sm:col-span-2"
           />
           <input
+            id="curriculum-lesson-title-bn"
+            name="lessonTitleBn"
+            aria-label="Lesson title (Bangla)"
             type="text"
+            autoComplete="off"
             value={titleBn}
             onChange={(e) => setTitleBn(e.target.value)}
             placeholder="Lesson Title (বাংলা)"
             className="rounded-lg border border-slate-300 px-3 py-2"
           />
           <input
+            id="curriculum-lesson-summary-en"
+            name="lessonSummaryEn"
+            aria-label="Lesson summary (English)"
             type="text"
+            autoComplete="off"
             value={summaryEn}
             onChange={(e) => setSummaryEn(e.target.value)}
             placeholder="Summary (English)"
             className="rounded-lg border border-slate-300 px-3 py-2 sm:col-span-2"
           />
           <input
+            id="curriculum-lesson-summary-bn"
+            name="lessonSummaryBn"
+            aria-label="Lesson summary (Bangla)"
             type="text"
+            autoComplete="off"
             value={summaryBn}
             onChange={(e) => setSummaryBn(e.target.value)}
             placeholder="Summary (বাংলা)"
             className="rounded-lg border border-slate-300 px-3 py-2"
           />
           <textarea
+            id="curriculum-lesson-content-en"
+            name="lessonContentEn"
+            aria-label="Lesson Markdown content (English)"
             rows={3}
             value={contentEn}
             onChange={(e) => setContentEn(e.target.value)}
@@ -439,6 +487,9 @@ export function CurriculumManagerClient({
             className="rounded-lg border border-slate-300 p-2 sm:col-span-2"
           />
           <textarea
+            id="curriculum-lesson-content-bn"
+            name="lessonContentBn"
+            aria-label="Lesson Markdown content (Bangla)"
             rows={3}
             value={contentBn}
             onChange={(e) => setContentBn(e.target.value)}
@@ -446,9 +497,14 @@ export function CurriculumManagerClient({
             className="rounded-lg border border-slate-300 p-2"
           />
           <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
-            <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+            <label
+              htmlFor="curriculum-lesson-language"
+              className="inline-flex items-center gap-1.5 font-semibold text-slate-700"
+            >
               <span>Language:</span>
               <select
+                id="curriculum-lesson-language"
+                name="lessonLangSlug"
                 aria-label="Lesson programming language"
                 value={lessonLangSlug}
                 onChange={(e) => setLessonLangSlug(e.target.value)}
@@ -465,8 +521,14 @@ export function CurriculumManagerClient({
             {ALL_TRACKS.map((trk) => {
               const active = selectedTracks.includes(trk);
               return (
-                <label key={trk} className="inline-flex items-center gap-1.5">
+                <label
+                  key={trk}
+                  htmlFor={`curriculum-lesson-track-${trk}`}
+                  className="inline-flex items-center gap-1.5"
+                >
                   <input
+                    id={`curriculum-lesson-track-${trk}`}
+                    name={`lessonTrack_${trk}`}
                     type="checkbox"
                     checked={active}
                     onChange={() =>
@@ -483,6 +545,9 @@ export function CurriculumManagerClient({
             })}
           </div>
           <textarea
+            id="curriculum-lesson-starter-code"
+            name="lessonStarterCode"
+            aria-label="Guided exercise starter code"
             rows={2}
             value={starterCode}
             onChange={(e) => setStarterCode(e.target.value)}
@@ -490,14 +555,22 @@ export function CurriculumManagerClient({
             className="rounded-lg border border-slate-300 bg-slate-50 p-2 font-mono"
           />
           <input
+            id="curriculum-lesson-test-input"
+            name="lessonTestInput"
+            aria-label="Guided check stdin"
             type="text"
+            autoComplete="off"
             value={testInput}
             onChange={(e) => setTestInput(e.target.value)}
             placeholder="Guided check stdin"
             className="rounded-lg border border-slate-300 p-2 font-mono"
           />
           <input
+            id="curriculum-lesson-test-output"
+            name="lessonTestOutput"
+            aria-label="Expected stdout"
             type="text"
+            autoComplete="off"
             value={testOutput}
             onChange={(e) => setTestOutput(e.target.value)}
             placeholder="Expected stdout"
@@ -535,6 +608,8 @@ export function CurriculumManagerClient({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select
+              id="curriculum-filter-language"
+              name="languageFilter"
               aria-label="Filter lessons by language"
               value={languageFilter}
               onChange={(e) => setLanguageFilter(e.target.value)}
@@ -548,6 +623,8 @@ export function CurriculumManagerClient({
               <option value="java">Java</option>
             </select>
             <select
+              id="curriculum-filter-track"
+              name="trackFilter"
               aria-label="Filter lessons by track"
               value={trackFilter}
               onChange={(e) => setTrackFilter(e.target.value)}
@@ -564,10 +641,15 @@ export function CurriculumManagerClient({
         </div>
 
         <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-          <label className="block font-semibold text-slate-700">
+          <label
+            htmlFor="curriculum-ref-solution-input"
+            className="block font-semibold text-slate-700"
+          >
             Reference Solution for On-Demand Lesson Exercise Validation
           </label>
           <textarea
+            id="curriculum-ref-solution-input"
+            name="refSolutionInput"
             rows={2}
             value={refSolutionInput}
             onChange={(e) => setRefSolutionInput(e.target.value)}
