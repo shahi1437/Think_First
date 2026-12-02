@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
-    Safely stops the ThinkFirst Outbound Local Judge0 Execution Worker.
+    Safely stops the ThinkFirst External Outbound Execution Worker.
     Leaves all Docker containers and volumes completely untouched.
+    Companion commands: START_THINKFIRST_CODE_RUNNER.ps1, STATUS_THINKFIRST_CODE_RUNNER.ps1, RESTART_THINKFIRST_CODE_RUNNER.ps1
 #>
 
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
