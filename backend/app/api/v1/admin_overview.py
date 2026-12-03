@@ -18,6 +18,8 @@ from app.core.database import DatabaseManager, get_db_manager
 from app.core.errors import AppError
 from app.integrations.judge0.client import build_judge0_auth_headers, is_judge0_configured
 from app.integrations.onlinecompiler.client import (
+    CloudReadinessSnapshot,
+    CloudReadinessState,
     HttpOnlineCompilerClient,
     OnlineCompilerUsageSnapshot,
     get_onlinecompiler_guard,
@@ -193,60 +195,80 @@ async def get_admin_operations_health(
         )
 
     async def _probe_onlinecompiler() -> tuple[
-        bool, OperationalCheckStatus, OnlineCompilerUsageSnapshot | None
+        bool,
+        OperationalCheckStatus,
+        OnlineCompilerUsageSnapshot | None,
+        CloudReadinessSnapshot,
     ]:
         configured = is_onlinecompiler_configured(settings)
         if not configured:
+            unconfigured = CloudReadinessSnapshot(
+                state="not_configured",
+                ready=False,
+                detail="OnlineCompiler.io cloud API key or verified HTTPS URL is not configured.",
+                checked_at=datetime.now(UTC),
+            )
             return (
                 False,
                 OperationalCheckStatus(
                     name="onlinecompiler_cloud",
                     status="unavailable",
                     latency_ms=0.0,
-                    detail="OnlineCompiler.io cloud API key not configured.",
+                    detail=unconfigured.detail,
                 ),
                 None,
+                unconfigured,
             )
         oc_client = HttpOnlineCompilerClient(settings, db_manager=db_manager)
-        (hc_ok, hc_lat, hc_detail), usage_snap = await asyncio.gather(
+        (hc_ok, hc_lat, hc_detail), readiness = await asyncio.gather(
             oc_client.check_health(),
-            oc_client.fetch_usage(),
+            oc_client.verify_readiness(force_probe=True),
         )
-        quota_exhausted = usage_snap is not None and (
-            usage_snap.remaining <= 0
-            or usage_snap.submissions >= settings.onlinecompiler_monthly_hard_quota_limit
-        )
-        if quota_exhausted:
-            status_val: str = "degraded"
-            detail = (
-                f"Cloud free quota ceiling reached "
-                f"({usage_snap.submissions if usage_snap else 0}/"
-                f"{settings.onlinecompiler_monthly_hard_quota_limit})."
+        usage_snap = readiness.usage
+        effective_lat = readiness.latency_ms if readiness.latency_ms is not None else hc_lat
+        if readiness.ready and hc_ok:
+            return (
+                True,
+                OperationalCheckStatus(
+                    name="onlinecompiler_cloud",
+                    status="ok",
+                    latency_ms=effective_lat,
+                    detail=readiness.detail,
+                ),
+                usage_snap,
+                readiness,
             )
-            effective_ok = False
-        elif hc_ok:
-            status_val = "ok"
-            if usage_snap is not None:
-                detail = (
-                    f"{hc_detail} Free quota remaining: "
-                    f"{usage_snap.remaining:,}/{usage_snap.monthly_limit:,} ({usage_snap.month})."
-                )
-            else:
-                detail = hc_detail
-            effective_ok = True
-        else:
-            status_val = "degraded"
-            detail = hc_detail
-            effective_ok = False
+        if readiness.ready and not hc_ok:
+            degraded_snap = CloudReadinessSnapshot(
+                state="degraded",
+                ready=False,
+                detail=hc_detail,
+                latency_ms=effective_lat,
+                checked_at=readiness.checked_at,
+                usage=usage_snap,
+            )
+            return (
+                False,
+                OperationalCheckStatus(
+                    name="onlinecompiler_cloud",
+                    status="degraded",
+                    latency_ms=effective_lat,
+                    detail=hc_detail,
+                ),
+                usage_snap,
+                degraded_snap,
+            )
+        # Authenticated readiness failed (auth/rate/quota/circuit/unavailable)
         return (
-            effective_ok,
+            False,
             OperationalCheckStatus(
                 name="onlinecompiler_cloud",
-                status="ok" if status_val == "ok" else "degraded",
-                latency_ms=hc_lat,
-                detail=detail,
+                status="unavailable" if readiness.state == "unavailable" else "degraded",
+                latency_ms=effective_lat,
+                detail=readiness.detail,
             ),
             usage_snap,
+            readiness,
         )
 
     async def _probe_worker_summary() -> tuple[int, int]:
@@ -264,7 +286,7 @@ async def get_admin_operations_health(
 
     (
         (db_ok, db_check),
-        (cloud_ok, cloud_check, cloud_usage_snap),
+        (cloud_ok, cloud_check, cloud_usage_snap, cloud_readiness_snap),
         (judge0_ok, judge0_check),
         (piston_ok, piston_check),
         (active_workers_count, queue_depth_count),
@@ -453,8 +475,10 @@ async def get_admin_operations_health(
         except Exception:
             pass
 
+    effective_readiness_state: CloudReadinessState = cloud_readiness_snap.state
     if local_runs_used >= settings.onlinecompiler_monthly_hard_quota_limit:
         cloud_ok = False
+        effective_readiness_state = "quota_exhausted"
         cloud_check = OperationalCheckStatus(
             name="onlinecompiler_cloud",
             status="degraded",
@@ -479,8 +503,10 @@ async def get_admin_operations_health(
     cloud_telemetry = AdminCloudExecutionTelemetry(
         cloud_api_configured=is_onlinecompiler_configured(settings),
         cloud_api_status=cloud_check.status,
+        cloud_readiness_state=effective_readiness_state,
         cloud_api_latency_ms=cloud_check.latency_ms,
         cloud_api_detail=cloud_check.detail,
+        last_verified_health_at=cloud_readiness_snap.checked_at,
         active_provider=(
             "onlinecompiler"
             if active_provider == "onlinecompiler"

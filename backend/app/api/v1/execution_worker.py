@@ -91,6 +91,15 @@ async def get_execution_status(
     return await service.get_availability()
 
 
+@execution_worker_router.get("/status", response_model=ExecutionAvailabilityResponse)
+async def worker_read_availability_status(
+    _worker_id: str = Depends(require_execution_worker),
+    service: ExecutionWorkerService = Depends(get_execution_worker_service),
+) -> ExecutionAvailabilityResponse:
+    """Read-only availability probe for runner control scripts without marking worker online."""
+    return await service.get_availability()
+
+
 @execution_worker_router.post("/heartbeat", response_model=WorkerHeartbeatResponse)
 async def worker_heartbeat(
     payload: WorkerHeartbeatRequest,

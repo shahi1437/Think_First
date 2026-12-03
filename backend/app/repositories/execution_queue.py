@@ -7,7 +7,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from fastapi import status
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,6 +26,19 @@ _VERDICT_PRIORITY: dict[str, int] = {
     "wrong_answer": 1,
     "accepted": 0,
 }
+
+
+def _resolve_outcomes_provider(
+    outcomes: list[WorkerTestCaseOutcomeInput], *, default: str = "judge0"
+) -> str:
+    providers = [o.execution_provider for o in outcomes]
+    if "piston" in providers:
+        return "piston"
+    if "onlinecompiler" in providers:
+        return "onlinecompiler"
+    if "judge0" in providers:
+        return "judge0"
+    return default
 
 
 def _aggregate_verdict(verdicts: list[Verdict]) -> Verdict:
@@ -337,11 +350,18 @@ class ExecutionQueueRepository:
         lease_seconds: int,
     ) -> ExecutionJob | None:
         now = datetime.now(UTC)
+        cloud_grace_cutoff = now - timedelta(seconds=6)
+        cloud_flag = ExecutionJob.payload_json["cloud_eligible"].astext
         stmt = (
             select(ExecutionJob)
             .where(
                 ExecutionJob.status == "queued",
                 ExecutionJob.expires_at > now,
+                or_(
+                    cloud_flag.is_(None),
+                    cloud_flag != "true",
+                    ExecutionJob.created_at <= cloud_grace_cutoff,
+                ),
             )
             .order_by(ExecutionJob.created_at.asc())
             .with_for_update(skip_locked=True)
@@ -592,8 +612,7 @@ class ExecutionQueueRepository:
                         )
 
                 overall_verdict = _aggregate_verdict(verdicts)
-                has_piston = any(o.execution_provider == "piston" for o in outcomes)
-                effective_provider = "piston" if has_piston else "judge0"
+                effective_provider = _resolve_outcomes_provider(outcomes, default="judge0")
                 meta = job.payload_json.get("meta") or {}
                 evidence: dict[str, Any] = {
                     "mode": meta.get("mode", "coding"),
@@ -827,6 +846,352 @@ class ExecutionQueueRepository:
             return False, int(current_row.runs_used if current_row is not None else hard_limit)
         await self._session.commit()
         return True, int(new_used)
+
+    async def release_cloud_quota(
+        self,
+        *,
+        provider: str = "onlinecompiler",
+        count: int = 1,
+        year_month: str | None = None,
+    ) -> None:
+        """Release a previously reserved monthly quota unit after a confirmed provider refusal."""
+        if count <= 0:
+            return
+        ym = year_month or self._current_year_month()
+        now = datetime.now(UTC)
+        stmt = (
+            update(CloudExecutionMonthlyUsage)
+            .where(
+                CloudExecutionMonthlyUsage.year_month == ym,
+                CloudExecutionMonthlyUsage.provider == provider,
+            )
+            .values(
+                runs_used=func.greatest(CloudExecutionMonthlyUsage.runs_used - count, 0),
+                updated_at=now,
+            )
+        )
+        await self._session.execute(stmt)
+        await self._session.commit()
+
+    async def claim_next_cloud_job(
+        self,
+        *,
+        lease_seconds: int,
+    ) -> ExecutionJob | None:
+        """Atomically claim the oldest cloud-eligible queued job via FOR UPDATE SKIP LOCKED."""
+        now = datetime.now(UTC)
+        stmt = (
+            select(ExecutionJob)
+            .where(
+                ExecutionJob.status == "queued",
+                ExecutionJob.expires_at > now,
+                ExecutionJob.payload_json["cloud_eligible"].astext == "true",
+            )
+            .order_by(ExecutionJob.created_at.asc())
+            .with_for_update(skip_locked=True)
+            .limit(1)
+        )
+        job = (await self._session.execute(stmt)).scalar_one_or_none()
+        if job is None:
+            return None
+
+        job.status = "running"
+        job.claimed_by_worker_id = None
+        job.claim_token = uuid4()
+        job.claimed_at = now
+        job.lease_expires_at = now + timedelta(seconds=lease_seconds)
+        job.attempt_count += 1
+        job.updated_at = now
+
+        if job.submission_id is not None:
+            await self._session.execute(
+                update(Submission)
+                .where(
+                    Submission.id == job.submission_id,
+                    Submission.status == "queued",
+                )
+                .values(status="running", updated_at=now)
+            )
+        await self._session.commit()
+        await self._session.refresh(job)
+        return job
+
+    async def renew_cloud_job_lease(
+        self,
+        *,
+        job_id: UUID,
+        claim_token: UUID,
+        lease_seconds: int,
+    ) -> bool:
+        """Extend the lease on a cloud-claimed durable execution job."""
+        now = datetime.now(UTC)
+        new_lease = now + timedelta(seconds=lease_seconds)
+        res = await self._session.execute(
+            update(ExecutionJob)
+            .where(
+                ExecutionJob.id == job_id,
+                ExecutionJob.status == "running",
+                ExecutionJob.claimed_by_worker_id.is_(None),
+                ExecutionJob.claim_token == claim_token,
+                ExecutionJob.expires_at > now,
+            )
+            .values(lease_expires_at=new_lease, updated_at=now)
+            .returning(ExecutionJob.id)
+        )
+        updated = res.scalar_one_or_none()
+        if updated is None:
+            await self._session.rollback()
+            return False
+        await self._session.commit()
+        return True
+
+    async def complete_cloud_job(
+        self,
+        *,
+        job_id: UUID,
+        claim_token: UUID,
+        outcomes: list[WorkerTestCaseOutcomeInput],
+        engine_error: str | None,
+        error_code: str | None,
+        transport: str = "cloud_onlinecompiler",
+    ) -> tuple[ExecutionJob, Verdict | None]:
+        """Atomically persist cloud execution outcomes onto ExecutionJob + Submission."""
+        now = datetime.now(UTC)
+        job = (
+            await self._session.execute(
+                select(ExecutionJob).where(ExecutionJob.id == job_id).with_for_update()
+            )
+        ).scalar_one_or_none()
+        if job is None:
+            raise AppError(
+                code="JOB_NOT_FOUND",
+                message="Execution job was not found.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        if (
+            job.status != "running"
+            or job.claimed_by_worker_id is not None
+            or job.claim_token != claim_token
+        ):
+            raise AppError(
+                code="JOB_CLAIM_MISMATCH",
+                message="Execution job is no longer leased to this cloud claim token.",
+                status_code=status.HTTP_409_CONFLICT,
+            )
+
+        overall_verdict: Verdict | None = None
+        if engine_error:
+            job.status = "failed"
+            job.error_code = error_code or "EXECUTION_SERVICE_UNAVAILABLE"
+            job.error_message = engine_error[:500]
+            job.completed_at = now
+            job.result_json = {"engine_error": engine_error[:500]}
+            overall_verdict = "internal_error"
+            if job.submission_id is not None:
+                await self._fail_submission_if_unfinished(
+                    submission_id=job.submission_id,
+                    verdict="internal_error",
+                    engine_error=job.error_code.lower(),
+                    user_message=engine_error[:300],
+                )
+            await self._session.commit()
+            return job, overall_verdict
+
+        serialized_outcomes = [o.model_dump(mode="json") for o in outcomes]
+        job.status = "completed"
+        job.completed_at = now
+        job.result_json = {"outcomes": serialized_outcomes}
+        job.error_code = None
+        job.error_message = None
+
+        if job.job_type == "submission" and job.submission_id is not None:
+            sub = (
+                await self._session.execute(
+                    select(Submission).where(Submission.id == job.submission_id).with_for_update()
+                )
+            ).scalar_one_or_none()
+            if sub is not None and sub.status not in ("completed", "failed"):
+                verdicts: list[Verdict] = []
+                passed_count = 0
+                public_passed = 0
+                public_total = 0
+                hidden_passed = 0
+                hidden_total = 0
+                max_runtime_ms: int | None = None
+                max_memory_kb: int | None = None
+                first_failing_public_ordinal: int | None = None
+                observed_stderr_snippet: str | None = None
+                observed_compile_snippet: str | None = None
+
+                payload_tcs = job.payload_json.get("test_cases") or []
+                allowed_tc_ids: dict[int, tuple[UUID | None, bool]] = {}
+                for ptc in payload_tcs:
+                    ord_val = int(ptc.get("ordinal", 0))
+                    raw_id = ptc.get("test_case_id")
+                    allowed_tc_ids[ord_val] = (
+                        UUID(str(raw_id)) if raw_id else None,
+                        bool(ptc.get("is_hidden", False)),
+                    )
+
+                for out in outcomes:
+                    verdicts.append(out.verdict)
+                    tc_id, tc_hidden = allowed_tc_ids.get(
+                        out.ordinal, (out.test_case_id, out.is_hidden)
+                    )
+                    if tc_hidden:
+                        hidden_total += 1
+                        if out.verdict == "accepted":
+                            hidden_passed += 1
+                    else:
+                        public_total += 1
+                        if out.verdict == "accepted":
+                            public_passed += 1
+                        elif first_failing_public_ordinal is None:
+                            first_failing_public_ordinal = out.ordinal
+
+                    if out.verdict == "accepted":
+                        passed_count += 1
+                    if out.runtime_ms is not None:
+                        max_runtime_ms = (
+                            out.runtime_ms
+                            if max_runtime_ms is None
+                            else max(max_runtime_ms, out.runtime_ms)
+                        )
+                    if out.memory_kb is not None:
+                        max_memory_kb = (
+                            out.memory_kb
+                            if max_memory_kb is None
+                            else max(max_memory_kb, out.memory_kb)
+                        )
+                    if not tc_hidden and out.stderr and observed_stderr_snippet is None:
+                        observed_stderr_snippet = out.stderr[:500]
+                    if out.compile_output and observed_compile_snippet is None:
+                        observed_compile_snippet = out.compile_output[:500]
+
+                    if tc_id is not None:
+                        self._session.add(
+                            ExecutionResult(
+                                submission_id=sub.id,
+                                test_case_id=tc_id,
+                                is_hidden=tc_hidden,
+                                execution_provider=out.execution_provider,
+                                judge0_token=out.token,
+                                judge0_status_id=out.status_id,
+                                verdict=out.verdict,
+                                stdout=out.stdout,
+                                stderr=out.stderr,
+                                compile_output=out.compile_output,
+                                runtime_ms=out.runtime_ms,
+                                memory_kb=out.memory_kb,
+                            )
+                        )
+
+                overall_verdict = _aggregate_verdict(verdicts)
+                effective_provider = _resolve_outcomes_provider(outcomes, default="onlinecompiler")
+                meta = job.payload_json.get("meta") or {}
+                evidence: dict[str, Any] = {
+                    "mode": meta.get("mode", "coding"),
+                    "submission_kind": sub.submission_kind,
+                    "language_slug": sub.language_slug,
+                    "execution_provider": effective_provider,
+                    "execution_transport": transport,
+                    "fallback_used": effective_provider != "onlinecompiler",
+                    "overall_verdict": overall_verdict,
+                    "public_passed": public_passed,
+                    "public_total": public_total,
+                    "hidden_passed": hidden_passed,
+                    "hidden_total": hidden_total,
+                    "first_failing_public_ordinal": first_failing_public_ordinal,
+                    "has_compile_error": overall_verdict == "compilation_error",
+                    "has_runtime_error": overall_verdict == "runtime_error",
+                    "has_prediction": bool(sub.prediction_text and sub.prediction_text.strip()),
+                    "has_explanation": bool(sub.explanation_text and sub.explanation_text.strip()),
+                    "stderr_preview": observed_stderr_snippet,
+                    "compile_output_preview": observed_compile_snippet,
+                    "ai_diagnosis_ready_for_phase_4": True,
+                }
+                sub.status = "completed"
+                sub.verdict = overall_verdict
+                sub.passed_tests = passed_count
+                sub.total_tests = len(outcomes) if outcomes else sub.total_tests
+                sub.runtime_ms = max_runtime_ms
+                sub.memory_kb = max_memory_kb
+                sub.execution_provider = effective_provider
+                sub.execution_evidence = evidence
+                sub.updated_at = now
+        elif outcomes:
+            overall_verdict = _aggregate_verdict([o.verdict for o in outcomes])
+
+        await self._session.commit()
+        return job, overall_verdict
+
+    async def handoff_cloud_job_to_backup(
+        self,
+        *,
+        job_id: UUID,
+        claim_token: UUID,
+        reason: str,
+        error_code: str,
+        requeue_for_backup: bool,
+        cloud_still_eligible: bool = False,
+    ) -> ExecutionJob:
+        """Requeue a cloud-claimed job for backup workers (or shutdown recovery) or fail clearly."""
+        now = datetime.now(UTC)
+        job = (
+            await self._session.execute(
+                select(ExecutionJob).where(ExecutionJob.id == job_id).with_for_update()
+            )
+        ).scalar_one_or_none()
+        if job is None:
+            raise AppError(
+                code="JOB_NOT_FOUND",
+                message="Execution job was not found.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        if (
+            job.status != "running"
+            or job.claimed_by_worker_id is not None
+            or job.claim_token != claim_token
+        ):
+            raise AppError(
+                code="JOB_CLAIM_MISMATCH",
+                message="Execution job is no longer leased to this cloud claim token.",
+                status_code=status.HTTP_409_CONFLICT,
+            )
+
+        if requeue_for_backup and job.expires_at > now:
+            updated_payload = dict(job.payload_json or {})
+            updated_payload["cloud_eligible"] = cloud_still_eligible
+            if not cloud_still_eligible:
+                updated_payload["cloud_fallback_reason"] = error_code[:64]
+            job.payload_json = updated_payload
+            job.status = "queued"
+            job.claimed_by_worker_id = None
+            job.claim_token = None
+            job.lease_expires_at = None
+            job.error_code = error_code[:64]
+            job.error_message = reason[:200]
+            if job.submission_id is not None:
+                await self._session.execute(
+                    update(Submission)
+                    .where(Submission.id == job.submission_id, Submission.status == "running")
+                    .values(status="queued", updated_at=now)
+                )
+        else:
+            job.status = "failed"
+            job.completed_at = now
+            job.error_code = error_code[:64]
+            job.error_message = reason[:500]
+            if job.submission_id is not None:
+                await self._fail_submission_if_unfinished(
+                    submission_id=job.submission_id,
+                    verdict="internal_error",
+                    engine_error=error_code.lower(),
+                    user_message=reason[:300],
+                )
+        job.updated_at = now
+        await self._session.commit()
+        return job
 
     async def record_cloud_success(
         self,

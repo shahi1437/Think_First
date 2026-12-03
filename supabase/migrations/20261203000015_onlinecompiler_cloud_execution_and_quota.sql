@@ -12,14 +12,14 @@ ALTER TABLE public.submissions
 
 ALTER TABLE public.submissions
     ADD CONSTRAINT submissions_execution_provider_check
-    CHECK (execution_provider IN ('onlinecompiler', 'judge0', 'piston'));
+    CHECK (execution_provider IN ('onlinecompiler', 'judge0', 'piston')) NOT VALID;
 
 ALTER TABLE public.execution_results
     DROP CONSTRAINT IF EXISTS execution_results_execution_provider_check;
 
 ALTER TABLE public.execution_results
     ADD CONSTRAINT execution_results_execution_provider_check
-    CHECK (execution_provider IN ('onlinecompiler', 'judge0', 'piston'));
+    CHECK (execution_provider IN ('onlinecompiler', 'judge0', 'piston')) NOT VALID;
 
 CREATE TABLE IF NOT EXISTS public.cloud_execution_monthly_usage (
     year_month text NOT NULL CHECK (year_month ~ '^[0-9]{4}-[0-9]{2}$'),

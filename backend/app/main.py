@@ -19,6 +19,11 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.rate_limit import InMemorySlidingWindowRateLimiter
 from app.schemas.common import ErrorResponse
+from app.services.execution.cloud_worker import (
+    CloudExecutionConsumer,
+    start_cloud_consumer_if_configured,
+    stop_cloud_consumer,
+)
 from app.services.execution.embedded_worker import (
     EmbeddedExecutionWorker,
     start_embedded_worker_if_enabled,
@@ -111,9 +116,11 @@ def _extract_client_ip(
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = getattr(app.state, "settings", None) or get_settings()
     embedded_worker: EmbeddedExecutionWorker | None = None
+    cloud_consumer: CloudExecutionConsumer | None = None
     if settings.app_env != "test":
         get_ml_classifier_service(settings).warmup()
         embedded_worker = start_embedded_worker_if_enabled(settings=settings)
+        cloud_consumer = start_cloud_consumer_if_configured(settings=settings)
     prod_issues = settings.validate_production_readiness()
     if prod_issues:
         logger.warning("production_config_warnings", warnings=prod_issues)
@@ -123,10 +130,13 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         version=settings.app_version,
         environment=settings.app_env,
         embedded_worker_active=embedded_worker is not None,
+        cloud_consumer_active=cloud_consumer is not None,
     )
     try:
         yield
     finally:
+        if cloud_consumer is not None:
+            await stop_cloud_consumer(cloud_consumer)
         if embedded_worker is not None:
             await stop_embedded_worker(embedded_worker)
         await get_db_manager().dispose()

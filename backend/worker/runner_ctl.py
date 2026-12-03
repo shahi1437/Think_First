@@ -640,13 +640,18 @@ def status_runner(env_file: Path, *, probe_production: bool = True) -> int:
     last_hb = str(state.get("last_heartbeat_at") or "NEVER")
     prod_connected = False
     queue_available = False
+    cloud_readiness_state = "UNKNOWN (probe skipped)" if not probe_production else "UNAVAILABLE"
+    cloud_quota_display = "UNKNOWN"
+    pc_independent = False
+    prod_api_reachable = False
 
-    if probe_production and worker_token and api_base:
+    if probe_production and api_base:
         try:
-            with httpx.Client(timeout=20.0) as client:
+            with httpx.Client(timeout=20.0, follow_redirects=False) as client:
                 ready = client.get(f"{api_base.rstrip('/')}/health/ready")
                 if ready.status_code == 200 and ready.json().get("database") == "ok":
-                    if worker_running:
+                    prod_api_reachable = True
+                    if worker_running and worker_token:
                         hb = client.post(
                             f"{api_base.rstrip('/')}/api/v1/internal/execution-worker/heartbeat",
                             headers={
@@ -668,11 +673,24 @@ def status_runner(env_file: Path, *, probe_production: bool = True) -> int:
                             last_hb = datetime.now(UTC).isoformat()
                             hb_data = hb.json()
                             norm_api = api_base.rstrip("/")
+                            if isinstance(hb_data.get("cloud_readiness_state"), str):
+                                cloud_readiness_state = hb_data["cloud_readiness_state"].upper()
+                            pc_independent = bool(hb_data.get("pc_independent", False))
+                            rem_q = hb_data.get("cloud_quota_remaining")
+                            lim_q = hb_data.get("cloud_monthly_limit")
+                            if isinstance(rem_q, int):
+                                cloud_quota_display = (
+                                    f"{rem_q:,} / {lim_q:,} remaining"
+                                    if isinstance(lim_q, int)
+                                    else f"{rem_q:,} remaining"
+                                )
                             updates: dict[str, Any] = {
                                 "worker_id": worker_id,
                                 "api_base": norm_api,
                                 "last_heartbeat_at": last_hb,
                                 "queue_depth": hb_data.get("queue_depth", 0),
+                                "cloud_readiness_state": cloud_readiness_state,
+                                "pc_independent": pc_independent,
                             }
                             remote_last_run = hb_data.get("last_completed_job_at")
                             if isinstance(remote_last_run, str) and remote_last_run.strip():
@@ -694,7 +712,35 @@ def status_runner(env_file: Path, *, probe_production: bool = True) -> int:
                                 state["last_verified_worker_id"] = None
                                 state["last_verified_api_base"] = None
                             _write_status_state(env_file, updates)
-                    else:
+                    elif worker_token:
+                        # Worker is stopped; read-only live cloud availability probe
+                        # without marking local worker online.
+                        st_resp = client.get(
+                            f"{api_base.rstrip('/')}/api/v1/internal/execution-worker/status",
+                            headers={
+                                "Accept": "application/json",
+                                "X-Worker-Id": worker_id,
+                                "X-Worker-Token": worker_token,
+                            },
+                        )
+                        if st_resp.status_code == 200:
+                            st_data = st_resp.json()
+                            if isinstance(st_data.get("cloud_readiness_state"), str):
+                                cloud_readiness_state = st_data["cloud_readiness_state"].upper()
+                            pc_independent = bool(st_data.get("pc_independent", False))
+                            rem_q = st_data.get("cloud_quota_remaining")
+                            lim_q = st_data.get("cloud_monthly_limit")
+                            if isinstance(rem_q, int):
+                                cloud_quota_display = (
+                                    f"{rem_q:,} / {lim_q:,} remaining"
+                                    if isinstance(lim_q, int)
+                                    else f"{rem_q:,} remaining"
+                                )
+                        else:
+                            cached_cloud = state.get("cloud_readiness_state")
+                            if isinstance(cached_cloud, str) and cached_cloud:
+                                cloud_readiness_state = f"{cached_cloud} (last observed)"
+                            pc_independent = bool(state.get("pc_independent", False))
                         queue_available = False
         except Exception:
             prod_connected = False
@@ -711,14 +757,31 @@ def status_runner(env_file: Path, *, probe_production: bool = True) -> int:
             if prod_exec_verified_at
             else "NOT VERIFIED (connected; run a live code check to verify end-to-end execution)"
         )
+    elif pc_independent and prod_api_reachable:
+        prod_exec_label = "CLOUD READY (OnlineCompiler.io primary; local backup offline)"
     else:
         prod_exec_label = "UNAVAILABLE"
 
-    bar = "=" * 68
+    primary_provider_label = (
+        "OnlineCompiler.io Cloud (PC-independent)"
+        if pc_independent
+        else (f"Judge0 CE ({j0_base})" if j0_healthy else "UNAVAILABLE")
+    )
+    fallback_provider_label = (
+        f"Local Judge0 CE ({j0_base})"
+        if (pc_independent and j0_healthy and worker_running)
+        else (f"Piston ({piston_base})" if (piston_enabled and piston_healthy) else "NONE ONLINE")
+    )
+
+    bar = "=" * 70
     print("")
     print(bar)
     print("  THINKFIRST CODE EXECUTION CONTROL STATUS")
     print(bar)
+    print(f"  OnlineCompiler Cloud       : {cloud_readiness_state}")
+    print(f"  Cloud Free Quota Remaining : {cloud_quota_display}")
+    pc_indep_label = "YES" if pc_independent else "NO (local worker required)"
+    print(f"  PC-Independent Cloud Ready : {pc_indep_label}")
     print(f"  Docker Desktop             : {'ON' if docker_on else 'OFF'}")
     print(f"  Judge0 Container           : {j0_container}")
     print(
@@ -738,11 +801,13 @@ def status_runner(env_file: Path, *, probe_production: bool = True) -> int:
     print(f"  Production Connection      : {'CONNECTED' if prod_connected else 'DISCONNECTED'}")
     print(f"  Last Successful Heartbeat  : {last_hb}")
     print(f"  Execution Queue            : {'AVAILABLE' if queue_available else 'UNAVAILABLE'}")
-    print(f"  Primary Execution Provider : Judge0 CE ({j0_base})")
+    print(f"  Primary Execution Provider : {primary_provider_label}")
+    print(f"  Eligible Fallback Provider : {fallback_provider_label}")
     print(f"  Piston Fallback            : {'ENABLED' if piston_enabled else 'DISABLED'}")
     print(f"  Production Execution       : {prod_exec_label}")
     print(bar)
-    return 0 if (docker_on and j0_healthy and worker_running and prod_connected) else 1
+    local_ok = docker_on and j0_healthy and worker_running and prod_connected
+    return 0 if (local_ok or (pc_independent and prod_api_reachable)) else 1
 
 
 def main() -> int:

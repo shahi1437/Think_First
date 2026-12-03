@@ -213,7 +213,7 @@ export function AdminDashboardClient({
                       operationsHealth.cloud_execution.pc_independent
                         ? "emerald"
                         : operationsHealth.cloud_execution.active_provider !==
-                            "unavailable"
+                          "unavailable"
                           ? "amber"
                           : "rose"
                     }
@@ -221,7 +221,7 @@ export function AdminDashboardClient({
                     {operationsHealth.cloud_execution.pc_independent
                       ? "PC-Independent Cloud Ready"
                       : operationsHealth.cloud_execution.active_provider !==
-                          "unavailable"
+                        "unavailable"
                         ? "Local Backup Active"
                         : "Execution Offline"}
                   </Badge>
@@ -230,20 +230,20 @@ export function AdminDashboardClient({
                   <Badge variant="indigo">
                     Active Provider:{" "}
                     {operationsHealth.cloud_execution.active_provider ===
-                    "onlinecompiler"
+                      "onlinecompiler"
                       ? "OnlineCompiler.io Cloud"
                       : operationsHealth.cloud_execution.active_provider ===
-                          "judge0"
+                        "judge0"
                         ? "Local Judge0 CE"
                         : operationsHealth.cloud_execution.active_provider ===
-                            "piston"
+                          "piston"
                           ? "Local Piston"
                           : "Unavailable"}
                   </Badge>
                   <Badge
                     variant={
                       operationsHealth.cloud_execution.circuit_breaker_state ===
-                      "closed"
+                        "closed"
                         ? "emerald"
                         : "amber"
                     }
@@ -261,10 +261,15 @@ export function AdminDashboardClient({
                   </p>
                   <p className="mt-1 flex items-center justify-between font-semibold text-slate-900">
                     <span className="uppercase">
-                      {operationsHealth.cloud_execution.cloud_api_status}
+                      {operationsHealth.cloud_execution.cloud_readiness_state
+                        ? operationsHealth.cloud_execution.cloud_readiness_state.replace(
+                            /_/g,
+                            " ",
+                          )
+                        : operationsHealth.cloud_execution.cloud_api_status}
                     </span>
                     {operationsHealth.cloud_execution.cloud_api_latency_ms !=
-                    null ? (
+                      null ? (
                       <span className="font-mono text-[10px] text-slate-500">
                         {operationsHealth.cloud_execution.cloud_api_latency_ms}{" "}
                         ms
@@ -274,6 +279,15 @@ export function AdminDashboardClient({
                   <p className="mt-1 text-[11px] text-slate-600">
                     {operationsHealth.cloud_execution.cloud_api_detail}
                   </p>
+                  {operationsHealth.cloud_execution.last_verified_health_at ? (
+                    <p className="mt-1 font-mono text-[10px] text-slate-500">
+                      Verified:{" "}
+                      {formatUtcDateTime(
+                        operationsHealth.cloud_execution
+                          .last_verified_health_at,
+                      )}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
@@ -290,7 +304,7 @@ export function AdminDashboardClient({
                   <p className="mt-0.5 text-[11px] text-slate-600">
                     Provider used:{" "}
                     {operationsHealth.cloud_execution.provider_monthly_used !=
-                    null
+                      null
                       ? `${operationsHealth.cloud_execution.provider_monthly_used.toLocaleString()} / ${(operationsHealth.cloud_execution.provider_monthly_limit ?? 0).toLocaleString()}`
                       : "—"}
                     {" · "}App tracked:{" "}
@@ -328,9 +342,9 @@ export function AdminDashboardClient({
                     Last OK:{" "}
                     {operationsHealth.cloud_execution.last_cloud_success_at
                       ? formatUtcDateTime(
-                          operationsHealth.cloud_execution
-                            .last_cloud_success_at,
-                        )
+                        operationsHealth.cloud_execution
+                          .last_cloud_success_at,
+                      )
                       : "None yet"}
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-600">

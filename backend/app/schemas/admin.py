@@ -262,8 +262,20 @@ class AdminCloudExecutionTelemetry(BaseModel):
 
     cloud_api_configured: bool = False
     cloud_api_status: Literal["ok", "degraded", "unavailable"] = "unavailable"
+    cloud_readiness_state: Literal[
+        "not_configured",
+        "configured_unverified",
+        "healthy",
+        "degraded",
+        "auth_failed",
+        "rate_limited",
+        "quota_exhausted",
+        "circuit_open",
+        "unavailable",
+    ] = "not_configured"
     cloud_api_latency_ms: float | None = None
     cloud_api_detail: str = ""
+    last_verified_health_at: datetime | None = None
     active_provider: Literal["onlinecompiler", "judge0", "piston", "unavailable"] = "unavailable"
     pc_independent: bool = False
     local_judge0_status: Literal["ok", "degraded", "unavailable"] = "unavailable"

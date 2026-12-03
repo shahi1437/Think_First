@@ -190,6 +190,21 @@ export const executionAvailabilitySchema = z.object({
     .enum(["onlinecompiler", "judge0", "piston", "none"])
     .optional(),
   cloud_available: z.boolean().optional(),
+  cloud_readiness_state: z
+    .enum([
+      "not_configured",
+      "configured_unverified",
+      "healthy",
+      "degraded",
+      "auth_failed",
+      "rate_limited",
+      "quota_exhausted",
+      "circuit_open",
+      "unavailable",
+    ])
+    .optional(),
+  cloud_quota_remaining: z.number().int().nullable().optional(),
+  cloud_monthly_limit: z.number().int().nullable().optional(),
   pc_independent: z.boolean().optional(),
 });
 

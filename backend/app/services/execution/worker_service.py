@@ -11,7 +11,8 @@ from app.core.config import Settings
 from app.core.errors import AppError
 from app.integrations.judge0.client import is_judge0_configured
 from app.integrations.onlinecompiler.client import (
-    get_onlinecompiler_guard,
+    CloudReadinessState,
+    HttpOnlineCompilerClient,
     is_onlinecompiler_configured,
 )
 from app.integrations.piston.client import is_piston_configured
@@ -55,22 +56,28 @@ class ExecutionWorkerService:
     async def get_availability(self) -> ExecutionAvailabilityResponse:
         cloud_configured = is_onlinecompiler_configured(self._settings)
         cloud_ready = False
+        cloud_state: CloudReadinessState = "not_configured"
+        cloud_detail = ""
+        cloud_quota_remaining: int | None = None
+        cloud_monthly_limit: int | None = None
         if cloud_configured:
-            circuit = get_onlinecompiler_guard(self._settings).circuit_status()
-            quota_ok = True
+            local_used: int | None = None
             lookup_usage = getattr(self._repo, "get_cloud_monthly_usage", None)
             if callable(lookup_usage):
                 try:
                     usage_row = await lookup_usage(provider="onlinecompiler")
-                    if (
-                        usage_row is not None
-                        and int(getattr(usage_row, "runs_used", 0))
-                        >= self._settings.onlinecompiler_monthly_hard_quota_limit
-                    ):
-                        quota_ok = False
+                    if usage_row is not None:
+                        local_used = int(getattr(usage_row, "runs_used", 0))
                 except Exception:
-                    quota_ok = True
-            cloud_ready = circuit.state != "open" and quota_ok
+                    local_used = None
+            oc_client = HttpOnlineCompilerClient(self._settings)
+            readiness = await oc_client.verify_readiness(local_monthly_used=local_used)
+            cloud_ready = readiness.ready
+            cloud_state = readiness.state
+            cloud_detail = readiness.detail
+            if readiness.usage is not None:
+                cloud_quota_remaining = readiness.usage.remaining
+                cloud_monthly_limit = readiness.usage.monthly_limit
 
         active_workers = 0
         last_hb: datetime | None = None
@@ -91,9 +98,12 @@ class ExecutionWorkerService:
                 last_heartbeat_at=last_hb,
                 primary_provider="onlinecompiler",
                 cloud_available=True,
+                cloud_readiness_state=cloud_state,
+                cloud_quota_remaining=cloud_quota_remaining,
+                cloud_monthly_limit=cloud_monthly_limit,
                 pc_independent=True,
                 message=(
-                    "Cloud code execution (OnlineCompiler.io) is online and ready for "
+                    "Cloud code execution (OnlineCompiler.io) is verified healthy and ready for "
                     "Python, JavaScript, C, C++, and Java."
                 ),
             )
@@ -109,14 +119,17 @@ class ExecutionWorkerService:
                 last_heartbeat_at=last_hb,
                 primary_provider="judge0" if online else "none",
                 cloud_available=False,
+                cloud_readiness_state=cloud_state,
+                cloud_quota_remaining=cloud_quota_remaining,
+                cloud_monthly_limit=cloud_monthly_limit,
                 pc_independent=False,
                 message=(
                     "Local backup execution worker is online and ready for Python, JavaScript, "
                     "C, C++, and Java."
                     if online
                     else (
-                        "Code execution is currently unavailable because cloud execution is "
-                        "temporarily unavailable and no backup worker is online."
+                        f"Code execution is unavailable: cloud status is {cloud_state} "
+                        f"({cloud_detail or 'unverified'}) and no backup worker is online."
                         if cloud_configured
                         else (
                             "Code execution is currently unavailable because no execution worker "
@@ -137,6 +150,9 @@ class ExecutionWorkerService:
                 last_heartbeat_at=datetime.now(UTC),
                 primary_provider="judge0" if is_judge0_configured(self._settings) else "piston",
                 cloud_available=False,
+                cloud_readiness_state=cloud_state,
+                cloud_quota_remaining=cloud_quota_remaining,
+                cloud_monthly_limit=cloud_monthly_limit,
                 pc_independent=False,
                 message="Direct Judge0 sandbox execution is configured.",
             )
@@ -150,6 +166,9 @@ class ExecutionWorkerService:
             last_heartbeat_at=None,
             primary_provider="none",
             cloud_available=False,
+            cloud_readiness_state=cloud_state,
+            cloud_quota_remaining=cloud_quota_remaining,
+            cloud_monthly_limit=cloud_monthly_limit,
             pc_independent=False,
             message=(
                 "Live code execution is temporarily unavailable while the sandbox is offline. "
@@ -178,12 +197,38 @@ class ExecutionWorkerService:
             candidate = await lookup_completed(worker_id=worker.worker_id)
             if isinstance(candidate, datetime):
                 last_completed_at = candidate
+        cloud_state: CloudReadinessState = "not_configured"
+        cloud_quota_remaining: int | None = None
+        cloud_monthly_limit: int | None = None
+        cloud_ready = False
+        if is_onlinecompiler_configured(self._settings):
+            local_used_hb: int | None = None
+            lookup_u = getattr(self._repo, "get_cloud_monthly_usage", None)
+            if callable(lookup_u):
+                try:
+                    u_row = await lookup_u(provider="onlinecompiler")
+                    if u_row is not None:
+                        local_used_hb = int(getattr(u_row, "runs_used", 0))
+                except Exception:
+                    local_used_hb = None
+            readiness_hb = await HttpOnlineCompilerClient(self._settings).verify_readiness(
+                local_monthly_used=local_used_hb
+            )
+            cloud_state = readiness_hb.state
+            cloud_ready = readiness_hb.ready
+            if readiness_hb.usage is not None:
+                cloud_quota_remaining = readiness_hb.usage.remaining
+                cloud_monthly_limit = readiness_hb.usage.monthly_limit
         return WorkerHeartbeatResponse(
             worker_id=worker.worker_id,
             status="online",
             queue_depth=queue_depth,
             server_time=datetime.now(UTC),
             last_completed_job_at=last_completed_at,
+            cloud_readiness_state=cloud_state,
+            cloud_quota_remaining=cloud_quota_remaining,
+            cloud_monthly_limit=cloud_monthly_limit,
+            pc_independent=cloud_ready,
         )
 
     async def claim_job(

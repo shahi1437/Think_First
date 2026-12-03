@@ -16,7 +16,9 @@ from app.integrations.judge0.client import (
 )
 from app.integrations.judge0.worker_client import WorkerQueueJudge0Client
 from app.integrations.onlinecompiler.client import (
+    HttpOnlineCompilerClient,
     _normalize_output,
+    can_onlinecompiler_enforce_limits,
     is_onlinecompiler_configured,
 )
 from app.integrations.piston.client import is_piston_configured
@@ -292,19 +294,33 @@ class ExecutionService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
-        # 4a. Outbound Execution Worker Queue Mode ONLY when cloud execution is NOT primary.
-        # When OnlineCompiler.io is configured, run Priority 1 Cloud directly (PC-independent),
-        # with automatic Resilience failover to local worker_queue / Judge0 / Piston on outage.
-        use_cloud_primary = is_onlinecompiler_configured(self._settings) and not isinstance(
-            self._judge0, WorkerQueueJudge0Client
+        # 4a. Cloud capability check (CR-06) + durable non-blocking queue contract (CR-10).
+        # OnlineCompiler.io enforces 512 MiB and <=30s CPU; stricter memory limits must route
+        # to a trusted local Judge0 sandbox rather than faking enforcement.
+        cloud_configured = is_onlinecompiler_configured(self._settings)
+        cloud_limits_ok = (
+            can_onlinecompiler_enforce_limits(
+                cpu_time_limit_seconds=getattr(version, "time_limit_ms", 2000) / 1000.0,
+                memory_limit_kb=getattr(version, "memory_limit_kb", 524_288),
+            )
+            if cloud_configured
+            else False
         )
-        if is_worker_queue_mode(self._settings) and not use_cloud_primary:
-            if self._queue_repo is None:
-                raise AppError(
-                    code="EXECUTION_SERVICE_UNAVAILABLE",
-                    message="Execution queue repository is not initialized.",
-                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                )
+        cloud_eligible = (
+            cloud_configured
+            and cloud_limits_ok
+            and not isinstance(self._judge0, WorkerQueueJudge0Client)
+        )
+
+        # Preserve asynchronous submission contract (CR-10): when wait_for_completion=False
+        # and durable queue persistence is available, enqueue immediately without blocking.
+        # In worker_queue mode, also use the durable queue when cloud is not eligible.
+        use_durable_queue = self._queue_repo is not None and (
+            (not wait_for_completion and (is_worker_queue_mode(self._settings) or cloud_eligible))
+            or (is_worker_queue_mode(self._settings) and not cloud_eligible)
+        )
+        if use_durable_queue:
+            assert self._queue_repo is not None
             return await self._execute_via_worker_queue(
                 user=user,
                 payload=payload,
@@ -315,7 +331,19 @@ class ExecutionService:
                 sorted_tests=sorted_tests,
                 selected_tests=selected_tests,
                 wait_for_completion=wait_for_completion,
+                cloud_eligible=cloud_eligible,
+                cloud_configured=cloud_configured,
+                cloud_limits_ok=cloud_limits_ok,
             )
+
+        if is_worker_queue_mode(self._settings) and not cloud_eligible:
+            raise AppError(
+                code="EXECUTION_SERVICE_UNAVAILABLE",
+                message="Execution queue repository is not initialized.",
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        use_cloud_primary = cloud_eligible
 
         # 4b. Fail clearly before creating a submission row if execution engine(s) are disabled
         if (
@@ -597,9 +625,13 @@ class ExecutionService:
         user: UserRecord,
         payload: CustomRunRequest,
     ) -> CustomRunResponse:
-        """Execute student code against custom stdin + optional expected output."""
+        """Execute student code against custom stdin + optional expected output.
+
+        Enforces atomic per-user execution quota reservation (CR-12) and the shared
+        per-user concurrency cap across both direct runs and queued submissions (CR-11).
+        """
         await self.enforce_execution_admission(
-            user=user, source_code=payload.source_code, check_db_quota=True
+            user=user, source_code=payload.source_code, check_db_quota=False
         )
         found = await self._repo.get_published_problem(payload.problem_id)
         if found is None:
@@ -626,41 +658,118 @@ class ExecutionService:
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        expected = payload.expected_output
-        outcome = await self._judge0.execute_test_case(
-            source_code=payload.source_code,
-            judge0_language_id=language.judge0_language_id,
-            stdin=payload.custom_input,
-            expected_output=expected if expected is not None else "",
-            cpu_time_limit_seconds=version.time_limit_ms / 1000.0,
-            memory_limit_kb=version.memory_limit_kb,
-        )
+        # Enforce shared per-user concurrency cap before quota & provider dispatch (CR-11).
+        max_concurrent = max(1, self._settings.execution_max_concurrent_jobs_per_user)
+        queued_active = 0
+        if self._queue_repo is not None:
+            count_active = getattr(self._queue_repo, "count_user_active_jobs", None)
+            if callable(count_active):
+                queued_active = int(await count_active(user_id=user.id))
 
-        matched: bool | None = None
-        verdict: Verdict = outcome.verdict
-        if expected is None:
-            if verdict == "wrong_answer":
-                verdict = "accepted"
-        elif verdict in ("accepted", "wrong_answer"):
-            matched = _normalize_output(outcome.stdout) == _normalize_output(expected)
-            verdict = "accepted" if matched else "wrong_answer"
-        else:
-            matched = False
+        with _INFLIGHT_LOCK:
+            inflight_for_user = _INFLIGHT_USER_COUNTS.get(user.id, 0)
+            if inflight_for_user + queued_active >= max_concurrent:
+                raise AppError(
+                    code="CONCURRENT_EXECUTION_LIMIT",
+                    message=(
+                        "You already have a code execution running. Please wait a moment for "
+                        "your current run to finish."
+                    ),
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+            _INFLIGHT_USER_COUNTS[user.id] = inflight_for_user + 1
 
-        return CustomRunResponse(
-            problem_id=problem.id,
-            language_slug=language.slug,
-            verdict=verdict,
-            input_data=payload.custom_input,
-            expected_output=expected,
-            matched_expected=matched,
-            stdout=outcome.stdout,
-            stderr=outcome.stderr,
-            compile_output=outcome.compile_output,
-            runtime_ms=outcome.runtime_ms,
-            memory_kb=outcome.memory_kb,
-            execution_provider=outcome.execution_provider,
-        )
+        try:
+            # Atomic per-user quota reservation under PG advisory lock (CR-12).
+            reserve_quota = getattr(self._repo, "reserve_execution_quota", None)
+            if callable(reserve_quota):
+                try:
+                    await reserve_quota(
+                        student_id=user.id,
+                        per_minute_limit=self._settings.execution_rate_limit_per_minute,
+                        daily_limit=self._settings.execution_daily_quota,
+                        event_type="submission.custom_run",
+                        metadata={
+                            "problem_id": str(problem.id),
+                            "language_slug": language.slug,
+                        },
+                    )
+                except ValueError as exc:
+                    if str(exc) == "RATE_LIMIT_EXCEEDED":
+                        raise AppError(
+                            code="RATE_LIMIT_EXCEEDED",
+                            message=(
+                                "Too many code execution requests. "
+                                "Please wait a moment and try again."
+                            ),
+                            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        ) from exc
+                    if str(exc) == "DAILY_QUOTA_EXCEEDED":
+                        raise AppError(
+                            code="DAILY_QUOTA_EXCEEDED",
+                            message="Daily code execution quota reached.",
+                            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        ) from exc
+                    raise
+            else:
+                per_minute, per_day = await self._repo.get_quota_counts(user.id)
+                if per_minute >= self._settings.execution_rate_limit_per_minute:
+                    raise AppError(
+                        code="RATE_LIMIT_EXCEEDED",
+                        message=(
+                            "Too many code execution requests. Please wait a moment and try again."
+                        ),
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    )
+                if per_day >= self._settings.execution_daily_quota:
+                    raise AppError(
+                        code="DAILY_QUOTA_EXCEEDED",
+                        message="Daily code execution quota reached.",
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    )
+
+            expected = payload.expected_output
+            outcome = await self._judge0.execute_test_case(
+                source_code=payload.source_code,
+                judge0_language_id=language.judge0_language_id,
+                stdin=payload.custom_input,
+                expected_output=expected if expected is not None else "",
+                cpu_time_limit_seconds=version.time_limit_ms / 1000.0,
+                memory_limit_kb=version.memory_limit_kb,
+            )
+
+            matched: bool | None = None
+            verdict: Verdict = outcome.verdict
+            if expected is None:
+                if verdict == "wrong_answer":
+                    verdict = "accepted"
+            elif verdict in ("accepted", "wrong_answer"):
+                matched = _normalize_output(outcome.stdout) == _normalize_output(expected)
+                verdict = "accepted" if matched else "wrong_answer"
+            else:
+                matched = False
+
+            return CustomRunResponse(
+                problem_id=problem.id,
+                language_slug=language.slug,
+                verdict=verdict,
+                input_data=payload.custom_input,
+                expected_output=expected,
+                matched_expected=matched,
+                stdout=outcome.stdout,
+                stderr=outcome.stderr,
+                compile_output=outcome.compile_output,
+                runtime_ms=outcome.runtime_ms,
+                memory_kb=outcome.memory_kb,
+                execution_provider=outcome.execution_provider,
+            )
+        finally:
+            with _INFLIGHT_LOCK:
+                remaining = _INFLIGHT_USER_COUNTS.get(user.id, 1) - 1
+                if remaining <= 0:
+                    _INFLIGHT_USER_COUNTS.pop(user.id, None)
+                else:
+                    _INFLIGHT_USER_COUNTS[user.id] = remaining
 
     async def _execute_via_worker_queue(
         self,
@@ -674,21 +783,80 @@ class ExecutionService:
         sorted_tests: list[TestCase],
         selected_tests: list[TestCase],
         wait_for_completion: bool,
+        cloud_eligible: bool = False,
+        cloud_configured: bool = False,
+        cloud_limits_ok: bool = True,
     ) -> SubmissionResponse:
         assert self._queue_repo is not None
         await self._queue_repo.sweep_expired_and_stale_jobs()
 
-        # 1. Fail clearly before creating zombie rows when host PC runner is offline
+        # 1. Verify truthful availability (cloud readiness OR online local Judge0 worker)
         active_workers, _, queue_depth = await self._queue_repo.get_online_workers_summary(
             heartbeat_ttl_seconds=self._settings.execution_worker_heartbeat_ttl_seconds
         )
-        if active_workers <= 0:
+        cloud_ready = False
+        cloud_readiness_detail = ""
+        cloud_readiness_state = "not_configured"
+        if cloud_eligible:
+            local_used: int | None = None
+            lookup_u = getattr(self._queue_repo, "get_cloud_monthly_usage", None)
+            if callable(lookup_u):
+                try:
+                    u_row = await lookup_u(provider="onlinecompiler")
+                    if u_row is not None:
+                        local_used = int(getattr(u_row, "runs_used", 0))
+                except Exception:
+                    local_used = None
+            readiness = await HttpOnlineCompilerClient(self._settings).verify_readiness(
+                local_monthly_used=local_used
+            )
+            cloud_ready = readiness.ready
+            cloud_readiness_state = readiness.state
+            cloud_readiness_detail = readiness.detail
+
+        if not cloud_ready and active_workers <= 0:
+            if cloud_configured and not cloud_limits_ok:
+                raise AppError(
+                    code="EXECUTION_LIMITS_UNSUPPORTED_BY_CLOUD",
+                    message=(
+                        f"This problem requires strict {version.memory_limit_kb // 1024} MiB "
+                        "memory limit enforcement that OnlineCompiler.io free tier does not "
+                        "enforce, and no local Judge0 worker is currently online. Start "
+                        "ThinkFirst Code Runner on the host PC to grade this problem."
+                    ),
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+            if cloud_eligible and cloud_readiness_state == "quota_exhausted":
+                raise AppError(
+                    code="EXECUTION_QUOTA_EXCEEDED",
+                    message=(
+                        "Monthly free cloud execution ceiling has been reached and no local "
+                        "backup worker is online."
+                    ),
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+            if cloud_eligible and cloud_readiness_state == "rate_limited":
+                raise AppError(
+                    code="EXECUTION_RATE_LIMITED",
+                    message=(
+                        "Cloud execution provider is temporarily rate-limited and no local "
+                        "backup worker is online. Please retry shortly."
+                    ),
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
             raise AppError(
                 code="EXECUTION_SERVICE_UNAVAILABLE",
                 message=(
-                    "Code execution is currently unavailable because the local Judge0 runner "
-                    "is offline. Start ThinkFirst Code Runner on the host PC and try again. "
-                    "Your draft can still be saved as a revision."
+                    "Code execution is currently unavailable "
+                    f"(cloud status: {cloud_readiness_state}"
+                    f"{f' - {cloud_readiness_detail}' if cloud_readiness_detail else ''}; "
+                    "no backup worker online). Your draft can still be saved as a revision."
+                    if cloud_configured
+                    else (
+                        "Code execution is currently unavailable because the local Judge0 runner "
+                        "is offline. Start ThinkFirst Code Runner on the host PC and try again. "
+                        "Your draft can still be saved as a revision."
+                    )
                 ),
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
@@ -721,9 +889,11 @@ class ExecutionService:
                         test_map=test_map,
                     )
 
-        # 3. Enforce per-user concurrent active job limit & global queue depth cap
+        # 3. Enforce shared per-user concurrent active job limit & global queue depth cap
         user_active = await self._queue_repo.count_user_active_jobs(user_id=user.id)
-        if user_active >= self._settings.execution_max_concurrent_jobs_per_user:
+        with _INFLIGHT_LOCK:
+            inflight_direct = _INFLIGHT_USER_COUNTS.get(user.id, 0)
+        if user_active + inflight_direct >= self._settings.execution_max_concurrent_jobs_per_user:
             raise AppError(
                 code="CONCURRENT_EXECUTION_LIMIT",
                 message=(
@@ -770,6 +940,7 @@ class ExecutionService:
             judge0_language_id=judge0_language_id,
             dedup_hash=dedup_hash,
             payload_json={
+                "cloud_eligible": bool(cloud_eligible and cloud_ready),
                 "source_code": payload.source_code,
                 "cpu_time_limit_seconds": version.time_limit_ms / 1000.0,
                 "memory_limit_kb": version.memory_limit_kb,

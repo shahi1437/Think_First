@@ -180,11 +180,25 @@ export const adminUserActivityOverviewSchema = z.object({
   notifications_total: z.number().int(),
 });
 
+export const cloudReadinessStateSchema = z.enum([
+  "not_configured",
+  "configured_unverified",
+  "healthy",
+  "degraded",
+  "auth_failed",
+  "rate_limited",
+  "quota_exhausted",
+  "circuit_open",
+  "unavailable",
+]);
+
 export const adminCloudExecutionTelemetrySchema = z.object({
   cloud_api_configured: z.boolean().default(false),
   cloud_api_status: z.enum(["ok", "degraded", "unavailable"]).default("unavailable"),
+  cloud_readiness_state: cloudReadinessStateSchema.optional().default("not_configured"),
   cloud_api_latency_ms: z.number().nullable().optional(),
   cloud_api_detail: z.string().default(""),
+  last_verified_health_at: z.string().nullable().optional(),
   active_provider: z
     .enum(["onlinecompiler", "judge0", "piston", "unavailable"])
     .default("unavailable"),
