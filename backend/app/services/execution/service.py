@@ -488,7 +488,11 @@ class ExecutionService:
                         )
                     if not tc.is_hidden and outcome.stderr and observed_stderr_snippet is None:
                         observed_stderr_snippet = outcome.stderr[:500]
-                    if outcome.compile_output and observed_compile_snippet is None:
+                    if (
+                        not tc.is_hidden
+                        and outcome.compile_output
+                        and observed_compile_snippet is None
+                    ):
                         observed_compile_snippet = outcome.compile_output[:500]
 
                     execution_rows.append(
@@ -814,7 +818,10 @@ class ExecutionService:
             cloud_readiness_state = readiness.state
             cloud_readiness_detail = readiness.detail
 
-        if not cloud_ready and active_workers <= 0:
+        has_direct_backup = not is_worker_queue_mode(self._settings) and (
+            is_judge0_configured(self._settings) or is_piston_configured(self._settings)
+        )
+        if not cloud_ready and active_workers <= 0 and not has_direct_backup:
             if cloud_configured and not cloud_limits_ok:
                 raise AppError(
                     code="EXECUTION_LIMITS_UNSUPPORTED_BY_CLOUD",
@@ -941,6 +948,9 @@ class ExecutionService:
             dedup_hash=dedup_hash,
             payload_json={
                 "cloud_eligible": bool(cloud_eligible and cloud_ready),
+                "direct_fallback_allowed": bool(
+                    has_direct_backup and not (cloud_eligible and cloud_ready)
+                ),
                 "source_code": payload.source_code,
                 "cpu_time_limit_seconds": version.time_limit_ms / 1000.0,
                 "memory_limit_kb": version.memory_limit_kb,

@@ -36,6 +36,7 @@
     - `ONLINECOMPILER_API_KEY`: Your private OnlineCompiler.io API key (`sync: false` — skipped on Blueprint updates for existing services)
     - `ONLINECOMPILER_BASE_URL`: `https://api.onlinecompiler.io` (verified HTTPS required in all environments)
     - `ONLINECOMPILER_ENABLED`: `true` (default; enables PC-independent Priority 1 cloud execution with automatic failover to local Judge0/Piston when configured)
+    - **Cloud Eligibility & When a Local Runner Is Still Required:** OnlineCompiler.io's free Judge0-compatible sandbox enforces `512 MiB` (`524288 KB`) memory and `0.5s`–`30s` CPU limits. Graded problems explicitly configured with stricter memory limits (`< 524288 KB`, e.g., `128 MiB`) or sub-`500ms` CPU caps are never falsely graded on cloud; they require a trusted local Judge0 worker (`START_THINKFIRST_CODE_RUNNER.ps1`) and return `503 EXECUTION_LIMITS_UNSUPPORTED_BY_CLOUD` when no local runner is online.
 - Optional backup / AI keys in Render Dashboard → Environment:
   - Outbound local Judge0 backup worker: `JUDGE0_AUTH_MODE=worker_queue`, `EXECUTION_WORKER_TOKEN`
   - Self-hosted Judge0 VPS: `JUDGE0_AUTH_MODE=auth_token`, `JUDGE0_BASE_URL`, `JUDGE0_AUTH_TOKEN`

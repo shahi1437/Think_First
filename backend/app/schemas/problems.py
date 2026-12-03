@@ -263,7 +263,7 @@ class AdminProblemCreateRequest(BaseModel):
     learning_objectives: list[str] = Field(default_factory=list)
     examples: list[ProblemExample] = Field(default_factory=list)
     time_limit_ms: int = Field(default=2000, ge=500, le=10000)
-    memory_limit_kb: int = Field(default=131072, ge=16384, le=524288)
+    memory_limit_kb: int = Field(default=524288, ge=16384, le=524288)
     variants: list[AdminVariantInput] = Field(..., min_length=1)
     test_cases: list[AdminTestCaseInput] = Field(..., min_length=2)
 
@@ -284,7 +284,7 @@ class AdminProblemUpdateRequest(BaseModel):
     learning_objectives: list[str] = Field(default_factory=list)
     examples: list[ProblemExample] = Field(default_factory=list)
     time_limit_ms: int = Field(default=2000, ge=500, le=10000)
-    memory_limit_kb: int = Field(default=131072, ge=16384, le=524288)
+    memory_limit_kb: int = Field(default=524288, ge=16384, le=524288)
     variants: list[AdminVariantInput] = Field(..., min_length=1)
     test_cases: list[AdminTestCaseInput] = Field(..., min_length=2)
 

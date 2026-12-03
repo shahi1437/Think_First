@@ -331,8 +331,10 @@ async def test_quota_db_failure_fails_closed_and_routes_to_judge0(
 
 
 @pytest.mark.asyncio
-async def test_circuit_breaker_generation_race_and_post_semaphore_recheck() -> None:
-    """CR-04/CR-07: Older in-flight success must not close a newer breaker trip."""
+async def test_circuit_breaker_generation_race_and_post_semaphore_recheck(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CR-04/CR-07/CR-33: Older success cannot close a newer trip; breaker checked after sem."""
     settings = _make_settings(
         onlinecompiler_circuit_breaker_threshold=2,
         onlinecompiler_circuit_breaker_cooldown_seconds=60.0,
@@ -353,10 +355,32 @@ async def test_circuit_breaker_generation_race_and_post_semaphore_recheck() -> N
     guard.record_success(generation=gen_a)
     assert guard.circuit_status().state == "open"
 
-    # CR-07: Waiter queued on semaphore re-checks circuit after acquiring slot -> blocked (503)
-    sem = guard.get_semaphore()
-    await sem.acquire()
+    # CR-33: Close breaker first, confirm request actually reaches the held semaphore,
+    # THEN open breaker while waiting, release semaphore, and assert 0 HTTP requests sent.
+    reset_onlinecompiler_guards()
+    fresh_guard = get_onlinecompiler_guard(settings)
+    reached_sem = asyncio.Event()
+    real_sem = asyncio.Semaphore(1)
 
+    class _TrackingSemaphore:
+        async def __aenter__(self) -> None:
+            reached_sem.set()
+            await real_sem.acquire()
+
+        async def __aexit__(self, *_a: object) -> None:
+            real_sem.release()
+
+    await real_sem.acquire()
+    monkeypatch.setattr(fresh_guard, "get_semaphore", lambda: _TrackingSemaphore())
+
+    http_calls = 0
+
+    def _never_called(_req: httpx.Request) -> httpx.Response:
+        nonlocal http_calls
+        http_calls += 1
+        return httpx.Response(201, json={"status": {"id": 3, "description": "Accepted"}})
+
+    _patch_httpx(monkeypatch, _never_called)
     client = HttpOnlineCompilerClient(settings)
     blocked_task = asyncio.create_task(
         client.execute_test_case(
@@ -368,13 +392,20 @@ async def test_circuit_breaker_generation_race_and_post_semaphore_recheck() -> N
             memory_limit_kb=ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB,
         )
     )
-    await asyncio.sleep(0.02)
-    sem.release()
+    await reached_sem.wait()
+    await asyncio.sleep(0.01)
+    assert fresh_guard.circuit_status().state == "closed"
+    # Trip breaker AFTER request reached held semaphore
+    fresh_guard.record_failure(error_code="HTTP_503", error_message="trip1")
+    fresh_guard.record_failure(error_code="HTTP_503", error_message="trip2")
+    assert fresh_guard.circuit_status().state == "open"
+    real_sem.release()
 
     with pytest.raises(AppError) as exc_info:
         await blocked_task
     assert exc_info.value.status_code == 503
     assert "circuit breaker" in exc_info.value.message.lower()
+    assert http_calls == 0
 
 
 # --- CR-05 & CR-08: Per-Retry Quota Accounting & Confirmed-Refusal Refunds ---
@@ -616,7 +647,11 @@ async def test_async_submission_non_blocking_enqueue_and_cloud_consumer_handoff(
                 },
             )
             if req.url.path == "/api/usage/"
-            else httpx.Response(404)
+            else (
+                httpx.Response(200, json={"status": "ok"})
+                if req.url.path == "/api/health/"
+                else httpx.Response(404)
+            )
         ),
     )
     settings = _make_settings()
@@ -903,34 +938,101 @@ async def test_truthful_cloud_readiness_distinguishes_auth_failed_quota_and_heal
     reset_onlinecompiler_guards()
     _patch_httpx(
         monkeypatch,
-        lambda _req: httpx.Response(
-            200,
-            json={
-                "month": "2026-12",
-                "submissions": 100000,
-                "monthly_limit": 100000,
-                "remaining": 0,
-            },
+        lambda req: (
+            httpx.Response(200, json={"status": "ok"})
+            if req.url.path == "/api/health/"
+            else httpx.Response(
+                200,
+                json={
+                    "month": "2026-12",
+                    "submissions": 100000,
+                    "monthly_limit": 100000,
+                    "remaining": 0,
+                },
+            )
         ),
     )
     avail_q = await worker_svc.get_availability()
     assert avail_q.available is False
     assert avail_q.cloud_readiness_state == "quota_exhausted"
 
-    # 3. Valid authenticated /api/usage/ -> healthy, available=True, pc_independent=True!
+    # 2b. Empty {} usage payload -> degraded (never defaults to healthy 100k)! (CR-19)
     reset_onlinecompiler_guards()
     _patch_httpx(
         monkeypatch,
-        lambda _req: httpx.Response(
-            200,
-            json={
-                "month": "2026-12",
-                "submissions": 11,
-                "monthly_limit": 100000,
-                "remaining": 99989,
-                "resets_at": "2027-01-01T00:00:00Z",
-                "key": _TEST_OC_KEY,
-            },
+        lambda req: (
+            httpx.Response(200, json={"status": "ok"})
+            if req.url.path == "/api/health/"
+            else httpx.Response(200, json={})
+        ),
+    )
+    avail_empty = await worker_svc.get_availability()
+    assert avail_empty.available is False
+    assert avail_empty.cloud_readiness_state == "degraded"
+
+    # 2c. Per-key remaining=0 with positive account quota -> quota_exhausted (CR-20)
+    reset_onlinecompiler_guards()
+    _patch_httpx(
+        monkeypatch,
+        lambda req: (
+            httpx.Response(200, json={"status": "ok"})
+            if req.url.path == "/api/health/"
+            else httpx.Response(
+                200,
+                json={
+                    "month": "2026-12",
+                    "submissions": 10,
+                    "monthly_limit": 100000,
+                    "remaining": 99990,
+                    "key": {"remaining": 0, "secret": _TEST_OC_KEY},
+                },
+            )
+        ),
+    )
+    avail_key_q = await worker_svc.get_availability()
+    assert avail_key_q.available is False
+    assert avail_key_q.cloud_readiness_state == "quota_exhausted"
+
+    # 2d. /api/usage/ 200 OK but /api/health/ 503 degraded -> degraded (CR-21)
+    reset_onlinecompiler_guards()
+    _patch_httpx(
+        monkeypatch,
+        lambda req: (
+            httpx.Response(503, json={"status": "degraded"})
+            if req.url.path == "/api/health/"
+            else httpx.Response(
+                200,
+                json={
+                    "month": "2026-12",
+                    "submissions": 10,
+                    "monthly_limit": 100000,
+                    "remaining": 99990,
+                },
+            )
+        ),
+    )
+    avail_hc_bad = await worker_svc.get_availability()
+    assert avail_hc_bad.available is False
+    assert avail_hc_bad.cloud_readiness_state == "degraded"
+
+    # 3. Valid authenticated /api/usage/ + healthy /api/health/ -> healthy & pc_independent!
+    reset_onlinecompiler_guards()
+    _patch_httpx(
+        monkeypatch,
+        lambda req: (
+            httpx.Response(200, json={"status": "ok"})
+            if req.url.path == "/api/health/"
+            else httpx.Response(
+                200,
+                json={
+                    "month": "2026-12",
+                    "submissions": 11,
+                    "monthly_limit": 100000,
+                    "remaining": 99989,
+                    "resets_at": "2027-01-01T00:00:00Z",
+                    "key": _TEST_OC_KEY,
+                },
+            )
         ),
     )
     avail_ok = await worker_svc.get_availability()
@@ -941,6 +1043,120 @@ async def test_truthful_cloud_readiness_distinguishes_auth_failed_quota_and_heal
     assert avail_ok.cloud_quota_remaining == 99989
     assert avail_ok.pc_independent is True
     assert avail_ok.worker_online is False
+
+
+@pytest.mark.asyncio
+async def test_cr17_to_cr25_hardening_regressions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify CR-17 (stderr), CR-18 (sub-500ms CPU), CR-23/24 (RemoteProtocol/502), CR-25."""
+    # CR-18: sub-500ms CPU cap must not be silently raised to 0.5s
+    assert not can_onlinecompiler_enforce_limits(
+        cpu_time_limit_seconds=0.25, memory_limit_kb=ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB
+    )
+
+    # CR-17: student stderr containing JVM metaspace signature must NOT trigger cloud failover
+    settings = _make_settings(judge0_auth_mode="auto", judge0_base_url="http://127.0.0.1:2359")
+    cloud_re = MagicMock()
+    cloud_re.execute_test_case = AsyncMock(
+        return_value=Judge0ExecutionOutcome(
+            "oc-re",
+            11,
+            "Runtime Error",
+            "runtime_error",
+            "",
+            "could not allocate metaspace",
+            None,
+            20,
+            15000,
+            "onlinecompiler",
+        )
+    )
+    backup = MagicMock()
+    backup.execute_test_case = AsyncMock()
+    router = ResilientExecutionClient(
+        cloud=cloud_re, primary=backup, fallback=None, settings=settings
+    )
+    res_re = await router.execute_test_case(
+        source_code="print('could not allocate metaspace')",
+        judge0_language_id=71,
+        stdin="",
+        expected_output="ok",
+        cpu_time_limit_seconds=2.0,
+        memory_limit_kb=ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB,
+    )
+    assert res_re.verdict == "runtime_error"
+    backup.execute_test_case.assert_not_awaited()
+
+    # CR-25: time="1e308" overflow converts to typed 502 error without crashing
+    _patch_httpx(
+        monkeypatch,
+        lambda _req: httpx.Response(
+            201,
+            json={"token": "t", "status": {"id": 3, "description": "Accepted"}, "time": "1e308"},
+        ),
+    )
+    client = HttpOnlineCompilerClient(settings)
+    with pytest.raises(AppError) as overflow_exc:
+        await client.execute_test_case(
+            source_code="print(1)",
+            judge0_language_id=71,
+            stdin="",
+            expected_output="1",
+            cpu_time_limit_seconds=2.0,
+            memory_limit_kb=ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB,
+        )
+    assert overflow_exc.value.status_code == 502
+
+    # CR-23: RemoteProtocolError records failure and triggers backup failover
+    reset_onlinecompiler_guards()
+    _patch_httpx(
+        monkeypatch,
+        lambda _req: (_ for _ in ()).throw(httpx.RemoteProtocolError("server disconnected")),
+    )
+    backup.execute_test_case = AsyncMock(
+        return_value=Judge0ExecutionOutcome(
+            "j0-ok", 3, "Accepted", "accepted", "1\n", None, None, 10, 5000, "judge0"
+        )
+    )
+    router_rp = ResilientExecutionClient(
+        cloud=HttpOnlineCompilerClient(settings), primary=backup, fallback=None, settings=settings
+    )
+    res_rp = await router_rp.execute_test_case(
+        source_code="print(1)",
+        judge0_language_id=71,
+        stdin="",
+        expected_output="1",
+        cpu_time_limit_seconds=2.0,
+        memory_limit_kb=ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB,
+    )
+    assert res_rp.execution_provider == "judge0"
+    assert get_onlinecompiler_guard(settings).circuit_status().consecutive_failures == 1
+
+    # OnlineCompiler cgroup OOM (status 12 + signal 9 message) -> memory_limit_exceeded
+    reset_onlinecompiler_guards()
+    _patch_httpx(
+        monkeypatch,
+        lambda _req: httpx.Response(
+            201,
+            json={
+                "token": "t-oom",
+                "status": {"id": 12, "description": "Runtime Error (Other)"},
+                "time": "0.0000",
+                "memory": 0,
+                "message": _b64("Caught fatal signal 9"),
+            },
+        ),
+    )
+    res_oom = await HttpOnlineCompilerClient(settings).execute_test_case(
+        source_code="bytearray(700*1024*1024)",
+        judge0_language_id=71,
+        stdin="",
+        expected_output="1",
+        cpu_time_limit_seconds=2.0,
+        memory_limit_kb=ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB,
+    )
+    assert res_oom.verdict == "memory_limit_exceeded"
 
 
 @pytest.mark.asyncio

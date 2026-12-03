@@ -72,7 +72,7 @@ def _is_provider_outage(exc: Exception) -> bool:
             status.HTTP_503_SERVICE_UNAVAILABLE,
             status.HTTP_504_GATEWAY_TIMEOUT,
         )
-    if isinstance(exc, (httpx.ConnectError, httpx.TimeoutException)):
+    if isinstance(exc, (httpx.ConnectError, httpx.TimeoutException, httpx.RemoteProtocolError)):
         return True
     if isinstance(exc, httpx.HTTPStatusError):
         return exc.response.status_code >= 500 or exc.response.status_code == 429
@@ -125,7 +125,9 @@ class ResilientExecutionClient:
                     cpu_time_limit_seconds=cpu_time_limit_seconds,
                     memory_limit_kb=memory_limit_kb,
                 )
-                if _is_sandbox_infrastructure_outcome(cloud_outcome):
+                # Base cloud failover strictly on infrastructure status (13 / internal_error);
+                # never inspect student stderr/compile_output text to trigger failover (CR-17).
+                if cloud_outcome.status_id == 13 or cloud_outcome.verdict == "internal_error":
                     raise AppError(
                         code="EXECUTION_SERVICE_UNAVAILABLE",
                         message=(

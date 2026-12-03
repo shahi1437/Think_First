@@ -590,7 +590,7 @@ class ExecutionQueueRepository:
                         )
                     if not tc_hidden and out.stderr and observed_stderr_snippet is None:
                         observed_stderr_snippet = out.stderr[:500]
-                    if out.compile_output and observed_compile_snippet is None:
+                    if not tc_hidden and out.compile_output and observed_compile_snippet is None:
                         observed_compile_snippet = out.compile_output[:500]
 
                     if tc_id is not None:
@@ -885,7 +885,10 @@ class ExecutionQueueRepository:
             .where(
                 ExecutionJob.status == "queued",
                 ExecutionJob.expires_at > now,
-                ExecutionJob.payload_json["cloud_eligible"].astext == "true",
+                or_(
+                    ExecutionJob.payload_json["cloud_eligible"].astext == "true",
+                    ExecutionJob.payload_json["direct_fallback_allowed"].astext == "true",
+                ),
             )
             .order_by(ExecutionJob.created_at.asc())
             .with_for_update(skip_locked=True)
@@ -972,10 +975,11 @@ class ExecutionQueueRepository:
             job.status != "running"
             or job.claimed_by_worker_id is not None
             or job.claim_token != claim_token
+            or job.expires_at <= now
         ):
             raise AppError(
                 code="JOB_CLAIM_MISMATCH",
-                message="Execution job is no longer leased to this cloud claim token.",
+                message="Execution job has expired or is no longer leased to this cloud token.",
                 status_code=status.HTTP_409_CONFLICT,
             )
 
@@ -1065,7 +1069,7 @@ class ExecutionQueueRepository:
                         )
                     if not tc_hidden and out.stderr and observed_stderr_snippet is None:
                         observed_stderr_snippet = out.stderr[:500]
-                    if out.compile_output and observed_compile_snippet is None:
+                    if not tc_hidden and out.compile_output and observed_compile_snippet is None:
                         observed_compile_snippet = out.compile_output[:500]
 
                     if tc_id is not None:
@@ -1152,14 +1156,15 @@ class ExecutionQueueRepository:
             job.status != "running"
             or job.claimed_by_worker_id is not None
             or job.claim_token != claim_token
+            or job.expires_at <= now
         ):
             raise AppError(
                 code="JOB_CLAIM_MISMATCH",
-                message="Execution job is no longer leased to this cloud claim token.",
+                message="Execution job has expired or is no longer leased to this cloud token.",
                 status_code=status.HTTP_409_CONFLICT,
             )
 
-        if requeue_for_backup and job.expires_at > now:
+        if requeue_for_backup and job.attempt_count < job.max_attempts and job.expires_at > now:
             updated_payload = dict(job.payload_json or {})
             updated_payload["cloud_eligible"] = cloud_still_eligible
             if not cloud_still_eligible:

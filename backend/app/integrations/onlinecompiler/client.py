@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import math
 import re
 import threading
@@ -164,7 +165,7 @@ def can_onlinecompiler_enforce_limits(
     """
     if (
         not math.isfinite(cpu_time_limit_seconds)
-        or cpu_time_limit_seconds <= 0
+        or cpu_time_limit_seconds < ONLINECOMPILER_MIN_CPU_SECONDS
         or cpu_time_limit_seconds > ONLINECOMPILER_MAX_CPU_SECONDS
     ):
         return False
@@ -322,6 +323,10 @@ class OnlineCompilerRuntimeGuard:
             if self._cached_readiness is not None and self._cached_readiness.ready:
                 self._cached_readiness_until_mono = 0.0
 
+    def current_generation(self) -> int:
+        with self._lock:
+            return self._generation
+
     def get_cached_readiness(self) -> CloudReadinessSnapshot | None:
         now_mono = time.monotonic()
         with self._lock:
@@ -334,8 +339,11 @@ class OnlineCompilerRuntimeGuard:
         snapshot: CloudReadinessSnapshot,
         *,
         ttl_seconds: float,
+        expected_generation: int | None = None,
     ) -> None:
         with self._lock:
+            if expected_generation is not None and expected_generation != self._generation:
+                return
             self._cached_readiness = snapshot
             self._cached_readiness_until_mono = time.monotonic() + max(1.0, ttl_seconds)
 
@@ -398,19 +406,35 @@ class HttpOnlineCompilerClient:
     def _parse_usage_payload(self, raw: object) -> OnlineCompilerUsageSnapshot | None:
         if not isinstance(raw, dict):
             return None
-        # Explicitly whitelist ONLY non-secret operational fields; NEVER read or log raw["key"].
+        # Explicitly whitelist ONLY non-secret operational fields; NEVER read/log raw key secret.
+        # Require explicit submissions & monthly_limit so empty {} never masquerades as healthy.
         try:
-            month = str(raw.get("month") or datetime.now(UTC).strftime("%Y-%m"))
             raw_sub = raw.get("submissions")
             raw_lim = raw.get("monthly_limit")
-            if isinstance(raw_sub, bool) or isinstance(raw_lim, bool):
+            if (
+                raw_sub is None
+                or raw_lim is None
+                or isinstance(raw_sub, bool)
+                or isinstance(raw_lim, bool)
+            ):
                 return None
-            submissions = int(raw_sub) if raw_sub is not None else 0
-            monthly_limit = int(raw_lim) if raw_lim is not None else 100_000
+            month = str(raw.get("month") or datetime.now(UTC).strftime("%Y-%m"))
+            submissions = int(raw_sub)
+            monthly_limit = int(raw_lim)
             raw_rem = raw.get("remaining")
             if isinstance(raw_rem, bool):
                 return None
             remaining = int(raw_rem) if raw_rem is not None else max(0, monthly_limit - submissions)
+            # Check optional per-key numeric quota object (`key.remaining`) without ever
+            # reading, logging, or exposing any raw key string/credential field.
+            raw_key_obj = raw.get("key")
+            if isinstance(raw_key_obj, dict):
+                raw_key_rem = raw_key_obj.get("remaining")
+                if raw_key_rem is not None and not isinstance(raw_key_rem, bool):
+                    key_rem_val = int(raw_key_rem)
+                    if key_rem_val < 0:
+                        return None
+                    remaining = min(remaining, key_rem_val)
             if submissions < 0 or monthly_limit <= 0 or remaining < 0:
                 return None
             resets_at = _parse_iso_datetime(raw.get("resets_at"))
@@ -596,18 +620,30 @@ class HttpOnlineCompilerClient:
             if cached is not None:
                 return cached
 
+        probe_generation = self._guard.current_generation()
         start = time.perf_counter()
         try:
             async with httpx.AsyncClient(timeout=3.5, follow_redirects=False) as client:
-                resp = await client.get(
-                    f"{self._base_url}/api/usage/",
-                    headers={
-                        "Authorization": (self._settings.onlinecompiler_api_key or "").strip(),
-                        "Accept": "application/json",
-                    },
+                resp, health_resp = await asyncio.gather(
+                    client.get(
+                        f"{self._base_url}/api/usage/",
+                        headers={
+                            "Authorization": (self._settings.onlinecompiler_api_key or "").strip(),
+                            "Accept": "application/json",
+                        },
+                    ),
+                    client.get(
+                        f"{self._base_url}/api/health/",
+                        headers={"Accept": "application/json"},
+                    ),
                 )
             lat = round((time.perf_counter() - start) * 1000, 2)
-        except (httpx.ConnectError, httpx.TimeoutException, httpx.NetworkError) as exc:
+        except (
+            httpx.ConnectError,
+            httpx.TimeoutException,
+            httpx.NetworkError,
+            httpx.RemoteProtocolError,
+        ) as exc:
             lat = round((time.perf_counter() - start) * 1000, 2)
             snap = CloudReadinessSnapshot(
                 state="unavailable",
@@ -616,7 +652,9 @@ class HttpOnlineCompilerClient:
                 latency_ms=lat,
                 checked_at=now,
             )
-            self._guard.set_cached_readiness(snap, ttl_seconds=15.0)
+            self._guard.set_cached_readiness(
+                snap, ttl_seconds=15.0, expected_generation=probe_generation
+            )
             return snap
         except Exception as exc:
             lat = round((time.perf_counter() - start) * 1000, 2)
@@ -627,7 +665,9 @@ class HttpOnlineCompilerClient:
                 latency_ms=lat,
                 checked_at=now,
             )
-            self._guard.set_cached_readiness(snap, ttl_seconds=15.0)
+            self._guard.set_cached_readiness(
+                snap, ttl_seconds=15.0, expected_generation=probe_generation
+            )
             return snap
 
         if resp.status_code in (401, 403):
@@ -640,7 +680,9 @@ class HttpOnlineCompilerClient:
                 latency_ms=lat,
                 checked_at=now,
             )
-            self._guard.set_cached_readiness(snap, ttl_seconds=15.0)
+            self._guard.set_cached_readiness(
+                snap, ttl_seconds=15.0, expected_generation=probe_generation
+            )
             return snap
 
         if resp.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
@@ -651,7 +693,9 @@ class HttpOnlineCompilerClient:
                 latency_ms=lat,
                 checked_at=now,
             )
-            self._guard.set_cached_readiness(snap, ttl_seconds=15.0)
+            self._guard.set_cached_readiness(
+                snap, ttl_seconds=15.0, expected_generation=probe_generation
+            )
             return snap
 
         if resp.status_code != 200:
@@ -664,7 +708,9 @@ class HttpOnlineCompilerClient:
                 latency_ms=lat,
                 checked_at=now,
             )
-            self._guard.set_cached_readiness(snap, ttl_seconds=15.0)
+            self._guard.set_cached_readiness(
+                snap, ttl_seconds=15.0, expected_generation=probe_generation
+            )
             return snap
 
         try:
@@ -680,8 +726,24 @@ class HttpOnlineCompilerClient:
                 latency_ms=lat,
                 checked_at=now,
             )
-            self._guard.set_cached_readiness(snap, ttl_seconds=15.0)
+            self._guard.set_cached_readiness(
+                snap, ttl_seconds=15.0, expected_generation=probe_generation
+            )
             return snap
+
+        # Require sandbox /api/health/ to also report healthy before admitting cloud-only runs
+        sandbox_healthy = False
+        health_detail = f"HTTP {health_resp.status_code}"
+        if health_resp.status_code == 200:
+            try:
+                hc_json = health_resp.json()
+                if isinstance(hc_json, dict) and str(hc_json.get("status", "")).lower() == "ok":
+                    sandbox_healthy = True
+                else:
+                    hc_val = hc_json.get("status") if isinstance(hc_json, dict) else "invalid"
+                    health_detail = f"status={hc_val}"
+            except ValueError:
+                health_detail = "malformed JSON"
 
         if self._db_manager is not None:
             with contextlib.suppress(Exception):
@@ -697,6 +759,20 @@ class HttpOnlineCompilerClient:
                         hard_limit=hard_limit,
                     )
 
+        if not sandbox_healthy:
+            snap = CloudReadinessSnapshot(
+                state="degraded",
+                ready=False,
+                detail=f"OnlineCompiler.io sandbox health check degraded ({health_detail}).",
+                latency_ms=lat,
+                checked_at=now,
+                usage=usage_snap,
+            )
+            self._guard.set_cached_readiness(
+                snap, ttl_seconds=15.0, expected_generation=probe_generation
+            )
+            return snap
+
         if usage_snap.remaining <= 0 or usage_snap.submissions >= hard_limit:
             snap = CloudReadinessSnapshot(
                 state="quota_exhausted",
@@ -710,7 +786,9 @@ class HttpOnlineCompilerClient:
                 checked_at=now,
                 usage=usage_snap,
             )
-            self._guard.set_cached_readiness(snap, ttl_seconds=15.0)
+            self._guard.set_cached_readiness(
+                snap, ttl_seconds=15.0, expected_generation=probe_generation
+            )
             return snap
 
         snap = CloudReadinessSnapshot(
@@ -724,7 +802,9 @@ class HttpOnlineCompilerClient:
             checked_at=now,
             usage=usage_snap,
         )
-        self._guard.set_cached_readiness(snap, ttl_seconds=60.0)
+        self._guard.set_cached_readiness(
+            snap, ttl_seconds=60.0, expected_generation=probe_generation
+        )
         return snap
 
     async def _reserve_monthly_quota(self) -> str | None:
@@ -926,7 +1006,11 @@ class HttpOnlineCompilerClient:
                         message="Cloud code execution service is temporarily unreachable.",
                         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                     ) from exc
-                except (httpx.TimeoutException, httpx.NetworkError) as exc:
+                except (
+                    httpx.TimeoutException,
+                    httpx.NetworkError,
+                    httpx.RemoteProtocolError,
+                ) as exc:
                     # Uncertain whether provider already started & counted the run:
                     # NEVER refund and NEVER blindly retry a duplicate billable/countable POST.
                     err_msg = f"Cloud execution timed out or dropped ({type(exc).__name__})."
@@ -989,8 +1073,9 @@ class HttpOnlineCompilerClient:
                         f"(HTTP {resp.status_code})."
                     )
 
-                if resp.status_code in (502, 503):
-                    # Confirmed gateway/queue refusal before sandbox run (per docs: not counted).
+                if resp.status_code == 503:
+                    # Confirmed queue refusal before sandbox run (per docs: 503 not counted).
+                    # HTTP 502 may follow an accepted upstream run, so it stays in >=500 below.
                     await _refund_once()
                     if attempt < self._max_retries:
                         await asyncio.sleep(0.5 * (attempt + 1))
@@ -1034,8 +1119,7 @@ class HttpOnlineCompilerClient:
                     detail_text = ""
                     with contextlib.suppress(Exception):
                         err_body = resp.json()
-                        if isinstance(err_body, dict):
-                            detail_text = str(err_body.get("error") or err_body.get("detail") or "")
+                        detail_text = json.dumps(err_body)
                     if "language" in detail_text.lower():
                         raise AppError(
                             code="UNSUPPORTED_LANGUAGE",
@@ -1095,7 +1179,7 @@ class HttpOnlineCompilerClient:
         status_id = raw_status_id
         status_desc = str(status_obj.get("description") or "Unknown Status")
 
-        for field_name in ("stdout", "stderr", "compile_output"):
+        for field_name in ("stdout", "stderr", "compile_output", "message"):
             raw_field = response_data.get(field_name)
             if raw_field is not None and not isinstance(raw_field, str):
                 await self._fail_invalid_response(
@@ -1105,18 +1189,27 @@ class HttpOnlineCompilerClient:
         try:
             parsed_time = _parse_non_negative_float(response_data.get("time"))
             parsed_mem = _parse_non_negative_float(response_data.get("memory"))
+            runtime_ms: int | None = None
+            if parsed_time is not None:
+                scaled_ms = parsed_time * 1000.0
+                if not math.isfinite(scaled_ms) or scaled_ms > 3_600_000.0:
+                    raise ValueError("runtime_ms out of safe bounds")
+                runtime_ms = max(0, round(scaled_ms))
+            memory_kb: int | None = None
+            if parsed_mem is not None:
+                if not math.isfinite(parsed_mem) or parsed_mem > 100_000_000.0:
+                    raise ValueError("memory_kb out of safe bounds")
+                memory_kb = max(0, round(parsed_mem))
         except ValueError:
             await self._fail_invalid_response(
                 "OnlineCompiler.io response contained invalid numeric time/memory fields."
             )
 
-        runtime_ms = max(0, round(parsed_time * 1000)) if parsed_time is not None else None
-        memory_kb = max(0, round(parsed_mem)) if parsed_mem is not None else None
-
         token = str(response_data.get("token") or "onlinecompiler-cloud")
         stdout = _cap_output(_b64_decode(response_data.get("stdout")))
         stderr = _cap_output(_b64_decode(response_data.get("stderr")))
         compile_output = _cap_output(_b64_decode(response_data.get("compile_output")))
+        sandbox_message = _cap_output(_b64_decode(response_data.get("message")))
 
         if status_id in (1, 2):
             await self._fail_invalid_response(
@@ -1185,6 +1278,20 @@ class HttpOnlineCompilerClient:
             final_desc = "Compilation Error"
             if not compile_output:
                 compile_output = stderr
+        elif (
+            status_id == 12
+            and sandbox_message
+            and "caught fatal signal 9" in sandbox_message.lower()
+            and (
+                memory_kb in (None, 0)
+                or memory_kb >= int(ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB * 0.95)
+            )
+        ):
+            # OnlineCompiler cgroup OOM kills exceeding 512 MiB report status 12 + signal 9
+            # with zeroed memory telemetry after forced termination.
+            verdict = "memory_limit_exceeded"
+            final_status_id = 12
+            final_desc = "Memory Limit Exceeded"
         else:
             verdict = map_judge0_status_to_verdict(
                 status_id,

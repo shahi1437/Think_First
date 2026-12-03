@@ -737,10 +737,12 @@ def status_runner(env_file: Path, *, probe_production: bool = True) -> int:
                                     else f"{rem_q:,} remaining"
                                 )
                         else:
+                            # Keep cached values strictly historical; never report live
+                            # pc_independent=True unless the current status probe succeeded.
                             cached_cloud = state.get("cloud_readiness_state")
                             if isinstance(cached_cloud, str) and cached_cloud:
-                                cloud_readiness_state = f"{cached_cloud} (last observed)"
-                            pc_independent = bool(state.get("pc_independent", False))
+                                cloud_readiness_state = f"{cached_cloud} (cached, unverified)"
+                            pc_independent = False
                         queue_available = False
         except Exception:
             prod_connected = False
