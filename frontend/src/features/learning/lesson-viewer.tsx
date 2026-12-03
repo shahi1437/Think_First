@@ -435,14 +435,18 @@ export function LessonViewer({
                   {runResult.execution_provider ? (
                     <Badge
                       variant={
-                        runResult.execution_provider === "piston"
-                          ? "indigo"
-                          : "neutral"
+                        runResult.execution_provider === "onlinecompiler"
+                          ? "emerald"
+                          : runResult.execution_provider === "piston"
+                            ? "indigo"
+                            : "neutral"
                       }
                     >
-                      {runResult.execution_provider === "piston"
-                        ? "Engine: Piston Fallback"
-                        : "Engine: Judge0 CE"}
+                      {runResult.execution_provider === "onlinecompiler"
+                        ? "Engine: OnlineCompiler Cloud"
+                        : runResult.execution_provider === "piston"
+                          ? "Engine: Piston Fallback"
+                          : "Engine: Judge0 CE"}
                     </Badge>
                   ) : null}
                 </div>

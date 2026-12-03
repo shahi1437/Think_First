@@ -33,6 +33,7 @@ import {
   fetchExecutionStatus,
   fetchSubmissionDetail,
   fetchTransferChallenge,
+  runCustomInput,
   saveWorkspaceRevision,
 } from "@/lib/api-client";
 import { computeLineDiff } from "@/lib/code-diff";
@@ -42,6 +43,7 @@ import type {
   TransferChallengeSummary,
 } from "@/types/mentor";
 import type {
+  CustomRunResponse,
   ExecutionAvailability,
   RevisionResponse,
   StudentProblemDetail,
@@ -50,7 +52,13 @@ import type {
 } from "@/types/problems";
 
 type MobileTab = "problem" | "editor" | "results" | "mentor" | "verify";
-type BottomTab = "results" | "mentor" | "verify" | "submissions" | "revisions";
+type BottomTab =
+  | "results"
+  | "custom"
+  | "mentor"
+  | "verify"
+  | "submissions"
+  | "revisions";
 type ExecutionLifecycleState =
   | "idle"
   | "queued"
@@ -165,6 +173,15 @@ export function CodingWorkspace({
     useState<TransferChallengeSummary | null>(initialTransferChallenge);
 
   const [runningKind, setRunningKind] = useState<"run" | "submit" | null>(null);
+  const [customInputText, setCustomInputText] = useState<string>(
+    problem.public_test_cases[0]?.input_data ?? "",
+  );
+  const [customExpectedText, setCustomExpectedText] = useState<string>(
+    problem.public_test_cases[0]?.expected_output ?? "",
+  );
+  const [customRunning, setCustomRunning] = useState(false);
+  const [customRunResult, setCustomRunResult] =
+    useState<CustomRunResponse | null>(null);
   const [executionPhase, setExecutionPhase] =
     useState<ExecutionLifecycleState>("idle");
   const [executionStatus, setExecutionStatus] =
@@ -399,6 +416,36 @@ export function CodingWorkspace({
     }
   }
 
+  async function handleRunCustomInput() {
+    setErrorMessage(null);
+    setCustomRunning(true);
+    try {
+      const res = await runCustomInput(accessToken, {
+        problem_id: problem.problem_id,
+        language_slug: selectedLang,
+        source_code: code,
+        custom_input: customInputText,
+        expected_output:
+          customExpectedText.trim().length > 0 ? customExpectedText : undefined,
+      });
+      if (isMountedRef.current) {
+        setCustomRunResult(res);
+      }
+    } catch (err) {
+      if (isMountedRef.current) {
+        setErrorMessage(
+          err instanceof Error
+            ? err.message
+            : "Could not execute custom input.",
+        );
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setCustomRunning(false);
+      }
+    }
+  }
+
   async function handleExecute(kind: "run" | "submit") {
     const runToken = activePollRunRef.current + 1;
     activePollRunRef.current = runToken;
@@ -604,7 +651,9 @@ export function CodingWorkspace({
                 )}
                 <span>
                   {executionStatus.available
-                    ? "Runner Online"
+                    ? executionStatus.pc_independent
+                      ? "Cloud Runner Online"
+                      : "Runner Online"
                     : "Execution Unavailable"}
                 </span>
               </Badge>
@@ -654,7 +703,7 @@ export function CodingWorkspace({
               </p>
               <p className="text-emerald-900">
                 {transferChallenge?.unlocked &&
-                transferChallenge.latest_attempt?.outcome !==
+                  transferChallenge.latest_attempt?.outcome !==
                   "verified_independent"
                   ? "Your Independent Transfer Verification challenge is now unlocked — solve it with zero hints to earn Transferred."
                   : "Your progress and Skill Graph have been updated. Ready for your next learning step?"}
@@ -663,7 +712,7 @@ export function CodingWorkspace({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {transferChallenge?.unlocked &&
-            transferChallenge.latest_attempt?.outcome !==
+              transferChallenge.latest_attempt?.outcome !==
               "verified_independent" ? (
               <button
                 type="button"
@@ -838,11 +887,12 @@ export function CodingWorkspace({
           {isDebugging ? (
             <div className="space-y-4 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4">
               <div>
-                <h3 className="text-sm font-semibold text-indigo-950">
-                  <label htmlFor="workspace-output-prediction" className="block">
-                    Step 2 — Predict Output Before Running
-                  </label>
-                </h3>
+                <label
+                  htmlFor="workspace-output-prediction"
+                  className="block text-sm font-semibold text-indigo-950"
+                >
+                  Step 2 — Predict Output Before Running
+                </label>
                 {activeVariant?.debugging_prompt ? (
                   <p className="mt-1 text-xs text-indigo-900">
                     {activeVariant.debugging_prompt}
@@ -851,6 +901,7 @@ export function CodingWorkspace({
                 <textarea
                   id="workspace-output-prediction"
                   name="predictionText"
+                  aria-label="Output prediction"
                   rows={2}
                   value={predictionText}
                   onChange={(e) => setPredictionText(e.target.value)}
@@ -860,14 +911,16 @@ export function CodingWorkspace({
               </div>
 
               <div>
-                <h3 className="text-sm font-semibold text-indigo-950">
-                  <label htmlFor="workspace-bug-explanation" className="block">
-                    Step 5 — Explain the Root Cause
-                  </label>
-                </h3>
+                <label
+                  htmlFor="workspace-bug-explanation"
+                  className="block text-sm font-semibold text-indigo-950"
+                >
+                  Step 5 — Explain the Root Cause
+                </label>
                 <textarea
                   id="workspace-bug-explanation"
                   name="explanationText"
+                  aria-label="Bug explanation"
                   rows={3}
                   value={explanationText}
                   onChange={(e) => setExplanationText(e.target.value)}
@@ -1018,6 +1071,7 @@ export function CodingWorkspace({
               {(
                 [
                   ["results", "Execution Results"],
+                  ["custom", "Custom Input"],
                   ["mentor", "AI Mentor"],
                   [
                     "verify",
@@ -1178,14 +1232,21 @@ export function CodingWorkspace({
                         {activeSubmission.execution_provider ? (
                           <Badge
                             variant={
-                              activeSubmission.execution_provider === "piston"
-                                ? "indigo"
-                                : "neutral"
+                              activeSubmission.execution_provider ===
+                              "onlinecompiler"
+                                ? "emerald"
+                                : activeSubmission.execution_provider ===
+                                    "piston"
+                                  ? "indigo"
+                                  : "neutral"
                             }
                           >
-                            {activeSubmission.execution_provider === "piston"
-                              ? "Piston Fallback"
-                              : "Judge0 CE"}
+                            {activeSubmission.execution_provider ===
+                            "onlinecompiler"
+                              ? "OnlineCompiler Cloud"
+                              : activeSubmission.execution_provider === "piston"
+                                ? "Piston Fallback"
+                                : "Judge0 CE"}
                           </Badge>
                         ) : null}
                       </div>
@@ -1200,7 +1261,7 @@ export function CodingWorkspace({
                             : "—"}
                         </span>
                         {activeSubmission.status === "queued" ||
-                        activeSubmission.status === "running" ? (
+                          activeSubmission.status === "running" ? (
                           <button
                             type="button"
                             onClick={() => {
@@ -1213,7 +1274,7 @@ export function CodingWorkspace({
                           </button>
                         ) : null}
                         {activeSubmission.status === "completed" &&
-                        activeSubmission.verdict !== "accepted" ? (
+                          activeSubmission.verdict !== "accepted" ? (
                           <button
                             type="button"
                             onClick={() => {
@@ -1322,9 +1383,151 @@ export function CodingWorkspace({
                   <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600">
                     Click <strong>Run Code</strong> to execute public tests or{" "}
                     <strong>Submit Code</strong> to evaluate against all public
-                    and hidden tests in Judge0.
+                    and hidden tests.
                   </div>
                 )
+              ) : bottomTab === "custom" ? (
+                <div className="space-y-4">
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="custom-stdin-input"
+                        className="block text-xs font-semibold text-slate-700"
+                      >
+                        Custom Input (stdin)
+                      </label>
+                      <textarea
+                        id="custom-stdin-input"
+                        name="custom_input"
+                        rows={4}
+                        value={customInputText}
+                        onChange={(e) => setCustomInputText(e.target.value)}
+                        placeholder="Enter custom test input..."
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="custom-expected-output"
+                        className="block text-xs font-semibold text-slate-700"
+                      >
+                        Expected Output (optional)
+                      </label>
+                      <textarea
+                        id="custom-expected-output"
+                        name="custom_expected_output"
+                        rows={4}
+                        value={customExpectedText}
+                        onChange={(e) => setCustomExpectedText(e.target.value)}
+                        placeholder="Optional expected stdout to compare..."
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs text-slate-500">
+                      Runs your current editor code against custom stdin without
+                      modifying problem grading submissions.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={customRunning || !code.trim()}
+                      onClick={() => {
+                        void handleRunCustomInput();
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+                    >
+                      {customRunning ? (
+                        <Loader2
+                          className="h-3.5 w-3.5 animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      <span>
+                        {customRunning ? "Running..." : "Run Custom Input"}
+                      </span>
+                    </button>
+                  </div>
+                  {customRunResult ? (
+                    <div
+                      data-testid="custom-run-output"
+                      className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <VerdictBadge verdict={customRunResult.verdict} />
+                          {customRunResult.execution_provider ? (
+                            <Badge
+                              variant={
+                                customRunResult.execution_provider ===
+                                "onlinecompiler"
+                                  ? "emerald"
+                                  : customRunResult.execution_provider ===
+                                      "piston"
+                                    ? "indigo"
+                                    : "neutral"
+                              }
+                            >
+                              {customRunResult.execution_provider ===
+                              "onlinecompiler"
+                                ? "OnlineCompiler Cloud"
+                                : customRunResult.execution_provider ===
+                                    "piston"
+                                  ? "Piston Fallback"
+                                  : "Judge0 CE"}
+                            </Badge>
+                          ) : null}
+                          {customRunResult.matched_expected != null ? (
+                            <Badge
+                              variant={
+                                customRunResult.matched_expected
+                                  ? "emerald"
+                                  : "rose"
+                              }
+                            >
+                              {customRunResult.matched_expected
+                                ? "Matches Expected Output"
+                                : "Output Mismatch"}
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <span className="font-mono text-[11px] text-slate-600">
+                          {customRunResult.runtime_ms != null
+                            ? `${customRunResult.runtime_ms} ms`
+                            : "—"}
+                          {" · "}
+                          {customRunResult.memory_kb != null
+                            ? `${customRunResult.memory_kb} KB`
+                            : "—"}
+                        </span>
+                      </div>
+                      <div className="grid gap-2 md:grid-cols-2">
+                        <div>
+                          <p className="font-semibold text-slate-700">
+                            Actual Output (stdout)
+                          </p>
+                          <pre className="mt-1 overflow-x-auto rounded bg-white p-2 font-mono text-slate-900">
+                            {customRunResult.stdout || "(empty)"}
+                          </pre>
+                        </div>
+                        {customRunResult.stderr ||
+                        customRunResult.compile_output ? (
+                          <div>
+                            <p className="font-semibold text-rose-700">
+                              Error / Compiler Output
+                            </p>
+                            <pre className="mt-1 overflow-x-auto rounded bg-rose-50 p-2 font-mono text-rose-950">
+                              {customRunResult.compile_output ||
+                                customRunResult.stderr}
+                            </pre>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
               ) : bottomTab === "mentor" ? (
                 <MentorPanel
                   accessToken={accessToken}

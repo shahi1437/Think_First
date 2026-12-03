@@ -7,13 +7,17 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
-from app.core.database import get_db_session
+from app.core.database import get_db_manager, get_db_session
 from app.core.errors import AppError
 from app.core.security import AuthenticatedPrincipal, SupabaseJWTVerifier
 from app.integrations.execution.router import ResilientExecutionClient
 from app.integrations.judge0.client import HttpJudge0Client, Judge0Client
 from app.integrations.judge0.worker_client import WorkerQueueJudge0Client
 from app.integrations.llm.client import SocraticLLMClient
+from app.integrations.onlinecompiler.client import (
+    HttpOnlineCompilerClient,
+    is_onlinecompiler_configured,
+)
 from app.integrations.piston.client import HttpPistonClient, is_piston_configured
 from app.repositories.admin import AdminRepository
 from app.repositories.classroom import ClassroomRepository
@@ -86,12 +90,30 @@ def get_jwt_verifier(
 def get_judge0_client(
     settings: Settings = Depends(get_settings),
 ) -> Judge0Client:
-    """Return resilient execution client: outbound worker queue OR direct Judge0 + Piston."""
+    """Return resilient execution client: OnlineCompiler Cloud -> Judge0/Worker -> Piston."""
+    cloud: Judge0Client | None = (
+        HttpOnlineCompilerClient(settings, db_manager=get_db_manager())
+        if is_onlinecompiler_configured(settings)
+        else None
+    )
     if is_worker_queue_mode(settings):
-        return WorkerQueueJudge0Client(settings)
+        worker_client = WorkerQueueJudge0Client(settings)
+        if cloud is not None:
+            return ResilientExecutionClient(
+                cloud=cloud,
+                primary=worker_client,
+                fallback=None,
+                settings=settings,
+            )
+        return worker_client
     primary = HttpJudge0Client(settings)
     fallback = HttpPistonClient(settings) if is_piston_configured(settings) else None
-    return ResilientExecutionClient(primary=primary, fallback=fallback, settings=settings)
+    return ResilientExecutionClient(
+        cloud=cloud,
+        primary=primary,
+        fallback=fallback,
+        settings=settings,
+    )
 
 
 def get_execution_queue_repository(

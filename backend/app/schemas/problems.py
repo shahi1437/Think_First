@@ -24,7 +24,7 @@ Verdict = Literal[
 RevisionType = Literal["autosave", "manual", "run", "submit"]
 
 
-ExecutionProvider = Literal["judge0", "piston"]
+ExecutionProvider = Literal["onlinecompiler", "judge0", "piston"]
 
 
 class LanguageItem(BaseModel):
@@ -114,6 +114,35 @@ class SubmissionCreateRequest(BaseModel):
     source_code: str = Field(..., min_length=1)
     prediction_text: str | None = Field(default=None, max_length=2000)
     explanation_text: str | None = Field(default=None, max_length=4000)
+
+
+class CustomRunRequest(BaseModel):
+    """Authenticated student custom-input test run (never modifies hidden test grading)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    problem_id: UUID
+    language_slug: str = Field(..., min_length=1, max_length=32)
+    source_code: str = Field(..., min_length=1)
+    custom_input: str = Field(default="", max_length=16384)
+    expected_output: str | None = Field(default=None, max_length=16384)
+
+
+class CustomRunResponse(BaseModel):
+    """Result of executing student code against custom stdin + optional expected output."""
+
+    problem_id: UUID
+    language_slug: str
+    verdict: Verdict
+    input_data: str
+    expected_output: str | None = None
+    matched_expected: bool | None = None
+    stdout: str | None = None
+    stderr: str | None = None
+    compile_output: str | None = None
+    runtime_ms: int | None = None
+    memory_kb: int | None = None
+    execution_provider: ExecutionProvider = "onlinecompiler"
 
 
 class TestCaseExecutionView(BaseModel):

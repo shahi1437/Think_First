@@ -17,6 +17,7 @@ import {
   paginatedProblemsSchema,
   paginatedSubmissionsSchema,
   revisionResponseSchema,
+  customRunResponseSchema,
   studentProblemDetailSchema,
   submissionResponseSchema,
   type AdminProblemArchiveResponse,
@@ -24,6 +25,7 @@ import {
   type AdminProblemListItem,
   type AdminProblemVersionsResponse,
   type AdminValidationReport,
+  type CustomRunResponse,
   type Difficulty,
   type ExecutionAvailability,
   type ProblemCompletionStatus,
@@ -370,9 +372,9 @@ async function safeFetch(
   const effectiveInit =
     cachedReplacement && init
       ? {
-          ...init,
-          headers: replaceBearerHeader(init.headers, cachedReplacement),
-        }
+        ...init,
+        headers: replaceBearerHeader(init.headers, cachedReplacement),
+      }
       : init;
 
   let response: Response;
@@ -630,6 +632,26 @@ export async function createSubmission(
   );
   if (!response.ok) throw await parseErrorResponse(response);
   return submissionResponseSchema.parse(await response.json());
+}
+
+export async function runCustomInput(
+  accessToken: string,
+  payload: {
+    problem_id: string;
+    language_slug: string;
+    source_code: string;
+    custom_input: string;
+    expected_output?: string;
+  },
+  baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+): Promise<CustomRunResponse> {
+  const response = await safeFetch(`${baseUrl}/api/v1/submissions/custom-run`, {
+    method: "POST",
+    headers: authHeaders(accessToken, true),
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  return customRunResponseSchema.parse(await response.json());
 }
 
 export async function fetchMySubmissions(

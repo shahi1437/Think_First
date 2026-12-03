@@ -8,7 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.problems import Verdict
 
-ExecutionAvailabilityMode = Literal["direct_judge0", "worker_queue", "disabled"]
+ExecutionAvailabilityMode = Literal[
+    "cloud_onlinecompiler", "direct_judge0", "worker_queue", "disabled"
+]
 ExecutionJobStatus = Literal["queued", "running", "completed", "failed", "cancelled", "timed_out"]
 ExecutionJobType = Literal["submission", "test_case"]
 
@@ -23,6 +25,9 @@ class ExecutionAvailabilityResponse(BaseModel):
     queue_depth: int = 0
     last_heartbeat_at: datetime | None = None
     message: str
+    primary_provider: Literal["onlinecompiler", "judge0", "piston", "none"] = "judge0"
+    cloud_available: bool = False
+    pc_independent: bool = False
 
 
 class WorkerHeartbeatRequest(BaseModel):

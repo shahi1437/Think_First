@@ -174,13 +174,38 @@ export const paginatedSubmissionsSchema = z.object({
 });
 
 export const executionAvailabilitySchema = z.object({
-  mode: z.enum(["direct_judge0", "worker_queue", "disabled"]),
+  mode: z.enum([
+    "cloud_onlinecompiler",
+    "direct_judge0",
+    "worker_queue",
+    "disabled",
+  ]),
   available: z.boolean(),
   worker_online: z.boolean(),
   active_workers: z.number().int(),
   queue_depth: z.number().int(),
   last_heartbeat_at: z.string().nullable().optional(),
   message: z.string(),
+  primary_provider: z
+    .enum(["onlinecompiler", "judge0", "piston", "none"])
+    .optional(),
+  cloud_available: z.boolean().optional(),
+  pc_independent: z.boolean().optional(),
+});
+
+export const customRunResponseSchema = z.object({
+  problem_id: z.string(),
+  language_slug: z.string(),
+  verdict: verdictSchema,
+  input_data: z.string(),
+  expected_output: z.string().nullable().optional(),
+  matched_expected: z.boolean().nullable().optional(),
+  stdout: z.string().nullable().optional(),
+  stderr: z.string().nullable().optional(),
+  compile_output: z.string().nullable().optional(),
+  runtime_ms: z.number().int().nullable().optional(),
+  memory_kb: z.number().int().nullable().optional(),
+  execution_provider: z.string().optional(),
 });
 
 export const revisionResponseSchema = z.object({
@@ -345,6 +370,7 @@ export type StudentProblemDetail = z.infer<typeof studentProblemDetailSchema>;
 export type SubmissionResponse = z.infer<typeof submissionResponseSchema>;
 export type SubmissionSummaryItem = z.infer<typeof submissionSummaryItemSchema>;
 export type ExecutionAvailability = z.infer<typeof executionAvailabilitySchema>;
+export type CustomRunResponse = z.infer<typeof customRunResponseSchema>;
 export type RevisionResponse = z.infer<typeof revisionResponseSchema>;
 export type AdminProblemListItem = z.infer<typeof adminProblemListItemSchema>;
 export type AdminProblemDetail = z.infer<typeof adminProblemDetailSchema>;

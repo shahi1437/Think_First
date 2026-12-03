@@ -10,6 +10,10 @@ from fastapi import status
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.integrations.judge0.client import is_judge0_configured
+from app.integrations.onlinecompiler.client import (
+    get_onlinecompiler_guard,
+    is_onlinecompiler_configured,
+)
 from app.integrations.piston.client import is_piston_configured
 from app.repositories.execution_queue import ExecutionQueueRepository
 from app.schemas.execution_queue import (
@@ -49,11 +53,52 @@ class ExecutionWorkerService:
         self._hub = hub or get_execution_queue_hub()
 
     async def get_availability(self) -> ExecutionAvailabilityResponse:
+        cloud_configured = is_onlinecompiler_configured(self._settings)
+        cloud_ready = False
+        if cloud_configured:
+            circuit = get_onlinecompiler_guard(self._settings).circuit_status()
+            quota_ok = True
+            lookup_usage = getattr(self._repo, "get_cloud_monthly_usage", None)
+            if callable(lookup_usage):
+                try:
+                    usage_row = await lookup_usage(provider="onlinecompiler")
+                    if (
+                        usage_row is not None
+                        and int(getattr(usage_row, "runs_used", 0))
+                        >= self._settings.onlinecompiler_monthly_hard_quota_limit
+                    ):
+                        quota_ok = False
+                except Exception:
+                    quota_ok = True
+            cloud_ready = circuit.state != "open" and quota_ok
+
+        active_workers = 0
+        last_hb: datetime | None = None
+        queue_depth = 0
         if is_worker_queue_mode(self._settings):
             await self._repo.sweep_expired_and_stale_jobs()
             active_workers, last_hb, queue_depth = await self._repo.get_online_workers_summary(
                 heartbeat_ttl_seconds=self._settings.execution_worker_heartbeat_ttl_seconds
             )
+
+        if cloud_ready:
+            return ExecutionAvailabilityResponse(
+                mode="cloud_onlinecompiler",
+                available=True,
+                worker_online=active_workers > 0,
+                active_workers=active_workers,
+                queue_depth=queue_depth,
+                last_heartbeat_at=last_hb,
+                primary_provider="onlinecompiler",
+                cloud_available=True,
+                pc_independent=True,
+                message=(
+                    "Cloud code execution (OnlineCompiler.io) is online and ready for "
+                    "Python, JavaScript, C, C++, and Java."
+                ),
+            )
+
+        if is_worker_queue_mode(self._settings):
             online = active_workers > 0
             return ExecutionAvailabilityResponse(
                 mode="worker_queue",
@@ -62,13 +107,22 @@ class ExecutionWorkerService:
                 active_workers=active_workers,
                 queue_depth=queue_depth,
                 last_heartbeat_at=last_hb,
+                primary_provider="judge0" if online else "none",
+                cloud_available=False,
+                pc_independent=False,
                 message=(
-                    "Code execution worker is online and ready for Python, JavaScript, "
+                    "Local backup execution worker is online and ready for Python, JavaScript, "
                     "C, C++, and Java."
                     if online
                     else (
-                        "Code execution is currently unavailable because no execution worker "
-                        "is online. Retry shortly or start ThinkFirst Code Runner on the host PC."
+                        "Code execution is currently unavailable because cloud execution is "
+                        "temporarily unavailable and no backup worker is online."
+                        if cloud_configured
+                        else (
+                            "Code execution is currently unavailable because no execution worker "
+                            "is online. Retry shortly or start ThinkFirst Code Runner on the "
+                            "host PC."
+                        )
                     )
                 ),
             )
@@ -81,6 +135,9 @@ class ExecutionWorkerService:
                 active_workers=1,
                 queue_depth=0,
                 last_heartbeat_at=datetime.now(UTC),
+                primary_provider="judge0" if is_judge0_configured(self._settings) else "piston",
+                cloud_available=False,
+                pc_independent=False,
                 message="Direct Judge0 sandbox execution is configured.",
             )
 
@@ -91,6 +148,9 @@ class ExecutionWorkerService:
             active_workers=0,
             queue_depth=0,
             last_heartbeat_at=None,
+            primary_provider="none",
+            cloud_available=False,
+            pc_independent=False,
             message=(
                 "Live code execution is temporarily unavailable while the sandbox is offline. "
                 "You can still read lessons, save revisions, and complete diagnostics."

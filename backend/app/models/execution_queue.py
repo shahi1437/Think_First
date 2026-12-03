@@ -87,3 +87,30 @@ class ExecutionJob(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class CloudExecutionMonthlyUsage(Base):
+    """ORM mapping for public.cloud_execution_monthly_usage."""
+
+    __tablename__ = "cloud_execution_monthly_usage"
+
+    year_month: Mapped[str] = mapped_column(String(7), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(32), primary_key=True)
+    runs_used: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    quota_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=90000)
+    provider_reported_submissions: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    provider_reported_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    provider_reported_remaining: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    provider_resets_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

@@ -12,7 +12,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
-from app.models.execution_queue import ExecutionJob, ExecutionWorker
+from app.models.execution_queue import CloudExecutionMonthlyUsage, ExecutionJob, ExecutionWorker
 from app.models.problems import ExecutionResult, Submission
 from app.schemas.execution_queue import WorkerTestCaseOutcomeInput
 from app.schemas.problems import Verdict
@@ -756,3 +756,199 @@ class ExecutionQueueRepository:
         )
         await self._session.commit()
         return cancelled_job_id
+
+    # --- Monthly Cloud Execution Quota & Durable Telemetry ---
+
+    @staticmethod
+    def _current_year_month(now: datetime | None = None) -> str:
+        ref = now or datetime.now(UTC)
+        return ref.strftime("%Y-%m")
+
+    async def get_cloud_monthly_usage(
+        self,
+        *,
+        provider: str = "onlinecompiler",
+        year_month: str | None = None,
+    ) -> CloudExecutionMonthlyUsage | None:
+        ym = year_month or self._current_year_month()
+        stmt = select(CloudExecutionMonthlyUsage).where(
+            CloudExecutionMonthlyUsage.year_month == ym,
+            CloudExecutionMonthlyUsage.provider == provider,
+        )
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def try_reserve_cloud_quota(
+        self,
+        *,
+        provider: str = "onlinecompiler",
+        hard_limit: int = 90000,
+        count: int = 1,
+        year_month: str | None = None,
+    ) -> tuple[bool, int]:
+        """Atomically reserve `count` runs against the monthly hard ceiling in PostgreSQL."""
+        ym = year_month or self._current_year_month()
+        now = datetime.now(UTC)
+        ensure_stmt = (
+            pg_insert(CloudExecutionMonthlyUsage)
+            .values(
+                year_month=ym,
+                provider=provider,
+                runs_used=0,
+                quota_limit=hard_limit,
+                updated_at=now,
+            )
+            .on_conflict_do_nothing(
+                index_elements=[
+                    CloudExecutionMonthlyUsage.year_month,
+                    CloudExecutionMonthlyUsage.provider,
+                ]
+            )
+        )
+        await self._session.execute(ensure_stmt)
+
+        inc_stmt = (
+            update(CloudExecutionMonthlyUsage)
+            .where(
+                CloudExecutionMonthlyUsage.year_month == ym,
+                CloudExecutionMonthlyUsage.provider == provider,
+                CloudExecutionMonthlyUsage.runs_used + count <= hard_limit,
+            )
+            .values(
+                runs_used=CloudExecutionMonthlyUsage.runs_used + count,
+                quota_limit=hard_limit,
+                updated_at=now,
+            )
+            .returning(CloudExecutionMonthlyUsage.runs_used)
+        )
+        new_used = (await self._session.execute(inc_stmt)).scalar_one_or_none()
+        if new_used is None:
+            current_row = await self.get_cloud_monthly_usage(provider=provider, year_month=ym)
+            await self._session.commit()
+            return False, int(current_row.runs_used if current_row is not None else hard_limit)
+        await self._session.commit()
+        return True, int(new_used)
+
+    async def record_cloud_success(
+        self,
+        *,
+        provider: str = "onlinecompiler",
+        hard_limit: int = 90000,
+        year_month: str | None = None,
+    ) -> CloudExecutionMonthlyUsage:
+        ym = year_month or self._current_year_month()
+        now = datetime.now(UTC)
+        stmt = (
+            pg_insert(CloudExecutionMonthlyUsage)
+            .values(
+                year_month=ym,
+                provider=provider,
+                runs_used=0,
+                quota_limit=hard_limit,
+                last_success_at=now,
+                updated_at=now,
+            )
+            .on_conflict_do_update(
+                index_elements=[
+                    CloudExecutionMonthlyUsage.year_month,
+                    CloudExecutionMonthlyUsage.provider,
+                ],
+                set_={
+                    "quota_limit": hard_limit,
+                    "last_success_at": now,
+                    "updated_at": now,
+                },
+            )
+            .returning(CloudExecutionMonthlyUsage)
+        )
+        row = (await self._session.execute(stmt)).scalar_one()
+        await self._session.commit()
+        return row
+
+    async def record_cloud_error(
+        self,
+        *,
+        provider: str = "onlinecompiler",
+        error_code: str,
+        error_message: str,
+        hard_limit: int = 90000,
+        year_month: str | None = None,
+    ) -> CloudExecutionMonthlyUsage:
+        ym = year_month or self._current_year_month()
+        now = datetime.now(UTC)
+        safe_code = (error_code or "CLOUD_ERROR")[:64]
+        safe_msg = (error_message or "Cloud execution provider error.")[:400]
+        stmt = (
+            pg_insert(CloudExecutionMonthlyUsage)
+            .values(
+                year_month=ym,
+                provider=provider,
+                runs_used=0,
+                quota_limit=hard_limit,
+                last_error_at=now,
+                last_error_code=safe_code,
+                last_error_message=safe_msg,
+                updated_at=now,
+            )
+            .on_conflict_do_update(
+                index_elements=[
+                    CloudExecutionMonthlyUsage.year_month,
+                    CloudExecutionMonthlyUsage.provider,
+                ],
+                set_={
+                    "quota_limit": hard_limit,
+                    "last_error_at": now,
+                    "last_error_code": safe_code,
+                    "last_error_message": safe_msg,
+                    "updated_at": now,
+                },
+            )
+            .returning(CloudExecutionMonthlyUsage)
+        )
+        row = (await self._session.execute(stmt)).scalar_one()
+        await self._session.commit()
+        return row
+
+    async def sync_provider_usage_snapshot(
+        self,
+        *,
+        provider: str = "onlinecompiler",
+        month: str,
+        submissions: int,
+        monthly_limit: int,
+        remaining: int,
+        resets_at: datetime | None,
+        hard_limit: int = 90000,
+    ) -> CloudExecutionMonthlyUsage:
+        now = datetime.now(UTC)
+        stmt = (
+            pg_insert(CloudExecutionMonthlyUsage)
+            .values(
+                year_month=month,
+                provider=provider,
+                runs_used=0,
+                quota_limit=hard_limit,
+                provider_reported_submissions=max(0, submissions),
+                provider_reported_limit=max(1, monthly_limit),
+                provider_reported_remaining=max(0, remaining),
+                provider_resets_at=resets_at,
+                updated_at=now,
+            )
+            .on_conflict_do_update(
+                index_elements=[
+                    CloudExecutionMonthlyUsage.year_month,
+                    CloudExecutionMonthlyUsage.provider,
+                ],
+                set_={
+                    "quota_limit": hard_limit,
+                    "provider_reported_submissions": max(0, submissions),
+                    "provider_reported_limit": max(1, monthly_limit),
+                    "provider_reported_remaining": max(0, remaining),
+                    "provider_resets_at": resets_at,
+                    "updated_at": now,
+                },
+            )
+            .returning(CloudExecutionMonthlyUsage)
+        )
+        row = (await self._session.execute(stmt)).scalar_one()
+        await self._session.commit()
+        return row

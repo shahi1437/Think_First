@@ -197,9 +197,155 @@ export function AdminDashboardClient({
             ))}
           </div>
 
+          {/* Cloud Execution & Multi-Provider Failover Telemetry (PC-Independent Status) */}
+          {operationsHealth.cloud_execution ? (
+            <div
+              data-testid="admin-cloud-execution-telemetry"
+              className="mt-4 rounded-xl border border-slate-200 bg-[#f7f8fa] p-4 text-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-slate-900">
+                    Cloud Execution &amp; Failover Telemetry
+                  </span>
+                  <Badge
+                    variant={
+                      operationsHealth.cloud_execution.pc_independent
+                        ? "emerald"
+                        : operationsHealth.cloud_execution.active_provider !==
+                            "unavailable"
+                          ? "amber"
+                          : "rose"
+                    }
+                  >
+                    {operationsHealth.cloud_execution.pc_independent
+                      ? "PC-Independent Cloud Ready"
+                      : operationsHealth.cloud_execution.active_provider !==
+                          "unavailable"
+                        ? "Local Backup Active"
+                        : "Execution Offline"}
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="indigo">
+                    Active Provider:{" "}
+                    {operationsHealth.cloud_execution.active_provider ===
+                    "onlinecompiler"
+                      ? "OnlineCompiler.io Cloud"
+                      : operationsHealth.cloud_execution.active_provider ===
+                          "judge0"
+                        ? "Local Judge0 CE"
+                        : operationsHealth.cloud_execution.active_provider ===
+                            "piston"
+                          ? "Local Piston"
+                          : "Unavailable"}
+                  </Badge>
+                  <Badge
+                    variant={
+                      operationsHealth.cloud_execution.circuit_breaker_state ===
+                      "closed"
+                        ? "emerald"
+                        : "amber"
+                    }
+                  >
+                    Circuit:{" "}
+                    {operationsHealth.cloud_execution.circuit_breaker_state}
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 tabular-nums">
+                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                  <p className="text-[11px] text-slate-500">
+                    OnlineCompiler.io Cloud
+                  </p>
+                  <p className="mt-1 flex items-center justify-between font-semibold text-slate-900">
+                    <span className="uppercase">
+                      {operationsHealth.cloud_execution.cloud_api_status}
+                    </span>
+                    {operationsHealth.cloud_execution.cloud_api_latency_ms !=
+                    null ? (
+                      <span className="font-mono text-[10px] text-slate-500">
+                        {operationsHealth.cloud_execution.cloud_api_latency_ms}{" "}
+                        ms
+                      </span>
+                    ) : null}
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-600">
+                    {operationsHealth.cloud_execution.cloud_api_detail}
+                  </p>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                  <p className="text-[11px] text-slate-500">
+                    Monthly Free Quota (
+                    {operationsHealth.cloud_execution.month || "current"})
+                  </p>
+                  <p className="mt-1 text-base font-bold text-slate-950">
+                    {operationsHealth.cloud_execution
+                      .provider_monthly_remaining != null
+                      ? `${operationsHealth.cloud_execution.provider_monthly_remaining.toLocaleString()} left`
+                      : "Not reported"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-600">
+                    Provider used:{" "}
+                    {operationsHealth.cloud_execution.provider_monthly_used !=
+                    null
+                      ? `${operationsHealth.cloud_execution.provider_monthly_used.toLocaleString()} / ${(operationsHealth.cloud_execution.provider_monthly_limit ?? 0).toLocaleString()}`
+                      : "—"}
+                    {" · "}App tracked:{" "}
+                    {operationsHealth.cloud_execution.local_monthly_runs_used.toLocaleString()}{" "}
+                    /{" "}
+                    {operationsHealth.cloud_execution.hard_quota_ceiling.toLocaleString()}{" "}
+                    cap
+                  </p>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                  <p className="text-[11px] text-slate-500">
+                    Local Backup &amp; Queue
+                  </p>
+                  <p className="mt-1 font-semibold text-slate-900">
+                    Worker:{" "}
+                    {operationsHealth.cloud_execution.external_worker_status} (
+                    {operationsHealth.cloud_execution.external_worker_count}) ·
+                    Queue:{" "}
+                    {operationsHealth.cloud_execution.execution_queue_depth}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-600">
+                    Judge0:{" "}
+                    {operationsHealth.cloud_execution.local_judge0_status} ·
+                    Piston:{" "}
+                    {operationsHealth.cloud_execution.local_piston_status}
+                  </p>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                  <p className="text-[11px] text-slate-500">
+                    Last Cloud Run &amp; Errors
+                  </p>
+                  <p className="mt-1 font-semibold text-slate-900">
+                    Last OK:{" "}
+                    {operationsHealth.cloud_execution.last_cloud_success_at
+                      ? formatUtcDateTime(
+                          operationsHealth.cloud_execution
+                            .last_cloud_success_at,
+                        )
+                      : "None yet"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-600">
+                    {operationsHealth.cloud_execution.last_cloud_error_code
+                      ? `Last error (${operationsHealth.cloud_execution.last_cloud_error_code}): ${operationsHealth.cloud_execution.last_cloud_error_message ?? ""}`
+                      : "No recent cloud provider errors"}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
           {/* Phase 11: Real Execution Failure Statistics & Anonymized User Activity Overview */}
           {operationsHealth.execution_stats ||
-          operationsHealth.activity_overview ? (
+            operationsHealth.activity_overview ? (
             <div
               data-testid="admin-observability-stats"
               className="mt-4 grid gap-3 border-t border-slate-100 pt-4 md:grid-cols-2"
@@ -233,7 +379,7 @@ export function AdminDashboardClient({
                       <p className="text-[11px] text-slate-500">Failure Rate</p>
                       <p className="mt-0.5 text-base font-bold text-slate-900">
                         {operationsHealth.execution_stats.failure_rate_pct !=
-                        null
+                          null
                           ? `${operationsHealth.execution_stats.failure_rate_pct}%`
                           : "—"}
                       </p>

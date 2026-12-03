@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import threading
 from typing import Any
 from uuid import UUID
 
@@ -13,6 +14,11 @@ from app.integrations.judge0.client import (
     Judge0Client,
     is_judge0_configured,
 )
+from app.integrations.judge0.worker_client import WorkerQueueJudge0Client
+from app.integrations.onlinecompiler.client import (
+    _normalize_output,
+    is_onlinecompiler_configured,
+)
 from app.integrations.piston.client import is_piston_configured
 from app.models.problems import CodeRevision, ExecutionResult, Submission, TestCase
 from app.repositories.execution_queue import ExecutionQueueRepository
@@ -20,6 +26,8 @@ from app.repositories.identity import UserRecord
 from app.repositories.problems import ProblemRepository
 from app.schemas.common import PaginatedResponse
 from app.schemas.problems import (
+    CustomRunRequest,
+    CustomRunResponse,
     RevisionResponse,
     RevisionSaveRequest,
     SubmissionCreateRequest,
@@ -30,6 +38,21 @@ from app.schemas.problems import (
 )
 from app.services.execution.queue_hub import ExecutionQueueHub, get_execution_queue_hub
 from app.services.execution.worker_service import is_worker_queue_mode
+
+_INFLIGHT_LOCK = threading.Lock()
+_INFLIGHT_USER_COUNTS: dict[UUID, int] = {}
+_INFLIGHT_DEDUP_KEYS: set[tuple[UUID, str]] = set()
+
+
+def _resolve_effective_provider(providers_used: list[str], *, default: str = "judge0") -> str:
+    if "piston" in providers_used:
+        return "piston"
+    if "onlinecompiler" in providers_used:
+        return "onlinecompiler"
+    if "judge0" in providers_used:
+        return "judge0"
+    return default
+
 
 _VERDICT_PRIORITY: dict[str, int] = {
     "compilation_error": 6,
@@ -269,8 +292,13 @@ class ExecutionService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
-        # 4a. Outbound Execution Worker Queue Mode (zero domain / local Windows Judge0)
-        if is_worker_queue_mode(self._settings):
+        # 4a. Outbound Execution Worker Queue Mode ONLY when cloud execution is NOT primary.
+        # When OnlineCompiler.io is configured, run Priority 1 Cloud directly (PC-independent),
+        # with automatic Resilience failover to local worker_queue / Judge0 / Piston on outage.
+        use_cloud_primary = is_onlinecompiler_configured(self._settings) and not isinstance(
+            self._judge0, WorkerQueueJudge0Client
+        )
+        if is_worker_queue_mode(self._settings) and not use_cloud_primary:
             if self._queue_repo is None:
                 raise AppError(
                     code="EXECUTION_SERVICE_UNAVAILABLE",
@@ -290,7 +318,11 @@ class ExecutionService:
             )
 
         # 4b. Fail clearly before creating a submission row if execution engine(s) are disabled
-        if isinstance(self._judge0, HttpJudge0Client) and not is_judge0_configured(self._settings):
+        if (
+            isinstance(self._judge0, HttpJudge0Client)
+            and not is_judge0_configured(self._settings)
+            and not use_cloud_primary
+        ):
             raise AppError(
                 code="EXECUTION_SERVICE_UNAVAILABLE",
                 message=(
@@ -302,6 +334,7 @@ class ExecutionService:
             )
         if (
             isinstance(self._judge0, ResilientExecutionClient)
+            and not use_cloud_primary
             and not is_judge0_configured(self._settings)
             and not is_piston_configured(self._settings)
         ):
@@ -315,185 +348,319 @@ class ExecutionService:
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-        # 5. Persist submission + revision snapshot
-        submission = await self._repo.create_submission(
-            student_id=user.id,
-            problem_id=problem.id,
-            problem_version_id=version.id,
-            language_slug=language.slug,
-            submission_kind=payload.submission_kind,
-            source_code=payload.source_code,
-            prediction_text=payload.prediction_text,
-            explanation_text=payload.explanation_text,
-            total_tests=len(selected_tests),
+        # 4c. Per-user concurrency & duplicate-click protection for direct/cloud execution
+        dedup_raw = (
+            f"{problem.id}:{version.id}:{language.slug}:{payload.submission_kind}:"
+            f"{payload.source_code}"
         )
-        await self._repo.save_revision(
-            student_id=user.id,
-            problem_version_id=version.id,
-            language_slug=language.slug,
-            source_code=payload.source_code,
-            prediction_text=payload.prediction_text,
-            explanation_text=payload.explanation_text,
-            revision_type=payload.submission_kind,
-        )
-
-        # 6. Execute each test case inside isolated sandbox (Judge0 CE primary, Piston fallback)
-        execution_rows: list[ExecutionResult] = []
-        verdicts: list[Verdict] = []
-        providers_used: list[str] = []
-        passed_count = 0
-        public_passed = 0
-        public_total = 0
-        hidden_passed = 0
-        hidden_total = 0
-        max_runtime_ms: int | None = None
-        max_memory_kb: int | None = None
-        first_failing_public_ordinal: int | None = None
-        observed_stderr_snippet: str | None = None
-        observed_compile_snippet: str | None = None
+        dedup_hash = hashlib.sha256(dedup_raw.encode("utf-8")).hexdigest()
+        dedup_key = (user.id, dedup_hash)
+        max_concurrent = max(1, self._settings.execution_max_concurrent_jobs_per_user)
+        with _INFLIGHT_LOCK:
+            if dedup_key in _INFLIGHT_DEDUP_KEYS:
+                raise AppError(
+                    code="CONCURRENT_EXECUTION_LIMIT",
+                    message=(
+                        "This exact code run is already in progress. Please wait a moment for "
+                        "results to finish."
+                    ),
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+            active_for_user = _INFLIGHT_USER_COUNTS.get(user.id, 0)
+            if active_for_user >= max_concurrent:
+                raise AppError(
+                    code="CONCURRENT_EXECUTION_LIMIT",
+                    message=(
+                        "You already have code executions running. Please wait a moment for your "
+                        "current run to finish."
+                    ),
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+            _INFLIGHT_USER_COUNTS[user.id] = active_for_user + 1
+            _INFLIGHT_DEDUP_KEYS.add(dedup_key)
 
         try:
-            for idx, tc in enumerate(selected_tests):
-                outcome = await self._judge0.execute_test_case(
-                    source_code=payload.source_code,
-                    judge0_language_id=language.judge0_language_id,
-                    stdin=tc.input_data,
-                    expected_output=tc.expected_output,
-                    cpu_time_limit_seconds=version.time_limit_ms / 1000.0,
-                    memory_limit_kb=version.memory_limit_kb,
-                )
-                verdicts.append(outcome.verdict)
-                provider_name = outcome.execution_provider
-                providers_used.append(provider_name)
+            # 5. Persist submission + revision snapshot
+            submission = await self._repo.create_submission(
+                student_id=user.id,
+                problem_id=problem.id,
+                problem_version_id=version.id,
+                language_slug=language.slug,
+                submission_kind=payload.submission_kind,
+                source_code=payload.source_code,
+                prediction_text=payload.prediction_text,
+                explanation_text=payload.explanation_text,
+                total_tests=len(selected_tests),
+            )
+            await self._repo.save_revision(
+                student_id=user.id,
+                problem_version_id=version.id,
+                language_slug=language.slug,
+                source_code=payload.source_code,
+                prediction_text=payload.prediction_text,
+                explanation_text=payload.explanation_text,
+                revision_type=payload.submission_kind,
+            )
 
-                if tc.is_hidden:
-                    hidden_total += 1
+            # 6. Execute each test case inside isolated sandbox
+            #    Priority: OnlineCompiler.io Cloud -> Judge0 CE -> Piston fallback
+            execution_rows: list[ExecutionResult] = []
+            verdicts: list[Verdict] = []
+            providers_used: list[str] = []
+            passed_count = 0
+            public_passed = 0
+            public_total = 0
+            hidden_passed = 0
+            hidden_total = 0
+            max_runtime_ms: int | None = None
+            max_memory_kb: int | None = None
+            first_failing_public_ordinal: int | None = None
+            observed_stderr_snippet: str | None = None
+            observed_compile_snippet: str | None = None
+
+            try:
+                for idx, tc in enumerate(selected_tests):
+                    outcome = await self._judge0.execute_test_case(
+                        source_code=payload.source_code,
+                        judge0_language_id=language.judge0_language_id,
+                        stdin=tc.input_data,
+                        expected_output=tc.expected_output,
+                        cpu_time_limit_seconds=version.time_limit_ms / 1000.0,
+                        memory_limit_kb=version.memory_limit_kb,
+                    )
+                    verdicts.append(outcome.verdict)
+                    provider_name = outcome.execution_provider
+                    providers_used.append(provider_name)
+
+                    if tc.is_hidden:
+                        hidden_total += 1
+                        if outcome.verdict == "accepted":
+                            hidden_passed += 1
+                    else:
+                        public_total += 1
+                        if outcome.verdict == "accepted":
+                            public_passed += 1
+                        elif first_failing_public_ordinal is None:
+                            first_failing_public_ordinal = tc.ordinal
+
                     if outcome.verdict == "accepted":
-                        hidden_passed += 1
-                else:
-                    public_total += 1
-                    if outcome.verdict == "accepted":
-                        public_passed += 1
-                    elif first_failing_public_ordinal is None:
-                        first_failing_public_ordinal = tc.ordinal
+                        passed_count += 1
 
-                if outcome.verdict == "accepted":
-                    passed_count += 1
-
-                if outcome.runtime_ms is not None:
-                    max_runtime_ms = (
-                        outcome.runtime_ms
-                        if max_runtime_ms is None
-                        else max(max_runtime_ms, outcome.runtime_ms)
-                    )
-                if outcome.memory_kb is not None:
-                    max_memory_kb = (
-                        outcome.memory_kb
-                        if max_memory_kb is None
-                        else max(max_memory_kb, outcome.memory_kb)
-                    )
-                if not tc.is_hidden and outcome.stderr and observed_stderr_snippet is None:
-                    observed_stderr_snippet = outcome.stderr[:500]
-                if outcome.compile_output and observed_compile_snippet is None:
-                    observed_compile_snippet = outcome.compile_output[:500]
-
-                execution_rows.append(
-                    ExecutionResult(
-                        submission_id=submission.id,
-                        test_case_id=tc.id,
-                        is_hidden=tc.is_hidden,
-                        execution_provider=provider_name,
-                        judge0_token=outcome.token,
-                        judge0_status_id=outcome.status_id,
-                        verdict=outcome.verdict,
-                        stdout=outcome.stdout,
-                        stderr=outcome.stderr,
-                        compile_output=outcome.compile_output,
-                        runtime_ms=outcome.runtime_ms,
-                        memory_kb=outcome.memory_kb,
-                    )
-                )
-                # Fast-fail on compilation_error to avoid N-1 redundant sandbox calls (CR-25)
-                if outcome.verdict == "compilation_error":
-                    for rem_tc in selected_tests[idx + 1 :]:
-                        verdicts.append("compilation_error")
-                        providers_used.append(provider_name)
-                        if rem_tc.is_hidden:
-                            hidden_total += 1
-                        else:
-                            public_total += 1
-                            if first_failing_public_ordinal is None:
-                                first_failing_public_ordinal = rem_tc.ordinal
-                        execution_rows.append(
-                            ExecutionResult(
-                                submission_id=submission.id,
-                                test_case_id=rem_tc.id,
-                                is_hidden=rem_tc.is_hidden,
-                                execution_provider=provider_name,
-                                judge0_token=outcome.token,
-                                judge0_status_id=outcome.status_id,
-                                verdict="compilation_error",
-                                stdout=None,
-                                stderr=None,
-                                compile_output=outcome.compile_output,
-                                runtime_ms=None,
-                                memory_kb=None,
-                            )
+                    if outcome.runtime_ms is not None:
+                        max_runtime_ms = (
+                            outcome.runtime_ms
+                            if max_runtime_ms is None
+                            else max(max_runtime_ms, outcome.runtime_ms)
                         )
-                    break
-        except AppError:
-            await self._repo.finalize_submission(
+                    if outcome.memory_kb is not None:
+                        max_memory_kb = (
+                            outcome.memory_kb
+                            if max_memory_kb is None
+                            else max(max_memory_kb, outcome.memory_kb)
+                        )
+                    if not tc.is_hidden and outcome.stderr and observed_stderr_snippet is None:
+                        observed_stderr_snippet = outcome.stderr[:500]
+                    if outcome.compile_output and observed_compile_snippet is None:
+                        observed_compile_snippet = outcome.compile_output[:500]
+
+                    execution_rows.append(
+                        ExecutionResult(
+                            submission_id=submission.id,
+                            test_case_id=tc.id,
+                            is_hidden=tc.is_hidden,
+                            execution_provider=provider_name,
+                            judge0_token=outcome.token,
+                            judge0_status_id=outcome.status_id,
+                            verdict=outcome.verdict,
+                            stdout=outcome.stdout,
+                            stderr=outcome.stderr,
+                            compile_output=outcome.compile_output,
+                            runtime_ms=outcome.runtime_ms,
+                            memory_kb=outcome.memory_kb,
+                        )
+                    )
+                    # Fast-fail on compilation_error to avoid N-1 redundant sandbox calls (CR-25)
+                    if outcome.verdict == "compilation_error":
+                        for rem_tc in selected_tests[idx + 1 :]:
+                            verdicts.append("compilation_error")
+                            providers_used.append(provider_name)
+                            if rem_tc.is_hidden:
+                                hidden_total += 1
+                            else:
+                                public_total += 1
+                                if first_failing_public_ordinal is None:
+                                    first_failing_public_ordinal = rem_tc.ordinal
+                            execution_rows.append(
+                                ExecutionResult(
+                                    submission_id=submission.id,
+                                    test_case_id=rem_tc.id,
+                                    is_hidden=rem_tc.is_hidden,
+                                    execution_provider=provider_name,
+                                    judge0_token=outcome.token,
+                                    judge0_status_id=outcome.status_id,
+                                    verdict="compilation_error",
+                                    stdout=None,
+                                    stderr=None,
+                                    compile_output=outcome.compile_output,
+                                    runtime_ms=None,
+                                    memory_kb=None,
+                                )
+                            )
+                        break
+            except AppError as exc:
+                await self._repo.finalize_submission(
+                    submission=submission,
+                    status_value="failed",
+                    verdict="internal_error",
+                    passed_tests=passed_count,
+                    total_tests=len(selected_tests),
+                    runtime_ms=max_runtime_ms,
+                    memory_kb=max_memory_kb,
+                    execution_provider=_resolve_effective_provider(
+                        providers_used,
+                        default="onlinecompiler" if use_cloud_primary else "judge0",
+                    ),
+                    execution_evidence={
+                        "engine_error": exc.code.lower(),
+                        "user_message": exc.message,
+                    },
+                    results=execution_rows,
+                )
+                raise
+
+            overall_verdict = _aggregate_verdict(verdicts)
+            effective_provider = _resolve_effective_provider(
+                providers_used,
+                default="onlinecompiler" if use_cloud_primary else "judge0",
+            )
+            fallback_used = (
+                effective_provider != "onlinecompiler"
+                if use_cloud_primary
+                else effective_provider == "piston"
+            )
+            transport = (
+                "cloud_onlinecompiler"
+                if effective_provider == "onlinecompiler"
+                else ("outbound_local_worker" if is_worker_queue_mode(self._settings) else "direct")
+            )
+            # Structured objective execution evidence for ML Diagnosis & Socratic Mentor
+            evidence: dict[str, Any] = {
+                "mode": version.mode,
+                "submission_kind": payload.submission_kind,
+                "language_slug": language.slug,
+                "execution_provider": effective_provider,
+                "execution_transport": transport,
+                "fallback_used": fallback_used,
+                "overall_verdict": overall_verdict,
+                "public_passed": public_passed,
+                "public_total": public_total,
+                "hidden_passed": hidden_passed,
+                "hidden_total": hidden_total,
+                "first_failing_public_ordinal": first_failing_public_ordinal,
+                "has_compile_error": overall_verdict == "compilation_error",
+                "has_runtime_error": overall_verdict == "runtime_error",
+                "has_prediction": bool(payload.prediction_text and payload.prediction_text.strip()),
+                "has_explanation": bool(
+                    payload.explanation_text and payload.explanation_text.strip()
+                ),
+                "stderr_preview": observed_stderr_snippet,
+                "compile_output_preview": observed_compile_snippet,
+                "ai_diagnosis_ready_for_phase_4": True,
+            }
+
+            finalized = await self._repo.finalize_submission(
                 submission=submission,
-                status_value="failed",
-                verdict="internal_error",
+                status_value="completed",
+                verdict=overall_verdict,
                 passed_tests=passed_count,
                 total_tests=len(selected_tests),
                 runtime_ms=max_runtime_ms,
                 memory_kb=max_memory_kb,
-                execution_provider="piston" if "piston" in providers_used else "judge0",
-                execution_evidence={"engine_error": "execution_service_unavailable"},
+                execution_provider=effective_provider,
+                execution_evidence=evidence,
                 results=execution_rows,
             )
-            raise
+            test_map = {tc.id: tc for tc in sorted_tests}
+            return _to_submission_response(finalized, test_map, reveal_hidden=False)
+        finally:
+            with _INFLIGHT_LOCK:
+                _INFLIGHT_DEDUP_KEYS.discard(dedup_key)
+                remaining = _INFLIGHT_USER_COUNTS.get(user.id, 1) - 1
+                if remaining <= 0:
+                    _INFLIGHT_USER_COUNTS.pop(user.id, None)
+                else:
+                    _INFLIGHT_USER_COUNTS[user.id] = remaining
 
-        overall_verdict = _aggregate_verdict(verdicts)
-        effective_provider = "piston" if "piston" in providers_used else "judge0"
-        # Structured objective execution evidence for ML / Rule-based Diagnosis & Socratic Mentor
-        evidence: dict[str, Any] = {
-            "mode": version.mode,
-            "submission_kind": payload.submission_kind,
-            "language_slug": language.slug,
-            "execution_provider": effective_provider,
-            "fallback_used": effective_provider == "piston",
-            "overall_verdict": overall_verdict,
-            "public_passed": public_passed,
-            "public_total": public_total,
-            "hidden_passed": hidden_passed,
-            "hidden_total": hidden_total,
-            "first_failing_public_ordinal": first_failing_public_ordinal,
-            "has_compile_error": overall_verdict == "compilation_error",
-            "has_runtime_error": overall_verdict == "runtime_error",
-            "has_prediction": bool(payload.prediction_text and payload.prediction_text.strip()),
-            "has_explanation": bool(payload.explanation_text and payload.explanation_text.strip()),
-            "stderr_preview": observed_stderr_snippet,
-            "compile_output_preview": observed_compile_snippet,
-            "ai_diagnosis_ready_for_phase_4": True,
-        }
-
-        finalized = await self._repo.finalize_submission(
-            submission=submission,
-            status_value="completed",
-            verdict=overall_verdict,
-            passed_tests=passed_count,
-            total_tests=len(selected_tests),
-            runtime_ms=max_runtime_ms,
-            memory_kb=max_memory_kb,
-            execution_provider=effective_provider,
-            execution_evidence=evidence,
-            results=execution_rows,
+    async def execute_custom_run(
+        self,
+        *,
+        user: UserRecord,
+        payload: CustomRunRequest,
+    ) -> CustomRunResponse:
+        """Execute student code against custom stdin + optional expected output."""
+        await self.enforce_execution_admission(
+            user=user, source_code=payload.source_code, check_db_quota=True
         )
-        test_map = {tc.id: tc for tc in sorted_tests}
-        return _to_submission_response(finalized, test_map, reveal_hidden=False)
+        found = await self._repo.get_published_problem(payload.problem_id)
+        if found is None:
+            raise AppError(
+                code="PROBLEM_NOT_FOUND",
+                message="Published problem not found.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        problem, version = found
+
+        language = await self._repo.get_language_by_slug(payload.language_slug)
+        if language is None or not language.is_enabled:
+            raise AppError(
+                code="UNSUPPORTED_LANGUAGE",
+                message=f"Language '{payload.language_slug}' is not enabled.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        supported_slugs = {v.language_slug for v in version.variants}
+        if payload.language_slug not in supported_slugs:
+            raise AppError(
+                code="LANGUAGE_NOT_SUPPORTED_FOR_PROBLEM",
+                message=f"Language '{payload.language_slug}' is not available for this problem.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        expected = payload.expected_output
+        outcome = await self._judge0.execute_test_case(
+            source_code=payload.source_code,
+            judge0_language_id=language.judge0_language_id,
+            stdin=payload.custom_input,
+            expected_output=expected if expected is not None else "",
+            cpu_time_limit_seconds=version.time_limit_ms / 1000.0,
+            memory_limit_kb=version.memory_limit_kb,
+        )
+
+        matched: bool | None = None
+        verdict: Verdict = outcome.verdict
+        if expected is None:
+            if verdict == "wrong_answer":
+                verdict = "accepted"
+        elif verdict in ("accepted", "wrong_answer"):
+            matched = _normalize_output(outcome.stdout) == _normalize_output(expected)
+            verdict = "accepted" if matched else "wrong_answer"
+        else:
+            matched = False
+
+        return CustomRunResponse(
+            problem_id=problem.id,
+            language_slug=language.slug,
+            verdict=verdict,
+            input_data=payload.custom_input,
+            expected_output=expected,
+            matched_expected=matched,
+            stdout=outcome.stdout,
+            stderr=outcome.stderr,
+            compile_output=outcome.compile_output,
+            runtime_ms=outcome.runtime_ms,
+            memory_kb=outcome.memory_kb,
+            execution_provider=outcome.execution_provider,
+        )
 
     async def _execute_via_worker_queue(
         self,

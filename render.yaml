@@ -21,7 +21,20 @@ services:
         value: authenticated
       - key: CORS_ORIGINS
         sync: false
-      # Production code execution:
+      # Primary Cloud Execution (OnlineCompiler.io free plan — PC-independent execution)
+      - key: ONLINECOMPILER_ENABLED
+        value: "true"
+      - key: ONLINECOMPILER_API_KEY
+        sync: false
+      - key: ONLINECOMPILER_BASE_URL
+        value: https://api.onlinecompiler.io
+      - key: ONLINECOMPILER_MONTHLY_HARD_QUOTA_LIMIT
+        value: "90000"
+      - key: ONLINECOMPILER_MAX_CONCURRENT_REQUESTS
+        value: "4"
+      - key: ONLINECOMPILER_REQUESTS_PER_MINUTE_LIMIT
+        value: "50"
+      # Optional backup execution:
       # Supported modes: `worker_queue` (authorized external outbound worker -> isolated Judge0 CE + optional Piston fallback), `auth_token` (VPS), `rapidapi`, or `disabled`.
       - key: JUDGE0_AUTH_MODE
         sync: false

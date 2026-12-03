@@ -24,7 +24,7 @@ Verdict = Literal[
 ]
 
 
-ExecutionProvider = Literal["judge0", "piston"]
+ExecutionProvider = Literal["onlinecompiler", "judge0", "piston"]
 
 
 @dataclass(frozen=True, slots=True)
