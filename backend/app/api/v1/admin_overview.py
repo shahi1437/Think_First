@@ -128,6 +128,30 @@ async def get_admin_operations_health(
         lat: float | None = None
         detail = "Piston fallback disabled."
         p_start = time.perf_counter()
+        if is_worker_queue_mode(settings) and not is_piston_configured(settings):
+            try:
+                async with db_manager.session_scope() as db_sess:
+                    q_repo = ExecutionQueueRepository(db_sess)
+                    active_workers, _, _ = await q_repo.get_online_workers_summary(
+                        heartbeat_ttl_seconds=settings.execution_worker_heartbeat_ttl_seconds
+                    )
+                    lat = round((time.perf_counter() - p_start) * 1000, 2)
+                    ok = active_workers > 0
+                    detail = (
+                        f"Managed by online outbound execution worker "
+                        f"(workers={active_workers}; local Piston failover active if Judge0 fails)."
+                        if ok
+                        else "Managed by outbound execution worker (currently offline)."
+                    )
+            except Exception as exc:
+                lat = round((time.perf_counter() - p_start) * 1000, 2)
+                detail = f"Worker-managed Piston check failed ({type(exc).__name__})."
+            return ok, OperationalCheckStatus(
+                name="piston_fallback",
+                status="ok" if ok else "unavailable",
+                latency_ms=lat,
+                detail=detail,
+            )
         if not is_piston_configured(settings):
             lat = 0.0
         else:

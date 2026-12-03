@@ -40,6 +40,7 @@ class WorkerHeartbeatResponse(BaseModel):
     status: Literal["online", "draining", "offline"]
     queue_depth: int
     server_time: datetime
+    last_completed_job_at: datetime | None = None
 
 
 class WorkerClaimRequest(BaseModel):

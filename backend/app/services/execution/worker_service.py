@@ -112,11 +112,18 @@ class ExecutionWorkerService:
         _, _, queue_depth = await self._repo.get_online_workers_summary(
             heartbeat_ttl_seconds=self._settings.execution_worker_heartbeat_ttl_seconds
         )
+        last_completed_at: datetime | None = None
+        lookup_completed = getattr(self._repo, "get_worker_last_completed_job_at", None)
+        if callable(lookup_completed):
+            candidate = await lookup_completed(worker_id=worker.worker_id)
+            if isinstance(candidate, datetime):
+                last_completed_at = candidate
         return WorkerHeartbeatResponse(
             worker_id=worker.worker_id,
             status="online",
             queue_depth=queue_depth,
             server_time=datetime.now(UTC),
+            last_completed_job_at=last_completed_at,
         )
 
     async def claim_job(

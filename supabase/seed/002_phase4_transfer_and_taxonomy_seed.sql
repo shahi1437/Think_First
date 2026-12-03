@@ -118,7 +118,7 @@ var AS (
     INSERT INTO public.problem_language_variants (problem_version_id, language_slug, starter_code)
     SELECT
         pv.id, 'python',
-        E'def lowest_temperature(readings: list[int]) -> int:\n    # Write your independent solution below\n    pass\n\nif __name__ == "__main__":\n    readings = [int(x) for x in input().split()]\n    print(lowest_temperature(readings))\n'
+        E'from typing import List\n\ndef lowest_temperature(readings: List[int]) -> int:\n    # Write your independent solution below\n    pass\n\nif __name__ == "__main__":\n    readings = [int(x) for x in input().split()]\n    print(lowest_temperature(readings))\n'
     FROM pv
     ON CONFLICT (problem_version_id, language_slug) DO UPDATE SET starter_code = EXCLUDED.starter_code
     RETURNING id
@@ -127,7 +127,7 @@ ref AS (
     INSERT INTO public.problem_reference_solutions (variant_id, reference_solution)
     SELECT
         var.id,
-        E'def lowest_temperature(readings: list[int]) -> int:\n    lowest = readings[0]\n    for temp in readings[1:]:\n        if temp < lowest:\n            lowest = temp\n    return lowest\n\nif __name__ == "__main__":\n    readings = [int(x) for x in input().split()]\n    print(lowest_temperature(readings))\n'
+        E'from typing import List\n\ndef lowest_temperature(readings: List[int]) -> int:\n    lowest = readings[0]\n    for temp in readings[1:]:\n        if temp < lowest:\n            lowest = temp\n    return lowest\n\nif __name__ == "__main__":\n    readings = [int(x) for x in input().split()]\n    print(lowest_temperature(readings))\n'
     FROM var
     ON CONFLICT (variant_id) DO UPDATE SET reference_solution = EXCLUDED.reference_solution
 )
