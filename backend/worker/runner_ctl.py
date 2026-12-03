@@ -666,13 +666,16 @@ def status_runner(env_file: Path, *, probe_production: bool = True) -> int:
                             prod_connected = True
                             queue_available = True
                             last_hb = datetime.now(UTC).isoformat()
-                            _write_status_state(
-                                env_file,
-                                {
-                                    "last_heartbeat_at": last_hb,
-                                    "queue_depth": hb.json().get("queue_depth", 0),
-                                },
-                            )
+                            hb_data = hb.json()
+                            updates: dict[str, Any] = {
+                                "last_heartbeat_at": last_hb,
+                                "queue_depth": hb_data.get("queue_depth", 0),
+                            }
+                            remote_last_run = hb_data.get("last_completed_job_at")
+                            if isinstance(remote_last_run, str) and remote_last_run.strip():
+                                updates["last_verified_execution_at"] = remote_last_run.strip()
+                                state["last_verified_execution_at"] = remote_last_run.strip()
+                            _write_status_state(env_file, updates)
                     else:
                         queue_available = False
         except Exception:

@@ -348,7 +348,7 @@ BEGIN
         ARRAY['lists-and-indexing'],
         ARRAY['basic_university', 'intermediate'],
         '[{"title":"Pure square helper","code":"def square(n):\n    return n * n\nprint(square(int(input())))","input_data":"7","expected_output":"49","explanation_en":"square(7) returns 49, which the caller prints.","explanation_bn":"square(7) ফাংশন 49 রিটার্ন করে, যা পরে প্রিন্ট হয়।"}]'::jsonb,
-        '{"prompt_en":"Complete `count_positives(nums)` so it **returns** the count of numbers `> 0`, then print the returned value.","prompt_bn":"`count_positives(nums)` ফাংশনটি সম্পূর্ণ করো যাতে এটি `0`-এর চেয়ে বড় সংখ্যার গণনা `return` করে এবং ফলাফল প্রিন্ট হয়।","language_slug":"python","starter_code":"def count_positives(nums: list[int]) -> int:\n    # Return count of elements > 0\n    pass\n\nnums = [int(x) for x in input().split()]\nprint(count_positives(nums))\n","test_cases":[{"name":"Mixed with zero","input_data":"-2 0 4 7 -1","expected_output":"2"},{"name":"None positive","input_data":"-5 -1 0","expected_output":"0"}]}'::jsonb,
+        '{"prompt_en":"Complete `count_positives(nums)` so it **returns** the count of numbers `> 0`, then print the returned value.","prompt_bn":"`count_positives(nums)` ফাংশনটি সম্পূর্ণ করো যাতে এটি `0`-এর চেয়ে বড় সংখ্যার গণনা `return` করে এবং ফলাফল প্রিন্ট হয়।","language_slug":"python","starter_code":"from typing import List\n\ndef count_positives(nums: List[int]) -> int:\n    # Return count of elements > 0\n    pass\n\nnums = [int(x) for x in input().split()]\nprint(count_positives(nums))\n","test_cases":[{"name":"Mixed with zero","input_data":"-2 0 4 7 -1","expected_output":"2"},{"name":"None positive","input_data":"-5 -1 0","expected_output":"0"}]}'::jsonb,
         15, 'published', now()
     )
     ON CONFLICT (lesson_id, version_number) DO UPDATE SET
@@ -383,7 +383,7 @@ BEGIN
         ARRAY['functions-and-returns'],
         ARRAY['basic_university', 'intermediate', 'advanced'],
         '[{"title":"Fixing product initialization","code":"nums = [int(x) for x in input().split()]\nprod = 1\nfor x in nums:\n    prod *= x\nprint(prod)","input_data":"2 3 4","expected_output":"24","explanation_en":"Starting prod at 1 instead of 0 preserves multiplication.","explanation_bn":"prod = 1 দিয়ে শুরু করলে গুণফল সঠিকভাবে হিসাব হয়।"}]'::jsonb,
-        '{"prompt_en":"The starter code below tries to compute the product of all numbers in a list, but contains an initialization bug. Fix it and run to verify.","prompt_bn":"নিচের কোডটি লিস্টের সব সংখ্যার গুণফল বের করতে গিয়ে একটি ইনিশিয়ালাইজেশন ভুল করেছে। ভুলটি ঠিক করে রান করো।","language_slug":"python","starter_code":"def list_product(nums: list[int]) -> int:\n    prod = 0  # BUG: fix initialization\n    for x in nums:\n        prod *= x\n    return prod\n\nnums = [int(v) for v in input().split()]\nprint(list_product(nums))\n","test_cases":[{"name":"Positive product","input_data":"2 3 4","expected_output":"24"},{"name":"Includes negative","input_data":"-2 5 3","expected_output":"-30"}]}'::jsonb,
+        '{"prompt_en":"The starter code below tries to compute the product of all numbers in a list, but contains an initialization bug. Fix it and run to verify.","prompt_bn":"নিচের কোডটি লিস্টের সব সংখ্যার গুণফল বের করতে গিয়ে একটি ইনিশিয়ালাইজেশন ভুল করেছে। ভুলটি ঠিক করে রান করো।","language_slug":"python","starter_code":"from typing import List\n\ndef list_product(nums: List[int]) -> int:\n    prod = 0  # BUG: fix initialization\n    for x in nums:\n        prod *= x\n    return prod\n\nnums = [int(v) for v in input().split()]\nprint(list_product(nums))\n","test_cases":[{"name":"Positive product","input_data":"2 3 4","expected_output":"24"},{"name":"Includes negative","input_data":"-2 5 3","expected_output":"-30"}]}'::jsonb,
         15, 'published', now()
     )
     ON CONFLICT (lesson_id, version_number) DO UPDATE SET
@@ -600,7 +600,7 @@ BEGIN
         'diag-fn-stretch-code', 'functions', 'functions', 'stretch', 'code_execution',
         'Execution Check: Complete `find_min(nums)` so it returns the minimum integer in any non-empty list (including all-positive and all-negative lists).',
         'কোড এক্সিকিউশন যাচাই: `find_min(nums)` ফাংশনটি সম্পূর্ণ করো যাতে সব ধনাত্মক বা সব ঋণাত্মক লিস্টের সর্বনিম্ন মান সঠিকভাবে `return` করে।',
-        E'def find_min(nums: list[int]) -> int:\n    # Return the smallest integer in nums\n    pass\n\nnums = [int(x) for x in input().split()]\nprint(find_min(nums))\n',
+        E'from typing import List\n\ndef find_min(nums: List[int]) -> int:\n    # Return the smallest integer in nums\n    pass\n\nnums = [int(x) for x in input().split()]\nprint(find_min(nums))\n',
         'python', 'published', now()
     ) ON CONFLICT (slug) DO UPDATE SET prompt_en = EXCLUDED.prompt_en, prompt_bn = EXCLUDED.prompt_bn, options = EXCLUDED.options, status = 'published' RETURNING id INTO v_qid;
     INSERT INTO public.diagnostic_question_answers (question_id, correct_option_id, explanation_en, explanation_bn, evaluation_tests)

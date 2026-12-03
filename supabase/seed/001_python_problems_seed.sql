@@ -56,7 +56,7 @@ var AS (
     INSERT INTO public.problem_language_variants (problem_version_id, language_slug, starter_code)
     SELECT
         pv.id, 'python',
-        E'def sum_even(nums: list[int]) -> int:\n    # Write your solution below\n    pass\n\nif __name__ == "__main__":\n    values = [int(x) for x in input().split()]\n    print(sum_even(values))\n'
+        E'from typing import List\n\ndef sum_even(nums: List[int]) -> int:\n    # Write your solution below\n    pass\n\nif __name__ == "__main__":\n    values = [int(x) for x in input().split()]\n    print(sum_even(values))\n'
     FROM pv
     ON CONFLICT (problem_version_id, language_slug) DO UPDATE SET starter_code = EXCLUDED.starter_code
     RETURNING id
@@ -65,7 +65,7 @@ ref AS (
     INSERT INTO public.problem_reference_solutions (variant_id, reference_solution)
     SELECT
         var.id,
-        E'def sum_even(nums: list[int]) -> int:\n    total = 0\n    for n in nums:\n        if n % 2 == 0:\n            total += n\n    return total\n\nif __name__ == "__main__":\n    values = [int(x) for x in input().split()]\n    print(sum_even(values))\n'
+        E'from typing import List\n\ndef sum_even(nums: List[int]) -> int:\n    total = 0\n    for n in nums:\n        if n % 2 == 0:\n            total += n\n    return total\n\nif __name__ == "__main__":\n    values = [int(x) for x in input().split()]\n    print(sum_even(values))\n'
     FROM var
     ON CONFLICT (variant_id) DO UPDATE SET reference_solution = EXCLUDED.reference_solution
 )
@@ -124,7 +124,7 @@ var AS (
     INSERT INTO public.problem_language_variants (problem_version_id, language_slug, starter_code)
     SELECT
         pv.id, 'python',
-        E'def count_words(line: str) -> list[str]:\n    # Return sorted ["word:count", ...] entries\n    pass\n\nif __name__ == "__main__":\n    line = input().strip()\n    for row in count_words(line):\n        print(row)\n'
+        E'from typing import List\n\ndef count_words(line: str) -> List[str]:\n    # Return sorted ["word:count", ...] entries\n    pass\n\nif __name__ == "__main__":\n    line = input().strip()\n    for row in count_words(line):\n        print(row)\n'
     FROM pv
     ON CONFLICT (problem_version_id, language_slug) DO UPDATE SET starter_code = EXCLUDED.starter_code
     RETURNING id
@@ -133,7 +133,7 @@ ref AS (
     INSERT INTO public.problem_reference_solutions (variant_id, reference_solution)
     SELECT
         var.id,
-        E'def count_words(line: str) -> list[str]:\n    counts: dict[str, int] = {}\n    for word in line.split():\n        counts[word] = counts.get(word, 0) + 1\n    return [f"{word}:{counts[word]}" for word in sorted(counts)]\n\nif __name__ == "__main__":\n    line = input().strip()\n    for row in count_words(line):\n        print(row)\n'
+        E'from typing import Dict, List\n\ndef count_words(line: str) -> List[str]:\n    counts: Dict[str, int] = {}\n    for word in line.split():\n        counts[word] = counts.get(word, 0) + 1\n    return [f"{word}:{counts[word]}" for word in sorted(counts)]\n\nif __name__ == "__main__":\n    line = input().strip()\n    for row in count_words(line):\n        print(row)\n'
     FROM var
     ON CONFLICT (variant_id) DO UPDATE SET reference_solution = EXCLUDED.reference_solution
 )
@@ -272,8 +272,8 @@ var AS (
     )
     SELECT
         pv.id, 'python',
-        E'def find_max(nums: list[int]) -> int:\n    best = 0\n    for value in nums:\n        if value > best:\n            best = value\n    return best\n\nif __name__ == "__main__":\n    nums = [int(x) for x in input().split()]\n    print(find_max(nums))\n',
-        E'def find_max(nums: list[int]) -> int:\n    best = 0\n    for value in nums:\n        if value > best:\n            best = value\n    return best\n\nif __name__ == "__main__":\n    nums = [int(x) for x in input().split()]\n    print(find_max(nums))\n',
+        E'from typing import List\n\ndef find_max(nums: List[int]) -> int:\n    best = 0\n    for value in nums:\n        if value > best:\n            best = value\n    return best\n\nif __name__ == "__main__":\n    nums = [int(x) for x in input().split()]\n    print(find_max(nums))\n',
+        E'from typing import List\n\ndef find_max(nums: List[int]) -> int:\n    best = 0\n    for value in nums:\n        if value > best:\n            best = value\n    return best\n\nif __name__ == "__main__":\n    nums = [int(x) for x in input().split()]\n    print(find_max(nums))\n',
         'Trace find_max([-10, -3, -25]) line by line. What does best equal at the end of the loop and why?'
     FROM pv
     ON CONFLICT (problem_version_id, language_slug) DO UPDATE SET
@@ -286,7 +286,7 @@ ref AS (
     INSERT INTO public.problem_reference_solutions (variant_id, reference_solution, expected_bug_summary)
     SELECT
         var.id,
-        E'def find_max(nums: list[int]) -> int:\n    best = nums[0]\n    for value in nums[1:]:\n        if value > best:\n            best = value\n    return best\n\nif __name__ == "__main__":\n    nums = [int(x) for x in input().split()]\n    print(find_max(nums))\n',
+        E'from typing import List\n\ndef find_max(nums: List[int]) -> int:\n    best = nums[0]\n    for value in nums[1:]:\n        if value > best:\n            best = value\n    return best\n\nif __name__ == "__main__":\n    nums = [int(x) for x in input().split()]\n    print(find_max(nums))\n',
         'Initializing best = 0 causes lists containing only negative integers to wrongly return 0 instead of the largest element (nums[0]).'
     FROM var
     ON CONFLICT (variant_id) DO UPDATE SET

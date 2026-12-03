@@ -124,6 +124,13 @@ class ExecutionQueueRepository:
         queue_depth = int((await self._session.execute(queue_stmt)).scalar_one() or 0)
         return active_workers, last_hb, queue_depth
 
+    async def get_worker_last_completed_job_at(self, *, worker_id: str) -> datetime | None:
+        stmt = select(func.max(ExecutionJob.completed_at)).where(
+            ExecutionJob.claimed_by_worker_id == worker_id,
+            ExecutionJob.status == "completed",
+        )
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
     async def count_user_active_jobs(self, *, user_id: UUID) -> int:
         now = datetime.now(UTC)
         stmt = select(func.count(ExecutionJob.id)).where(
