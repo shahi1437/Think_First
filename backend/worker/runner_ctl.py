@@ -667,21 +667,44 @@ def status_runner(env_file: Path, *, probe_production: bool = True) -> int:
                             queue_available = True
                             last_hb = datetime.now(UTC).isoformat()
                             hb_data = hb.json()
+                            norm_api = api_base.rstrip("/")
                             updates: dict[str, Any] = {
+                                "worker_id": worker_id,
+                                "api_base": norm_api,
                                 "last_heartbeat_at": last_hb,
                                 "queue_depth": hb_data.get("queue_depth", 0),
                             }
                             remote_last_run = hb_data.get("last_completed_job_at")
                             if isinstance(remote_last_run, str) and remote_last_run.strip():
-                                updates["last_verified_execution_at"] = remote_last_run.strip()
-                                state["last_verified_execution_at"] = remote_last_run.strip()
+                                verified_ts = remote_last_run.strip()
+                                updates["last_verified_execution_at"] = verified_ts
+                                updates["last_verified_worker_id"] = worker_id
+                                updates["last_verified_api_base"] = norm_api
+                                state["last_verified_execution_at"] = verified_ts
+                                state["last_verified_worker_id"] = worker_id
+                                state["last_verified_api_base"] = norm_api
+                            elif (
+                                state.get("last_verified_worker_id") != worker_id
+                                or state.get("last_verified_api_base") != norm_api
+                            ):
+                                updates["last_verified_execution_at"] = None
+                                updates["last_verified_worker_id"] = None
+                                updates["last_verified_api_base"] = None
+                                state["last_verified_execution_at"] = None
+                                state["last_verified_worker_id"] = None
+                                state["last_verified_api_base"] = None
                             _write_status_state(env_file, updates)
                     else:
                         queue_available = False
         except Exception:
             prod_connected = False
 
-    prod_exec_verified_at = state.get("last_verified_execution_at")
+    norm_api = api_base.rstrip("/")
+    identity_matches = (
+        state.get("last_verified_worker_id") == worker_id
+        and state.get("last_verified_api_base") == norm_api
+    )
+    prod_exec_verified_at = state.get("last_verified_execution_at") if identity_matches else None
     if prod_connected and (j0_healthy or (piston_enabled and piston_healthy)):
         prod_exec_label = (
             f"VERIFIED (last live run: {prod_exec_verified_at})"

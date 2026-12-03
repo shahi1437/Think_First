@@ -362,3 +362,45 @@ def test_runner_ctl_status_marks_verified_execution_from_heartbeat(
     out = capsys.readouterr().out
     assert rc == 0
     assert f"VERIFIED (last live run: {last_run_iso})" in out
+
+    # Switching to another worker ID with no completed runs must NOT inherit prior VERIFIED status
+    env_file.write_text(
+        "THINKFIRST_API_BASE_URL=https://codementor-ai-backend-6sbr.onrender.com\n"
+        "EXECUTION_WORKER_ID=win-other\n"
+        "EXECUTION_WORKER_TOKEN=wkr_test_super_secret_token_0123456789abcdef\n"
+        "JUDGE0_BASE_URL=http://127.0.0.1:2359\n"
+        "JUDGE0_AUTH_TOKEN=judge0_test_token\n"
+        "PISTON_ENABLED=true\n"
+        "PISTON_BASE_URL=http://127.0.0.1:2000\n",
+        encoding="utf-8",
+    )
+
+    def _handler_worker_b(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/health/ready"):
+            return httpx.Response(200, json={"status": "ok", "database": "ok"})
+        if request.url.path.endswith("/heartbeat"):
+            return httpx.Response(
+                200,
+                json={
+                    "worker_id": "win-other",
+                    "status": "online",
+                    "queue_depth": 0,
+                    "server_time": "2026-12-02T18:46:00+00:00",
+                    "last_completed_job_at": None,
+                },
+            )
+        return httpx.Response(404)
+
+    transport_b = httpx.MockTransport(_handler_worker_b)
+
+    def _patched_client_b(*args: Any, **kwargs: Any) -> httpx.Client:
+        kwargs["transport"] = transport_b
+        return orig_client(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "Client", _patched_client_b)
+
+    rc_b = runner_ctl.status_runner(env_file, probe_production=True)
+    out_b = capsys.readouterr().out
+    assert rc_b == 0
+    assert "NOT VERIFIED" in out_b
+    assert last_run_iso not in out_b
