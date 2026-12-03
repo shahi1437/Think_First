@@ -60,7 +60,7 @@ CREATE POLICY cloud_execution_monthly_usage_admin_select
     ON public.cloud_execution_monthly_usage
     FOR SELECT
     TO authenticated
-    USING (public.is_admin());
+    USING (public.has_role(auth.uid(), 'admin'));
 
 REVOKE ALL ON TABLE public.cloud_execution_monthly_usage FROM anon;
 GRANT SELECT ON TABLE public.cloud_execution_monthly_usage TO authenticated;
