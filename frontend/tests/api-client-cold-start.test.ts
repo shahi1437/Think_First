@@ -3,6 +3,7 @@ import {
   clearApiClientTokenCache,
   createSubmission,
   fetchBackendConnectivity,
+  verifyLoginPortal,
 } from "@/lib/api-client";
 
 describe("api-client Render cold-start resilience", () => {
@@ -81,5 +82,38 @@ describe("api-client Render cold-start resilience", () => {
     ).rejects.toThrow("Execution worker busy");
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries portal verification once on transient 503 during Render cold start", async () => {
+    let attempts = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        return new Response(JSON.stringify({ message: "Waking up" }), {
+          status: 503,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          id: "teacher-1",
+          email: "teacher@example.edu",
+          full_name: "Teacher",
+          roles: ["teacher"],
+          onboarding_completed: true,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const promise = verifyLoginPortal(
+      "session-token",
+      "teacher",
+      "https://api.example.test",
+    );
+    await vi.advanceTimersByTimeAsync(2_500);
+
+    await expect(promise).resolves.toMatchObject({ roles: ["teacher"] });
+    expect(attempts).toBe(2);
   });
 });

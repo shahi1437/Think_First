@@ -221,6 +221,16 @@ function isIdempotentMethod(method?: string): boolean {
   return normalized === "GET" || normalized === "HEAD";
 }
 
+function isPortalVerificationRequest(input: string, method?: string): boolean {
+  if ((method || "GET").trim().toUpperCase() !== "POST") return false;
+  try {
+    return new URL(input).pathname.replace(/\/+$/, "") ===
+      "/api/v1/users/me/verify-portal";
+  } catch {
+    return false;
+  }
+}
+
 async function sleepWithAbort(ms: number, signal?: AbortSignal | null): Promise<void> {
   if (signal?.aborted) {
     throw signal.reason ?? new DOMException("Aborted", "AbortError");
@@ -369,14 +379,20 @@ async function safeFetchInternal(
   const initialToken = extractBearerToken(init?.headers);
   const requestGeneration = authGeneration;
   const canRetry = isIdempotentMethod(init?.method);
+  const canRetryPortalVerification = isPortalVerificationRequest(input, init?.method);
+  const canRetryColdStart = canRetry || canRetryPortalVerification;
   let response = await safeFetchOnce(input, init, timeoutMs).catch((err) => {
-    if (err instanceof BackendUnavailableError && canRetry && !init?.signal?.aborted) {
+    if (
+      err instanceof BackendUnavailableError &&
+      canRetryColdStart &&
+      !init?.signal?.aborted
+    ) {
       return null;
     }
     throw err;
   });
   if (
-    canRetry &&
+    canRetryColdStart &&
     (!response || RETRYABLE_COLD_START_STATUSES.has(response.status))
   ) {
     await sleepWithAbort(COLD_START_RETRY_DELAY_MS, init?.signal);
