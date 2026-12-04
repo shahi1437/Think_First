@@ -222,3 +222,34 @@ The 16 skips are environment-dependent:
 - 4 PostgreSQL concurrency/migration preflight tests require a reachable authorized local PostgreSQL instance.
 
 No skip suppresses a known assertion failure. Live integration and local PostgreSQL capacity remain external verification requirements.
+
+---
+
+## K. Merged Production Release Evidence (2026-12-05)
+
+| Item | Evidence |
+| :--- | :--- |
+| PR | [shahi1437/Think_First#20](https://github.com/shahi1437/Think_First/pull/20) |
+| Review threads | 24 unresolved threads resolved after verification |
+| PR merge commit | `8a7551f602d4706b379827dd4ec39941a9f5210f` |
+| Merged branch | `develop` |
+| Develop CI | Run `47402271222`, commit `8a7551f602d4706b379827dd4ec39941a9f5210f`, passed |
+| Supabase project | `THINKFIRST` (`vsmrwfoqqjvomtjpypyv`) |
+| Applied migrations | `20261203000015`, `20261203000016`, `20261203000017` |
+| Migration verification | All 17 local migrations match all 17 remote migrations |
+| Vercel production deployment | `2VYQBpENm9deheZj6kFYjiTSno8Z` |
+| Vercel production URL | `https://think-first-pi.vercel.app/` |
+| Latest Vercel production deployment alias | `https://think-first-drk8brk2q-staysafe.vercel.app` |
+| Render readiness after merge | HTTP `200`, `620 ms` warm |
+| Render metadata after merge | HTTP `200`, `176 ms` warm |
+| Public homepage after merge | HTTP `200`, `318 ms` |
+
+### Production and Verification Limitations
+
+- Docker Desktop and a native `pg_dump`/`psql` client were unavailable in the release workstation. Supabase CLI backup/dump and direct logical database connection could not create a pre-migration backup artifact.
+- Direct asyncpg snapshot attempts were refused by the remote pooler network. This was not treated as a successful backup.
+- No authorized Student, Teacher, or Admin credentials were active in the browser. Login-to-dashboard, role navigation, and live five-language execution measurements remain unverified.
+- Render cold readiness was measured post-merge at `40.026 s` on one cold probe; warm readiness was `620 ms` in the post-merge check.
+- Render deployment ID could not be retrieved without an authorized Render API/CLI credential in this session.
+
+The merged deployment is live and migration-synchronized. The minimum action required for final live acceptance is an authorized manual sign-in in the open browser to verify Student, Teacher, Admin, navigation, AI Mentor, assignments, notifications, and all five execution languages.
