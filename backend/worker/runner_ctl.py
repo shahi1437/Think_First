@@ -145,8 +145,17 @@ def _write_status_state(env_file: Path, updates: dict[str, Any]) -> None:
 
 
 def _docker_available() -> bool:
-    res = subprocess.run(["docker", "info"], capture_output=True, text=True, check=False)
-    return res.returncode == 0
+    try:
+        res = subprocess.run(
+            ["docker", "info"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=10,
+        )
+        return res.returncode == 0
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return False
 
 
 def _container_state(name: str) -> str:

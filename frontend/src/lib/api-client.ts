@@ -369,7 +369,7 @@ async function safeFetchInternal(
   const initialToken = extractBearerToken(init?.headers);
   const requestGeneration = authGeneration;
   const canRetry = isIdempotentMethod(init?.method);
-  const response = await safeFetchOnce(input, init, timeoutMs).catch((err) => {
+  let response = await safeFetchOnce(input, init, timeoutMs).catch((err) => {
     if (err instanceof BackendUnavailableError && canRetry && !init?.signal?.aborted) {
       return null;
     }
@@ -380,7 +380,7 @@ async function safeFetchInternal(
     (!response || RETRYABLE_COLD_START_STATUSES.has(response.status))
   ) {
     await sleepWithAbort(COLD_START_RETRY_DELAY_MS, init?.signal);
-    return safeFetchOnce(input, init, timeoutMs);
+    response = await safeFetchOnce(input, init, timeoutMs);
   }
   if (!response) throw new BackendUnavailableError();
   if (

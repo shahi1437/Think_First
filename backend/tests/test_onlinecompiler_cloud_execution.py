@@ -184,7 +184,7 @@ async def test_onlinecompiler_verdicts_java_compile_and_hidden_expected_output_n
             "status": {"id": 6, "description": "Compilation Error"},
             "compile_output": _b64("error: syntax"),
             "time": "0.0",
-            "memory": 0,
+            "memory": ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB,
         },
         {
             "token": "t-java-ce",
@@ -392,7 +392,7 @@ async def test_circuit_breaker_generation_race_and_post_semaphore_recheck(
             memory_limit_kb=ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB,
         )
     )
-    await reached_sem.wait()
+    await asyncio.wait_for(reached_sem.wait(), timeout=1.0)
     await asyncio.sleep(0.01)
     assert fresh_guard.circuit_status().state == "closed"
     # Trip breaker AFTER request reached held semaphore
@@ -1143,7 +1143,7 @@ async def test_cr17_to_cr25_hardening_regressions(
                 "token": "t-oom",
                 "status": {"id": 12, "description": "Runtime Error (Other)"},
                 "time": "0.0000",
-                "memory": 0,
+                "memory": ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB,
                 "message": _b64("Caught fatal signal 9"),
             },
         ),

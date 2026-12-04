@@ -964,13 +964,13 @@ class ExecutionQueueRepository:
                 select(ExecutionJob).where(ExecutionJob.id == job_id).with_for_update()
             )
         ).scalar_one_or_none()
-        now = datetime.now(UTC)
         if job is None:
             raise AppError(
                 code="JOB_NOT_FOUND",
                 message="Execution job was not found.",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
+        now = datetime.now(UTC)
         if (
             job.status != "running"
             or job.claimed_by_worker_id is not None
@@ -1145,13 +1145,13 @@ class ExecutionQueueRepository:
                 select(ExecutionJob).where(ExecutionJob.id == job_id).with_for_update()
             )
         ).scalar_one_or_none()
-        now = datetime.now(UTC)
         if job is None:
             raise AppError(
                 code="JOB_NOT_FOUND",
                 message="Execution job was not found.",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
+        now = datetime.now(UTC)
         if (
             job.status != "running"
             or job.claimed_by_worker_id is not None

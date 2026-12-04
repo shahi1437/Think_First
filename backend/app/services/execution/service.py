@@ -818,8 +818,8 @@ class ExecutionService:
             cloud_readiness_state = readiness.state
             cloud_readiness_detail = readiness.detail
 
-        has_direct_backup = not is_worker_queue_mode(self._settings) and (
-            is_judge0_configured(self._settings) or is_piston_configured(self._settings)
+        has_direct_backup = (is_piston_configured(self._settings) and active_workers > 0) or (
+            not is_worker_queue_mode(self._settings) and is_judge0_configured(self._settings)
         )
         if not cloud_ready and active_workers <= 0 and not has_direct_backup:
             if cloud_configured and not cloud_limits_ok:
@@ -900,15 +900,19 @@ class ExecutionService:
         user_active = await self._queue_repo.count_user_active_jobs(user_id=user.id)
         with _INFLIGHT_LOCK:
             inflight_direct = _INFLIGHT_USER_COUNTS.get(user.id, 0)
-        if user_active + inflight_direct >= self._settings.execution_max_concurrent_jobs_per_user:
-            raise AppError(
-                code="CONCURRENT_EXECUTION_LIMIT",
-                message=(
-                    "You already have code running in the queue. Please wait a moment for your "
-                    "current run to finish."
-                ),
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            )
+            if (
+                user_active + inflight_direct
+                >= self._settings.execution_max_concurrent_jobs_per_user
+            ):
+                raise AppError(
+                    code="CONCURRENT_EXECUTION_LIMIT",
+                    message=(
+                        "You already have code running in the queue. Please wait a moment for your "
+                        "current run to finish."
+                    ),
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+            _INFLIGHT_USER_COUNTS[user.id] = inflight_direct + 1
         if queue_depth >= self._settings.execution_max_queue_depth:
             raise AppError(
                 code="EXECUTION_QUEUE_FULL",
@@ -917,58 +921,74 @@ class ExecutionService:
             )
 
         # 4. Persist queued submission + revision snapshot + transactional execution job
-        submission = await self._repo.create_submission(
-            student_id=user.id,
-            problem_id=problem_id,
-            problem_version_id=version.id,
-            language_slug=language_slug,
-            submission_kind=payload.submission_kind,
-            source_code=payload.source_code,
-            prediction_text=payload.prediction_text,
-            explanation_text=payload.explanation_text,
-            total_tests=len(selected_tests),
-            initial_status="queued",
-        )
-        await self._repo.save_revision(
-            student_id=user.id,
-            problem_version_id=version.id,
-            language_slug=language_slug,
-            source_code=payload.source_code,
-            prediction_text=payload.prediction_text,
-            explanation_text=payload.explanation_text,
-            revision_type=payload.submission_kind,
-        )
+        try:
+            submission = await self._repo.create_submission(
+                student_id=user.id,
+                problem_id=problem_id,
+                problem_version_id=version.id,
+                language_slug=language_slug,
+                submission_kind=payload.submission_kind,
+                source_code=payload.source_code,
+                prediction_text=payload.prediction_text,
+                explanation_text=payload.explanation_text,
+                total_tests=len(selected_tests),
+                initial_status="queued",
+            )
+            await self._repo.save_revision(
+                student_id=user.id,
+                problem_version_id=version.id,
+                language_slug=language_slug,
+                source_code=payload.source_code,
+                prediction_text=payload.prediction_text,
+                explanation_text=payload.explanation_text,
+                revision_type=payload.submission_kind,
+            )
 
-        job = await self._queue_repo.enqueue_job(
-            job_type="submission",
-            submission_id=submission.id,
-            requested_by=user.id,
-            language_slug=language_slug,
-            judge0_language_id=judge0_language_id,
-            dedup_hash=dedup_hash,
-            payload_json={
-                "cloud_eligible": bool(cloud_eligible and cloud_ready),
-                "direct_fallback_allowed": bool(
-                    has_direct_backup and not (cloud_eligible and cloud_ready)
-                ),
-                "source_code": payload.source_code,
-                "cpu_time_limit_seconds": version.time_limit_ms / 1000.0,
-                "memory_limit_kb": version.memory_limit_kb,
-                "meta": {"mode": version.mode},
-                "test_cases": [
-                    {
-                        "test_case_id": str(tc.id),
-                        "ordinal": tc.ordinal,
-                        "stdin": tc.input_data,
-                        "expected_output": tc.expected_output,
-                        "is_hidden": tc.is_hidden,
-                    }
-                    for tc in selected_tests
-                ],
-            },
-            ttl_seconds=self._settings.execution_job_ttl_seconds,
-            max_attempts=2,
-        )
+            job = await self._queue_repo.enqueue_job(
+                job_type="submission",
+                submission_id=submission.id,
+                requested_by=user.id,
+                language_slug=language_slug,
+                judge0_language_id=judge0_language_id,
+                dedup_hash=dedup_hash,
+                payload_json={
+                    "cloud_eligible": bool(cloud_eligible and cloud_ready),
+                    "direct_fallback_allowed": bool(
+                        has_direct_backup and not (cloud_eligible and cloud_ready)
+                    ),
+                    "source_code": payload.source_code,
+                    "cpu_time_limit_seconds": version.time_limit_ms / 1000.0,
+                    "memory_limit_kb": version.memory_limit_kb,
+                    "meta": {"mode": version.mode},
+                    "test_cases": [
+                        {
+                            "test_case_id": str(tc.id),
+                            "ordinal": tc.ordinal,
+                            "stdin": tc.input_data,
+                            "expected_output": tc.expected_output,
+                            "is_hidden": tc.is_hidden,
+                        }
+                        for tc in selected_tests
+                    ],
+                },
+                ttl_seconds=self._settings.execution_job_ttl_seconds,
+                max_attempts=2,
+            )
+        except Exception:
+            with _INFLIGHT_LOCK:
+                remaining = _INFLIGHT_USER_COUNTS.get(user.id, 1) - 1
+                if remaining <= 0:
+                    _INFLIGHT_USER_COUNTS.pop(user.id, None)
+                else:
+                    _INFLIGHT_USER_COUNTS[user.id] = remaining
+            raise
+
+        with _INFLIGHT_LOCK:
+            remaining = _INFLIGHT_USER_COUNTS.get(user.id, 1) - 1
+            if remaining <= 0:
+                _INFLIGHT_USER_COUNTS.pop(user.id, None)
+            else:
+                _INFLIGHT_USER_COUNTS[user.id] = remaining
         self._queue_hub.notify_new_job()
 
         if wait_for_completion:

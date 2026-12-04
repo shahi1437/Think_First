@@ -97,7 +97,7 @@ class CloudExecutionConsumer:
         lease_lost_event: asyncio.Event,
     ) -> None:
         interval = max(5.0, min(float(self._settings.execution_job_lease_seconds) * 0.4, 15.0))
-        while not done_event.is_set() and not self._stop_event.is_set():
+        while not done_event.is_set():
             try:
                 await asyncio.wait_for(done_event.wait(), timeout=interval)
                 return
@@ -145,6 +145,7 @@ class CloudExecutionConsumer:
             primary=primary,
             fallback=fallback,
             settings=self._settings,
+            lease_lost_event=lease_lost_event,
         )
 
         outcomes: list[WorkerTestCaseOutcomeInput] = []
@@ -352,14 +353,29 @@ class CloudExecutionConsumer:
             # If cloud failed (or job was queued directly for direct fallback), try Judge0->Piston
             # while lease_keeper stays active through fallback & terminal persistence (CR-30/31).
             if engine_error and (error_code or "") in _CLOUD_HANDOFF_ERROR_CODES:
-                fallback_outcomes, fb_transport = await self._run_direct_fallback(
-                    job=job,
-                    source_code=source_code,
-                    cpu_limit=cpu_limit,
-                    mem_limit=mem_limit,
-                    test_cases=test_cases,
-                    lease_lost_event=lease_lost_event,
-                )
+                try:
+                    fallback_outcomes, fb_transport = await self._run_direct_fallback(
+                        job=job,
+                        source_code=source_code,
+                        cpu_limit=cpu_limit,
+                        mem_limit=mem_limit,
+                        test_cases=test_cases,
+                        lease_lost_event=lease_lost_event,
+                    )
+                except asyncio.CancelledError:
+                    with contextlib.suppress(Exception):
+                        async with self._manager().session_scope() as session:
+                            repo = ExecutionQueueRepository(session)
+                            await repo.handoff_cloud_job_to_backup(
+                                job_id=job_id,
+                                claim_token=claim_token,
+                                reason="cloud_consumer_shutdown",
+                                error_code="CLOUD_CONSUMER_SHUTDOWN",
+                                requeue_for_backup=True,
+                                cloud_still_eligible=True,
+                            )
+                            self._hub.notify_new_job()
+                    raise
                 if lease_lost_event.is_set():
                     return
                 if fallback_outcomes is not None:

@@ -14,6 +14,8 @@ Strict Fallback Contract:
 
 from __future__ import annotations
 
+import asyncio
+
 import httpx
 from fastapi import status
 
@@ -62,25 +64,6 @@ def _is_provider_outage(exc: Exception) -> bool:
     return False
 
 
-def _is_vm_initialization_failure(outcome: Judge0ExecutionOutcome) -> bool:
-    combined = "\n".join(
-        value
-        for value in (
-            outcome.stderr,
-            outcome.compile_output,
-            outcome.status_description,
-        )
-        if value
-    ).lower()
-    return (
-        "fatal process oom" in combined
-        and ("coderange setup" in combined or "jvm" in combined or "v8" in combined)
-    ) or (
-        "failed to initialize" in combined
-        and ("language runtime" in combined or "jvm" in combined or "v8" in combined)
-    )
-
-
 class ResilientExecutionClient:
     """Implements Judge0Client protocol with strict infrastructure-only 3-tier failover."""
 
@@ -91,11 +74,13 @@ class ResilientExecutionClient:
         fallback: PistonClient | None,
         settings: Settings,
         cloud: Judge0Client | None = None,
+        lease_lost_event: asyncio.Event | None = None,
     ) -> None:
         self._cloud = cloud
         self._primary = primary
         self._fallback = fallback
         self._settings = settings
+        self._lease_lost_event = lease_lost_event
 
     async def list_languages(self) -> list[Judge0Language]:
         if self._cloud is not None and is_onlinecompiler_configured(self._settings):
@@ -115,6 +100,16 @@ class ResilientExecutionClient:
     ) -> Judge0ExecutionOutcome:
         resolved_slug = language_slug or JUDGE0_ID_TO_SLUG.get(judge0_language_id)
         cloud_exc: Exception | None = None
+
+        def lease_still_owned() -> bool:
+            return self._lease_lost_event is None or not self._lease_lost_event.is_set()
+
+        if not lease_still_owned():
+            raise AppError(
+                code="JOB_CLAIM_MISMATCH",
+                message="Execution job lease was lost.",
+                status_code=status.HTTP_409_CONFLICT,
+            )
 
         # Priority 1: OnlineCompiler.io Cloud API (PC-independent when configured)
         if self._cloud is not None and is_onlinecompiler_configured(self._settings):
@@ -138,12 +133,6 @@ class ResilientExecutionClient:
                         ),
                         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                     )
-                if _is_vm_initialization_failure(cloud_outcome):
-                    raise AppError(
-                        code="EXECUTION_SERVICE_UNAVAILABLE",
-                        message="Cloud sandbox language runtime failed to initialize.",
-                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    )
                 # NEVER trigger fallback on normal student code verdicts.
                 return cloud_outcome
             except Exception as exc:
@@ -160,6 +149,12 @@ class ResilientExecutionClient:
 
         # Priority 2: Judge0 CE (outbound local worker queue OR direct HTTP Judge0)
         primary_exc: Exception | None = None
+        if not lease_still_owned():
+            raise AppError(
+                code="JOB_CLAIM_MISMATCH",
+                message="Execution job lease was lost.",
+                status_code=status.HTTP_409_CONFLICT,
+            )
         can_try_primary = not (
             isinstance(self._primary, HttpJudge0Client) and not is_judge0_configured(self._settings)
         )
@@ -182,12 +177,6 @@ class ResilientExecutionClient:
                         ),
                         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                     )
-                if _is_vm_initialization_failure(outcome):
-                    raise AppError(
-                        code="EXECUTION_SERVICE_UNAVAILABLE",
-                        message="Primary sandbox language runtime failed to initialize.",
-                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    )
                 # NEVER trigger fallback on normal student execution verdicts.
                 return outcome
             except Exception as exc:
@@ -196,6 +185,12 @@ class ResilientExecutionClient:
                 primary_exc = exc
 
         # Priority 3: Self-hosted Piston (optional isolated fallback)
+        if not lease_still_owned():
+            raise AppError(
+                code="JOB_CLAIM_MISMATCH",
+                message="Execution job lease was lost.",
+                status_code=status.HTTP_409_CONFLICT,
+            )
         can_fallback = (
             self._fallback is not None
             and is_piston_configured(self._settings)

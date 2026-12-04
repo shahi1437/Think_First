@@ -1289,8 +1289,10 @@ class HttpOnlineCompilerClient:
             status_id == 12
             and sandbox_message
             and "caught fatal signal 9" in sandbox_message.lower()
+            and memory_kb is not None
+            and memory_kb >= int(ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB * 0.95)
         ):
-            # Upstream status 12 plus a fatal kernel signal is a sandbox memory/OOM outcome.
+            # Require OOM-like memory telemetry; signal 9 alone can also be a process limit.
             verdict = "memory_limit_exceeded"
             final_status_id = 12
             final_desc = "Memory Limit Exceeded"
