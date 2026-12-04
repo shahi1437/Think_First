@@ -28,6 +28,7 @@ function applyNoStoreHeaders(response: NextResponse): NextResponse {
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  const destination = pathname + request.nextUrl.search;
 
   // Skip unnecessary Supabase auth network checks on public pages for faster navigation
   if (!isProtectedPath(pathname)) {
@@ -47,7 +48,7 @@ export async function proxy(request: NextRequest) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = resolvePortalLoginPath(pathname);
     loginUrl.search = "";
-    loginUrl.searchParams.set("next", pathname);
+    loginUrl.searchParams.set("next", destination);
     return applyNoStoreHeaders(NextResponse.redirect(loginUrl));
   }
 
@@ -70,16 +71,25 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Refresh session token if expired. Authorization is always re-verified in Server Components and FastAPI.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Verify the session via JWKS and persist refreshed cookies. FastAPI checks
+  // the token and reads the current database roles before serving private data.
+  let authenticatedUserId: string | null = null;
+  const authWithClaims = supabase.auth as typeof supabase.auth & {
+    getClaims?: () => Promise<{ data?: { claims?: { sub?: string } } }>;
+  };
+  if (typeof authWithClaims.getClaims === "function") {
+    const { data } = await authWithClaims.getClaims();
+    authenticatedUserId = data?.claims?.sub ?? null;
+  } else {
+    const { data } = await supabase.auth.getUser();
+    authenticatedUserId = data.user?.id ?? null;
+  }
 
-  if (!user) {
+  if (!authenticatedUserId) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = resolvePortalLoginPath(pathname);
     loginUrl.search = "";
-    loginUrl.searchParams.set("next", pathname);
+    loginUrl.searchParams.set("next", destination);
     loginUrl.searchParams.set("error", "session_expired");
     const redirectResponse = NextResponse.redirect(loginUrl);
 

@@ -148,7 +148,7 @@ export function AdminProblemStudio({
   const [skillsCsv, setSkillsCsv] = useState("loops");
   const [prerequisitesCsv, setPrerequisitesCsv] = useState("variables");
   const [timeLimitMs, setTimeLimitMs] = useState("2000");
-  const [memoryLimitKb, setMemoryLimitKb] = useState("131072");
+  const [memoryLimitKb, setMemoryLimitKb] = useState("524288");
   const [activeVariantLang, setActiveVariantLang] = useState<string>("python");
   const [variantsByLang, setVariantsByLang] = useState<
     Record<string, EditableVariant>
@@ -240,7 +240,7 @@ export function AdminProblemStudio({
     setSkillsCsv("loops");
     setPrerequisitesCsv("variables");
     setTimeLimitMs("2000");
-    setMemoryLimitKb("131072");
+    setMemoryLimitKb("524288");
     setActiveVariantLang("python");
     setVariantsByLang({ python: createDefaultPythonVariant() });
     setTestCases(defaultTestCases);
@@ -408,7 +408,7 @@ export function AdminProblemStudio({
       time_limit_ms: Math.min(10000, Math.max(500, Number(timeLimitMs) || 2000)),
       memory_limit_kb: Math.min(
         524288,
-        Math.max(16384, Number(memoryLimitKb) || 131072),
+        Math.max(16384, Number(memoryLimitKb) || 524288),
       ),
       variants: variantsPayload,
       test_cases: testCases.map((tc, idx) => ({

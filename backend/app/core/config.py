@@ -151,6 +151,19 @@ class Settings(BaseSettings):
     piston_compile_timeout_ms: int = 10000
     piston_run_timeout_ms: int = 5000
     piston_max_output_bytes: int = 65536
+
+    # Free Cloud Code Execution (OnlineCompiler.io primary provider, PC-independent)
+    onlinecompiler_enabled: bool = True
+    onlinecompiler_api_key: str | None = None
+    onlinecompiler_base_url: str = "https://api.onlinecompiler.io"
+    onlinecompiler_http_timeout_seconds: float = 25.0
+    onlinecompiler_max_retries: int = 1
+    onlinecompiler_monthly_hard_quota_limit: int = Field(default=90000, ge=1, le=1000000)
+    onlinecompiler_max_concurrent_requests: int = Field(default=4, ge=1, le=16)
+    onlinecompiler_requests_per_minute_limit: int = Field(default=50, ge=1, le=600)
+    onlinecompiler_circuit_breaker_threshold: int = Field(default=5, ge=2, le=50)
+    onlinecompiler_circuit_breaker_cooldown_seconds: float = Field(default=60.0, ge=5.0, le=600.0)
+
     max_source_code_bytes: int = 65536
     execution_rate_limit_per_minute: int = 20
     execution_daily_quota: int = 200
@@ -326,6 +339,13 @@ class Settings(BaseSettings):
                     "Piston fallback requires dedicated VM/microVM isolation in production "
                     "(disable PISTON_ENABLED or set PISTON_ISOLATED_HOST_VERIFIED=true)"
                 )
+
+        if self.onlinecompiler_enabled and (self.onlinecompiler_api_key or "").strip():
+            oc_scheme, oc_host = _parse_endpoint_scheme_and_host(self.onlinecompiler_base_url)
+            if not oc_host or _is_loopback_host(oc_host):
+                issues.append("ONLINECOMPILER_BASE_URL points to local loopback in production")
+            elif oc_scheme != "https":
+                issues.append("ONLINECOMPILER_BASE_URL must use HTTPS in production")
 
         return issues
 

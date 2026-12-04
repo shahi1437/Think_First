@@ -133,8 +133,10 @@ class WorkerQueueJudge0Client:
                 if outcomes:
                     o = outcomes[0]
                     raw_provider = str(o.get("execution_provider") or "judge0")
-                    provider_val: Literal["judge0", "piston"] = (
-                        "piston" if raw_provider == "piston" else "judge0"
+                    provider_val: Literal["onlinecompiler", "judge0", "piston"] = (
+                        "piston"
+                        if raw_provider == "piston"
+                        else ("onlinecompiler" if raw_provider == "onlinecompiler" else "judge0")
                     )
                     return Judge0ExecutionOutcome(
                         token=str(o.get("token", "worker-judge0")),

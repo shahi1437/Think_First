@@ -165,6 +165,7 @@ html.dark .tf-portal-canvas textarea::placeholder {
     opacity: 0;
     transform: translateY(10px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -176,6 +177,7 @@ html.dark .tf-portal-canvas textarea::placeholder {
     opacity: 0;
     transform: scale(0.985);
   }
+
   to {
     opacity: 1;
     transform: scale(1);
@@ -187,6 +189,7 @@ html.dark .tf-portal-canvas textarea::placeholder {
     opacity: 0;
     transform: translateY(-6px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -198,10 +201,12 @@ html.dark .tf-portal-canvas textarea::placeholder {
     opacity: 0;
     transform: scale(0.88);
   }
+
   65% {
     opacity: 1;
     transform: scale(1.03);
   }
+
   100% {
     opacity: 1;
     transform: scale(1);
@@ -212,26 +217,31 @@ html.dark .tf-portal-canvas textarea::placeholder {
   0% {
     background-position: -200% 0;
   }
+
   100% {
     background-position: 200% 0;
   }
 }
 
 @keyframes tf-float-subtle {
+
   0%,
   100% {
     transform: translate3d(0, 0, 26px);
   }
+
   50% {
     transform: translate3d(0, -5px, 26px);
   }
 }
 
 @keyframes tf-float-mid {
+
   0%,
   100% {
     transform: translate3d(0, 0, 14px);
   }
+
   50% {
     transform: translate3d(0, -3px, 14px);
   }

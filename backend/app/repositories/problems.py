@@ -581,7 +581,7 @@ class ProblemRepository:
             .select_from(LearningEvent)
             .where(
                 LearningEvent.student_id == student_id,
-                LearningEvent.event_type == "lesson.exercise_run",
+                LearningEvent.event_type.in_(("lesson.exercise_run", "submission.custom_run")),
                 LearningEvent.created_at >= since,
             )
         )

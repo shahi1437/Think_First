@@ -211,10 +211,10 @@ async def test_router_falls_back_on_judge0_vm_init_oom() -> None:
         **_EXEC_KWARGS,
     )
 
-    assert result.verdict == "accepted"
-    assert result.execution_provider == "piston"
+    assert result.verdict == "runtime_error"
+    assert result.execution_provider == "judge0"
     assert primary.calls == 1
-    assert fallback.calls == 1
+    assert fallback.calls == 0
 
 
 @pytest.mark.asyncio

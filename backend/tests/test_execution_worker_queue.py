@@ -223,6 +223,8 @@ async def test_worker_queue_offline_dedup_quota_allowlist_and_ownership() -> Non
     queue_repo = MagicMock()
     queue_repo.sweep_expired_and_stale_jobs = AsyncMock(return_value=0)
     queue_repo.get_online_workers_summary = AsyncMock(return_value=(0, None, 0))
+    queue_repo.find_active_duplicate_submission_id = AsyncMock(return_value=None)
+    queue_repo.count_user_active_jobs = AsyncMock(return_value=0)
 
     settings = _worker_settings(execution_allowed_emails=["allowed@thinkfirst.edu"])
     service = ExecutionService(

@@ -1,6 +1,8 @@
 import { TeacherDashboardClient } from "@/features/teacher/teacher-dashboard-client";
+import { DashboardOpening } from "@/features/dashboard/dashboard-opening";
 import { fetchTeacherDashboard } from "@/lib/api-client";
 import { requireAuthenticatedUser } from "@/lib/auth/server-guard";
+import { Suspense } from "react";
 
 export const dynamic = "force-dynamic";
 
@@ -14,8 +16,6 @@ export default async function TeacherDashboardPage({
     allowedRoles: ["teacher", "admin"],
     currentPath: "/teacher",
   });
-
-  const dashboard = await fetchTeacherDashboard(accessToken);
 
   return (
     <div className="space-y-4">
@@ -32,13 +32,43 @@ export default async function TeacherDashboardPage({
           permissions.
         </div>
       ) : null}
-      <TeacherDashboardClient
-        teacherName={user.full_name || user.email}
-        initialDashboard={dashboard}
-        initialLanguage={
-          user.preferences?.preferred_explanation_language ?? "en"
+      <Suspense
+        fallback={
+          <DashboardOpening
+            title={user.full_name || user.email}
+            label="teacher dashboard"
+            links={[
+              { href: "/teacher/classes", label: "Open classes" },
+              { href: "/teacher/assignments", label: "Open assignments" },
+            ]}
+          />
         }
-      />
+      >
+        <TeacherDashboardContent
+          accessToken={accessToken}
+          teacherName={user.full_name || user.email}
+          language={user.preferences?.preferred_explanation_language ?? "en"}
+        />
+      </Suspense>
     </div>
+  );
+}
+
+async function TeacherDashboardContent({
+  accessToken,
+  teacherName,
+  language,
+}: {
+  accessToken: string;
+  teacherName: string;
+  language: "en" | "bn";
+}) {
+  const dashboard = await fetchTeacherDashboard(accessToken);
+  return (
+    <TeacherDashboardClient
+      teacherName={teacherName}
+      initialDashboard={dashboard}
+      initialLanguage={language}
+    />
   );
 }

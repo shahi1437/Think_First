@@ -28,12 +28,17 @@
 
 ## 3. Render Backend (`render.yaml` + `infrastructure/docker/backend.Dockerfile`)
 - Deploy `shahi1437/Think_First` (`develop` branch) via `render.yaml` (`healthCheckPath: /health/ready`).
-- Required private server env vars (`sync: false` in Render Blueprint form — **only 3 values needed**):
+- Required private server env vars (`sync: false` in Render Blueprint form — **set directly in Render Dashboard → Environment**; Render skips `sync: false` variables when updating an existing Blueprint service):
   - `DATABASE_URL`: Supabase Cloud **Session Pooler (IPv4)** URI on port `5432` (Render Free uses IPv4-only outbound networking). Use `postgresql+asyncpg://...` (plain `postgresql://` is also auto-normalized).
   - `SUPABASE_URL`: `https://vsmrwfoqqjvomtjpypyv.supabase.co`
   - `CORS_ORIGINS`: `https://think-first-pi.vercel.app` (both JSON array `["https://..."]` and comma-separated URLs are accepted)
-- Judge0 starts in `JUDGE0_AUTH_MODE=disabled` so login, lessons, diagnostics, RAG, ML diagnosis, and Teacher/Admin portals work with zero paid services while code execution clearly returns `503 EXECUTION_SERVICE_UNAVAILABLE`.
-- Optional later in Render Dashboard → Environment:
+  - **Primary PC-Independent Cloud Code Execution (OnlineCompiler.io Free Plan):** Before or during rollout on an existing `codementor-ai-backend` Render service, configure these directly in **Render Dashboard → Environment** (never commit API keys into Git):
+    - `ONLINECOMPILER_API_KEY`: Your private OnlineCompiler.io API key (`sync: false` — skipped on Blueprint updates for existing services)
+    - `ONLINECOMPILER_BASE_URL`: `https://api.onlinecompiler.io` (verified HTTPS required in all environments)
+    - `ONLINECOMPILER_ENABLED`: `true` (default; enables PC-independent Priority 1 cloud execution with automatic failover to local Judge0/Piston when configured)
+    - **Cloud Eligibility & When a Local Runner Is Still Required:** OnlineCompiler.io's free Judge0-compatible sandbox enforces `512 MiB` (`524288 KB`) memory and `0.5s`–`30s` CPU limits. Graded problems explicitly configured with stricter memory limits (`< 524288 KB`, e.g., `128 MiB`) or sub-`500ms` CPU caps are never falsely graded on cloud; they require a trusted local Judge0 worker (`START_THINKFIRST_CODE_RUNNER.ps1`) and return `503 EXECUTION_LIMITS_UNSUPPORTED_BY_CLOUD` when no local runner is online.
+- Optional backup / AI keys in Render Dashboard → Environment:
+  - Outbound local Judge0 backup worker: `JUDGE0_AUTH_MODE=worker_queue`, `EXECUTION_WORKER_TOKEN`
   - Self-hosted Judge0 VPS: `JUDGE0_AUTH_MODE=auth_token`, `JUDGE0_BASE_URL`, `JUDGE0_AUTH_TOKEN`
   - Temporary RapidAPI Demo: `JUDGE0_AUTH_MODE=rapidapi`, `JUDGE0_BASE_URL=https://judge0-ce.p.rapidapi.com`, `JUDGE0_RAPIDAPI_KEY`, `JUDGE0_RAPIDAPI_HOST=judge0-ce.p.rapidapi.com`
   - Optional AI Mentor key: `LLM_API_KEY` (when omitted, Socratic mentor runs in deterministic fallback mode)

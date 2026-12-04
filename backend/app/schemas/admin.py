@@ -257,6 +257,46 @@ class AdminUserActivityOverview(BaseModel):
     notifications_total: int = 0
 
 
+class AdminCloudExecutionTelemetry(BaseModel):
+    """Truthful, non-secret telemetry for PC-independent cloud + local backup execution."""
+
+    cloud_api_configured: bool = False
+    cloud_api_status: Literal["ok", "degraded", "unavailable"] = "unavailable"
+    cloud_readiness_state: Literal[
+        "not_configured",
+        "configured_unverified",
+        "healthy",
+        "degraded",
+        "auth_failed",
+        "rate_limited",
+        "quota_exhausted",
+        "circuit_open",
+        "unavailable",
+    ] = "not_configured"
+    cloud_api_latency_ms: float | None = None
+    cloud_api_detail: str = ""
+    last_verified_health_at: datetime | None = None
+    active_provider: Literal["onlinecompiler", "judge0", "piston", "unavailable"] = "unavailable"
+    pc_independent: bool = False
+    local_judge0_status: Literal["ok", "degraded", "unavailable"] = "unavailable"
+    local_piston_status: Literal["ok", "degraded", "unavailable"] = "unavailable"
+    external_worker_status: Literal["online", "offline"] = "offline"
+    external_worker_count: int = 0
+    execution_queue_depth: int = 0
+    month: str = ""
+    local_monthly_runs_used: int = 0
+    hard_quota_ceiling: int = 90000
+    provider_monthly_used: int | None = None
+    provider_monthly_limit: int | None = None
+    provider_monthly_remaining: int | None = None
+    provider_resets_at: datetime | None = None
+    circuit_breaker_state: Literal["closed", "open", "half_open"] = "closed"
+    last_cloud_success_at: datetime | None = None
+    last_cloud_error_at: datetime | None = None
+    last_cloud_error_code: str | None = None
+    last_cloud_error_message: str | None = None
+
+
 class AdminOperationsHealthResponse(BaseModel):
     overall_status: Literal["ok", "degraded"]
     environment: str
@@ -267,3 +307,4 @@ class AdminOperationsHealthResponse(BaseModel):
     checks: list[OperationalCheckStatus] = Field(default_factory=list)
     execution_stats: AdminExecutionFailureStats | None = None
     activity_overview: AdminUserActivityOverview | None = None
+    cloud_execution: AdminCloudExecutionTelemetry | None = None

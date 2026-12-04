@@ -33,7 +33,6 @@ export function ServiceUnavailableState({
       return;
     }
     router.refresh();
-    window.location.reload();
   }
 
   async function handleSignOut() {

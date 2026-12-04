@@ -14,9 +14,10 @@ import {
   Timer,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, use, useState } from "react";
 import { LanguageSelector } from "@/components/language-selector";
 import { Badge } from "@/components/ui/badge";
+import { DashboardSectionState } from "@/features/dashboard/dashboard-section-state";
 import { DebuggingTimelinePanel } from "@/features/growth/debugging-timeline-panel";
 import { VerifiedProgressPanel } from "@/features/growth/verified-progress-panel";
 import { PersonalizedLearningHub } from "@/features/learning/personalized-learning-hub";
@@ -42,6 +43,8 @@ interface LearningDashboardClientProps {
   initialLanguage?: "en" | "bn";
   verifiedProgress?: VerifiedLearningProgressView | null;
   debuggingTimeline?: DebuggingTimelineResponseView | null;
+  verifiedProgressRequest?: Promise<VerifiedLearningProgressView | null>;
+  debuggingTimelineRequest?: Promise<DebuggingTimelineResponseView | null>;
   dnaSummary?: {
     verifiedCount: number;
     totalDimensions: number;
@@ -71,6 +74,35 @@ interface LearningDashboardClientProps {
   };
 }
 
+function StreamedVerifiedProgress({
+  request,
+  children,
+}: {
+  request: Promise<VerifiedLearningProgressView | null>;
+  children: (progress: VerifiedLearningProgressView | null) => React.ReactNode;
+}) {
+  const progress = use(request);
+  return (
+    <>
+      {!progress && <DashboardSectionState label="verified progress" failed />}
+      {children(progress)}
+    </>
+  );
+}
+
+function StreamedDebuggingTimeline({
+  request,
+  language,
+}: {
+  request: Promise<DebuggingTimelineResponseView | null>;
+  language: "en" | "bn";
+}) {
+  const timeline = use(request);
+  return timeline
+    ? <DebuggingTimelinePanel timeline={timeline} language={language} compact />
+    : <DashboardSectionState label="debugging timeline" failed />;
+}
+
 export function LearningDashboardClient({
   accessToken,
   studentName,
@@ -79,6 +111,8 @@ export function LearningDashboardClient({
   initialLanguage = "en",
   verifiedProgress = null,
   debuggingTimeline = null,
+  verifiedProgressRequest,
+  debuggingTimelineRequest,
   dnaSummary,
   dailyPlanSummary,
   retentionSummary,
@@ -153,6 +187,21 @@ export function LearningDashboardClient({
     } finally {
       setSavingTrack(null);
     }
+  }
+
+  function renderVerifiedProgress(progress: VerifiedLearningProgressView | null) {
+    return (
+      <>
+        {progress && <VerifiedProgressPanel progress={progress} language={lang} />}
+        <PersonalizedLearningHub
+          dashboard={initialDashboard}
+          verifiedProgress={progress}
+          retentionSummary={retentionSummary}
+          dailyPlanSummary={dailyPlanSummary}
+          language={lang}
+        />
+      </>
+    );
   }
 
   return (
@@ -499,22 +548,20 @@ export function LearningDashboardClient({
         />
       ) : null}
 
-      {/* Phase 11 Feature 2: Verified Learning Progress */}
-      {verifiedProgress ? (
-        <VerifiedProgressPanel progress={verifiedProgress} language={lang} />
-      ) : null}
-
-      {/* Phase 9: Unified 5-Question Personalized Learning Coach */}
-      <PersonalizedLearningHub
-        dashboard={initialDashboard}
-        verifiedProgress={verifiedProgress}
-        retentionSummary={retentionSummary}
-        dailyPlanSummary={dailyPlanSummary}
-        language={lang}
-      />
+      {verifiedProgressRequest ? (
+        <Suspense fallback={<DashboardSectionState label="verified progress" />}>
+          <StreamedVerifiedProgress request={verifiedProgressRequest}>
+            {renderVerifiedProgress}
+          </StreamedVerifiedProgress>
+        </Suspense>
+      ) : renderVerifiedProgress(verifiedProgress)}
 
       {/* Phase 11 Feature 1 Preview: AI Debugging Timeline */}
-      {debuggingTimeline ? (
+      {debuggingTimelineRequest ? (
+        <Suspense fallback={<DashboardSectionState label="debugging timeline" />}>
+          <StreamedDebuggingTimeline request={debuggingTimelineRequest} language={lang} />
+        </Suspense>
+      ) : debuggingTimeline ? (
         <DebuggingTimelinePanel
           timeline={debuggingTimeline}
           language={lang}

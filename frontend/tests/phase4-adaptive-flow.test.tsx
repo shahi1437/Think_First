@@ -213,9 +213,11 @@ describe("Phase 4 Adaptive Learning Journey & Multi-Language Transfer", () => {
     await waitFor(() => {
       expect(startSpy).toHaveBeenCalledWith("en", "readiness");
     });
-    expect(
-      screen.getByText(/What is printed by x = 3; print\(x \+ 2\)\?/i),
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.getByText(/What is printed by x = 3; print\(x \+ 2\)\?/i),
+      ).toBeInTheDocument();
+    });
   });
 
   it("uses dynamic active language (JavaScript) in TransferVerificationPanel instead of hardcoded Python 3", async () => {

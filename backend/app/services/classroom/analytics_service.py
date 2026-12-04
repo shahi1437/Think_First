@@ -21,6 +21,7 @@ from uuid import UUID
 from fastapi import status
 
 from app.core.errors import AppError
+from app.models.classroom import AssignmentAttempt
 from app.repositories.classroom import ClassroomRepository
 from app.repositories.identity import UserRecord
 from app.schemas.classroom import (
@@ -57,10 +58,15 @@ class TeacherAnalyticsService:
         self._assignments = assignment_service
 
     async def compute_class_analytics(
-        self, *, course_ids: list[UUID], course_titles: dict[UUID, str]
+        self,
+        *,
+        course_ids: list[UUID],
+        course_titles: dict[UUID, str],
+        attempts: list[AssignmentAttempt] | None = None,
     ) -> ClassAnalyticsView:
         student_ids = await self._repo.list_active_student_ids_for_courses(course_ids)
-        attempts = await self._repo.list_attempts_for_courses(course_ids)
+        if attempts is None:
+            attempts = await self._repo.list_attempts_for_courses(course_ids)
 
         verdict_counter: Counter[str] = Counter()
         accepted_attempts = 0
@@ -186,12 +192,12 @@ class TeacherAnalyticsService:
 
         pending_grading = sum(a.pending_grading_count for a in all_assignments)
         graded_count = sum(a.graded_count for a in all_assignments)
+        all_attempts = await self._repo.list_attempts_for_courses(course_ids)
         analytics = await self.compute_class_analytics(
-            course_ids=course_ids, course_titles=course_titles
+            course_ids=course_ids, course_titles=course_titles, attempts=all_attempts
         )
 
         # Build factual per-class comparison from real assignments & Judge0 attempts
-        all_attempts = await self._repo.list_attempts_for_courses(course_ids)
         attempts_by_course: dict[UUID, list[int]] = {cid: [0, 0] for cid in course_ids}
         for att in all_attempts:
             bucket = attempts_by_course.get(att.course_id)

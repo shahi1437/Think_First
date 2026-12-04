@@ -8,7 +8,20 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.problems import Verdict
 
-ExecutionAvailabilityMode = Literal["direct_judge0", "worker_queue", "disabled"]
+ExecutionAvailabilityMode = Literal[
+    "cloud_onlinecompiler", "direct_judge0", "worker_queue", "disabled"
+]
+CloudReadinessStateLiteral = Literal[
+    "not_configured",
+    "configured_unverified",
+    "healthy",
+    "degraded",
+    "auth_failed",
+    "rate_limited",
+    "quota_exhausted",
+    "circuit_open",
+    "unavailable",
+]
 ExecutionJobStatus = Literal["queued", "running", "completed", "failed", "cancelled", "timed_out"]
 ExecutionJobType = Literal["submission", "test_case"]
 
@@ -23,6 +36,12 @@ class ExecutionAvailabilityResponse(BaseModel):
     queue_depth: int = 0
     last_heartbeat_at: datetime | None = None
     message: str
+    primary_provider: Literal["onlinecompiler", "judge0", "piston", "none"] = "judge0"
+    cloud_available: bool = False
+    cloud_readiness_state: CloudReadinessStateLiteral = "not_configured"
+    cloud_quota_remaining: int | None = None
+    cloud_monthly_limit: int | None = None
+    pc_independent: bool = False
 
 
 class WorkerHeartbeatRequest(BaseModel):
@@ -41,6 +60,10 @@ class WorkerHeartbeatResponse(BaseModel):
     queue_depth: int
     server_time: datetime
     last_completed_job_at: datetime | None = None
+    cloud_readiness_state: CloudReadinessStateLiteral = "not_configured"
+    cloud_quota_remaining: int | None = None
+    cloud_monthly_limit: int | None = None
+    pc_independent: bool = False
 
 
 class WorkerClaimRequest(BaseModel):
@@ -94,7 +117,7 @@ class WorkerTestCaseOutcomeInput(BaseModel):
     compile_output: str | None = Field(default=None, max_length=131072)
     runtime_ms: int | None = Field(default=None, ge=0, le=120000)
     memory_kb: int | None = Field(default=None, ge=0, le=8388608)
-    execution_provider: Literal["judge0", "piston"] = "judge0"
+    execution_provider: Literal["onlinecompiler", "judge0", "piston"] = "judge0"
 
 
 class WorkerJobResultRequest(BaseModel):

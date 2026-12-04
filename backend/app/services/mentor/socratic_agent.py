@@ -9,6 +9,7 @@ Combines:
 
 from __future__ import annotations
 
+from asyncio import to_thread
 from typing import Literal
 from uuid import UUID
 
@@ -179,7 +180,9 @@ class SocraticMentorService:
             passed_tests=submission.passed_tests,
             total_tests=max(submission.total_tests, 1),
         )
-        prediction = self._ml.predict_for_language(sample, language_slug=submission.language_slug)
+        prediction = await to_thread(
+            self._ml.predict_for_language, sample, language_slug=submission.language_slug
+        )
 
         mv = await self._mentor_repo.ensure_model_version(
             version_tag=prediction.model_version,

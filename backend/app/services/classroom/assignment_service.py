@@ -158,9 +158,16 @@ class AssignmentService:
 
     async def build_assignment_summary(self, asg: Assignment) -> AssignmentSummaryView:
         member_counts = await self._repo.count_course_memberships([asg.course_id])
-        enrolled = member_counts.get(asg.course_id, (0, 0))[0]
         sub_counts = await self._repo.get_assignment_submission_counts([asg.id])
-        submitted, graded, pending_grading = sub_counts.get(asg.id, (0, 0, 0))
+        return self._assignment_summary(
+            asg, member_counts.get(asg.course_id, (0, 0))[0], sub_counts.get(asg.id, (0, 0, 0))
+        )
+
+    @staticmethod
+    def _assignment_summary(
+        asg: Assignment, enrolled: int, submission_counts: tuple[int, int, int]
+    ) -> AssignmentSummaryView:
+        submitted, graded, pending_grading = submission_counts
         return AssignmentSummaryView(
             id=asg.id,
             course_id=asg.course_id,
@@ -279,7 +286,18 @@ class AssignmentService:
             target_ids = authorized_ids
 
         asgs = await self._repo.list_assignments_for_courses(target_ids)
-        return [await self.build_assignment_summary(a) for a in asgs]
+        if not asgs:
+            return []
+        member_counts = await self._repo.count_course_memberships(
+            list(dict.fromkeys(asg.course_id for asg in asgs))
+        )
+        sub_counts = await self._repo.get_assignment_submission_counts([asg.id for asg in asgs])
+        return [
+            self._assignment_summary(
+                asg, member_counts.get(asg.course_id, (0, 0))[0], sub_counts.get(asg.id, (0, 0, 0))
+            )
+            for asg in asgs
+        ]
 
     async def update_assignment(
         self, *, teacher: UserRecord, assignment_id: UUID, payload: AssignmentUpdateRequest

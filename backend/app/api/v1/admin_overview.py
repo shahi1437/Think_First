@@ -17,6 +17,14 @@ from app.core.config import Settings, get_settings
 from app.core.database import DatabaseManager, get_db_manager
 from app.core.errors import AppError
 from app.integrations.judge0.client import build_judge0_auth_headers, is_judge0_configured
+from app.integrations.onlinecompiler.client import (
+    CloudReadinessSnapshot,
+    CloudReadinessState,
+    HttpOnlineCompilerClient,
+    OnlineCompilerUsageSnapshot,
+    get_onlinecompiler_guard,
+    is_onlinecompiler_configured,
+)
 from app.integrations.piston.client import is_piston_configured
 from app.models.mentor import ErrorDiagnosis
 from app.models.notifications import UserNotification
@@ -25,6 +33,7 @@ from app.repositories.execution_queue import ExecutionQueueRepository
 from app.repositories.identity import UserRecord
 from app.schemas.admin import (
     AdminAuditLogItem,
+    AdminCloudExecutionTelemetry,
     AdminDashboardOverview,
     AdminExecutionFailureStats,
     AdminOperationsHealthResponse,
@@ -185,15 +194,109 @@ async def get_admin_operations_health(
             detail=detail,
         )
 
+    async def _probe_onlinecompiler() -> tuple[
+        bool,
+        OperationalCheckStatus,
+        OnlineCompilerUsageSnapshot | None,
+        CloudReadinessSnapshot,
+    ]:
+        configured = is_onlinecompiler_configured(settings)
+        if not configured:
+            unconfigured = CloudReadinessSnapshot(
+                state="not_configured",
+                ready=False,
+                detail="OnlineCompiler.io cloud API key or verified HTTPS URL is not configured.",
+                checked_at=datetime.now(UTC),
+            )
+            return (
+                False,
+                OperationalCheckStatus(
+                    name="onlinecompiler_cloud",
+                    status="unavailable",
+                    latency_ms=0.0,
+                    detail=unconfigured.detail,
+                ),
+                None,
+                unconfigured,
+            )
+        oc_client = HttpOnlineCompilerClient(settings, db_manager=db_manager)
+        (hc_ok, hc_lat, hc_detail), readiness = await asyncio.gather(
+            oc_client.check_health(),
+            oc_client.verify_readiness(force_probe=True),
+        )
+        usage_snap = readiness.usage
+        effective_lat = readiness.latency_ms if readiness.latency_ms is not None else hc_lat
+        if readiness.ready and hc_ok:
+            return (
+                True,
+                OperationalCheckStatus(
+                    name="onlinecompiler_cloud",
+                    status="ok",
+                    latency_ms=effective_lat,
+                    detail=readiness.detail,
+                ),
+                usage_snap,
+                readiness,
+            )
+        if readiness.ready and not hc_ok:
+            degraded_snap = CloudReadinessSnapshot(
+                state="degraded",
+                ready=False,
+                detail=hc_detail,
+                latency_ms=effective_lat,
+                checked_at=readiness.checked_at,
+                usage=usage_snap,
+            )
+            return (
+                False,
+                OperationalCheckStatus(
+                    name="onlinecompiler_cloud",
+                    status="degraded",
+                    latency_ms=effective_lat,
+                    detail=hc_detail,
+                ),
+                usage_snap,
+                degraded_snap,
+            )
+        # Authenticated readiness failed (auth/rate/quota/circuit/unavailable)
+        return (
+            False,
+            OperationalCheckStatus(
+                name="onlinecompiler_cloud",
+                status="unavailable" if readiness.state == "unavailable" else "degraded",
+                latency_ms=effective_lat,
+                detail=readiness.detail,
+            ),
+            usage_snap,
+            readiness,
+        )
+
+    async def _probe_worker_summary() -> tuple[int, int]:
+        if not is_worker_queue_mode(settings):
+            return 0, 0
+        try:
+            async with db_manager.session_scope() as db_sess:
+                q_repo = ExecutionQueueRepository(db_sess)
+                active_w, _, q_depth = await q_repo.get_online_workers_summary(
+                    heartbeat_ttl_seconds=settings.execution_worker_heartbeat_ttl_seconds
+                )
+                return active_w, q_depth
+        except Exception:
+            return 0, 0
+
     (
         (db_ok, db_check),
+        (cloud_ok, cloud_check, cloud_usage_snap, cloud_readiness_snap),
         (judge0_ok, judge0_check),
         (piston_ok, piston_check),
+        (active_workers_count, queue_depth_count),
         ml_status,
     ) = await asyncio.gather(
         _probe_db(),
+        _probe_onlinecompiler(),
         _probe_judge0(),
         _probe_piston(),
+        _probe_worker_summary(),
         asyncio.to_thread(get_ml_classifier_service(settings).get_status_summary),
     )
 
@@ -205,7 +308,7 @@ async def get_admin_operations_health(
             f"version={ml_status['model_version']} artifact_exists={ml_status['artifact_exists']}"
         ),
     )
-    checks.extend([db_check, ml_check, judge0_check, piston_check])
+    checks.extend([db_check, cloud_check, ml_check, judge0_check, piston_check])
 
     has_live_llm = (
         settings.llm_provider != "none"
@@ -328,7 +431,112 @@ async def get_admin_operations_health(
             exec_stats = None
             activity_overview = None
 
-    execution_available = judge0_ok or piston_ok
+    # Build truthful PC-independent cloud + local backup telemetry (never fabricated)
+    guard_status = get_onlinecompiler_guard(settings).circuit_status()
+    local_runs_used = 0
+    db_last_success = guard_status.last_success_at
+    db_last_error_at = guard_status.last_error_at
+    db_last_error_code = guard_status.last_error_code
+    db_last_error_msg = guard_status.last_error_message
+    db_provider_used = cloud_usage_snap.submissions if cloud_usage_snap else None
+    db_provider_limit = cloud_usage_snap.monthly_limit if cloud_usage_snap else None
+    db_provider_remaining = cloud_usage_snap.remaining if cloud_usage_snap else None
+    db_provider_resets = cloud_usage_snap.resets_at if cloud_usage_snap else None
+    current_month = (
+        cloud_usage_snap.month if cloud_usage_snap else datetime.now(UTC).strftime("%Y-%m")
+    )
+    if db_ok:
+        try:
+            async with db_manager.session_scope() as db_sess:
+                q_repo = ExecutionQueueRepository(db_sess)
+                usage_row = await q_repo.get_cloud_monthly_usage(
+                    provider="onlinecompiler", year_month=current_month
+                )
+                if usage_row is not None:
+                    local_runs_used = int(usage_row.runs_used)
+                    if usage_row.last_success_at is not None and (
+                        db_last_success is None or usage_row.last_success_at > db_last_success
+                    ):
+                        db_last_success = usage_row.last_success_at
+                    if usage_row.last_error_at is not None and (
+                        db_last_error_at is None or usage_row.last_error_at > db_last_error_at
+                    ):
+                        db_last_error_at = usage_row.last_error_at
+                        db_last_error_code = usage_row.last_error_code
+                        db_last_error_msg = usage_row.last_error_message
+                    if db_provider_used is None:
+                        db_provider_used = usage_row.provider_reported_submissions
+                    if db_provider_limit is None:
+                        db_provider_limit = usage_row.provider_reported_limit
+                    if db_provider_remaining is None:
+                        db_provider_remaining = usage_row.provider_reported_remaining
+                    if db_provider_resets is None:
+                        db_provider_resets = usage_row.provider_resets_at
+        except Exception:
+            pass
+
+    effective_readiness_state: CloudReadinessState = cloud_readiness_snap.state
+    if local_runs_used >= settings.onlinecompiler_monthly_hard_quota_limit:
+        cloud_ok = False
+        effective_readiness_state = "quota_exhausted"
+        cloud_check = OperationalCheckStatus(
+            name="onlinecompiler_cloud",
+            status="degraded",
+            latency_ms=cloud_check.latency_ms,
+            detail=(
+                f"Local monthly hard quota ceiling reached "
+                f"({local_runs_used:,}/{settings.onlinecompiler_monthly_hard_quota_limit:,})."
+            ),
+        )
+        checks = [cloud_check if c.name == "onlinecompiler_cloud" else c for c in checks]
+
+    active_provider: str
+    if cloud_ok:
+        active_provider = "onlinecompiler"
+    elif judge0_ok:
+        active_provider = "judge0"
+    elif piston_ok:
+        active_provider = "piston"
+    else:
+        active_provider = "unavailable"
+
+    cloud_telemetry = AdminCloudExecutionTelemetry(
+        cloud_api_configured=is_onlinecompiler_configured(settings),
+        cloud_api_status=cloud_check.status,
+        cloud_readiness_state=effective_readiness_state,
+        cloud_api_latency_ms=cloud_check.latency_ms,
+        cloud_api_detail=cloud_check.detail,
+        last_verified_health_at=cloud_readiness_snap.checked_at,
+        active_provider=(
+            "onlinecompiler"
+            if active_provider == "onlinecompiler"
+            else (
+                "judge0"
+                if active_provider == "judge0"
+                else ("piston" if active_provider == "piston" else "unavailable")
+            )
+        ),
+        pc_independent=cloud_ok,
+        local_judge0_status=judge0_check.status,
+        local_piston_status=piston_check.status,
+        external_worker_status="online" if active_workers_count > 0 else "offline",
+        external_worker_count=active_workers_count,
+        execution_queue_depth=queue_depth_count,
+        month=current_month,
+        local_monthly_runs_used=local_runs_used,
+        hard_quota_ceiling=settings.onlinecompiler_monthly_hard_quota_limit,
+        provider_monthly_used=db_provider_used,
+        provider_monthly_limit=db_provider_limit,
+        provider_monthly_remaining=db_provider_remaining,
+        provider_resets_at=db_provider_resets,
+        circuit_breaker_state=guard_status.state,
+        last_cloud_success_at=db_last_success,
+        last_cloud_error_at=db_last_error_at,
+        last_cloud_error_code=db_last_error_code,
+        last_cloud_error_message=db_last_error_msg,
+    )
+
+    execution_available = cloud_ok or judge0_ok or piston_ok
     overall_ok = db_ok and execution_available
     return AdminOperationsHealthResponse(
         overall_status="ok" if overall_ok else "degraded",
@@ -340,6 +548,7 @@ async def get_admin_operations_health(
         checks=checks,
         execution_stats=exec_stats,
         activity_overview=activity_overview,
+        cloud_execution=cloud_telemetry,
     )
 
 

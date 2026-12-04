@@ -180,6 +180,52 @@ export const adminUserActivityOverviewSchema = z.object({
   notifications_total: z.number().int(),
 });
 
+export const cloudReadinessStateSchema = z.enum([
+  "not_configured",
+  "configured_unverified",
+  "healthy",
+  "degraded",
+  "auth_failed",
+  "rate_limited",
+  "quota_exhausted",
+  "circuit_open",
+  "unavailable",
+]);
+
+export const adminCloudExecutionTelemetrySchema = z.object({
+  cloud_api_configured: z.boolean().default(false),
+  cloud_api_status: z.enum(["ok", "degraded", "unavailable"]).default("unavailable"),
+  cloud_readiness_state: cloudReadinessStateSchema.optional().default("not_configured"),
+  cloud_api_latency_ms: z.number().nullable().optional(),
+  cloud_api_detail: z.string().default(""),
+  last_verified_health_at: z.string().nullable().optional(),
+  active_provider: z
+    .enum(["onlinecompiler", "judge0", "piston", "unavailable"])
+    .default("unavailable"),
+  pc_independent: z.boolean().default(false),
+  local_judge0_status: z
+    .enum(["ok", "degraded", "unavailable"])
+    .default("unavailable"),
+  local_piston_status: z
+    .enum(["ok", "degraded", "unavailable"])
+    .default("unavailable"),
+  external_worker_status: z.enum(["online", "offline"]).default("offline"),
+  external_worker_count: z.number().int().default(0),
+  execution_queue_depth: z.number().int().default(0),
+  month: z.string().default(""),
+  local_monthly_runs_used: z.number().int().default(0),
+  hard_quota_ceiling: z.number().int().default(90000),
+  provider_monthly_used: z.number().int().nullable().optional(),
+  provider_monthly_limit: z.number().int().nullable().optional(),
+  provider_monthly_remaining: z.number().int().nullable().optional(),
+  provider_resets_at: z.string().nullable().optional(),
+  circuit_breaker_state: z.enum(["closed", "open", "half_open"]).default("closed"),
+  last_cloud_success_at: z.string().nullable().optional(),
+  last_cloud_error_at: z.string().nullable().optional(),
+  last_cloud_error_code: z.string().nullable().optional(),
+  last_cloud_error_message: z.string().nullable().optional(),
+});
+
 export const adminOperationsHealthSchema = z.object({
   overall_status: z.enum(["ok", "degraded"]),
   environment: z.string(),
@@ -190,6 +236,7 @@ export const adminOperationsHealthSchema = z.object({
   checks: z.array(operationalCheckStatusSchema),
   execution_stats: adminExecutionFailureStatsSchema.nullable().optional(),
   activity_overview: adminUserActivityOverviewSchema.nullable().optional(),
+  cloud_execution: adminCloudExecutionTelemetrySchema.nullable().optional(),
 });
 
 export const teacherInvitationStatusSchema = z.enum([

@@ -6,6 +6,8 @@ from app.api.v1.deps import get_current_user, get_execution_service
 from app.repositories.identity import UserRecord
 from app.schemas.common import PaginatedResponse
 from app.schemas.problems import (
+    CustomRunRequest,
+    CustomRunResponse,
     RevisionResponse,
     RevisionSaveRequest,
     SubmissionCreateRequest,
@@ -24,12 +26,22 @@ async def create_submission(
     current_user: UserRecord = Depends(get_current_user),
     service: ExecutionService = Depends(get_execution_service),
 ) -> SubmissionResponse:
-    """Run public tests (`run`) or evaluate public + hidden tests (`submit`) via Judge0."""
+    """Run public tests (`run`) or evaluate public + hidden tests (`submit`)."""
     return await service.execute_submission(
         user=current_user,
         payload=payload,
         wait_for_completion=False,
     )
+
+
+@submissions_router.post("/custom-run", response_model=CustomRunResponse)
+async def run_custom_input(
+    payload: CustomRunRequest,
+    current_user: UserRecord = Depends(get_current_user),
+    service: ExecutionService = Depends(get_execution_service),
+) -> CustomRunResponse:
+    """Run authenticated student code against custom stdin + optional expected output."""
+    return await service.execute_custom_run(user=current_user, payload=payload)
 
 
 @submissions_router.get("", response_model=PaginatedResponse[SubmissionSummaryItem])
