@@ -335,7 +335,7 @@ describe("LoginForm portal verification & error distinction", () => {
     });
   });
 
-  it("shows distinct JWT error on backend 401 and connectivity error when backend is unreachable", async () => {
+  it("shows JWT errors and retries backend verification without signing in again", async () => {
     mockSignInWithPassword.mockResolvedValue({ error: null });
     mockGetSession.mockResolvedValue({
       data: { session: { access_token: "expired-jwt" } },
@@ -360,7 +360,19 @@ describe("LoginForm portal verification & error distinction", () => {
     });
     unmount();
 
-    mockVerifyLoginPortal.mockRejectedValueOnce(new BackendUnavailableError());
+    mockSignOut.mockClear();
+    mockSignInWithPassword.mockClear();
+    mockVerifyLoginPortal.mockClear();
+    pushMock.mockClear();
+    mockVerifyLoginPortal
+      .mockRejectedValueOnce(new BackendUnavailableError())
+      .mockResolvedValueOnce({
+        id: "teacher-1",
+        email: "teacher@thinkfirst.test",
+        full_name: "Teacher",
+        roles: ["teacher"],
+        onboarding_completed: true,
+      });
     render(<LoginForm portal="teacher" />);
     fireEvent.change(screen.getByLabelText(/Email address/i), {
       target: { value: "teacher@thinkfirst.test" },
@@ -375,6 +387,22 @@ describe("LoginForm portal verification & error distinction", () => {
         /learning server is temporarily unreachable/i,
       );
     });
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: /Retry permission check/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Sign in as Teacher/i }),
+    ).toBeDisabled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Retry permission check/i }),
+    );
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith("/teacher");
+    });
+    expect(mockSignInWithPassword).toHaveBeenCalledTimes(1);
+    expect(mockVerifyLoginPortal).toHaveBeenCalledTimes(2);
   });
 });
 

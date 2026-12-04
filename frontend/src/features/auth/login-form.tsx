@@ -111,6 +111,10 @@ export function LoginForm({
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [cooldownUntil, setCooldownUntil] = useState<number | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const [pendingVerificationToken, setPendingVerificationToken] = useState<
+    string | null
+  >(null);
+  const [retryingVerification, setRetryingVerification] = useState(false);
   const configured = isSupabaseConfigured();
 
   useEffect(() => {
@@ -175,6 +179,145 @@ export function LoginForm({
     }
   }
 
+  async function finishVerifiedLogin(
+    user: Awaited<ReturnType<typeof fetchCurrentUser>>,
+  ) {
+    if (user.roles.length === 0) {
+      setPendingVerificationToken(null);
+      await createSupabaseBrowserClient().auth.signOut();
+      setServerError(
+        "Your credentials were accepted, but no authorized role is assigned to this account yet. Please contact an administrator.",
+      );
+      return;
+    }
+
+    if (portal && !isAuthorizedForLoginPortal(user.roles, portal)) {
+      setPendingVerificationToken(null);
+      await createSupabaseBrowserClient().auth.signOut();
+      recordFailedAttempt();
+      setServerError(getPortalMismatchMessage(portal, user.roles));
+      setSuggestedPortal(pickSuggestedPortal(user.roles));
+      return;
+    }
+
+    setPendingVerificationToken(null);
+    setFailedAttempts(0);
+    queryClient?.clear();
+    clearApiClientTokenCache();
+    clearClientAuthCaches();
+    const target = portal
+      ? resolvePostLoginRedirect(
+          user.roles,
+          nextPath ?? PORTAL_PATHS[portal],
+        )
+      : resolvePostLoginRedirect(user.roles, nextPath);
+    router.prefetch?.(target);
+    startNavigation(() => router.push(target));
+  }
+
+  async function handleVerificationFailure(
+    verifyErr: unknown,
+    accessToken: string,
+  ) {
+    if (
+      verifyErr instanceof ApiClientError &&
+      verifyErr.status === 403 &&
+      portal
+    ) {
+      let discoveredPortal: RoleName | null = null;
+      let hasNoRoles = false;
+      setPendingVerificationToken(null);
+      try {
+        const actualUser = await fetchCurrentUser(accessToken);
+        if (actualUser.roles.length === 0) {
+          hasNoRoles = true;
+        } else {
+          discoveredPortal = pickSuggestedPortal(actualUser.roles);
+        }
+      } catch {
+        // Fall back cleanly to the backend denial message
+      } finally {
+        await createSupabaseBrowserClient().auth.signOut();
+      }
+
+      recordFailedAttempt();
+      if (hasNoRoles) {
+        setServerError(
+          "Your password was accepted, but no authorized role is assigned to this account yet. Please contact an administrator.",
+        );
+        return;
+      }
+      if (discoveredPortal) {
+        setSuggestedPortal(discoveredPortal);
+      }
+      setServerError(
+        `Your password was accepted, but this account does not have ${PORTAL_LABELS[portal]} portal access. Please sign in through your authorized login portal.`,
+      );
+      return;
+    }
+
+    if (verifyErr instanceof BackendUnavailableError) {
+      setServerError(
+        "Unable to verify your account permissions because the learning server is temporarily unreachable. Please try again in a moment.",
+      );
+      return;
+    }
+
+    setPendingVerificationToken(null);
+    await createSupabaseBrowserClient().auth.signOut();
+
+    if (verifyErr instanceof ApiClientError && verifyErr.status === 401) {
+      setServerError(
+        "Your sign-in session could not be verified by the learning server (invalid or expired authentication token). Please try signing in again.",
+      );
+      return;
+    }
+
+    if (verifyErr instanceof ApiClientError && verifyErr.status === 403) {
+      recordFailedAttempt();
+      setServerError(verifyErr.message);
+      return;
+    }
+
+    setServerError(
+      verifyErr instanceof Error
+        ? verifyErr.message
+        : "Unable to verify your account permissions right now.",
+    );
+  }
+
+  async function retryPortalVerification() {
+    if (!portal || !pendingVerificationToken || retryingVerification) return;
+    setRetryingVerification(true);
+    setServerError(null);
+    try {
+      const user = await verifyLoginPortal(pendingVerificationToken, portal);
+      await finishVerifiedLogin(user);
+    } catch (verifyErr) {
+      await handleVerificationFailure(verifyErr, pendingVerificationToken);
+    } finally {
+      setRetryingVerification(false);
+    }
+  }
+
+  async function switchLoginAccount() {
+    try {
+      const { error } = await createSupabaseBrowserClient().auth.signOut();
+      if (error) {
+        setServerError(formatAuthError(error.message, portal));
+        return;
+      }
+      setPendingVerificationToken(null);
+      setServerError(null);
+    } catch (error) {
+      setServerError(
+        error instanceof Error
+          ? formatAuthError(error.message, portal)
+          : "Unable to switch accounts right now.",
+      );
+    }
+  }
+
   async function onSubmit(values: LoginFormValues) {
     if (cooldownUntil && Date.now() < cooldownUntil) {
       setServerError(
@@ -187,6 +330,7 @@ export function LoginForm({
     setSuggestedPortal(null);
     setUnconfirmedEmail(null);
     setResendFeedback(null);
+    setPendingVerificationToken(null);
 
     try {
       if (onAuthenticate) {
@@ -238,6 +382,7 @@ export function LoginForm({
 
       if (!session?.access_token) {
         await supabase.auth.signOut();
+        setPendingVerificationToken(null);
         setServerError(
           "Your session could not be initialized. Please verify your email and try again.",
         );
@@ -245,101 +390,13 @@ export function LoginForm({
       }
 
       try {
+        if (portal) setPendingVerificationToken(session.access_token);
         const user = portal
           ? await verifyLoginPortal(session.access_token, portal)
           : await fetchCurrentUser(session.access_token);
-
-        if (user.roles.length === 0) {
-          await supabase.auth.signOut();
-          setServerError(
-            "Your credentials were accepted, but no authorized role is assigned to this account yet. Please contact an administrator.",
-          );
-          return;
-        }
-
-        if (portal && !isAuthorizedForLoginPortal(user.roles, portal)) {
-          await supabase.auth.signOut();
-          recordFailedAttempt();
-          setServerError(getPortalMismatchMessage(portal, user.roles));
-          setSuggestedPortal(pickSuggestedPortal(user.roles));
-          return;
-        }
-
-        setFailedAttempts(0);
-        queryClient?.clear();
-        clearApiClientTokenCache();
-        clearClientAuthCaches();
-        const target = portal
-          ? resolvePostLoginRedirect(
-              user.roles,
-              nextPath ?? PORTAL_PATHS[portal],
-            )
-          : resolvePostLoginRedirect(user.roles, nextPath);
-        router.prefetch?.(target);
-        startNavigation(() => router.push(target));
+        await finishVerifiedLogin(user);
       } catch (verifyErr) {
-        if (
-          verifyErr instanceof ApiClientError &&
-          verifyErr.status === 403 &&
-          portal
-        ) {
-          let discoveredPortal: RoleName | null = null;
-          let hasNoRoles = false;
-          try {
-            const actualUser = await fetchCurrentUser(session.access_token);
-            if (actualUser.roles.length === 0) {
-              hasNoRoles = true;
-            } else {
-              discoveredPortal = pickSuggestedPortal(actualUser.roles);
-            }
-          } catch {
-            // Fall back cleanly to the backend denial message
-          } finally {
-            await supabase.auth.signOut();
-          }
-
-          recordFailedAttempt();
-          if (hasNoRoles) {
-            setServerError(
-              "Your password was accepted, but no authorized role is assigned to this account yet. Please contact an administrator.",
-            );
-            return;
-          }
-          if (discoveredPortal) {
-            setSuggestedPortal(discoveredPortal);
-          }
-          setServerError(
-            `Your password was accepted, but this account does not have ${PORTAL_LABELS[portal]} portal access. Please sign in through your authorized login portal.`,
-          );
-          return;
-        }
-
-        await supabase.auth.signOut();
-
-        if (verifyErr instanceof ApiClientError && verifyErr.status === 401) {
-          setServerError(
-            "Your sign-in session could not be verified by the learning server (invalid or expired authentication token). Please try signing in again.",
-          );
-          return;
-        }
-
-        if (verifyErr instanceof ApiClientError && verifyErr.status === 403) {
-          recordFailedAttempt();
-          setServerError(verifyErr.message);
-          return;
-        }
-
-        if (verifyErr instanceof BackendUnavailableError) {
-          setServerError(
-            "Unable to verify your account permissions because the learning server is temporarily unreachable. Please try again in a moment.",
-          );
-          return;
-        }
-        setServerError(
-          verifyErr instanceof Error
-            ? verifyErr.message
-            : "Unable to verify your account permissions right now.",
-        );
+        await handleVerificationFailure(verifyErr, session.access_token);
       }
     } catch (err) {
       recordFailedAttempt();
@@ -406,6 +463,36 @@ export function LoginForm({
               >
                 Open {PORTAL_LABELS[suggestedPortal]} Login →
               </Link>
+            </div>
+          ) : null}
+          {pendingVerificationToken && portal ? (
+            <div className="flex flex-wrap gap-2 pl-6">
+              <button
+                type="button"
+                disabled={retryingVerification}
+                onClick={() => {
+                  void retryPortalVerification();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-900 transition hover:bg-rose-100/60 disabled:opacity-60 dark:border-rose-500/40 dark:bg-slate-900 dark:text-rose-200 dark:hover:bg-rose-950/60"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${retryingVerification ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                {retryingVerification
+                  ? "Checking permissions..."
+                  : "Retry permission check"}
+              </button>
+              <button
+                type="button"
+                disabled={retryingVerification}
+                onClick={() => {
+                  void switchLoginAccount();
+                }}
+                className="rounded-lg px-2 py-1.5 text-xs font-semibold text-rose-800 underline hover:text-rose-950 disabled:opacity-60 dark:text-rose-300 dark:hover:text-rose-100"
+              >
+                Use a different account
+              </button>
             </div>
           ) : null}
           {unconfirmedEmail ? (
@@ -515,7 +602,12 @@ export function LoginForm({
 
       <button
         type="submit"
-        disabled={isSubmitting || isNavigating || secondsLeft > 0}
+        disabled={
+          isSubmitting ||
+          isNavigating ||
+          secondsLeft > 0 ||
+          pendingVerificationToken !== null
+        }
         className="tf-btn-press inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500 sm:text-sm"
       >
         {isSubmitting || isNavigating ? (
