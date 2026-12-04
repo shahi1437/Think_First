@@ -253,3 +253,59 @@ No skip suppresses a known assertion failure. Live integration and local Postgre
 - Render deployment ID could not be retrieved without an authorized Render API/CLI credential in this session.
 
 The merged deployment is live and migration-synchronized. The minimum action required for final live acceptance is an authorized manual sign-in in the open browser to verify Student, Teacher, Admin, navigation, AI Mentor, assignments, notifications, and all five execution languages.
+
+---
+
+## L. Post-Merge Acceptance and Database Restoration Evidence (2026-12-05)
+
+### 1. Public Deployment Verification
+
+| Check | Result |
+| :--- | :--- |
+| Vercel production URL | `https://think-first-pi.vercel.app/` — HTTP `200`, `340 ms` |
+| Vercel production deployment ID | `dpl_2VYQBpENm9deheZj6kFYjiTSno8Z` |
+| Vercel production alias deployment | `think-first-drk8brk2q-staysafe.vercel.app` |
+| Vercel deployment status | `READY`, target `production` |
+| Merge commit | `8a7551f602d4706b379827dd4ec39941a9f5210f` |
+| Vercel merge status | GitHub Vercel status reported success against the merge commit |
+| Render readiness | HTTP `200`, `822 ms` warm |
+| Render metadata | HTTP `200`, app `0.1.0`, environment `production` |
+| Render cold readiness baseline | `40.026 s` in one cold post-merge probe |
+| Piston runtime | HTTP `200`, `/api/v2/runtimes` available |
+| Judge0 languages endpoint | HTTP `401` without credentials, confirming authentication protection |
+
+An exact Render deployment ID and exact Render container source commit could not be retrieved because no authorized Render API credential or deploy event was available. The public health and API metadata endpoints confirm the service is live, but do not expose the container commit.
+
+### 2. Current Database Backup and Disposable Restore
+
+| Artifact | Result |
+| :--- | :--- |
+| Backup file | `thinkfirst-current-backup.sql` |
+| Backup location | Copilot session artifact directory outside the Git repository |
+| Backup size | `209,218 bytes` |
+| Backup method | Supabase CLI `db dump --remote` |
+| Backup point | **Post-migration current production backup**, not a pre-migration backup |
+| Restore target | Disposable local database `thinkfirst_restore_test` |
+| Restore method | Supabase local PostgreSQL container with a template database plus disposable Supabase auth compatibility stubs |
+| Restore result | Completed successfully with no restore errors |
+| Restored public tables | `59` |
+| Restore validation | `profiles`, `problems`, `submissions`, `execution_jobs`, and `cloud_execution_monthly_usage` restored as queryable tables |
+| Disposable database cleanup | Removed after validation |
+
+No production row or migration was changed during backup/restore validation.
+
+### 3. Authenticated Production Acceptance Status
+
+The integrated browser cannot establish an authorized production session; navigating `/student` redirects to `/login/student?next=%2Fstudent`.
+
+Therefore the following remain unverified and must not be reported as achieved:
+
+- Student login-to-dashboard timing.
+- Teacher and Admin login timing.
+- Sidebar navigation and cached revisits.
+- Live Python, JavaScript, C, C++, and Java Run/Submit behavior.
+- Cloud-only OnlineCompiler execution.
+- AI Mentor, assignments, grading, and notification persistence.
+- Live Admin cloud telemetry.
+
+The exact minimum blocker is an authorized Student, Teacher, or Admin session in the production browser.
