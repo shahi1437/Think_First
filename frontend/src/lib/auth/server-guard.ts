@@ -20,7 +20,7 @@ type SessionResolution =
 
 // Deduplicate identity verification within a single RSC request
 // (prevents duplicate round-trips across layout.tsx and page.tsx without caching across requests/users).
-// Note: proxy.ts already refreshes Supabase Auth cookies via supabase.auth.getUser(), and
+// Note: proxy.ts already refreshes Supabase Auth cookies via supabase.auth.getClaims(), and
 // fetchCurrentUser() cryptographically verifies the Supabase JWT signature/audience/expiry via JWKS
 // and enforces DB-backed roles on FastAPI — avoiding a redundant second Supabase HTTP round-trip here.
 const resolveVerifiedSession = cache(async (): Promise<SessionResolution> => {

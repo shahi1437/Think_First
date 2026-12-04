@@ -959,12 +959,12 @@ class ExecutionQueueRepository:
         transport: str = "cloud_onlinecompiler",
     ) -> tuple[ExecutionJob, Verdict | None]:
         """Atomically persist cloud execution outcomes onto ExecutionJob + Submission."""
-        now = datetime.now(UTC)
         job = (
             await self._session.execute(
                 select(ExecutionJob).where(ExecutionJob.id == job_id).with_for_update()
             )
         ).scalar_one_or_none()
+        now = datetime.now(UTC)
         if job is None:
             raise AppError(
                 code="JOB_NOT_FOUND",
@@ -1140,12 +1140,12 @@ class ExecutionQueueRepository:
         cloud_still_eligible: bool = False,
     ) -> ExecutionJob:
         """Requeue a cloud-claimed job for backup workers (or shutdown recovery) or fail clearly."""
-        now = datetime.now(UTC)
         job = (
             await self._session.execute(
                 select(ExecutionJob).where(ExecutionJob.id == job_id).with_for_update()
             )
         ).scalar_one_or_none()
+        now = datetime.now(UTC)
         if job is None:
             raise AppError(
                 code="JOB_NOT_FOUND",

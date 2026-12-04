@@ -47,23 +47,6 @@ _FALLBACK_TRIGGER_ERROR_CODES = frozenset(
 )
 
 
-_JUDGE0_SANDBOX_INFRA_SIGNATURES: tuple[str, ...] = (
-    "fatal process oom in coderange setup",
-    "error occurred during initialization of vm",
-    "could not reserve enough space for",
-    "could not allocate metaspace",
-    "no such file or directory @ rb_sysopen - /box/",
-)
-
-
-def _is_sandbox_infrastructure_outcome(outcome: Judge0ExecutionOutcome) -> bool:
-    """Detect sandbox/VM startup failures (NOT student code mistakes)."""
-    if outcome.status_id == 13 or outcome.verdict == "internal_error":
-        return True
-    combined = f"{outcome.compile_output or ''}\n{outcome.stderr or ''}".lower()
-    return any(sig in combined for sig in _JUDGE0_SANDBOX_INFRA_SIGNATURES)
-
-
 def _is_provider_outage(exc: Exception) -> bool:
     if isinstance(exc, AppError):
         return exc.code in _FALLBACK_TRIGGER_ERROR_CODES or exc.status_code in (
@@ -77,6 +60,25 @@ def _is_provider_outage(exc: Exception) -> bool:
     if isinstance(exc, httpx.HTTPStatusError):
         return exc.response.status_code >= 500 or exc.response.status_code == 429
     return False
+
+
+def _is_vm_initialization_failure(outcome: Judge0ExecutionOutcome) -> bool:
+    combined = "\n".join(
+        value
+        for value in (
+            outcome.stderr,
+            outcome.compile_output,
+            outcome.status_description,
+        )
+        if value
+    ).lower()
+    return (
+        "fatal process oom" in combined
+        and ("coderange setup" in combined or "jvm" in combined or "v8" in combined)
+    ) or (
+        "failed to initialize" in combined
+        and ("language runtime" in combined or "jvm" in combined or "v8" in combined)
+    )
 
 
 class ResilientExecutionClient:
@@ -136,6 +138,12 @@ class ResilientExecutionClient:
                         ),
                         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                     )
+                if _is_vm_initialization_failure(cloud_outcome):
+                    raise AppError(
+                        code="EXECUTION_SERVICE_UNAVAILABLE",
+                        message="Cloud sandbox language runtime failed to initialize.",
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    )
                 # NEVER trigger fallback on normal student code verdicts.
                 return cloud_outcome
             except Exception as exc:
@@ -165,13 +173,19 @@ class ResilientExecutionClient:
                     cpu_time_limit_seconds=cpu_time_limit_seconds,
                     memory_limit_kb=memory_limit_kb,
                 )
-                if _is_sandbox_infrastructure_outcome(outcome):
+                if outcome.status_id == 13 or outcome.verdict == "internal_error":
                     raise AppError(
                         code="EXECUTION_SERVICE_UNAVAILABLE",
                         message=(
                             "Primary sandbox runtime failed to initialize the language VM "
                             f"(status_id={outcome.status_id})."
                         ),
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    )
+                if _is_vm_initialization_failure(outcome):
+                    raise AppError(
+                        code="EXECUTION_SERVICE_UNAVAILABLE",
+                        message="Primary sandbox language runtime failed to initialize.",
                         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                     )
                 # NEVER trigger fallback on normal student execution verdicts.

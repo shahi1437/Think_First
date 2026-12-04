@@ -6,9 +6,8 @@ import hashlib
 import json
 import sys
 from pathlib import Path
+from threading import Lock
 from typing import Any
-
-import joblib
 
 from app.core.config import Settings
 from app.core.logging import get_logger
@@ -52,6 +51,7 @@ class MLErrorClassifierService:
         self._settings = settings
         self._bundle: dict[str, Any] | None = None
         self._load_attempted = False
+        self._load_lock = Lock()
         self._fallback = RuleBasedErrorClassifier()
 
     def _trusted_artifacts_dir(self) -> Path:
@@ -125,33 +125,33 @@ class MLErrorClassifierService:
         return True
 
     def _ensure_loaded(self) -> dict[str, Any] | None:
-        if self._load_attempted:
+        with self._load_lock:
+            if not self._load_attempted:
+                self._bundle = self._load_trusted_bundle()
+                self._load_attempted = True
             return self._bundle
-        self._load_attempted = True
+
+    def _load_trusted_bundle(self) -> dict[str, Any] | None:
         artifact_path = self._resolve_artifact_path()
         if not artifact_path.exists():
             logger.warning("ml_artifact_missing", path=str(artifact_path))
             return None
         if not self._verify_artifact_integrity(artifact_path):
-            self._bundle = None
             return None
         try:
+            import joblib
+
             loaded = joblib.load(artifact_path)
             if isinstance(loaded, dict) and "pipeline" in loaded:
-                self._bundle = loaded
                 logger.info(
                     "ml_artifact_loaded",
                     model_version=loaded.get("model_version"),
                     holdout_macro_f1=loaded.get("holdout_macro_f1"),
                 )
+                return loaded
         except Exception as exc:
             logger.error("ml_artifact_load_failed", error_type=type(exc).__name__)
-            self._bundle = None
-        return self._bundle
-
-    def warmup(self) -> bool:
-        """Eagerly load the trained artifact at startup to avoid cold-start latency."""
-        return self._ensure_loaded() is not None
+        return None
 
     def get_status_summary(self) -> dict[str, Any]:
         """Return non-sensitive ML classifier readiness metadata for admin telemetry."""

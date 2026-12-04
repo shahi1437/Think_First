@@ -4,12 +4,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, Eye, EyeOff, Loader2, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState, useTransition } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import {
   ApiClientError,
   BackendUnavailableError,
+  clearApiClientTokenCache,
   fetchCurrentUser,
   verifyLoginPortal,
 } from "@/lib/api-client";
@@ -94,6 +96,8 @@ export function LoginForm({
   onAuthenticate,
 }: LoginFormProps) {
   const router = useRouter();
+  const queryClient = useContext(QueryClientContext);
+  const [isNavigating, startNavigation] = useTransition();
   const [serverError, setServerError] = useState<string | null>(
     initialError ?? null,
   );
@@ -204,17 +208,19 @@ export function LoginForm({
               nextPath ?? PORTAL_PATHS[portal],
             )
           : resolvePostLoginRedirect(resolvedRoles, nextPath);
-        router.push(target);
-        router.refresh();
+        router.prefetch?.(target);
+        startNavigation(() => router.push(target));
         return;
       }
 
       const normalizedEmail = values.email.trim().toLowerCase();
       const supabase = createSupabaseBrowserClient();
-      const { error } = await supabase.auth.signInWithPassword({
+      const signInResult = await supabase.auth.signInWithPassword({
         email: normalizedEmail,
         password: values.password,
       });
+      let session = signInResult.data?.session ?? null;
+      const error = signInResult.error;
 
       if (error) {
         recordFailedAttempt();
@@ -225,9 +231,10 @@ export function LoginForm({
         return;
       }
 
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        const existingSession = await supabase.auth.getSession();
+        session = existingSession.data.session;
+      }
 
       if (!session?.access_token) {
         await supabase.auth.signOut();
@@ -259,6 +266,8 @@ export function LoginForm({
         }
 
         setFailedAttempts(0);
+        queryClient?.clear();
+        clearApiClientTokenCache();
         clearClientAuthCaches();
         const target = portal
           ? resolvePostLoginRedirect(
@@ -266,8 +275,8 @@ export function LoginForm({
               nextPath ?? PORTAL_PATHS[portal],
             )
           : resolvePostLoginRedirect(user.roles, nextPath);
-        router.push(target);
-        router.refresh();
+        router.prefetch?.(target);
+        startNavigation(() => router.push(target));
       } catch (verifyErr) {
         if (
           verifyErr instanceof ApiClientError &&
@@ -506,10 +515,10 @@ export function LoginForm({
 
       <button
         type="submit"
-        disabled={isSubmitting || secondsLeft > 0}
+        disabled={isSubmitting || isNavigating || secondsLeft > 0}
         className="tf-btn-press inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500 sm:text-sm"
       >
-        {isSubmitting ? (
+        {isSubmitting || isNavigating ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             Signing in...

@@ -6,6 +6,8 @@ import {
 } from "@/lib/api-client";
 import { requireAuthenticatedUser } from "@/lib/auth/server-guard";
 import { AdminDashboardClient } from "@/features/admin/admin-dashboard-client";
+import { Suspense } from "react";
+import { DashboardOpening } from "@/features/dashboard/dashboard-opening";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +17,37 @@ export default async function AdminDashboardPage() {
     currentPath: "/admin",
   });
 
+  return (
+    <div className="space-y-6">
+      <Suspense
+        fallback={
+          <DashboardOpening
+            title={user.full_name || user.email}
+            label="admin overview"
+            links={[
+              { href: "/admin/problems", label: "Problem Studio" },
+              { href: "/admin/audit", label: "Users & Audit" },
+            ]}
+          />
+        }
+      >
+        <AdminDashboardContent
+          accessToken={accessToken}
+          adminName={user.full_name || user.email}
+        />
+      </Suspense>
+      <SystemStatusCard />
+    </div>
+  );
+}
+
+async function AdminDashboardContent({
+  accessToken,
+  adminName,
+}: {
+  accessToken: string;
+  adminName: string;
+}) {
   const [overview, operationsHealth, teacherMgmt] = await Promise.all([
     fetchAdminOverview(accessToken),
     fetchAdminOperationsHealth(accessToken).catch(() => null),
@@ -22,16 +55,13 @@ export default async function AdminDashboardPage() {
   ]);
 
   return (
-    <div className="space-y-6">
-      <AdminDashboardClient
-        adminName={user.full_name || user.email}
-        overview={overview}
-        operationsHealth={operationsHealth}
-        accessToken={accessToken}
-        initialActiveTeachers={teacherMgmt?.active_teachers ?? []}
-        initialTeacherInvitations={teacherMgmt?.invitations ?? []}
-      />
-      <SystemStatusCard />
-    </div>
+    <AdminDashboardClient
+      adminName={adminName}
+      overview={overview}
+      operationsHealth={operationsHealth}
+      accessToken={accessToken}
+      initialActiveTeachers={teacherMgmt?.active_teachers ?? []}
+      initialTeacherInvitations={teacherMgmt?.invitations ?? []}
+    />
   );
 }

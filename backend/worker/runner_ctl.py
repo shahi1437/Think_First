@@ -25,6 +25,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -33,6 +34,7 @@ _REPO_ROOT = _BACKEND_DIR.parent
 if str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
 
+from app.core.config import is_loopback_host  # noqa: E402
 from app.integrations.piston.client import _LANGUAGE_SPECS_BY_SLUG  # noqa: E402
 from worker.execution_worker import (  # noqa: E402
     SUPPORTED_SLUGS,
@@ -594,6 +596,18 @@ def restart_runner(env_file: Path) -> int:
     return start_runner(env_file, self_check_only=False)
 
 
+def _allows_worker_credentials(api_base: str) -> bool:
+    try:
+        endpoint = urlsplit(api_base)
+        host = endpoint.hostname
+        _ = endpoint.port
+    except ValueError:
+        return False
+    if not host or endpoint.username is not None or endpoint.password is not None:
+        return False
+    return endpoint.scheme == "https" or (endpoint.scheme == "http" and is_loopback_host(host))
+
+
 def status_runner(env_file: Path, *, probe_production: bool = True) -> int:
     """Display accurate, non-secret status across Docker, Judge0, Piston, Worker & Production."""
     docker_on = _docker_available()
@@ -645,7 +659,7 @@ def status_runner(env_file: Path, *, probe_production: bool = True) -> int:
     pc_independent = False
     prod_api_reachable = False
 
-    if probe_production and api_base:
+    if probe_production and _allows_worker_credentials(api_base):
         try:
             with httpx.Client(timeout=20.0, follow_redirects=False) as client:
                 ready = client.get(f"{api_base.rstrip('/')}/health/ready")
@@ -772,7 +786,11 @@ def status_runner(env_file: Path, *, probe_production: bool = True) -> int:
     fallback_provider_label = (
         f"Local Judge0 CE ({j0_base})"
         if (pc_independent and j0_healthy and worker_running)
-        else (f"Piston ({piston_base})" if (piston_enabled and piston_healthy) else "NONE ONLINE")
+        else (
+            f"Piston ({piston_base})"
+            if piston_enabled and piston_healthy and worker_running
+            else "NONE ONLINE"
+        )
     )
 
     bar = "=" * 70

@@ -387,7 +387,7 @@ class OutboundExecutionWorker:
                             "execution_provider": res.execution_provider,
                         }
                     )
-                    # Fast-fail remaining test cases on compilation error
+                    # Fast-fail remaining test cases on identical compiler failure.
                     if res.verdict == "compilation_error":
                         for rem in test_cases[len(outcomes) :]:
                             outcomes.append(
@@ -419,14 +419,20 @@ class OutboundExecutionWorker:
             except asyncio.CancelledError:
                 # Release cleanly if cancelled mid-flight
                 await self._release_job(
-                    client, job_id, claim_token, "worker_cancelled", requeue=True
+                    client,
+                    job_id,
+                    claim_token,
+                    "worker_cancelled",
+                    requeue=True,
                 )
                 raise
             except Exception as exc:
                 engine_error = f"Local Judge0 execution error ({type(exc).__name__})."
                 error_code = "LOCAL_JUDGE0_ERROR"
                 logger.error(
-                    "worker_judge0_unexpected_error", job_id=job_id, error=type(exc).__name__
+                    "worker_judge0_unexpected_error",
+                    job_id=job_id,
+                    error=type(exc).__name__,
                 )
 
             result_payload: dict[str, Any] = {
@@ -436,7 +442,7 @@ class OutboundExecutionWorker:
                 "error_code": error_code,
             }
             # Bounded retry with backoff & Retry-After on transient 429/5xx/network errors (CR-35);
-            # keep _lease_keeper active during retries so leases cannot expire mid-delivery (CR2-08)
+            # Keep _lease_keeper active throughout retries so the lease cannot expire.
             resp: httpx.Response | None = None
             for attempt in range(3):
                 try:

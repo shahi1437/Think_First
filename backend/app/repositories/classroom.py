@@ -8,7 +8,7 @@ from uuid import UUID
 
 from sqlalchemy import desc, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import load_only, selectinload
 
 from app.models.classroom import (
     Assignment,
@@ -731,6 +731,15 @@ class ClassroomRepository:
             return []
         res = await self._session.execute(
             select(AssignmentAttempt)
+            .options(
+                load_only(
+                    AssignmentAttempt.course_id,
+                    AssignmentAttempt.student_id,
+                    AssignmentAttempt.verdict,
+                    AssignmentAttempt.hints_used,
+                    raiseload=True,
+                )
+            )
             .where(AssignmentAttempt.course_id.in_(course_ids))
             .order_by(desc(AssignmentAttempt.submitted_at))
         )

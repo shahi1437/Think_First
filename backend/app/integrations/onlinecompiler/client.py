@@ -340,12 +340,13 @@ class OnlineCompilerRuntimeGuard:
         *,
         ttl_seconds: float,
         expected_generation: int | None = None,
-    ) -> None:
+    ) -> bool:
         with self._lock:
             if expected_generation is not None and expected_generation != self._generation:
-                return
+                return False
             self._cached_readiness = snapshot
             self._cached_readiness_until_mono = time.monotonic() + max(1.0, ttl_seconds)
+            return True
 
 
 _GUARDS_LOCK = threading.Lock()
@@ -428,13 +429,11 @@ class HttpOnlineCompilerClient:
             # Check optional per-key numeric quota object (`key.remaining`) without ever
             # reading, logging, or exposing any raw key string/credential field.
             raw_key_obj = raw.get("key")
-            if isinstance(raw_key_obj, dict):
-                raw_key_rem = raw_key_obj.get("remaining")
-                if raw_key_rem is not None and not isinstance(raw_key_rem, bool):
-                    key_rem_val = int(raw_key_rem)
-                    if key_rem_val < 0:
-                        return None
-                    remaining = min(remaining, key_rem_val)
+            if isinstance(raw_key_obj, dict) and "remaining" in raw_key_obj:
+                raw_key_rem = raw_key_obj["remaining"]
+                if type(raw_key_rem) is not int or raw_key_rem < 0:
+                    return None
+                remaining = min(remaining, raw_key_rem)
             if submissions < 0 or monthly_limit <= 0 or remaining < 0:
                 return None
             resets_at = _parse_iso_datetime(raw.get("resets_at"))
@@ -802,9 +801,16 @@ class HttpOnlineCompilerClient:
             checked_at=now,
             usage=usage_snap,
         )
-        self._guard.set_cached_readiness(
+        if not self._guard.set_cached_readiness(
             snap, ttl_seconds=60.0, expected_generation=probe_generation
-        )
+        ):
+            return CloudReadinessSnapshot(
+                state="degraded",
+                ready=False,
+                detail="Cloud execution availability changed during the readiness probe.",
+                latency_ms=lat,
+                checked_at=now,
+            )
         return snap
 
     async def _reserve_monthly_quota(self) -> str | None:
@@ -1200,13 +1206,14 @@ class HttpOnlineCompilerClient:
                 if not math.isfinite(parsed_mem) or parsed_mem > 100_000_000.0:
                     raise ValueError("memory_kb out of safe bounds")
                 memory_kb = max(0, round(parsed_mem))
-        except ValueError:
+        except (ValueError, OverflowError):
             await self._fail_invalid_response(
                 "OnlineCompiler.io response contained invalid numeric time/memory fields."
             )
 
         token = str(response_data.get("token") or "onlinecompiler-cloud")
-        stdout = _cap_output(_b64_decode(response_data.get("stdout")))
+        decoded_stdout = _b64_decode(response_data.get("stdout"))
+        stdout = _cap_output(decoded_stdout)
         stderr = _cap_output(_b64_decode(response_data.get("stderr")))
         compile_output = _cap_output(_b64_decode(response_data.get("compile_output")))
         sandbox_message = _cap_output(_b64_decode(response_data.get("message")))
@@ -1253,7 +1260,7 @@ class HttpOnlineCompilerClient:
         verdict: Verdict
         if status_id == 3:
             if compare_expected:
-                if _normalize_output(stdout) == _normalize_output(expected_output):
+                if _normalize_output(decoded_stdout) == _normalize_output(expected_output):
                     verdict = "accepted"
                     final_status_id = 3
                     final_desc = "Accepted"
@@ -1282,13 +1289,8 @@ class HttpOnlineCompilerClient:
             status_id == 12
             and sandbox_message
             and "caught fatal signal 9" in sandbox_message.lower()
-            and (
-                memory_kb in (None, 0)
-                or memory_kb >= int(ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB * 0.95)
-            )
         ):
-            # OnlineCompiler cgroup OOM kills exceeding 512 MiB report status 12 + signal 9
-            # with zeroed memory telemetry after forced termination.
+            # Upstream status 12 plus a fatal kernel signal is a sandbox memory/OOM outcome.
             verdict = "memory_limit_exceeded"
             final_status_id = 12
             final_desc = "Memory Limit Exceeded"

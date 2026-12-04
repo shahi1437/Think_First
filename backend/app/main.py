@@ -10,7 +10,6 @@ from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.v1.deps import get_ml_classifier_service
 from app.api.v1.health import health_router
 from app.api.v1.router import api_v1_router
 from app.core.config import IPNetwork, Settings, get_settings
@@ -118,7 +117,6 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     embedded_worker: EmbeddedExecutionWorker | None = None
     cloud_consumer: CloudExecutionConsumer | None = None
     if settings.app_env != "test":
-        get_ml_classifier_service(settings).warmup()
         embedded_worker = start_embedded_worker_if_enabled(settings=settings)
         cloud_consumer = start_cloud_consumer_if_configured(settings=settings)
     prod_issues = settings.validate_production_readiness()

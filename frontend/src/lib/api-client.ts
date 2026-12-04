@@ -238,12 +238,13 @@ async function sleepWithAbort(ms: number, signal?: AbortSignal | null): Promise<
   });
 }
 
-const refreshedTokenByStale = new Map<string, string>();
 let inFlightBrowserRefresh: Promise<string | null> | null = null;
+let authGeneration = 0;
 
 export function clearApiClientTokenCache(): void {
-  refreshedTokenByStale.clear();
+  authGeneration += 1;
   inFlightBrowserRefresh = null;
+  browserGetInFlight.clear();
 }
 
 function extractBearerToken(headers?: HeadersInit): string | null {
@@ -283,22 +284,23 @@ async function refreshBrowserAccessToken(): Promise<string | null> {
   if (inFlightBrowserRefresh) {
     return inFlightBrowserRefresh;
   }
-  inFlightBrowserRefresh = (async () => {
+  const refresh = (async () => {
     try {
       const supabase = createSupabaseBrowserClient();
       const { data, error } = await supabase.auth.refreshSession();
       if (!error && data.session?.access_token) {
         return data.session.access_token;
       }
-      const fallback = await supabase.auth.getSession();
-      return fallback.data.session?.access_token ?? null;
+      return null;
     } catch {
       return null;
-    } finally {
-      inFlightBrowserRefresh = null;
     }
   })();
-  return inFlightBrowserRefresh;
+  inFlightBrowserRefresh = refresh;
+  void refresh.then(() => {
+    if (inFlightBrowserRefresh === refresh) inFlightBrowserRefresh = null;
+  });
+  return refresh;
 }
 
 async function safeFetchOnce(
@@ -359,66 +361,43 @@ function extractJwtSub(token: string | null | undefined): string | null {
   }
 }
 
-async function safeFetch(
+async function safeFetchInternal(
   input: string,
   init?: RequestInit,
   timeoutMs: number = DEFAULT_TIMEOUT_MS,
 ): Promise<Response> {
   const initialToken = extractBearerToken(init?.headers);
-  const cachedReplacement =
-    initialToken && typeof window !== "undefined"
-      ? refreshedTokenByStale.get(initialToken)
-      : undefined;
-  const effectiveInit =
-    cachedReplacement && init
-      ? {
-        ...init,
-        headers: replaceBearerHeader(init.headers, cachedReplacement),
-      }
-      : init;
-
-  let response: Response;
-  try {
-    response = await safeFetchOnce(input, effectiveInit, timeoutMs);
-  } catch (err) {
-    // Bounded single cold-start retry strictly for idempotent GET/HEAD reads when
-    // Render free-tier wakes from sleep. Never auto-retry mutating requests.
-    if (
-      err instanceof BackendUnavailableError &&
-      isIdempotentMethod(effectiveInit?.method) &&
-      !effectiveInit?.signal?.aborted
-    ) {
-      await sleepWithAbort(COLD_START_RETRY_DELAY_MS, effectiveInit?.signal);
-      response = await safeFetchOnce(input, effectiveInit, timeoutMs);
-    } else {
-      throw err;
+  const requestGeneration = authGeneration;
+  const canRetry = isIdempotentMethod(init?.method);
+  const response = await safeFetchOnce(input, init, timeoutMs).catch((err) => {
+    if (err instanceof BackendUnavailableError && canRetry && !init?.signal?.aborted) {
+      return null;
     }
-  }
+    throw err;
+  });
   if (
-    RETRYABLE_COLD_START_STATUSES.has(response.status) &&
-    isIdempotentMethod(effectiveInit?.method) &&
-    !effectiveInit?.signal?.aborted
+    canRetry &&
+    (!response || RETRYABLE_COLD_START_STATUSES.has(response.status))
   ) {
-    await sleepWithAbort(COLD_START_RETRY_DELAY_MS, effectiveInit?.signal);
-    response = await safeFetchOnce(input, effectiveInit, timeoutMs);
+    await sleepWithAbort(COLD_START_RETRY_DELAY_MS, init?.signal);
+    return safeFetchOnce(input, init, timeoutMs);
   }
+  if (!response) throw new BackendUnavailableError();
   if (
     response.status === 401 &&
+    canRetry &&
+    !init?.signal?.aborted &&
     initialToken &&
     typeof window !== "undefined" &&
     isSupabaseConfigured()
   ) {
     const freshToken = await refreshBrowserAccessToken();
-    const sentToken = cachedReplacement ?? initialToken;
-    const sentSub = extractJwtSub(sentToken);
+    const sentSub = extractJwtSub(initialToken);
     const freshSub = extractJwtSub(freshToken);
-    // Never retry a request under a DIFFERENT account's token after session switch (CR2-29)
-    const sameAccount = !sentSub || !freshSub || sentSub === freshSub;
-    if (freshToken && freshToken !== sentToken && sameAccount) {
-      if (refreshedTokenByStale.size >= 8) {
-        refreshedTokenByStale.clear();
-      }
-      refreshedTokenByStale.set(initialToken, freshToken);
+    if (
+      freshToken && freshToken !== initialToken && sentSub && sentSub === freshSub &&
+      requestGeneration === authGeneration && !init?.signal?.aborted
+    ) {
       return safeFetchOnce(
         input,
         {
@@ -430,6 +409,37 @@ async function safeFetch(
     }
   }
   return response;
+}
+
+const browserGetInFlight = new Map<string, Promise<Response>>();
+
+function safeFetch(
+  input: string,
+  init?: RequestInit,
+  timeoutMs: number = DEFAULT_TIMEOUT_MS,
+): Promise<Response> {
+  if (
+    typeof window === "undefined" ||
+    (init?.method || "GET").trim().toUpperCase() !== "GET" ||
+    init?.signal
+  ) {
+    return safeFetchInternal(input, init, timeoutMs);
+  }
+
+  const authorization = extractBearerToken(init?.headers);
+  const key = authorization ? `${input}|${authorization}` : input;
+  const existing = browserGetInFlight.get(key);
+  if (existing) {
+    return existing.then((response) => response.clone());
+  }
+
+  const request = safeFetchInternal(input, init, timeoutMs).finally(() => {
+    if (browserGetInFlight.get(key) === request) {
+      browserGetInFlight.delete(key);
+    }
+  });
+  browserGetInFlight.set(key, request);
+  return request.then((response) => response.clone());
 }
 
 async function parseErrorResponse(response: Response): Promise<ApiClientError> {
@@ -571,6 +581,7 @@ export async function fetchProblems(
     offset?: number;
   },
   baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+  signal?: AbortSignal,
 ): Promise<{ items: StudentProblemListItem[]; total: number }> {
   const query = new URLSearchParams();
   if (params?.search) query.set("search", params.search);
@@ -590,6 +601,7 @@ export async function fetchProblems(
     {
       headers: authHeaders(accessToken),
       cache: "no-store",
+      signal,
     },
   );
   if (!response.ok) throw await parseErrorResponse(response);
