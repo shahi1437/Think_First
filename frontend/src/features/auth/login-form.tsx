@@ -406,6 +406,7 @@ export function LoginForm({
     setServerError(null);
     const generation = ++verificationGeneration.current;
     const expectedUserId = verifyingUserId.current;
+    let attemptedToken: string | null = null;
     try {
       const supabase = createSupabaseBrowserClient();
       const {
@@ -453,16 +454,29 @@ export function LoginForm({
         return;
       }
 
-      setPendingVerificationToken(session.access_token);
-      const user = await verifyLoginPortal(session.access_token, portal);
+      attemptedToken = session.access_token;
+      setPendingVerificationToken(attemptedToken);
+      const user = await verifyLoginPortal(
+        attemptedToken,
+        portal,
+        undefined,
+        (token) => {
+          attemptedToken = token;
+          if (generation === verificationGeneration.current) {
+            setPendingVerificationToken(token);
+          }
+        },
+      );
       if (generation === verificationGeneration.current) await finishVerifiedLogin(user);
     } catch (verifyErr) {
       if (generation === verificationGeneration.current) {
-        await handleVerificationFailure(
-          verifyErr,
-          pendingVerificationToken,
-          generation,
-        );
+        if (attemptedToken) {
+          await handleVerificationFailure(verifyErr, attemptedToken, generation);
+        } else {
+          setServerError(
+            "Unable to refresh your sign-in session right now. Please retry the permission check.",
+          );
+        }
       }
     } finally {
       if (generation === verificationGeneration.current) setRetryingVerification(false);
@@ -568,15 +582,30 @@ export function LoginForm({
 
       verifyingUserId.current = session.user?.id;
       const generation = ++verificationGeneration.current;
+      let attemptedVerificationToken = session.access_token;
       if (portal) setPendingVerificationToken(session.access_token);
       try {
         const user = portal
-          ? await verifyLoginPortal(session.access_token, portal)
+          ? await verifyLoginPortal(
+              session.access_token,
+              portal,
+              undefined,
+              (token) => {
+                attemptedVerificationToken = token;
+                if (generation === verificationGeneration.current) {
+                  setPendingVerificationToken(token);
+                }
+              },
+            )
           : await fetchCurrentUser(session.access_token);
         if (generation === verificationGeneration.current) await finishVerifiedLogin(user);
       } catch (verifyErr) {
         if (generation === verificationGeneration.current) {
-          await handleVerificationFailure(verifyErr, session.access_token, generation);
+          await handleVerificationFailure(
+            verifyErr,
+            attemptedVerificationToken,
+            generation,
+          );
         }
       }
     } catch (err) {
