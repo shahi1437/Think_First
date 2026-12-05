@@ -231,6 +231,18 @@ function isPortalVerificationRequest(input: string, method?: string): boolean {
   }
 }
 
+function isProfileMutationRequest(input: string, method?: string): boolean {
+  const normalizedMethod = (method || "GET").trim().toUpperCase();
+  if (!["PATCH", "POST", "DELETE"].includes(normalizedMethod)) return false;
+  try {
+    return /^\/api\/v1\/users\/me\/profile\/(?:student|teacher|admin|avatar)$/.test(
+      new URL(input).pathname.replace(/\/+$/, ""),
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function sleepWithAbort(ms: number, signal?: AbortSignal | null): Promise<void> {
   if (signal?.aborted) {
     throw signal.reason ?? new DOMException("Aborted", "AbortError");
@@ -371,6 +383,10 @@ function extractJwtSub(token: string | null | undefined): string | null {
   }
 }
 
+export function getAccessTokenSubject(token: string): string | null {
+  return extractJwtSub(token);
+}
+
 async function safeFetchInternal(
   input: string,
   init?: RequestInit,
@@ -382,6 +398,7 @@ async function safeFetchInternal(
   const requestGeneration = authGeneration;
   const canRetry = isIdempotentMethod(init?.method);
   const canRetryPortalVerification = isPortalVerificationRequest(input, init?.method);
+  const canRetryProfileMutation = isProfileMutationRequest(input, init?.method);
   const canRetryColdStart = canRetry || canRetryPortalVerification;
   let response = await safeFetchOnce(input, init, timeoutMs).catch((err) => {
     if (
@@ -403,7 +420,7 @@ async function safeFetchInternal(
   if (!response) throw new BackendUnavailableError();
   if (
     response.status === 401 &&
-    (canRetry || canRetryPortalVerification) &&
+    (canRetry || canRetryPortalVerification || canRetryProfileMutation) &&
     !init?.signal?.aborted &&
     initialToken &&
     typeof window !== "undefined" &&
@@ -533,6 +550,171 @@ export async function fetchBackendConnectivity(
     readiness: healthReadySchema.parse(readyJson),
     readinessHttpStatus: readyResponse.status,
   };
+}
+
+export interface PrivateProfile {
+  full_name: string | null;
+  email: string;
+  portal: "student" | "teacher" | "admin";
+  authorized_instructor: boolean;
+  account_created_at: string;
+  completion_percent: number;
+  learning_preferences: Record<string, string | number> | null;
+  common: Record<string, string | null>;
+  student: Record<string, string | null> | null;
+  teacher: Record<string, string | number | null> | null;
+}
+
+export interface PrivateProfileSummary {
+  portal: "student" | "teacher" | "admin";
+  completion_percent: number;
+  student?: {
+    distinct_problems_solved: number;
+    accepted_submissions: number;
+    submission_success_rate: number | null;
+    completed_lessons: number;
+    learning_streak_days: number;
+    recent_activity_days: string[];
+    joined_classrooms: number;
+  } | null;
+  teacher?: {
+    active_classrooms: number;
+    distinct_enrolled_students: number;
+    published_assignments: number;
+    reviewed_submissions: number;
+    pending_reviews: number;
+  } | null;
+}
+
+export interface PrivateProfileAvatar {
+  avatar_path: string | null;
+  signed_url: string | null;
+  cleanup_pending?: boolean;
+}
+
+export async function requestPrivateProfile(
+  accessToken: string,
+  portal: "student" | "teacher" | "admin",
+  options: { signal?: AbortSignal; update?: object } = {},
+): Promise<PrivateProfile> {
+  const response = await safeFetch(
+    `${publicEnv.NEXT_PUBLIC_API_BASE_URL}/api/v1/users/me/profile/${portal}`,
+    {
+      method: options.update ? "PATCH" : "GET",
+      headers: authHeaders(accessToken, Boolean(options.update)),
+      body: options.update ? JSON.stringify(options.update) : undefined,
+      signal: options.signal,
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) throw await parseErrorResponse(response);
+  return response.json() as Promise<PrivateProfile>;
+}
+
+export async function requestPrivateProfileSummary(
+  accessToken: string,
+  portal: "student" | "teacher" | "admin",
+  options: { signal?: AbortSignal } = {},
+): Promise<PrivateProfileSummary> {
+  const response = await safeFetch(
+    `${publicEnv.NEXT_PUBLIC_API_BASE_URL}/api/v1/users/me/profile/${portal}/summary`,
+    {
+      headers: authHeaders(accessToken),
+      signal: options.signal,
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) throw await parseErrorResponse(response);
+  return response.json() as Promise<PrivateProfileSummary>;
+}
+
+export async function requestPrivateProfileAvatar(
+  accessToken: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<PrivateProfileAvatar> {
+  const response = await safeFetch(
+    `${publicEnv.NEXT_PUBLIC_API_BASE_URL}/api/v1/users/me/profile/avatar`,
+    {
+      headers: authHeaders(accessToken),
+      signal: options.signal,
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) throw await parseErrorResponse(response);
+  return response.json() as Promise<PrivateProfileAvatar>;
+}
+
+export async function uploadPrivateProfileAvatar(
+  accessToken: string,
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<PrivateProfileAvatar> {
+  const url = `${publicEnv.NEXT_PUBLIC_API_BASE_URL}/api/v1/users/me/profile/avatar`;
+  const requestGeneration = authGeneration;
+  const send = (token: string) => new Promise<Response>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", url);
+    request.timeout = DEFAULT_TIMEOUT_MS;
+    request.setRequestHeader("Accept", "application/json");
+    request.setRequestHeader("Authorization", `Bearer ${token}`);
+    request.setRequestHeader("Content-Type", file.type);
+    request.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress?.(Math.round((event.loaded / event.total) * 100));
+      }
+    });
+    request.addEventListener("load", () => {
+      if (request.status === 0) {
+        reject(new BackendUnavailableError());
+        return;
+      }
+      resolve(new Response(request.responseText, {
+        status: request.status,
+        statusText: request.statusText,
+      }));
+    });
+    request.addEventListener("error", () => reject(new BackendUnavailableError()));
+    request.addEventListener("timeout", () => reject(new BackendUnavailableError(
+      "The Think_First learning server took too long to save your photo. Please try again.",
+    )));
+    request.addEventListener("abort", () => reject(new BackendUnavailableError(
+      "The profile photo upload was interrupted. Please try again.",
+    )));
+    request.send(file);
+  });
+  let response = await send(accessToken);
+  if (
+    response.status === 401 &&
+    typeof window !== "undefined" &&
+    isSupabaseConfigured() &&
+    requestGeneration === authGeneration
+  ) {
+    const freshToken = await refreshBrowserAccessToken();
+    if (
+      freshToken && freshToken !== accessToken &&
+      extractJwtSub(freshToken) === extractJwtSub(accessToken) &&
+      extractJwtSub(accessToken) !== null &&
+      requestGeneration === authGeneration
+    ) {
+      response = await send(freshToken);
+    }
+  }
+  if (!response.ok) throw await parseErrorResponse(response);
+  return response.json() as Promise<PrivateProfileAvatar>;
+}
+
+export async function removePrivateProfileAvatar(
+  accessToken: string,
+): Promise<PrivateProfileAvatar> {
+  const response = await safeFetch(
+    `${publicEnv.NEXT_PUBLIC_API_BASE_URL}/api/v1/users/me/profile/avatar`,
+    {
+      method: "DELETE",
+      headers: authHeaders(accessToken),
+    },
+  );
+  if (!response.ok) throw await parseErrorResponse(response);
+  return response.json() as Promise<PrivateProfileAvatar>;
 }
 
 export async function fetchCurrentUser(
