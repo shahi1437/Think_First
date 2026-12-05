@@ -79,6 +79,21 @@ beforeEach(() => {
   });
 });
 
+describe("profile account settings", () => {
+  it.each(["student", "teacher", "admin"] as const)(
+    "links to password recovery for the %s portal",
+    async (portal) => {
+      vi.mocked(requestPrivateProfile).mockResolvedValue({ ...profile, portal });
+      render(<ProfileEditor accessToken="test-token" portal={portal} />);
+
+      const settings = await screen.findByRole("region", { name: "Account settings" });
+      expect(settings).toHaveAttribute("id", "account-settings");
+      expect(screen.getByRole("link", { name: "Password recovery" }))
+        .toHaveAttribute("href", `/forgot-password?portal=${portal}`);
+    },
+  );
+});
+
 describe("profile photo crop controls", () => {
   it("opens an adjustable crop preview for a valid image", async () => {
     render(<ProfileEditor accessToken="test-token" portal="student" />);

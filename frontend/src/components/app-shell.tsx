@@ -102,6 +102,7 @@ export function AppShell({
                 <p className="font-semibold">{PORTAL_LABELS[activeRole]} account</p>
                 <Link href={`/${activeRole}/profile`}>My profile</Link>
                 <Link href={`/${activeRole}/profile?edit=1`}>Edit profile</Link>
+                <Link href={`/${activeRole}/profile#account-settings`}>Account settings</Link>
                 {activeRole === "student" && <Link href="/student/settings">Learning preferences</Link>}
                 <Link href={`/forgot-password?portal=${activeRole}`}>Password recovery</Link>
                 <LogoutButton />

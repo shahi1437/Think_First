@@ -529,14 +529,17 @@ export function ProfileEditor({
         </div>)}
       </div>
     </section>}
-    <nav aria-label="Profile resources" className="flex flex-wrap gap-4 text-sm underline">
+    {portal !== "admin" && <nav aria-label="Profile resources" className="flex flex-wrap gap-4 text-sm underline">
       {portal === "student" && <>
         <Link href="/student/settings">Learning preferences</Link>
         <Link href="/student/dna">Learning DNA</Link>
         <Link href="/student/history">Learning history</Link>
       </>}
       {portal === "teacher" && <Link href="/teacher/classes">My classrooms</Link>}
-      <Link href={`/forgot-password?portal=${portal}`}>Password recovery</Link>
-    </nav>
+    </nav>}
+    <section id="account-settings" aria-labelledby="account-settings-heading" className="scroll-mt-20 space-y-2">
+      <h2 id="account-settings-heading" className="text-xl font-semibold">Account settings</h2>
+      <Link className="text-sm underline" href={`/forgot-password?portal=${portal}`}>Password recovery</Link>
+    </section>
   </section>;
 }
