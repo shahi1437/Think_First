@@ -672,6 +672,8 @@ async def upload_profile_avatar(
                     UPDATE public.profile_avatar_cleanup_queue
                     SET retry_after = NULL
                     WHERE object_path = :path AND user_id = :user_id
+                      AND attempts = 0
+                      AND retry_after > clock_timestamp()
                     RETURNING object_path
                 """),
                 {"path": avatar_path, "user_id": user.id},

@@ -302,8 +302,10 @@ async def test_avatar_cleanup_worker_retries_after_connection_timeout(monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_avatar_upload_intent_precedes_storage_and_ambiguous_commit_keeps_object(
+@pytest.mark.parametrize("intent_expired", [False, True])
+async def test_avatar_upload_preserves_cleanup_when_finalization_is_unsafe(
     monkeypatch,
+    intent_expired,
 ):
     user_id = UUID("11111111-1111-4111-8111-111111111111")
     avatar_id = UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
@@ -355,7 +357,7 @@ async def test_avatar_upload_intent_precedes_storage_and_ambiguous_commit_keeps_
     update_result = Mock()
     update_result.scalar_one_or_none.return_value = path
     release_result = Mock()
-    release_result.scalar_one_or_none.return_value = path
+    release_result.scalar_one_or_none.return_value = None if intent_expired else path
     session.execute.side_effect = [update_result, release_result]
     session.commit.side_effect = SQLAlchemyError("commit acknowledgement lost")
     monkeypatch.setattr(
@@ -379,7 +381,15 @@ async def test_avatar_upload_intent_precedes_storage_and_ambiguous_commit_keeps_
     intent_sql = str(intent_session.execute.call_args.args[0])
     assert "INSERT INTO public.profile_avatar_cleanup_queue" in intent_sql
     assert "now() + interval '30 minutes'" in intent_sql
-    assert error.value.details == {"outcome_unknown": True, "cleanup_pending": True}
+    release_sql = str(session.execute.call_args.args[0])
+    assert "attempts = 0" in release_sql
+    assert "retry_after > clock_timestamp()" in release_sql
+    if intent_expired:
+        session.rollback.assert_awaited_once()
+        session.commit.assert_not_awaited()
+        assert error.value.details == {"cleanup_pending": True}
+    else:
+        assert error.value.details == {"outcome_unknown": True, "cleanup_pending": True}
     storage.remove.assert_not_awaited()
 
 

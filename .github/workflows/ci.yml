@@ -110,6 +110,9 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
           DO $$
           DECLARE
+            managed_avatar_owner constant uuid := '190687a0-87ea-48f1-98a6-16890ac4f49c';
+            legacy_avatar_owner constant uuid := '916cd71e-fb76-4954-b474-28ad6fc52cae';
+            managed_avatar_path text := managed_avatar_owner::text || '/' || repeat('a', 32) || '.webp';
             unprotected_rls int;
             public_policies int;
             bad_search_path int;
@@ -182,6 +185,22 @@ jobs:
             ) THEN
               RAISE EXCEPTION 'avatar cleanup queue must support delayed retry eligibility';
             END IF;
+
+            INSERT INTO auth.users (id, email) VALUES
+              (managed_avatar_owner, 'managed-avatar@example.test'),
+              (legacy_avatar_owner, 'legacy-avatar@example.test');
+            UPDATE public.profiles SET avatar_url = managed_avatar_path
+              WHERE id IN (managed_avatar_owner, legacy_avatar_owner);
+            DELETE FROM auth.users WHERE id IN (managed_avatar_owner, legacy_avatar_owner);
+
+            IF (SELECT count(*) FROM public.profile_avatar_cleanup_queue
+                WHERE user_id IN (managed_avatar_owner, legacy_avatar_owner)) <> 1
+               OR NOT EXISTS (SELECT 1 FROM public.profile_avatar_cleanup_queue
+                              WHERE object_path = managed_avatar_path
+                                AND user_id = managed_avatar_owner) THEN
+              RAISE EXCEPTION 'auth user deletion must queue only the deleted owner''s avatar';
+            END IF;
+            DELETE FROM public.profile_avatar_cleanup_queue WHERE object_path = managed_avatar_path;
 
             SELECT public INTO avatar_bucket_public
             FROM storage.buckets
