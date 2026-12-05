@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, Eye, EyeOff, Loader2, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useContext, useEffect, useState, useTransition } from "react";
+import { useContext, useEffect, useRef, useState, useTransition } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -115,7 +115,27 @@ export function LoginForm({
     string | null
   >(null);
   const [retryingVerification, setRetryingVerification] = useState(false);
+  const verificationGeneration = useRef(0);
+  const verifyingUserId = useRef<string | undefined>(undefined);
   const configured = isSupabaseConfigured();
+
+  useEffect(() => {
+    if (!configured || onAuthenticate) return;
+    const { data: { subscription } } = createSupabaseBrowserClient().auth.onAuthStateChange((event, session) => {
+      const switchedUser = event === "SIGNED_IN" && verifyingUserId.current &&
+        session?.user?.id !== verifyingUserId.current;
+      if (event === "SIGNED_OUT" || switchedUser) {
+        verificationGeneration.current += 1;
+        verifyingUserId.current = undefined;
+        setPendingVerificationToken(null);
+        setRetryingVerification(false);
+      }
+    });
+    return () => {
+      verificationGeneration.current += 1;
+      subscription.unsubscribe();
+    };
+  }, [configured, onAuthenticate]);
 
   useEffect(() => {
     if (!cooldownUntil) return;
@@ -218,6 +238,7 @@ export function LoginForm({
   async function handleVerificationFailure(
     verifyErr: unknown,
     accessToken: string,
+    generation: number,
   ) {
     if (
       verifyErr instanceof ApiClientError &&
@@ -236,9 +257,10 @@ export function LoginForm({
         }
       } catch {
         // Fall back cleanly to the backend denial message
-      } finally {
-        await createSupabaseBrowserClient().auth.signOut();
       }
+      if (generation !== verificationGeneration.current) return;
+      verifyingUserId.current = undefined;
+      await createSupabaseBrowserClient().auth.signOut();
 
       recordFailedAttempt();
       if (hasNoRoles) {
@@ -256,7 +278,8 @@ export function LoginForm({
       return;
     }
 
-    if (verifyErr instanceof BackendUnavailableError) {
+    if (verifyErr instanceof BackendUnavailableError ||
+        (verifyErr instanceof ApiClientError && [502, 503, 504].includes(verifyErr.status))) {
       setServerError(
         "Unable to verify your account permissions because the learning server is temporarily unreachable. Please try again in a moment.",
       );
@@ -290,17 +313,21 @@ export function LoginForm({
     if (!portal || !pendingVerificationToken || retryingVerification) return;
     setRetryingVerification(true);
     setServerError(null);
+    const generation = ++verificationGeneration.current;
     try {
       const user = await verifyLoginPortal(pendingVerificationToken, portal);
-      await finishVerifiedLogin(user);
+      if (generation === verificationGeneration.current) await finishVerifiedLogin(user);
     } catch (verifyErr) {
-      await handleVerificationFailure(verifyErr, pendingVerificationToken);
+      if (generation === verificationGeneration.current) {
+        await handleVerificationFailure(verifyErr, pendingVerificationToken, generation);
+      }
     } finally {
-      setRetryingVerification(false);
+      if (generation === verificationGeneration.current) setRetryingVerification(false);
     }
   }
 
   async function switchLoginAccount() {
+    verificationGeneration.current += 1;
     try {
       const { error } = await createSupabaseBrowserClient().auth.signOut();
       if (error) {
@@ -308,6 +335,7 @@ export function LoginForm({
         return;
       }
       setPendingVerificationToken(null);
+      setRetryingVerification(false);
       setServerError(null);
     } catch (error) {
       setServerError(
@@ -389,14 +417,18 @@ export function LoginForm({
         return;
       }
 
+      verifyingUserId.current = session.user?.id;
+      const generation = ++verificationGeneration.current;
+      if (portal) setPendingVerificationToken(session.access_token);
       try {
-        if (portal) setPendingVerificationToken(session.access_token);
         const user = portal
           ? await verifyLoginPortal(session.access_token, portal)
           : await fetchCurrentUser(session.access_token);
-        await finishVerifiedLogin(user);
+        if (generation === verificationGeneration.current) await finishVerifiedLogin(user);
       } catch (verifyErr) {
-        await handleVerificationFailure(verifyErr, session.access_token);
+        if (generation === verificationGeneration.current) {
+          await handleVerificationFailure(verifyErr, session.access_token, generation);
+        }
       }
     } catch (err) {
       recordFailedAttempt();

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as authCallbackGet } from "@/app/auth/callback/route";
@@ -335,7 +335,7 @@ describe("LoginForm portal verification & error distinction", () => {
     });
   });
 
-  it("shows JWT errors and retries backend verification without signing in again", async () => {
+  it.each([undefined, 502, 503, 504])("keeps a verified login retry available for transient failure %s", async (status) => {
     mockSignInWithPassword.mockResolvedValue({ error: null });
     mockGetSession.mockResolvedValue({
       data: { session: { access_token: "expired-jwt" } },
@@ -365,7 +365,7 @@ describe("LoginForm portal verification & error distinction", () => {
     mockVerifyLoginPortal.mockClear();
     pushMock.mockClear();
     mockVerifyLoginPortal
-      .mockRejectedValueOnce(new BackendUnavailableError())
+      .mockRejectedValueOnce(status ? new ApiClientError("Upstream unavailable", status) : new BackendUnavailableError())
       .mockResolvedValueOnce({
         id: "teacher-1",
         email: "teacher@thinkfirst.test",
@@ -404,6 +404,24 @@ describe("LoginForm portal verification & error distinction", () => {
     expect(mockSignInWithPassword).toHaveBeenCalledTimes(1);
     expect(mockVerifyLoginPortal).toHaveBeenCalledTimes(2);
   });
+});
+
+it.each(["SIGNED_OUT", "SIGNED_IN"])("ignores a pending portal result after %s", async (event) => {
+  mockSignInWithPassword.mockResolvedValue({ data: { session: { access_token: "first-token", user: { id: "first" } } }, error: null });
+  let resolveVerification: (value: { roles: string[] }) => void = () => {};
+  mockVerifyLoginPortal.mockReturnValue(new Promise((resolve) => { resolveVerification = resolve; }));
+  render(<LoginForm portal="teacher" />);
+  fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: "teacher@thinkfirst.test" } });
+  fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: "ValidPassword123!" } });
+  fireEvent.click(screen.getByRole("button", { name: /Sign in as Teacher/i }));
+  await waitFor(() => expect(mockVerifyLoginPortal).toHaveBeenCalled());
+  const onAuthChange = mockOnAuthStateChange.mock.lastCall?.[0];
+  await act(async () => {
+    onAuthChange(event, event === "SIGNED_OUT" ? null : { user: { id: "second" } });
+    resolveVerification({ roles: ["teacher"] });
+  });
+  expect(pushMock).not.toHaveBeenCalled();
+  expect(mockSignOut).not.toHaveBeenCalled();
 });
 
 describe("ForgotPasswordForm & ResetPasswordForm", () => {
