@@ -4,7 +4,7 @@ from functools import lru_cache
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
@@ -91,6 +91,7 @@ class Settings(BaseSettings):
 
     # Phase 2+ Supabase settings (validated when auth endpoints are enabled)
     supabase_url: str | None = None
+    supabase_service_role_key: SecretStr | None = Field(default=None, repr=False)
     supabase_jwt_audience: str = "authenticated"
     jwks_cache_ttl_seconds: int = 3600
     jwks_fetch_timeout_seconds: float = 5.0

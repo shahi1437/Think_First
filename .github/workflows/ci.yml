@@ -78,6 +78,20 @@ jobs:
             email text,
             raw_user_meta_data jsonb DEFAULT '{}'::jsonb
           );
+          CREATE SCHEMA IF NOT EXISTS storage;
+          CREATE TABLE IF NOT EXISTS storage.buckets (
+            id text PRIMARY KEY,
+            name text NOT NULL,
+            public boolean NOT NULL DEFAULT false,
+            file_size_limit bigint,
+            allowed_mime_types text[]
+          );
+          CREATE TABLE IF NOT EXISTS storage.objects (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            bucket_id text NOT NULL,
+            name text NOT NULL
+          );
+          ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
           CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
             SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid;
           $$;
@@ -98,6 +112,7 @@ jobs:
             unprotected_rls int;
             public_policies int;
             bad_search_path int;
+            avatar_bucket_public boolean;
           BEGIN
             SELECT count(*) INTO unprotected_rls
             FROM pg_class c
@@ -124,6 +139,43 @@ jobs:
               ));
             IF bad_search_path > 0 THEN
               RAISE EXCEPTION 'Found % SECURITY DEFINER functions without pg_temp in search_path!', bad_search_path;
+            END IF;
+
+            IF has_column_privilege('authenticated', 'public.profiles', 'avatar_url', 'UPDATE') THEN
+              RAISE EXCEPTION 'authenticated must not update profiles.avatar_url directly';
+            END IF;
+            IF NOT has_column_privilege('authenticated', 'public.profiles', 'full_name', 'UPDATE') THEN
+              RAISE EXCEPTION 'authenticated must retain the profiles.full_name update privilege';
+            END IF;
+
+            IF has_table_privilege('authenticated', 'public.profile_details', 'SELECT')
+               OR has_table_privilege('authenticated', 'public.profile_details', 'INSERT')
+               OR has_table_privilege('authenticated', 'public.profile_details', 'UPDATE') THEN
+              RAISE EXCEPTION 'authenticated must not access private profile_details directly';
+            END IF;
+            IF NOT has_table_privilege('service_role', 'public.profile_details', 'SELECT')
+               OR NOT has_table_privilege('service_role', 'public.profile_details', 'UPDATE') THEN
+              RAISE EXCEPTION 'service_role must retain profile_details persistence access';
+            END IF;
+
+            SELECT public INTO avatar_bucket_public
+            FROM storage.buckets
+            WHERE id = 'profile-avatars';
+            IF avatar_bucket_public IS DISTINCT FROM false THEN
+              RAISE EXCEPTION 'profile-avatars bucket must exist and remain private';
+            END IF;
+            IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'storage.objects'::regclass) THEN
+              RAISE EXCEPTION 'storage.objects must have row-level security enabled';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_policies
+              WHERE schemaname = 'storage'
+                AND tablename = 'objects'
+                AND policyname = 'profile_avatars_private_deny_clients'
+                AND permissive = 'RESTRICTIVE'
+                AND roles @> ARRAY['anon', 'authenticated']::name[]
+            ) THEN
+              RAISE EXCEPTION 'profile avatar objects must deny direct client access';
             END IF;
           END $$;
           SQL

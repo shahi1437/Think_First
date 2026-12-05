@@ -526,6 +526,131 @@ export async function fetchBackendConnectivity(
   };
 }
 
+export interface PrivateProfile {
+  full_name: string | null;
+  email: string;
+  portal: "student" | "teacher" | "admin";
+  authorized_instructor: boolean;
+  account_created_at: string;
+  completion_percent: number;
+  learning_preferences: Record<string, string | number> | null;
+  common: Record<string, string | null>;
+  student: Record<string, string | null> | null;
+  teacher: Record<string, string | number | null> | null;
+}
+
+export interface PrivateProfileSummary {
+  portal: "student" | "teacher" | "admin";
+  completion_percent: number;
+  student?: {
+    distinct_problems_solved: number;
+    accepted_submissions: number;
+    submission_success_rate: number | null;
+    completed_lessons: number;
+    learning_streak_days: number;
+    recent_activity_days: string[];
+    joined_classrooms: number;
+  } | null;
+  teacher?: {
+    active_classrooms: number;
+    distinct_enrolled_students: number;
+    published_assignments: number;
+    reviewed_submissions: number;
+    pending_reviews: number;
+  } | null;
+}
+
+export interface PrivateProfileAvatar {
+  avatar_path: string | null;
+  signed_url: string | null;
+  cleanup_pending?: boolean;
+}
+
+export async function requestPrivateProfile(
+  accessToken: string,
+  portal: "student" | "teacher" | "admin",
+  options: { signal?: AbortSignal; update?: object } = {},
+): Promise<PrivateProfile> {
+  const response = await safeFetch(
+    `${publicEnv.NEXT_PUBLIC_API_BASE_URL}/api/v1/users/me/profile/${portal}`,
+    {
+      method: options.update ? "PATCH" : "GET",
+      headers: authHeaders(accessToken, Boolean(options.update)),
+      body: options.update ? JSON.stringify(options.update) : undefined,
+      signal: options.signal,
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) throw await parseErrorResponse(response);
+  return response.json() as Promise<PrivateProfile>;
+}
+
+export async function requestPrivateProfileSummary(
+  accessToken: string,
+  portal: "student" | "teacher" | "admin",
+  options: { signal?: AbortSignal } = {},
+): Promise<PrivateProfileSummary> {
+  const response = await safeFetch(
+    `${publicEnv.NEXT_PUBLIC_API_BASE_URL}/api/v1/users/me/profile/${portal}/summary`,
+    {
+      headers: authHeaders(accessToken),
+      signal: options.signal,
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) throw await parseErrorResponse(response);
+  return response.json() as Promise<PrivateProfileSummary>;
+}
+
+export async function requestPrivateProfileAvatar(
+  accessToken: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<PrivateProfileAvatar> {
+  const response = await safeFetch(
+    `${publicEnv.NEXT_PUBLIC_API_BASE_URL}/api/v1/users/me/profile/avatar`,
+    {
+      headers: authHeaders(accessToken),
+      signal: options.signal,
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) throw await parseErrorResponse(response);
+  return response.json() as Promise<PrivateProfileAvatar>;
+}
+
+export async function uploadPrivateProfileAvatar(
+  accessToken: string,
+  file: File,
+): Promise<PrivateProfileAvatar> {
+  const response = await safeFetch(
+    `${publicEnv.NEXT_PUBLIC_API_BASE_URL}/api/v1/users/me/profile/avatar`,
+    {
+      method: "POST",
+      headers: {
+        ...authHeaders(accessToken),
+        "Content-Type": file.type,
+      },
+      body: file,
+    },
+  );
+  if (!response.ok) throw await parseErrorResponse(response);
+  return response.json() as Promise<PrivateProfileAvatar>;
+}
+
+export async function removePrivateProfileAvatar(
+  accessToken: string,
+): Promise<PrivateProfileAvatar> {
+  const response = await safeFetch(
+    `${publicEnv.NEXT_PUBLIC_API_BASE_URL}/api/v1/users/me/profile/avatar`,
+    {
+      method: "DELETE",
+      headers: authHeaders(accessToken),
+    },
+  );
+  if (!response.ok) throw await parseErrorResponse(response);
+  return response.json() as Promise<PrivateProfileAvatar>;
+}
+
 export async function fetchCurrentUser(
   accessToken: string,
   baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,

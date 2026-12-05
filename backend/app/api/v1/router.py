@@ -12,6 +12,7 @@ from app.api.v1.learning import phase5_learning_router
 from app.api.v1.mentor import mentor_router
 from app.api.v1.notifications import notifications_router, teacher_announcements_router
 from app.api.v1.problems import languages_router, problems_router
+from app.api.v1.profiles import router as profiles_router
 from app.api.v1.student_classroom import student_classroom_router
 from app.api.v1.submissions import submissions_router, workspace_router
 from app.api.v1.teacher import teacher_classroom_router
@@ -21,6 +22,7 @@ from app.api.v1.verifications import learning_router, verifications_router
 api_v1_router = APIRouter(prefix="/api/v1")
 api_v1_router.include_router(meta_router)
 api_v1_router.include_router(users_router)
+api_v1_router.include_router(profiles_router)
 api_v1_router.include_router(teacher_identity_router)
 api_v1_router.include_router(admin_users_router)
 api_v1_router.include_router(admin_teachers_router)

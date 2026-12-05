@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { DashboardOpening } from "@/features/dashboard/dashboard-opening";
+import { ProfileCompletionCard } from "@/features/profile/profile-completion-card";
 import { DashboardSectionState } from "@/features/dashboard/dashboard-section-state";
 import { LearningDashboardClient } from "@/features/learning/learning-dashboard-client";
 import {
@@ -126,6 +127,7 @@ export default async function StudentDashboardPage({
 
   return (
     <div className="space-y-4">
+      <ProfileCompletionCard accessToken={accessToken} userId={user.id} portal="student" />
       {params.error === "forbidden" ? (
         <div
           role="alert"
