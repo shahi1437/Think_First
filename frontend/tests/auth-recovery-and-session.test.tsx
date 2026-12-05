@@ -431,6 +431,8 @@ describe("LoginForm portal verification & error distinction", () => {
       2,
       "teacher-refreshed-token",
       "teacher",
+      undefined,
+      expect.any(Function),
     );
   });
 
@@ -475,6 +477,59 @@ describe("LoginForm portal verification & error distinction", () => {
     expect(
       screen.getByRole("button", { name: /Retry permission check/i }),
     ).toBeInTheDocument();
+  });
+
+  it("uses the current retry token when deciding whether a rejected token was refreshed", async () => {
+    mockSignInWithPassword.mockResolvedValue({
+      data: {
+        session: {
+          access_token: "teacher-original-token",
+          user: { id: "teacher-user" },
+        },
+      },
+      error: null,
+    });
+    mockGetSession.mockResolvedValue({
+      data: {
+        session: {
+          access_token: "teacher-refreshed-token",
+          user: { id: "teacher-user" },
+        },
+      },
+      error: null,
+    });
+    mockVerifyLoginPortal
+      .mockRejectedValueOnce(new ApiClientError("Upstream unavailable", 503))
+      .mockRejectedValueOnce(new ApiClientError("Invalid JWT", 401, "UNAUTHORIZED"));
+
+    render(<LoginForm portal="teacher" />);
+    fireEvent.change(screen.getByLabelText(/Email address/i), {
+      target: { value: "teacher@thinkfirst.test" },
+    });
+    fireEvent.change(screen.getByLabelText(/Password/i), {
+      target: { value: "ValidPassword123!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Sign in as Teacher/i }));
+    await screen.findByRole("button", { name: /Retry permission check/i });
+
+    fireEvent.click(screen.getByRole("button", { name: /Retry permission check/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /session could not be verified by the learning server.*sign in again/i,
+      );
+    });
+    expect(mockVerifyLoginPortal).toHaveBeenNthCalledWith(
+      2,
+      "teacher-refreshed-token",
+      "teacher",
+      undefined,
+      expect.any(Function),
+    );
+    expect(mockSignOut).toHaveBeenCalledOnce();
+    expect(
+      screen.queryByRole("button", { name: /Retry permission check/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("preserves the valid session when refreshing the retry token fails transiently", async () => {
