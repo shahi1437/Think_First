@@ -12,9 +12,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.requests import Request
 
 import app.api.v1.profiles as profile_api
+import app.main as app_main
 from app.api.v1.profiles import (
     ProfileUpdate,
     ProfileView,
+    _enqueue_avatar_cleanup,
     _retry_pending_avatar_cleanup,
     check_portal,
     get_profile_avatar,
@@ -258,6 +260,45 @@ async def test_avatar_cleanup_keeps_failed_deletion_queued_for_retry():
     )
     assert "last_attempt_at = now()" in retry_update
     assert "retry_after = now() + interval '1 minute'" in retry_update
+
+
+@pytest.mark.asyncio
+async def test_avatar_retirement_resets_cleanup_deadline_on_conflict():
+    session = AsyncMock()
+    account = user("student")
+    path = f"{account.id}/{'f' * 32}.webp"
+
+    await _enqueue_avatar_cleanup(session, account.id, path)
+
+    statement = str(session.execute.call_args.args[0])
+    assert "ON CONFLICT (object_path) DO UPDATE SET" in statement
+    assert "retry_after = EXCLUDED.retry_after" in statement
+
+
+@pytest.mark.asyncio
+async def test_avatar_cleanup_worker_retries_after_connection_timeout(monkeypatch):
+    calls = 0
+
+    async def process_batch(_settings):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise TimeoutError("connection timed out")
+        raise asyncio.CancelledError
+
+    sleep = AsyncMock()
+    monkeypatch.setattr(
+        app_main,
+        "process_pending_profile_avatar_cleanup_batch",
+        process_batch,
+    )
+    monkeypatch.setattr(app_main.asyncio, "sleep", sleep)
+
+    with pytest.raises(asyncio.CancelledError):
+        await app_main._run_profile_avatar_cleanup_worker(Settings())
+
+    assert calls == 2
+    sleep.assert_awaited_once_with(60)
 
 
 @pytest.mark.asyncio

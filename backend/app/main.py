@@ -41,7 +41,7 @@ async def _run_profile_avatar_cleanup_worker(settings: Settings) -> None:
     while True:
         try:
             await process_pending_profile_avatar_cleanup_batch(settings)
-        except SQLAlchemyError as exc:
+        except (SQLAlchemyError, TimeoutError) as exc:
             logger.error(
                 "profile_avatar_cleanup_worker_database_failure",
                 error_type=type(exc).__name__,

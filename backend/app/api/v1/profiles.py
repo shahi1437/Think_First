@@ -255,7 +255,8 @@ async def _enqueue_avatar_cleanup(
             INSERT INTO public.profile_avatar_cleanup_queue
                 (object_path, user_id, retry_after)
             VALUES (:path, :user_id, now() + interval '{AVATAR_RETIRED_OBJECT_GRACE}')
-            ON CONFLICT (object_path) DO NOTHING
+            ON CONFLICT (object_path) DO UPDATE SET
+                retry_after = EXCLUDED.retry_after
         """),
         {"path": path, "user_id": user_id},
     )
