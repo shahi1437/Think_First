@@ -424,6 +424,25 @@ it.each(["SIGNED_OUT", "SIGNED_IN"])("ignores a pending portal result after %s",
   expect(mockSignOut).not.toHaveBeenCalled();
 });
 
+it("does not start verification while account sign-out is pending", async () => {
+  mockSignInWithPassword.mockResolvedValue({ data: { session: { access_token: "first-token", user: { id: "first" } } }, error: null });
+  mockVerifyLoginPortal.mockRejectedValueOnce(new ApiClientError("Unavailable", 503));
+  let completeSignOut: (value: { error: null }) => void = () => {};
+  mockSignOut.mockReturnValueOnce(new Promise((resolve) => { completeSignOut = resolve; }));
+  render(<LoginForm portal="teacher" />);
+  fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: "teacher@thinkfirst.test" } });
+  fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: "ValidPassword123!" } });
+  fireEvent.click(screen.getByRole("button", { name: /Sign in as Teacher/i }));
+  await screen.findByRole("button", { name: /Retry permission check/i });
+  fireEvent.click(screen.getByRole("button", { name: /Use a different account/i }));
+  const retry = screen.getByRole("button", { name: /Retry permission check/i });
+  expect(retry).toBeDisabled();
+  fireEvent.click(retry);
+  expect(mockVerifyLoginPortal).toHaveBeenCalledTimes(1);
+  await act(async () => completeSignOut({ error: null }));
+  expect(pushMock).not.toHaveBeenCalled();
+});
+
 describe("ForgotPasswordForm & ResetPasswordForm", () => {
   it("submits password recovery with portal context and safe non-enumerating feedback", async () => {
     mockResetPasswordForEmail.mockResolvedValue({ error: null });

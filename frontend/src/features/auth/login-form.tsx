@@ -115,6 +115,8 @@ export function LoginForm({
     string | null
   >(null);
   const [retryingVerification, setRetryingVerification] = useState(false);
+  const [switchingAccount, setSwitchingAccount] = useState(false);
+  const switchingAccountRef = useRef(false);
   const verificationGeneration = useRef(0);
   const verifyingUserId = useRef<string | undefined>(undefined);
   const configured = isSupabaseConfigured();
@@ -310,7 +312,7 @@ export function LoginForm({
   }
 
   async function retryPortalVerification() {
-    if (!portal || !pendingVerificationToken || retryingVerification) return;
+    if (!portal || !pendingVerificationToken || retryingVerification || switchingAccountRef.current) return;
     setRetryingVerification(true);
     setServerError(null);
     const generation = ++verificationGeneration.current;
@@ -327,6 +329,9 @@ export function LoginForm({
   }
 
   async function switchLoginAccount() {
+    if (switchingAccountRef.current) return;
+    switchingAccountRef.current = true;
+    setSwitchingAccount(true);
     verificationGeneration.current += 1;
     try {
       const { error } = await createSupabaseBrowserClient().auth.signOut();
@@ -343,6 +348,9 @@ export function LoginForm({
           ? formatAuthError(error.message, portal)
           : "Unable to switch accounts right now.",
       );
+    } finally {
+      switchingAccountRef.current = false;
+      setSwitchingAccount(false);
     }
   }
 
@@ -501,7 +509,7 @@ export function LoginForm({
             <div className="flex flex-wrap gap-2 pl-6">
               <button
                 type="button"
-                disabled={retryingVerification}
+                disabled={retryingVerification || switchingAccount}
                 onClick={() => {
                   void retryPortalVerification();
                 }}
@@ -517,7 +525,7 @@ export function LoginForm({
               </button>
               <button
                 type="button"
-                disabled={retryingVerification}
+                disabled={retryingVerification || switchingAccount}
                 onClick={() => {
                   void switchLoginAccount();
                 }}
