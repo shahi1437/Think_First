@@ -375,8 +375,10 @@ async function safeFetchInternal(
   input: string,
   init?: RequestInit,
   timeoutMs: number = DEFAULT_TIMEOUT_MS,
+  onAuthTokenUsed?: (accessToken: string) => void,
 ): Promise<Response> {
   const initialToken = extractBearerToken(init?.headers);
+  if (initialToken) onAuthTokenUsed?.(initialToken);
   const requestGeneration = authGeneration;
   const canRetry = isIdempotentMethod(init?.method);
   const canRetryPortalVerification = isPortalVerificationRequest(input, init?.method);
@@ -414,6 +416,7 @@ async function safeFetchInternal(
       freshToken && freshToken !== initialToken && sentSub && sentSub === freshSub &&
       requestGeneration === authGeneration && !init?.signal?.aborted
     ) {
+      onAuthTokenUsed?.(freshToken);
       return safeFetchOnce(
         input,
         {
@@ -433,13 +436,14 @@ function safeFetch(
   input: string,
   init?: RequestInit,
   timeoutMs: number = DEFAULT_TIMEOUT_MS,
+  onAuthTokenUsed?: (accessToken: string) => void,
 ): Promise<Response> {
   if (
     typeof window === "undefined" ||
     (init?.method || "GET").trim().toUpperCase() !== "GET" ||
     init?.signal
   ) {
-    return safeFetchInternal(input, init, timeoutMs);
+    return safeFetchInternal(input, init, timeoutMs, onAuthTokenUsed);
   }
 
   const authorization = extractBearerToken(init?.headers);
@@ -449,7 +453,12 @@ function safeFetch(
     return existing.then((response) => response.clone());
   }
 
-  const request = safeFetchInternal(input, init, timeoutMs).finally(() => {
+  const request = safeFetchInternal(
+    input,
+    init,
+    timeoutMs,
+    onAuthTokenUsed,
+  ).finally(() => {
     if (browserGetInFlight.get(key) === request) {
       browserGetInFlight.delete(key);
     }
@@ -542,13 +551,14 @@ export async function verifyLoginPortal(
   accessToken: string,
   portal: "student" | "teacher" | "admin",
   baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+  onAuthTokenUsed?: (accessToken: string) => void,
 ): Promise<UserMeResponse> {
   const response = await safeFetch(`${baseUrl}/api/v1/users/me/verify-portal`, {
     method: "POST",
     headers: authHeaders(accessToken, true),
     body: JSON.stringify({ portal }),
     cache: "no-store",
-  });
+  }, undefined, onAuthTokenUsed);
   if (!response.ok) throw await parseErrorResponse(response);
   return userMeResponseSchema.parse(await response.json());
 }

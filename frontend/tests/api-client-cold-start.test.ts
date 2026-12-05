@@ -143,6 +143,7 @@ describe("api-client Render cold-start resilience", () => {
     const originalToken = makeToken("teacher-user", 1);
     const refreshedToken = makeToken("teacher-user", 2);
     const authorizationHeaders: string[] = [];
+    const attemptedTokens: string[] = [];
     mockRefreshSession.mockResolvedValue({
       data: { session: { access_token: refreshedToken } },
       error: null,
@@ -175,6 +176,7 @@ describe("api-client Render cold-start resilience", () => {
         originalToken,
         "teacher",
         "https://api.example.test",
+        (token) => attemptedTokens.push(token),
       ),
     ).resolves.toMatchObject({ roles: ["teacher"] });
 
@@ -183,6 +185,42 @@ describe("api-client Render cold-start resilience", () => {
       `Bearer ${originalToken}`,
       `Bearer ${refreshedToken}`,
     ]);
+    expect(attemptedTokens).toEqual([originalToken, refreshedToken]);
+  });
+
+  it("reports the refreshed token when its verification retry is rejected", async () => {
+    const makeToken = (subject: string, issuedAt: number) => {
+      const payload = btoa(JSON.stringify({ sub: subject, iat: issuedAt }))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/g, "");
+      return `header.${payload}.signature`;
+    };
+    const originalToken = makeToken("teacher-user", 1);
+    const refreshedToken = makeToken("teacher-user", 2);
+    const attemptedTokens: string[] = [];
+    mockRefreshSession.mockResolvedValue({
+      data: { session: { access_token: refreshedToken } },
+      error: null,
+    });
+    vi.stubGlobal("window", {});
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ message: "Invalid token" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    await expect(
+      verifyLoginPortal(
+        originalToken,
+        "teacher",
+        "https://api.example.test",
+        (token) => attemptedTokens.push(token),
+      ),
+    ).rejects.toMatchObject({ status: 401 });
+
+    expect(attemptedTokens).toEqual([originalToken, refreshedToken]);
   });
 
   it("does not retry portal verification with a token for another user", async () => {
