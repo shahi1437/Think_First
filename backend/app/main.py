@@ -1,20 +1,23 @@
+import asyncio
 import ipaddress
 import re
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 import structlog
 from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.health import health_router
+from app.api.v1.profiles import process_pending_profile_avatar_cleanup_batch
 from app.api.v1.router import api_v1_router
 from app.core.config import IPNetwork, Settings, get_settings
 from app.core.database import get_db_manager
-from app.core.errors import register_exception_handlers
+from app.core.errors import AppError, register_exception_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.rate_limit import InMemorySlidingWindowRateLimiter
 from app.schemas.common import ErrorResponse
@@ -32,6 +35,23 @@ from app.services.execution.embedded_worker import (
 _REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
 _MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 logger = get_logger(__name__)
+
+
+async def _run_profile_avatar_cleanup_worker(settings: Settings) -> None:
+    while True:
+        try:
+            await process_pending_profile_avatar_cleanup_batch(settings)
+        except SQLAlchemyError as exc:
+            logger.error(
+                "profile_avatar_cleanup_worker_database_failure",
+                error_type=type(exc).__name__,
+            )
+        except AppError as exc:
+            logger.warning(
+                "profile_avatar_cleanup_worker_unavailable",
+                error_code=exc.code,
+            )
+        await asyncio.sleep(60)
 
 
 def _apply_security_headers(response: Response, *, path: str, is_production: bool = False) -> None:
@@ -116,9 +136,15 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = getattr(app.state, "settings", None) or get_settings()
     embedded_worker: EmbeddedExecutionWorker | None = None
     cloud_consumer: CloudExecutionConsumer | None = None
+    profile_avatar_cleanup_task: asyncio.Task[None] | None = None
     if settings.app_env != "test":
         embedded_worker = start_embedded_worker_if_enabled(settings=settings)
         cloud_consumer = start_cloud_consumer_if_configured(settings=settings)
+        if settings.supabase_url and settings.supabase_service_role_key:
+            profile_avatar_cleanup_task = asyncio.create_task(
+                _run_profile_avatar_cleanup_worker(settings),
+                name="profile-avatar-cleanup",
+            )
     prod_issues = settings.validate_production_readiness()
     if prod_issues:
         logger.warning("production_config_warnings", warnings=prod_issues)
@@ -129,10 +155,15 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         environment=settings.app_env,
         embedded_worker_active=embedded_worker is not None,
         cloud_consumer_active=cloud_consumer is not None,
+        profile_avatar_cleanup_active=profile_avatar_cleanup_task is not None,
     )
     try:
         yield
     finally:
+        if profile_avatar_cleanup_task is not None:
+            profile_avatar_cleanup_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await profile_avatar_cleanup_task
         if cloud_consumer is not None:
             await stop_cloud_consumer(cloud_consumer)
         if embedded_worker is not None:

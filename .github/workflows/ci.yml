@@ -172,6 +172,16 @@ jobs:
                OR NOT has_table_privilege('service_role', 'public.profile_avatar_cleanup_queue', 'DELETE') THEN
               RAISE EXCEPTION 'service_role must retain avatar cleanup queue access';
             END IF;
+            IF NOT EXISTS (
+              SELECT 1
+              FROM information_schema.columns
+              WHERE table_schema = 'public'
+                AND table_name = 'profile_avatar_cleanup_queue'
+                AND column_name = 'retry_after'
+                AND is_nullable = 'YES'
+            ) THEN
+              RAISE EXCEPTION 'avatar cleanup queue must support delayed retry eligibility';
+            END IF;
 
             SELECT public INTO avatar_bucket_public
             FROM storage.buckets

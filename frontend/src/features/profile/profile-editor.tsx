@@ -330,7 +330,8 @@ export function ProfileEditor({
         ? <textarea className={inputClass} name={key} defaultValue={value ?? ""} maxLength={1200} rows={4}
             disabled={saving} />
         : <input className={inputClass} name={key} defaultValue={value ?? ""} type={type ?? "text"}
-            maxLength={type === "url" ? 2083 : 160} min={type === "number" ? 0 : undefined}
+            maxLength={key === "full_name" ? 120 : type === "url" ? 2083 : 160}
+            min={type === "number" ? 0 : undefined}
             max={type === "number" ? 80 : undefined} required={key === "full_name"} disabled={saving} />
         : <span className="block whitespace-pre-wrap break-words text-slate-600 dark:text-slate-300">{value ?? "Not provided"}</span>}
     </label>;

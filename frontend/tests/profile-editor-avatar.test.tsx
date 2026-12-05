@@ -128,6 +128,8 @@ describe("profile photo crop controls", () => {
     await screen.findByRole("heading", { name: "Ada Lovelace" });
     fireEvent.click(screen.getByRole("button", { name: "Edit profile" }));
     const nameField = screen.getByLabelText("Full name");
+    expect(nameField).toHaveAttribute("maxLength", "120");
+    expect(screen.getByLabelText("Institution")).toHaveAttribute("maxLength", "160");
     fireEvent.change(nameField, { target: { value: "Grace Hopper" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 

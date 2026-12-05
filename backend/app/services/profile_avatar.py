@@ -1,9 +1,11 @@
+import threading
 import warnings
 from io import BytesIO
 from urllib.parse import quote, urlparse
 
 import httpx
 from PIL import Image, ImageOps, UnidentifiedImageError
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings
 from app.core.errors import AppError
@@ -20,6 +22,7 @@ _MIME_BY_FORMAT = {
     "PNG": "image/png",
     "WEBP": "image/webp",
 }
+_AVATAR_OPTIMIZATION_SLOT = threading.BoundedSemaphore(1)
 
 
 def optimize_avatar_image(image_data: bytes, content_type: str | None) -> bytes:
@@ -84,6 +87,20 @@ def optimize_avatar_image(image_data: bytes, content_type: str | None) -> bytes:
         message="The image could not be compressed to a safe avatar size.",
         status_code=422,
     )
+
+
+async def optimize_avatar_image_bounded(image_data: bytes, content_type: str | None) -> bytes:
+    if not _AVATAR_OPTIMIZATION_SLOT.acquire(blocking=False):
+        raise AppError(
+            code="PROFILE_IMAGE_PROCESSING_BUSY",
+            message="Profile photo processing is busy. Please try again shortly.",
+            status_code=503,
+            details={"retryable": True},
+        )
+    try:
+        return await run_in_threadpool(optimize_avatar_image, image_data, content_type)
+    finally:
+        _AVATAR_OPTIMIZATION_SLOT.release()
 
 
 class SupabaseProfileAvatarStorage:
