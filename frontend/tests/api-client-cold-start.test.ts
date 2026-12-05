@@ -6,14 +6,29 @@ import {
   verifyLoginPortal,
 } from "@/lib/api-client";
 
+const mockRefreshSession = vi.hoisted(() => vi.fn());
+
+vi.mock("@/lib/env", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/env")>();
+  return { ...actual, isSupabaseConfigured: () => true };
+});
+
+vi.mock("@/lib/supabase/client", () => ({
+  createSupabaseBrowserClient: () => ({
+    auth: { refreshSession: mockRefreshSession },
+  }),
+}));
+
 describe("api-client Render cold-start resilience", () => {
   beforeEach(() => {
     clearApiClientTokenCache();
+    mockRefreshSession.mockReset();
     vi.useFakeTimers();
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -115,5 +130,92 @@ describe("api-client Render cold-start resilience", () => {
 
     await expect(promise).resolves.toMatchObject({ roles: ["teacher"] });
     expect(attempts).toBe(2);
+  });
+
+  it("refreshes a same-user session once after portal verification returns 401", async () => {
+    const makeToken = (subject: string, issuedAt: number) => {
+      const payload = btoa(JSON.stringify({ sub: subject, iat: issuedAt }))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/g, "");
+      return `header.${payload}.signature`;
+    };
+    const originalToken = makeToken("teacher-user", 1);
+    const refreshedToken = makeToken("teacher-user", 2);
+    const authorizationHeaders: string[] = [];
+    mockRefreshSession.mockResolvedValue({
+      data: { session: { access_token: refreshedToken } },
+      error: null,
+    });
+    vi.stubGlobal("window", {});
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+      authorizationHeaders.push(
+        new Headers(init?.headers).get("Authorization") ?? "",
+      );
+      if (authorizationHeaders.length === 1) {
+        return new Response(JSON.stringify({ message: "Invalid token" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          id: "teacher-1",
+          email: "teacher@example.edu",
+          full_name: "Teacher",
+          roles: ["teacher"],
+          onboarding_completed: true,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    await expect(
+      verifyLoginPortal(
+        originalToken,
+        "teacher",
+        "https://api.example.test",
+      ),
+    ).resolves.toMatchObject({ roles: ["teacher"] });
+
+    expect(mockRefreshSession).toHaveBeenCalledOnce();
+    expect(authorizationHeaders).toEqual([
+      `Bearer ${originalToken}`,
+      `Bearer ${refreshedToken}`,
+    ]);
+  });
+
+  it("does not retry portal verification with a token for another user", async () => {
+    const makeToken = (subject: string) => {
+      const payload = btoa(JSON.stringify({ sub: subject }))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/g, "");
+      return `header.${payload}.signature`;
+    };
+    const originalToken = makeToken("teacher-user");
+    const otherUserToken = makeToken("different-user");
+    mockRefreshSession.mockResolvedValue({
+      data: { session: { access_token: otherUserToken } },
+      error: null,
+    });
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ message: "Invalid token" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("window", {});
+
+    await expect(
+      verifyLoginPortal(
+        originalToken,
+        "teacher",
+        "https://api.example.test",
+      ),
+    ).rejects.toMatchObject({ status: 401 });
+
+    expect(mockRefreshSession).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 });

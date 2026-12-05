@@ -338,7 +338,12 @@ describe("LoginForm portal verification & error distinction", () => {
   it.each([undefined, 502, 503, 504])("keeps a verified login retry available for transient failure %s", async (status) => {
     mockSignInWithPassword.mockResolvedValue({ error: null });
     mockGetSession.mockResolvedValue({
-      data: { session: { access_token: "expired-jwt" } },
+      data: {
+        session: {
+          access_token: "expired-jwt",
+          user: { id: "admin-user" },
+        },
+      },
     });
     mockVerifyLoginPortal.mockRejectedValueOnce(
       new ApiClientError("Invalid JWT", 401, "UNAUTHORIZED"),
@@ -358,12 +363,31 @@ describe("LoginForm portal verification & error distinction", () => {
         /could not be verified by the learning server/i,
       );
     });
+    expect(mockSignOut).toHaveBeenCalled();
     unmount();
 
     mockSignOut.mockClear();
     mockSignInWithPassword.mockClear();
     mockVerifyLoginPortal.mockClear();
     pushMock.mockClear();
+    mockSignInWithPassword.mockResolvedValue({
+      data: {
+        session: {
+          access_token: "teacher-original-token",
+          user: { id: "teacher-user" },
+        },
+      },
+      error: null,
+    });
+    mockGetSession.mockResolvedValue({
+      data: {
+        session: {
+          access_token: "teacher-refreshed-token",
+          user: { id: "teacher-user" },
+        },
+      },
+      error: null,
+    });
     mockVerifyLoginPortal
       .mockRejectedValueOnce(status ? new ApiClientError("Upstream unavailable", status) : new BackendUnavailableError())
       .mockResolvedValueOnce({
@@ -403,6 +427,151 @@ describe("LoginForm portal verification & error distinction", () => {
     });
     expect(mockSignInWithPassword).toHaveBeenCalledTimes(1);
     expect(mockVerifyLoginPortal).toHaveBeenCalledTimes(2);
+    expect(mockVerifyLoginPortal).toHaveBeenNthCalledWith(
+      2,
+      "teacher-refreshed-token",
+      "teacher",
+    );
+  });
+
+  it("keeps a refreshed same-user session after the original token gets a 401", async () => {
+    mockSignInWithPassword.mockResolvedValue({
+      data: {
+        session: {
+          access_token: "teacher-original-token",
+          user: { id: "teacher-user" },
+        },
+      },
+      error: null,
+    });
+    mockGetSession.mockResolvedValue({
+      data: {
+        session: {
+          access_token: "teacher-refreshed-token",
+          user: { id: "teacher-user" },
+        },
+      },
+      error: null,
+    });
+    mockVerifyLoginPortal.mockRejectedValueOnce(
+      new ApiClientError("Invalid JWT", 401, "UNAUTHORIZED"),
+    );
+
+    render(<LoginForm portal="teacher" />);
+    fireEvent.change(screen.getByLabelText(/Email address/i), {
+      target: { value: "teacher@thinkfirst.test" },
+    });
+    fireEvent.change(screen.getByLabelText(/Password/i), {
+      target: { value: "ValidPassword123!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Sign in as Teacher/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /session was refreshed.*retry the permission check/i,
+      );
+    });
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: /Retry permission check/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("preserves the valid session when refreshing the retry token fails transiently", async () => {
+    mockSignInWithPassword.mockResolvedValue({
+      data: {
+        session: {
+          access_token: "teacher-original-token",
+          user: { id: "teacher-user" },
+        },
+      },
+      error: null,
+    });
+    mockVerifyLoginPortal.mockRejectedValueOnce(new BackendUnavailableError());
+    mockGetSession.mockResolvedValueOnce({
+      data: { session: null },
+      error: new Error("temporary auth network error"),
+    });
+
+    render(<LoginForm portal="teacher" />);
+    fireEvent.change(screen.getByLabelText(/Email address/i), {
+      target: { value: "teacher@thinkfirst.test" },
+    });
+    fireEvent.change(screen.getByLabelText(/Password/i), {
+      target: { value: "ValidPassword123!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Sign in as Teacher/i }));
+    await screen.findByRole("button", { name: /Retry permission check/i });
+
+    fireEvent.click(screen.getByRole("button", { name: /Retry permission check/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /unable to refresh your sign-in session right now/i,
+      );
+    });
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(mockVerifyLoginPortal).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole("button", { name: /Retry permission check/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("ignores a retry when the account changes while reading the current session", async () => {
+    mockSignInWithPassword.mockResolvedValue({
+      data: {
+        session: {
+          access_token: "teacher-original-token",
+          user: { id: "first-user" },
+        },
+      },
+      error: null,
+    });
+    mockVerifyLoginPortal.mockRejectedValueOnce(new BackendUnavailableError());
+    let resolveSession: (value: {
+      data: {
+        session: {
+          access_token: string;
+          user: { id: string };
+        };
+      };
+      error: null;
+    }) => void = () => {};
+    mockGetSession.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveSession = resolve;
+      }),
+    );
+
+    render(<LoginForm portal="teacher" />);
+    fireEvent.change(screen.getByLabelText(/Email address/i), {
+      target: { value: "teacher@thinkfirst.test" },
+    });
+    fireEvent.change(screen.getByLabelText(/Password/i), {
+      target: { value: "ValidPassword123!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Sign in as Teacher/i }));
+    await screen.findByRole("button", { name: /Retry permission check/i });
+
+    fireEvent.click(screen.getByRole("button", { name: /Retry permission check/i }));
+    await waitFor(() => expect(mockGetSession).toHaveBeenCalledTimes(1));
+    const onAuthChange = mockOnAuthStateChange.mock.lastCall?.[0];
+    await act(async () => {
+      onAuthChange("SIGNED_IN", { user: { id: "second-user" } });
+      resolveSession({
+        data: {
+          session: {
+            access_token: "second-user-token",
+            user: { id: "second-user" },
+          },
+        },
+        error: null,
+      });
+    });
+
+    expect(mockVerifyLoginPortal).toHaveBeenCalledTimes(1);
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(mockSignOut).not.toHaveBeenCalled();
   });
 });
 
