@@ -7,11 +7,12 @@ GRANT UPDATE (full_name) ON public.profiles TO authenticated;
 DO $$
 BEGIN
     IF to_regclass('storage.buckets') IS NULL OR to_regclass('storage.objects') IS NULL THEN
-        RAISE NOTICE 'Supabase Storage schema is unavailable; profile avatar bucket provisioning skipped.';
-        RETURN;
+        RAISE EXCEPTION 'Supabase Storage schema is required for private profile avatar provisioning';
     END IF;
 
-    EXECUTE 'ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY';
+    IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'storage.objects'::regclass) THEN
+        RAISE EXCEPTION 'Supabase Storage must have RLS enabled on storage.objects';
+    END IF;
 
     INSERT INTO storage.buckets (
         id,

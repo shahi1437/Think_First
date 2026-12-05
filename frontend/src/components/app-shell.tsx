@@ -92,7 +92,10 @@ export function AppShell({
                   </span>
                 )}
                 <span className="sr-only sm:not-sr-only sm:max-w-32 sm:truncate">
-                  <ProfileDisplayName name={user.full_name || user.email} />
+                  <ProfileDisplayName
+                    accessToken={accessToken}
+                    name={user.full_name || user.email}
+                  />
                 </span>
               </summary>
               <div className="absolute right-0 mt-1 grid w-48 gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900">

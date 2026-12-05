@@ -208,6 +208,7 @@ Every variable below was audited directly against `backend/app/core/config.py` a
 | `LOG_LEVEL` | Yes | `INFO` | No |
 | `DATABASE_URL` | Yes | `postgresql+asyncpg://postgres.<ref>:<encoded_pw>@aws-0-<region>.pooler.supabase.com:5432/postgres` | **YES** |
 | `SUPABASE_URL` | Yes | `https://vsmrwfoqqjvomtjpypyv.supabase.co` | No |
+| `SUPABASE_SERVICE_ROLE_KEY` | Required for private profile-avatar uploads | Server-side Supabase service-role key; store only in Render secrets | **YES** |
 | `SUPABASE_JWT_AUDIENCE` | Yes | `authenticated` | No |
 | `CORS_ORIGINS` | Yes | `https://<your-vercel-domain>` (or JSON array `["https://..."]`; NEVER `*` or `localhost`) | No |
 | `JUDGE0_AUTH_MODE` | Yes | `rapidapi` (Option A) OR `auth_token` (Option B VPS) OR `auto` | No |

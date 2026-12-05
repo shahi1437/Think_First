@@ -1,7 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { requestPrivateProfileAvatar } from "@/lib/api-client";
+import {
+  getAccessTokenSubject,
+  requestPrivateProfileAvatar,
+  type PrivateProfileAvatar,
+} from "@/lib/api-client";
+
+export interface ProfileAvatarUpdateDetail {
+  accountId: string;
+  avatar: PrivateProfileAvatar;
+  source: "editor" | "refresh";
+}
+
+export interface ProfileNameUpdateDetail {
+  accountId: string;
+  name: string;
+}
 
 interface ProfileAvatarProps {
   accessToken: string;
@@ -18,7 +33,10 @@ export function ProfileAvatar({
 }: ProfileAvatarProps) {
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const refreshedAfterError = useRef(false);
+  const readGeneration = useRef(0);
+  const currentAccountId = useRef<string | null>(null);
   const [displayName, setDisplayName] = useState(name || email);
+  const accountId = getAccessTokenSubject(accessToken);
   const initials =
     displayName
       .trim()
@@ -30,27 +48,38 @@ export function ProfileAvatar({
 
   useEffect(() => {
     let active = true;
+    const generation = ++readGeneration.current;
+    const accountChanged = currentAccountId.current !== accountId;
+    currentAccountId.current = accountId;
+    if (accountChanged) {
+      setSignedUrl(null);
+      setDisplayName(name || email);
+      refreshedAfterError.current = false;
+    }
     void requestPrivateProfileAvatar(accessToken)
-      .then(({ signed_url }) => {
-        if (active) setSignedUrl(signed_url);
+      .then((avatar) => {
+        if (active && generation === readGeneration.current) setSignedUrl(avatar.signed_url);
       })
       .catch(() => {
-        if (active) setSignedUrl(null);
+        if (active && generation === readGeneration.current) setSignedUrl(null);
       });
     return () => {
       active = false;
+      if (readGeneration.current === generation) readGeneration.current += 1;
     };
-  }, [accessToken]);
+  }, [accessToken, accountId, email, name]);
 
   useEffect(() => {
     const handleAvatarUpdate = (event: Event) => {
-      const { detail } = event as CustomEvent<string | null>;
-      refreshedAfterError.current = false;
-      setSignedUrl(detail);
+      const { detail } = event as CustomEvent<ProfileAvatarUpdateDetail>;
+      if (!accountId || detail.accountId !== accountId) return;
+      readGeneration.current += 1;
+      if (detail.source !== "refresh") refreshedAfterError.current = false;
+      setSignedUrl(detail.avatar.signed_url);
     };
     const handleNameUpdate = (event: Event) => {
-      const { detail } = event as CustomEvent<string>;
-      if (detail.trim()) setDisplayName(detail);
+      const { detail } = event as CustomEvent<ProfileNameUpdateDetail>;
+      if (accountId === detail.accountId && detail.name.trim()) setDisplayName(detail.name);
     };
     window.addEventListener("profile-avatar-updated", handleAvatarUpdate);
     window.addEventListener("profile-name-updated", handleNameUpdate);
@@ -58,20 +87,26 @@ export function ProfileAvatar({
       window.removeEventListener("profile-avatar-updated", handleAvatarUpdate);
       window.removeEventListener("profile-name-updated", handleNameUpdate);
     };
-  }, []);
+  }, [accountId]);
 
   async function refreshExpiredAvatar() {
-    if (refreshedAfterError.current) {
+    if (!accountId || refreshedAfterError.current) {
       setSignedUrl(null);
       return;
     }
     refreshedAfterError.current = true;
+    const generation = readGeneration.current;
     try {
-      const { signed_url } = await requestPrivateProfileAvatar(accessToken);
-      setSignedUrl(signed_url);
-      window.dispatchEvent(new CustomEvent("profile-avatar-updated", { detail: signed_url }));
+      const avatar = await requestPrivateProfileAvatar(accessToken);
+      if (generation !== readGeneration.current || currentAccountId.current !== accountId) return;
+      setSignedUrl(avatar.signed_url);
+      window.dispatchEvent(new CustomEvent<ProfileAvatarUpdateDetail>("profile-avatar-updated", {
+        detail: { accountId, avatar, source: "refresh" },
+      }));
     } catch {
-      setSignedUrl(null);
+      if (generation === readGeneration.current && currentAccountId.current === accountId) {
+        setSignedUrl(null);
+      }
     }
   }
 
@@ -99,17 +134,21 @@ export function ProfileAvatar({
   );
 }
 
-export function ProfileDisplayName({ name }: { name: string }) {
-  const [displayName, setDisplayName] = useState(name);
+export function ProfileDisplayName({ name, accessToken }: { name: string; accessToken?: string }) {
+  const accountId = accessToken ? getAccessTokenSubject(accessToken) : null;
+  const [updatedName, setUpdatedName] = useState<ProfileNameUpdateDetail | null>(null);
+  const displayName = updatedName?.accountId === accountId ? updatedName.name : name;
 
   useEffect(() => {
     const handleNameUpdate = (event: Event) => {
-      const { detail } = event as CustomEvent<string>;
-      if (detail.trim()) setDisplayName(detail);
+      const { detail } = event as CustomEvent<ProfileNameUpdateDetail>;
+      if (accountId && detail.accountId === accountId && detail.name.trim()) {
+        setUpdatedName(detail);
+      }
     };
     window.addEventListener("profile-name-updated", handleNameUpdate);
     return () => window.removeEventListener("profile-name-updated", handleNameUpdate);
-  }, []);
+  }, [accountId]);
 
   return <>{displayName}</>;
 }

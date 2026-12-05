@@ -9,10 +9,11 @@ from sqlalchemy import bindparam, text, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.api.v1.deps import get_current_user
 from app.core.config import Settings, get_settings
-from app.core.database import get_db_session
+from app.core.database import get_db_manager, get_db_session
 from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.models.identity import AuditLog, Profile
@@ -69,6 +70,7 @@ class ProfileUpdate(BaseModel):
 
 
 class ProfileView(ProfileUpdate):
+    full_name: str | None = None
     email: str
     portal: Portal
     authorized_instructor: bool
@@ -119,16 +121,104 @@ async def _remove_orphaned_avatar(
     path: str,
     user_id: UUID,
 ) -> bool:
-    try:
-        await storage.remove(path)
+    if not _is_owned_avatar_path(user_id, path):
         return True
-    except AppError:
+    try:
+        async with get_db_manager().session_scope() as cleanup_session:
+            await cleanup_session.execute(
+                text("""
+                    INSERT INTO public.profile_avatar_cleanup_queue (object_path, user_id)
+                    VALUES (:path, :user_id)
+                    ON CONFLICT (object_path) DO NOTHING
+                """),
+                {"path": path, "user_id": user_id},
+            )
+            await cleanup_session.commit()
+            return not await _retry_pending_avatar_cleanup(
+                cleanup_session,
+                storage,
+                user_id,
+            )
+    except SQLAlchemyError:
         logger.error(
             "profile_avatar_orphan_cleanup_failed",
             user_id=str(user_id),
             object_path=path,
         )
         return False
+
+
+async def _retry_pending_avatar_cleanup(
+    session: AsyncSession,
+    storage: SupabaseProfileAvatarStorage,
+    user_id: UUID,
+) -> bool:
+    pending_paths = (
+        (
+            await session.execute(
+                text("""
+                SELECT object_path
+                FROM public.profile_avatar_cleanup_queue
+                WHERE user_id = :user_id
+                ORDER BY created_at
+                LIMIT 10
+            """),
+                {"user_id": user_id},
+            )
+        )
+        .scalars()
+        .all()
+    )
+    cleanup_pending = False
+    for path in pending_paths:
+        if not _is_owned_avatar_path(user_id, path):
+            continue
+        is_referenced = await session.scalar(
+            text("SELECT EXISTS (SELECT 1 FROM public.profiles WHERE avatar_url = :path)"),
+            {"path": path},
+        )
+        if is_referenced:
+            await session.execute(
+                text("DELETE FROM public.profile_avatar_cleanup_queue WHERE object_path = :path"),
+                {"path": path},
+            )
+            continue
+        try:
+            await storage.remove(path)
+        except AppError:
+            cleanup_pending = True
+            await session.execute(
+                text("""
+                    UPDATE public.profile_avatar_cleanup_queue
+                    SET attempts = attempts + 1, last_attempt_at = now()
+                    WHERE object_path = :path
+                """),
+                {"path": path},
+            )
+            logger.warning(
+                "profile_avatar_orphan_cleanup_pending",
+                user_id=str(user_id),
+                object_path=path,
+            )
+        else:
+            await session.execute(
+                text("DELETE FROM public.profile_avatar_cleanup_queue WHERE object_path = :path"),
+                {"path": path},
+            )
+    if pending_paths:
+        await session.commit()
+    return cleanup_pending
+
+
+async def _current_avatar_path(user_id: UUID) -> str | None:
+    async with get_db_manager().session_scope() as verification_session:
+        avatar_path = await verification_session.scalar(
+            text("SELECT avatar_url FROM public.profiles WHERE id = :user_id"),
+            {"user_id": user_id},
+        )
+    if avatar_path is not None and not isinstance(avatar_path, str):
+        raise TypeError("Profile avatar path must be a string or null.")
+    return avatar_path
 
 
 def _record_profile_audit(
@@ -377,7 +467,10 @@ async def get_profile_summary(
                             WHERE course.status = 'active'
                               AND assignment.status = 'published'
                               AND assignment_submission.status IN ('submitted', 'resubmitted')
-                              AND (grade.id IS NULL OR grade.status = 'draft')
+                              AND (
+                                  grade.id IS NULL
+                                  OR grade.status IN ('draft', 'revision_requested')
+                              )
                         )::integer AS pending_reviews
                     FROM public.courses AS course
                     LEFT JOIN public.course_memberships AS membership
@@ -412,14 +505,32 @@ async def get_profile_summary(
 @router.get("/avatar", response_model=AvatarResponse)
 async def get_profile_avatar(
     user: UserRecord = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
     settings: Settings = Depends(get_settings),
 ) -> AvatarResponse:
     avatar_path = user.avatar_url
-    if avatar_path is None or not _is_owned_avatar_path(user.id, avatar_path):
-        return AvatarResponse(avatar_path=None, signed_url=None)
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        if avatar_path is None or not _is_owned_avatar_path(user.id, avatar_path):
+            return AvatarResponse(avatar_path=None, signed_url=None)
+        raise AppError(
+            code="PROFILE_STORAGE_NOT_CONFIGURED",
+            message="Profile photo storage is not configured.",
+            status_code=503,
+        )
     storage = SupabaseProfileAvatarStorage(settings)
+    cleanup_pending = await _retry_pending_avatar_cleanup(session, storage, user.id)
+    if avatar_path is None or not _is_owned_avatar_path(user.id, avatar_path):
+        return AvatarResponse(
+            avatar_path=None,
+            signed_url=None,
+            cleanup_pending=cleanup_pending,
+        )
     signed_url = await storage.signed_url(avatar_path)
-    return AvatarResponse(avatar_path=avatar_path, signed_url=signed_url)
+    return AvatarResponse(
+        avatar_path=avatar_path,
+        signed_url=signed_url,
+        cleanup_pending=cleanup_pending,
+    )
 
 
 @router.post("/avatar", response_model=AvatarResponse, status_code=status.HTTP_201_CREATED)
@@ -456,7 +567,11 @@ async def upload_profile_avatar(
                 message="Choose an image no larger than 2 MB.",
                 status_code=413,
             )
-    optimized_image = optimize_avatar_image(bytes(image_data), content_type)
+    optimized_image = await run_in_threadpool(
+        optimize_avatar_image,
+        bytes(image_data),
+        content_type,
+    )
     storage = SupabaseProfileAvatarStorage(settings)
     avatar_path = f"{user.id}/{uuid4().hex}.webp"
     previous_path = user.avatar_url
@@ -495,13 +610,21 @@ async def upload_profile_avatar(
                 status_code=409,
                 details=None if cleanup_succeeded else {"cleanup_pending": True},
             )
+        if previous_path is not None and _is_owned_avatar_path(user.id, previous_path):
+            await session.execute(
+                text("""
+                    INSERT INTO public.profile_avatar_cleanup_queue (object_path, user_id)
+                    VALUES (:path, :user_id)
+                    ON CONFLICT (object_path) DO NOTHING
+                """),
+                {"path": previous_path, "user_id": user.id},
+            )
         _record_profile_audit(
             session,
             user_id=user.id,
             action="user.profile_avatar_updated",
             request=request,
         )
-        await session.commit()
     except AppError:
         raise
     except SQLAlchemyError as exc:
@@ -519,9 +642,62 @@ async def upload_profile_avatar(
             details=None if cleanup_succeeded else {"cleanup_pending": True},
         ) from exc
 
-    cleanup_pending = False
-    if previous_path is not None and _is_owned_avatar_path(user.id, previous_path):
-        cleanup_pending = not await _remove_orphaned_avatar(storage, previous_path, user.id)
+    try:
+        await session.commit()
+    except SQLAlchemyError as exc:
+        await session.rollback()
+        try:
+            current_path = await _current_avatar_path(user.id)
+        except SQLAlchemyError as verification_error:
+            logger.error(
+                "profile_avatar_commit_outcome_unknown",
+                user_id=str(user.id),
+            )
+            raise AppError(
+                code="PROFILE_UPDATE_UNAVAILABLE",
+                message=(
+                    "The photo save outcome could not be confirmed. "
+                    "Refresh your profile before retrying."
+                ),
+                status_code=503,
+                details={"outcome_unknown": True},
+            ) from verification_error
+        if current_path == avatar_path:
+            try:
+                async with get_db_manager().session_scope() as cleanup_session:
+                    cleanup_pending = await _retry_pending_avatar_cleanup(
+                        cleanup_session,
+                        storage,
+                        user.id,
+                    )
+            except SQLAlchemyError:
+                cleanup_pending = True
+            return AvatarResponse(
+                avatar_path=avatar_path,
+                signed_url=signed_url,
+                cleanup_pending=cleanup_pending,
+            )
+        cleanup_succeeded = await _remove_orphaned_avatar(storage, avatar_path, user.id)
+        if current_path != previous_path:
+            raise AppError(
+                code="PROFILE_UPDATE_CONFLICT",
+                message="The profile photo changed in another request. Reload and try again.",
+                status_code=409,
+                details=None if cleanup_succeeded else {"cleanup_pending": True},
+            ) from exc
+        logger.error(
+            "profile_avatar_database_update_failed",
+            user_id=str(user.id),
+            cleanup_pending=not cleanup_succeeded,
+        )
+        raise AppError(
+            code="PROFILE_UPDATE_UNAVAILABLE",
+            message="The profile photo could not be saved.",
+            status_code=503,
+            details=None if cleanup_succeeded else {"cleanup_pending": True},
+        ) from exc
+
+    cleanup_pending = await _retry_pending_avatar_cleanup(session, storage, user.id)
     return AvatarResponse(
         avatar_path=avatar_path,
         signed_url=signed_url,
@@ -538,6 +714,18 @@ async def remove_profile_avatar(
 ) -> AvatarResponse:
     previous_path = user.avatar_url
     if not previous_path:
+        if settings.supabase_url and settings.supabase_service_role_key:
+            cleanup_storage = SupabaseProfileAvatarStorage(settings)
+            cleanup_pending = await _retry_pending_avatar_cleanup(
+                session,
+                cleanup_storage,
+                user.id,
+            )
+            return AvatarResponse(
+                avatar_path=None,
+                signed_url=None,
+                cleanup_pending=cleanup_pending,
+            )
         return AvatarResponse(avatar_path=None, signed_url=None)
 
     storage = (
@@ -564,13 +752,21 @@ async def remove_profile_avatar(
                 message="The profile photo changed in another request. Reload and try again.",
                 status_code=409,
             )
+        if storage is not None:
+            await session.execute(
+                text("""
+                    INSERT INTO public.profile_avatar_cleanup_queue (object_path, user_id)
+                    VALUES (:path, :user_id)
+                    ON CONFLICT (object_path) DO NOTHING
+                """),
+                {"path": previous_path, "user_id": user.id},
+            )
         _record_profile_audit(
             session,
             user_id=user.id,
             action="user.profile_avatar_removed",
             request=request,
         )
-        await session.commit()
     except AppError:
         raise
     except SQLAlchemyError as exc:
@@ -581,9 +777,61 @@ async def remove_profile_avatar(
             status_code=503,
         ) from exc
 
+    try:
+        await session.commit()
+    except SQLAlchemyError as exc:
+        await session.rollback()
+        try:
+            current_path = await _current_avatar_path(user.id)
+        except SQLAlchemyError as verification_error:
+            logger.error("profile_avatar_remove_outcome_unknown", user_id=str(user.id))
+            raise AppError(
+                code="PROFILE_UPDATE_UNAVAILABLE",
+                message=(
+                    "The photo removal outcome could not be confirmed. "
+                    "Refresh your profile before retrying."
+                ),
+                status_code=503,
+                details={"outcome_unknown": True},
+            ) from verification_error
+        if current_path == previous_path:
+            raise AppError(
+                code="PROFILE_UPDATE_UNAVAILABLE",
+                message="The profile photo could not be removed.",
+                status_code=503,
+            ) from exc
+        if current_path is not None:
+            cleanup_succeeded = await _remove_orphaned_avatar(
+                storage or SupabaseProfileAvatarStorage(settings),
+                previous_path,
+                user.id,
+            )
+            raise AppError(
+                code="PROFILE_UPDATE_CONFLICT",
+                message="The profile photo changed in another request. Reload and try again.",
+                status_code=409,
+                details=None if cleanup_succeeded else {"cleanup_pending": True},
+            ) from exc
+        cleanup_pending = False
+        if storage is not None:
+            try:
+                async with get_db_manager().session_scope() as cleanup_session:
+                    cleanup_pending = await _retry_pending_avatar_cleanup(
+                        cleanup_session,
+                        storage,
+                        user.id,
+                    )
+            except SQLAlchemyError:
+                cleanup_pending = True
+        return AvatarResponse(
+            avatar_path=None,
+            signed_url=None,
+            cleanup_pending=cleanup_pending,
+        )
+
     cleanup_pending = False
-    if storage is not None and previous_path is not None:
-        cleanup_pending = not await _remove_orphaned_avatar(storage, previous_path, user.id)
+    if storage is not None:
+        cleanup_pending = await _retry_pending_avatar_cleanup(session, storage, user.id)
     return AvatarResponse(
         avatar_path=None,
         signed_url=None,
@@ -646,4 +894,11 @@ async def patch_profile(
     result = await read_profile(session, user, portal)
     if payload.full_name is not None:
         result.full_name = payload.full_name
+        result.completion_percent = _completion_percent(
+            portal,
+            payload.full_name,
+            result.common.model_dump(mode="json") if result.common else {},
+            result.student.model_dump(mode="json") if result.student else {},
+            result.teacher.model_dump(mode="json") if result.teacher else {},
+        )
     return result

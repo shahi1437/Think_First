@@ -99,6 +99,7 @@ jobs:
             SELECT COALESCE(NULLIF(current_setting('request.jwt.claim.role', true), ''), current_user::text);
           $$;
           GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+          GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
           SQL
 
           for f in $(ls -1 supabase/migrations/*.sql | sort); do
@@ -154,8 +155,22 @@ jobs:
               RAISE EXCEPTION 'authenticated must not access private profile_details directly';
             END IF;
             IF NOT has_table_privilege('service_role', 'public.profile_details', 'SELECT')
+               OR NOT has_table_privilege('service_role', 'public.profile_details', 'INSERT')
                OR NOT has_table_privilege('service_role', 'public.profile_details', 'UPDATE') THEN
               RAISE EXCEPTION 'service_role must retain profile_details persistence access';
+            END IF;
+            IF has_table_privilege('anon', 'public.profile_avatar_cleanup_queue', 'SELECT')
+               OR has_table_privilege('authenticated', 'public.profile_avatar_cleanup_queue', 'SELECT')
+               OR has_table_privilege('authenticated', 'public.profile_avatar_cleanup_queue', 'INSERT')
+               OR has_table_privilege('authenticated', 'public.profile_avatar_cleanup_queue', 'UPDATE')
+               OR has_table_privilege('authenticated', 'public.profile_avatar_cleanup_queue', 'DELETE') THEN
+              RAISE EXCEPTION 'avatar cleanup queue must remain private to application roles';
+            END IF;
+            IF NOT has_table_privilege('service_role', 'public.profile_avatar_cleanup_queue', 'SELECT')
+               OR NOT has_table_privilege('service_role', 'public.profile_avatar_cleanup_queue', 'INSERT')
+               OR NOT has_table_privilege('service_role', 'public.profile_avatar_cleanup_queue', 'UPDATE')
+               OR NOT has_table_privilege('service_role', 'public.profile_avatar_cleanup_queue', 'DELETE') THEN
+              RAISE EXCEPTION 'service_role must retain avatar cleanup queue access';
             END IF;
 
             SELECT public INTO avatar_bucket_public
@@ -178,6 +193,67 @@ jobs:
               RAISE EXCEPTION 'profile avatar objects must deny direct client access';
             END IF;
           END $$;
+          SQL
+
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO storage.buckets (id, name, public)
+          VALUES ('ci-ordinary', 'ci-ordinary', false);
+          INSERT INTO storage.objects (bucket_id, name)
+          VALUES ('ci-ordinary', 'existing'), ('profile-avatars', 'private-existing');
+          CREATE POLICY ci_allow_storage_control
+            ON storage.objects
+            AS PERMISSIVE
+            FOR ALL
+            TO anon, authenticated
+            USING (true)
+            WITH CHECK (true);
+          GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO anon, authenticated;
+
+          SET ROLE authenticated;
+          DO $$
+          DECLARE
+            affected int;
+          BEGIN
+            IF NOT EXISTS (
+              SELECT 1 FROM storage.objects
+              WHERE bucket_id = 'ci-ordinary' AND name = 'existing'
+            ) THEN
+              RAISE EXCEPTION 'ordinary storage objects should remain readable';
+            END IF;
+            IF EXISTS (
+              SELECT 1 FROM storage.objects WHERE bucket_id = 'profile-avatars'
+            ) THEN
+              RAISE EXCEPTION 'profile avatar objects must not be readable by authenticated';
+            END IF;
+            INSERT INTO storage.objects (bucket_id, name)
+            VALUES ('ci-ordinary', 'new');
+            BEGIN
+              INSERT INTO storage.objects (bucket_id, name)
+              VALUES ('profile-avatars', 'forbidden');
+              RAISE EXCEPTION 'profile avatar objects must not be writable by authenticated';
+            EXCEPTION WHEN insufficient_privilege THEN
+              NULL;
+            END;
+            UPDATE storage.objects SET name = 'updated'
+            WHERE bucket_id = 'ci-ordinary' AND name = 'existing';
+            GET DIAGNOSTICS affected = ROW_COUNT;
+            IF affected <> 1 THEN
+              RAISE EXCEPTION 'ordinary storage objects should remain writable';
+            END IF;
+            UPDATE storage.objects SET name = 'forbidden'
+            WHERE bucket_id = 'profile-avatars' AND name = 'private-existing';
+            GET DIAGNOSTICS affected = ROW_COUNT;
+            IF affected <> 0 THEN
+              RAISE EXCEPTION 'profile avatar objects must not be updateable by authenticated';
+            END IF;
+            DELETE FROM storage.objects
+            WHERE bucket_id = 'profile-avatars' AND name = 'private-existing';
+            GET DIAGNOSTICS affected = ROW_COUNT;
+            IF affected <> 0 THEN
+              RAISE EXCEPTION 'profile avatar objects must not be deletable by authenticated';
+            END IF;
+          END $$;
+          RESET ROLE;
           SQL
 
   backend:

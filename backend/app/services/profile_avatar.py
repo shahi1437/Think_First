@@ -56,7 +56,8 @@ def optimize_avatar_image(image_data: bytes, content_type: str | None) -> bytes:
             with Image.open(BytesIO(image_data)) as source:
                 source.load()
                 mode = "RGBA" if "A" in source.getbands() else "RGB"
-                square = ImageOps.fit(source.convert(mode), (512, 512))
+                oriented = ImageOps.exif_transpose(source)
+                square = ImageOps.fit(oriented.convert(mode), (512, 512))
                 for quality in (82, 72, 62, 52):
                     output = BytesIO()
                     square.save(output, format="WEBP", quality=quality, method=6, exif=b"")
@@ -96,6 +97,28 @@ class SupabaseProfileAvatarStorage:
             raise AppError(
                 code="PROFILE_STORAGE_NOT_CONFIGURED",
                 message="Profile photo storage is not configured.",
+                status_code=503,
+            )
+        storage_origin = urlparse(settings.supabase_url)
+        local_http_hosts = {"localhost", "127.0.0.1", "::1"}
+        if (
+            not storage_origin.hostname
+            or (
+                storage_origin.scheme != "https"
+                and not (
+                    storage_origin.scheme == "http"
+                    and storage_origin.hostname.lower() in local_http_hosts
+                )
+            )
+            or storage_origin.username is not None
+            or storage_origin.password is not None
+            or storage_origin.path not in ("", "/")
+            or storage_origin.query
+            or storage_origin.fragment
+        ):
+            raise AppError(
+                code="PROFILE_STORAGE_NOT_CONFIGURED",
+                message="Profile photo storage must use a secure HTTPS origin.",
                 status_code=503,
             )
         self._base_url = settings.supabase_url.rstrip("/")
