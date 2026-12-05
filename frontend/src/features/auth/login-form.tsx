@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, Eye, EyeOff, Loader2, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useContext, useEffect, useState, useTransition } from "react";
+import { useContext, useEffect, useRef, useState, useTransition } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -48,6 +48,21 @@ interface LoginFormProps {
 
 const MAX_FAILED_ATTEMPTS = 5;
 const COOLDOWN_SECONDS = 30;
+const INVALID_REFRESH_ERROR_CODES = new Set([
+  "invalid_grant",
+  "refresh_token_not_found",
+]);
+
+function isConfirmedSessionInvalidation(error: {
+  status?: number;
+  code?: string;
+}): boolean {
+  return (
+    error.status === 401 ||
+    (typeof error.code === "string" &&
+      INVALID_REFRESH_ERROR_CODES.has(error.code.toLowerCase()))
+  );
+}
 
 function pickSuggestedPortal(roles: readonly RoleName[]): RoleName | null {
   if (roles.includes("admin")) return "admin";
@@ -115,7 +130,43 @@ export function LoginForm({
     string | null
   >(null);
   const [retryingVerification, setRetryingVerification] = useState(false);
+  const [switchingAccount, setSwitchingAccount] = useState(false);
+  const switchingAccountRef = useRef(false);
+  const verificationGeneration = useRef(0);
+  const verifyingUserId = useRef<string | undefined>(undefined);
   const configured = isSupabaseConfigured();
+
+  useEffect(() => {
+    if (!configured || onAuthenticate) return;
+    const { data: { subscription } } = createSupabaseBrowserClient().auth.onAuthStateChange((event, session) => {
+      const currentVerifyingUserId = verifyingUserId.current;
+      const sessionUserId = session?.user?.id;
+      const switchedUser =
+        (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") &&
+        currentVerifyingUserId !== undefined &&
+        sessionUserId !== currentVerifyingUserId;
+      if (
+        event === "SIGNED_OUT" ||
+        (event === "TOKEN_REFRESHED" && !session) ||
+        switchedUser
+      ) {
+        verificationGeneration.current += 1;
+        verifyingUserId.current = undefined;
+        setPendingVerificationToken(null);
+        setRetryingVerification(false);
+      } else if (
+        event === "TOKEN_REFRESHED" &&
+        session?.access_token &&
+        sessionUserId === currentVerifyingUserId
+      ) {
+        setPendingVerificationToken(session.access_token);
+      }
+    });
+    return () => {
+      verificationGeneration.current += 1;
+      subscription.unsubscribe();
+    };
+  }, [configured, onAuthenticate]);
 
   useEffect(() => {
     if (!cooldownUntil) return;
@@ -184,6 +235,7 @@ export function LoginForm({
   ) {
     if (user.roles.length === 0) {
       setPendingVerificationToken(null);
+      verifyingUserId.current = undefined;
       await createSupabaseBrowserClient().auth.signOut();
       setServerError(
         "Your credentials were accepted, but no authorized role is assigned to this account yet. Please contact an administrator.",
@@ -193,6 +245,7 @@ export function LoginForm({
 
     if (portal && !isAuthorizedForLoginPortal(user.roles, portal)) {
       setPendingVerificationToken(null);
+      verifyingUserId.current = undefined;
       await createSupabaseBrowserClient().auth.signOut();
       recordFailedAttempt();
       setServerError(getPortalMismatchMessage(portal, user.roles));
@@ -201,6 +254,7 @@ export function LoginForm({
     }
 
     setPendingVerificationToken(null);
+    verifyingUserId.current = undefined;
     setFailedAttempts(0);
     queryClient?.clear();
     clearApiClientTokenCache();
@@ -218,6 +272,7 @@ export function LoginForm({
   async function handleVerificationFailure(
     verifyErr: unknown,
     accessToken: string,
+    generation: number,
   ) {
     if (
       verifyErr instanceof ApiClientError &&
@@ -236,9 +291,10 @@ export function LoginForm({
         }
       } catch {
         // Fall back cleanly to the backend denial message
-      } finally {
-        await createSupabaseBrowserClient().auth.signOut();
       }
+      if (generation !== verificationGeneration.current) return;
+      verifyingUserId.current = undefined;
+      await createSupabaseBrowserClient().auth.signOut();
 
       recordFailedAttempt();
       if (hasNoRoles) {
@@ -256,27 +312,85 @@ export function LoginForm({
       return;
     }
 
-    if (verifyErr instanceof BackendUnavailableError) {
+    if (verifyErr instanceof BackendUnavailableError ||
+        (verifyErr instanceof ApiClientError && verifyErr.status >= 500)) {
       setServerError(
         "Unable to verify your account permissions because the learning server is temporarily unreachable. Please try again in a moment.",
       );
       return;
     }
 
-    setPendingVerificationToken(null);
-    await createSupabaseBrowserClient().auth.signOut();
-
     if (verifyErr instanceof ApiClientError && verifyErr.status === 401) {
-      setServerError(
-        "Your sign-in session could not be verified by the learning server (invalid or expired authentication token). Please try signing in again.",
-      );
+      const supabase = createSupabaseBrowserClient();
+      try {
+        const {
+          data: { session },
+          error,
+        } = await supabase.auth.getSession();
+        if (
+          generation !== verificationGeneration.current ||
+          switchingAccountRef.current
+        ) {
+          return;
+        }
+
+        if (error && !isConfirmedSessionInvalidation(error)) {
+          setServerError(
+            "Unable to confirm your sign-in session right now. Please retry the permission check.",
+          );
+          return;
+        }
+
+        if (
+          session?.access_token &&
+          verifyingUserId.current &&
+          session.user?.id === verifyingUserId.current
+        ) {
+          if (session.access_token !== accessToken) {
+            setPendingVerificationToken(session.access_token);
+            setServerError(
+              "Your sign-in session was refreshed. Please retry the permission check.",
+            );
+            return;
+          }
+        } else if (session) {
+          setPendingVerificationToken(null);
+          verifyingUserId.current = undefined;
+          setServerError(
+            "Your active account changed. Please sign in again to verify portal access.",
+          );
+          return;
+        }
+
+        setPendingVerificationToken(null);
+        verifyingUserId.current = undefined;
+        setServerError(
+          "Your sign-in session could not be verified by the learning server. Please sign in again.",
+        );
+        await supabase.auth.signOut();
+      } catch {
+        if (generation === verificationGeneration.current) {
+          setServerError(
+            "Unable to confirm your sign-in session right now. Please retry the permission check.",
+          );
+        }
+      }
       return;
     }
 
     if (verifyErr instanceof ApiClientError && verifyErr.status === 403) {
+      setPendingVerificationToken(null);
+      verifyingUserId.current = undefined;
+      await createSupabaseBrowserClient().auth.signOut();
       recordFailedAttempt();
       setServerError(verifyErr.message);
       return;
+    }
+
+    if (!portal) {
+      setPendingVerificationToken(null);
+      verifyingUserId.current = undefined;
+      await createSupabaseBrowserClient().auth.signOut();
     }
 
     setServerError(
@@ -287,20 +401,79 @@ export function LoginForm({
   }
 
   async function retryPortalVerification() {
-    if (!portal || !pendingVerificationToken || retryingVerification) return;
+    if (!portal || !pendingVerificationToken || retryingVerification || switchingAccountRef.current) return;
     setRetryingVerification(true);
     setServerError(null);
+    const generation = ++verificationGeneration.current;
+    const expectedUserId = verifyingUserId.current;
     try {
-      const user = await verifyLoginPortal(pendingVerificationToken, portal);
-      await finishVerifiedLogin(user);
+      const supabase = createSupabaseBrowserClient();
+      const {
+        data: { session },
+        error,
+      } = await supabase.auth.getSession();
+      if (
+        generation !== verificationGeneration.current ||
+        switchingAccountRef.current
+      ) {
+        return;
+      }
+
+      if (error) {
+        if (isConfirmedSessionInvalidation(error)) {
+          setPendingVerificationToken(null);
+          verifyingUserId.current = undefined;
+          setServerError(
+            "Your sign-in session has expired. Please sign in again.",
+          );
+          await supabase.auth.signOut();
+        } else {
+          setServerError(
+            "Unable to refresh your sign-in session right now. Please retry the permission check.",
+          );
+        }
+        return;
+      }
+
+      if (!session?.access_token) {
+        setPendingVerificationToken(null);
+        verifyingUserId.current = undefined;
+        setServerError(
+          "Your sign-in session has expired. Please sign in again.",
+        );
+        return;
+      }
+
+      if (!expectedUserId || session.user?.id !== expectedUserId) {
+        setPendingVerificationToken(null);
+        verifyingUserId.current = undefined;
+        setServerError(
+          "Your active account changed. Please sign in again to verify portal access.",
+        );
+        return;
+      }
+
+      setPendingVerificationToken(session.access_token);
+      const user = await verifyLoginPortal(session.access_token, portal);
+      if (generation === verificationGeneration.current) await finishVerifiedLogin(user);
     } catch (verifyErr) {
-      await handleVerificationFailure(verifyErr, pendingVerificationToken);
+      if (generation === verificationGeneration.current) {
+        await handleVerificationFailure(
+          verifyErr,
+          pendingVerificationToken,
+          generation,
+        );
+      }
     } finally {
-      setRetryingVerification(false);
+      if (generation === verificationGeneration.current) setRetryingVerification(false);
     }
   }
 
   async function switchLoginAccount() {
+    if (switchingAccountRef.current) return;
+    switchingAccountRef.current = true;
+    setSwitchingAccount(true);
+    verificationGeneration.current += 1;
     try {
       const { error } = await createSupabaseBrowserClient().auth.signOut();
       if (error) {
@@ -308,6 +481,7 @@ export function LoginForm({
         return;
       }
       setPendingVerificationToken(null);
+      setRetryingVerification(false);
       setServerError(null);
     } catch (error) {
       setServerError(
@@ -315,6 +489,9 @@ export function LoginForm({
           ? formatAuthError(error.message, portal)
           : "Unable to switch accounts right now.",
       );
+    } finally {
+      switchingAccountRef.current = false;
+      setSwitchingAccount(false);
     }
   }
 
@@ -389,14 +566,18 @@ export function LoginForm({
         return;
       }
 
+      verifyingUserId.current = session.user?.id;
+      const generation = ++verificationGeneration.current;
+      if (portal) setPendingVerificationToken(session.access_token);
       try {
-        if (portal) setPendingVerificationToken(session.access_token);
         const user = portal
           ? await verifyLoginPortal(session.access_token, portal)
           : await fetchCurrentUser(session.access_token);
-        await finishVerifiedLogin(user);
+        if (generation === verificationGeneration.current) await finishVerifiedLogin(user);
       } catch (verifyErr) {
-        await handleVerificationFailure(verifyErr, session.access_token);
+        if (generation === verificationGeneration.current) {
+          await handleVerificationFailure(verifyErr, session.access_token, generation);
+        }
       }
     } catch (err) {
       recordFailedAttempt();
@@ -469,7 +650,7 @@ export function LoginForm({
             <div className="flex flex-wrap gap-2 pl-6">
               <button
                 type="button"
-                disabled={retryingVerification}
+                disabled={retryingVerification || switchingAccount}
                 onClick={() => {
                   void retryPortalVerification();
                 }}
@@ -485,7 +666,7 @@ export function LoginForm({
               </button>
               <button
                 type="button"
-                disabled={retryingVerification}
+                disabled={retryingVerification || switchingAccount}
                 onClick={() => {
                   void switchLoginAccount();
                 }}

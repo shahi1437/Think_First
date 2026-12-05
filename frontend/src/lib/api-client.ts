@@ -401,7 +401,7 @@ async function safeFetchInternal(
   if (!response) throw new BackendUnavailableError();
   if (
     response.status === 401 &&
-    canRetry &&
+    (canRetry || canRetryPortalVerification) &&
     !init?.signal?.aborted &&
     initialToken &&
     typeof window !== "undefined" &&
