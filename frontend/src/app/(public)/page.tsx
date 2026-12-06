@@ -17,6 +17,8 @@ import {
 import Link from "next/link";
 import { PublicFooter } from "@/components/public-footer";
 import { PublicNavbar } from "@/components/public-navbar";
+import { InstallAppButton } from "@/components/pwa/install-app-button";
+import { PwaInstallSection } from "@/components/pwa/pwa-install-section";
 import { HeroWorkspace3DLoader } from "@/components/three-d/hero-workspace-3d-loader";
 
 const supportedLanguages = [
@@ -197,6 +199,7 @@ export default function LandingPage() {
                   />
                   See How It Works
                 </a>
+                <InstallAppButton variant="hero" />
               </div>
 
               <div className="mt-7 flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-5 font-mono text-xs text-slate-400">
@@ -510,6 +513,9 @@ export default function LandingPage() {
             </div>
           </div>
         </section>
+
+        {/* Cross-Platform PWA Install Section */}
+        <PwaInstallSection />
       </main>
 
       <PublicFooter />

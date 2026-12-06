@@ -15,8 +15,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { LessonOfflineButton } from "@/features/learning/offline-lesson-controls";
 import { CodeEditor } from "@/features/workspace/code-editor";
 import {
+  BackendUnavailableError,
   markLessonReadingComplete,
   runLessonGuidedExercise,
 } from "@/lib/api-client";
@@ -24,6 +26,13 @@ import {
   getLanguageDisplayName,
   getMonacoLanguageForSlug,
 } from "@/lib/languages";
+import {
+  enqueueOfflineProgressEvent,
+  extractAccountIdFromToken,
+  isIndexedDbAvailable,
+  markDownloadedLessonReadingLocally,
+} from "@/lib/pwa/offline-store";
+import { requestBackgroundSync } from "@/lib/pwa/sync-engine";
 import type {
   LessonDetailView,
   LessonExerciseRunResponse,
@@ -61,6 +70,7 @@ export function LessonViewer({
     null,
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [offlineQueuedMsg, setOfflineQueuedMsg] = useState<string | null>(null);
 
   const isBn = lang === "bn";
   const exerciseLanguageSlug =
@@ -68,16 +78,64 @@ export function LessonViewer({
   const exerciseLanguageLabel = getLanguageDisplayName(exerciseLanguageSlug);
   const monacoLanguage = getMonacoLanguageForSlug(exerciseLanguageSlug);
 
+  async function queueReadingOffline(): Promise<boolean> {
+    const accountId = extractAccountIdFromToken(accessToken);
+    if (!accountId || !isIndexedDbAvailable()) {
+      return false;
+    }
+    await enqueueOfflineProgressEvent({
+      accountId,
+      type: "lesson_reading_complete",
+      dedupeKey: `${accountId}:lesson_reading:${lesson.lesson_id}`,
+      payload: {
+        lessonId: lesson.lesson_id,
+        slug: lesson.slug,
+        titleEn: lesson.title_en,
+      },
+    });
+    await markDownloadedLessonReadingLocally(accountId, lesson.slug);
+    await requestBackgroundSync();
+    setLesson((prev) => ({
+      ...prev,
+      reading_completed: true,
+      progress_status:
+        prev.progress_status === "completed" ? "completed" : "in_progress",
+    }));
+    setOfflineQueuedMsg(
+      isBn
+        ? "অফলাইনে সংরক্ষিত হয়েছে — ইন্টারনেটে পুনরায় যুক্ত হলে স্বয়ংক্রিয়ভাবে সিঙ্ক হবে।"
+        : "Saved offline — reading completion will sync automatically when you reconnect.",
+    );
+    return true;
+  }
+
   async function handleMarkReading() {
     setErrorMsg(null);
+    setOfflineQueuedMsg(null);
     setMarkingRead(true);
     try {
+      if (
+        !onMarkReading &&
+        typeof navigator !== "undefined" &&
+        navigator.onLine === false
+      ) {
+        const queued = await queueReadingOffline();
+        if (queued) return;
+      }
       const updated = onMarkReading
         ? await onMarkReading(lesson.lesson_id)
         : await markLessonReadingComplete(accessToken, lesson.lesson_id);
       setLesson(updated);
       router.refresh();
     } catch (err) {
+      if (
+        !onMarkReading &&
+        (err instanceof BackendUnavailableError ||
+          (typeof navigator !== "undefined" && navigator.onLine === false))
+      ) {
+        const queued = await queueReadingOffline();
+        if (queued) return;
+      }
       setErrorMsg(
         err instanceof Error ? err.message : "Could not save reading progress.",
       );
@@ -88,6 +146,18 @@ export function LessonViewer({
 
   async function handleRunExercise() {
     setErrorMsg(null);
+    if (
+      !onRunExercise &&
+      typeof navigator !== "undefined" &&
+      navigator.onLine === false
+    ) {
+      setErrorMsg(
+        isBn
+          ? "কোড রান করার জন্য ইন্টারনেট সংযোগ প্রয়োজন। আপনি অফলাইনে লেসনটি পড়া চালিয়ে যেতে পারেন।"
+          : "Code execution requires an internet connection. You can continue studying this lesson offline.",
+      );
+      return;
+    }
     setRunning(true);
     try {
       const res = onRunExercise
@@ -172,6 +242,12 @@ export function LessonViewer({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <LessonOfflineButton
+            accessToken={accessToken}
+            slug={lesson.slug}
+            lessonDetail={lesson}
+            compact
+          />
           <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600">
             <Clock className="h-4 w-4" aria-hidden="true" />
             <span>{lesson.estimated_minutes} min</span>
@@ -303,6 +379,16 @@ export function LessonViewer({
                 </div>
               ))}
             </div>
+          ) : null}
+
+          {offlineQueuedMsg ? (
+            <p
+              role="status"
+              aria-live="polite"
+              className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900"
+            >
+              {offlineQueuedMsg}
+            </p>
           ) : null}
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">

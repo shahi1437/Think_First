@@ -1,0 +1,284 @@
+/**
+ * Think_First (CodeMentor AI) Universal PWA Service Worker
+ *
+ * SECURITY INVARIANTS (NON-NEGOTIABLE):
+ * 1. NEVER cache cross-origin responses (FastAPI backend, Supabase Auth/REST/Storage,
+ *    signed avatar URLs, Gemini, or any external origin).
+ * 2. NEVER cache protected or auth routes (/student, /teacher, /admin, /api, /auth,
+ *    /login, /register, /forgot-password, /reset-password, /accept-teacher-invite).
+ * 3. NEVER cache non-GET requests, requests with Authorization headers, Next.js RSC/Action
+ *    payloads on private routes, or responses containing Cache-Control: no-store/private
+ *    or Set-Cookie headers.
+ * 4. Cache ONLY allowlisted public app-shell resources, immutable /_next/static/* assets,
+ *    public icons, the public manifest, and the public homepage/offline fallback.
+ */
+
+const CACHE_PREFIX = "tf-pwa-";
+const SHELL_CACHE = `${CACHE_PREFIX}shell-v1`;
+const STATIC_CACHE = `${CACHE_PREFIX}static-v1`;
+const ACTIVE_CACHES = new Set([SHELL_CACHE, STATIC_CACHE]);
+
+const PRECACHE_URLS = [
+  "/offline",
+  "/manifest.webmanifest",
+  "/icons/icon-192x192.png",
+  "/icons/icon-512x512.png",
+  "/icons/icon-maskable-512x512.png",
+  "/icons/apple-touch-icon.png",
+  "/favicon.ico",
+];
+
+const NEVER_CACHE_PATH_PREFIXES = [
+  "/api",
+  "/auth",
+  "/student",
+  "/teacher",
+  "/admin",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/accept-teacher-invite",
+];
+
+function isProtectedOrAuthPath(pathname) {
+  return NEVER_CACHE_PATH_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
+function isImmutableStaticAsset(pathname) {
+  return (
+    pathname.startsWith("/_next/static/") ||
+    pathname.startsWith("/icons/") ||
+    pathname === "/favicon.ico"
+  );
+}
+
+function isPublicNavigationPath(pathname) {
+  return pathname === "/" || pathname === "/offline";
+}
+
+function isSafeToCacheResponse(response) {
+  if (!response || !response.ok || response.status !== 200) {
+    return false;
+  }
+  if (response.type !== "basic") {
+    return false;
+  }
+  if (response.headers.has("set-cookie")) {
+    return false;
+  }
+  const cacheControl = (response.headers.get("cache-control") || "").toLowerCase();
+  if (cacheControl.includes("no-store") || cacheControl.includes("private")) {
+    return false;
+  }
+  return true;
+}
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    (async () => {
+      const [shellCache, staticCache] = await Promise.all([
+        caches.open(SHELL_CACHE),
+        caches.open(STATIC_CACHE),
+      ]);
+
+      // Precaching is best-effort per entry so a single transient blip never bricks install
+      const offlineChunks = new Set();
+      await Promise.allSettled(
+        PRECACHE_URLS.map(async (url) => {
+          const response = await fetch(new Request(url, { cache: "reload" }));
+          if (!isSafeToCacheResponse(response)) return;
+          await shellCache.put(url, response.clone());
+          if (url === "/offline") {
+            // Also precache /offline's immutable /_next/static/* JS/CSS chunks so the
+            // offline reader hydrates interactively even if /offline was never visited online.
+            const html = await response.text();
+            const matches = html.match(/\/_next\/static\/[^"'\s<>\\)]+/g) || [];
+            for (const assetPath of matches) {
+              offlineChunks.add(assetPath);
+            }
+          }
+        }),
+      );
+
+      if (offlineChunks.size > 0) {
+        await Promise.allSettled(
+          Array.from(offlineChunks).map(async (assetPath) => {
+            const res = await fetch(new Request(assetPath, { cache: "reload" }));
+            if (isSafeToCacheResponse(res)) {
+              await staticCache.put(assetPath, res.clone());
+            }
+          }),
+        );
+      }
+    })(),
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      const cacheNames = await caches.keys();
+      await Promise.all(
+        cacheNames
+          .filter((name) => name.startsWith(CACHE_PREFIX) && !ACTIVE_CACHES.has(name))
+          .map((name) => caches.delete(name)),
+      );
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener("message", (event) => {
+  const data = event.data;
+  if (!data || typeof data !== "object") return;
+
+  if (data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+    return;
+  }
+
+  if (data.type === "CLEAR_RUNTIME_CACHES") {
+    event.waitUntil(
+      caches.open(SHELL_CACHE).then(async (cache) => {
+        // Keep public /offline fallback and icons, drop any cached public HTML copies
+        const keys = await cache.keys();
+        await Promise.all(
+          keys
+            .filter((req) => new URL(req.url).pathname === "/")
+            .map((req) => cache.delete(req)),
+        );
+      }),
+    );
+  }
+});
+
+self.addEventListener("sync", (event) => {
+  if (event.tag !== "thinkfirst-offline-sync") {
+    return;
+  }
+  // Security: Service Worker never holds auth tokens. Notify open windows to flush
+  // the IndexedDB offline progress queue with their live authenticated session.
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        client.postMessage({ type: "OFFLINE_SYNC_TRIGGER" });
+      }
+    }),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+
+  // 1. Only GET requests are ever considered
+  if (request.method !== "GET") {
+    return;
+  }
+
+  const url = new URL(request.url);
+
+  // 2. Same-origin only — NEVER touch Render backend, Supabase, signed URLs, or CDNs
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // 3. Never intercept requests carrying Authorization headers or Next.js Server Actions
+  if (request.headers.has("authorization") || request.headers.has("next-action")) {
+    return;
+  }
+
+  // 4. Protected & auth paths: NEVER cache. For offline navigations, serve public /offline page.
+  if (isProtectedOrAuthPath(url.pathname)) {
+    if (request.mode === "navigate") {
+      event.respondWith(
+        fetch(request).catch(async () => {
+          const fallback = await caches.match("/offline");
+          if (fallback) return fallback;
+          return new Response(
+            "<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Offline · Think_First</title></head><body style='font-family:system-ui;background:#070d1a;color:#f8fafc;padding:2rem;'><h1>You are offline</h1><p>Reconnect to access protected Think_First portals.</p></body></html>",
+            {
+              status: 503,
+              headers: {
+                "Content-Type": "text/html; charset=utf-8",
+                "Cache-Control": "no-store",
+              },
+            },
+          );
+        }),
+      );
+    }
+    return;
+  }
+
+  // 5. Immutable versioned static assets & icons -> Cache First
+  if (isImmutableStaticAsset(url.pathname)) {
+    event.respondWith(
+      caches.open(STATIC_CACHE).then(async (cache) => {
+        const cached = await cache.match(request);
+        if (cached) {
+          return cached;
+        }
+        const networkResponse = await fetch(request);
+        if (isSafeToCacheResponse(networkResponse)) {
+          await cache.put(request, networkResponse.clone());
+        }
+        return networkResponse;
+      }),
+    );
+    return;
+  }
+
+  // 6. Public Web App Manifest -> Stale While Revalidate
+  if (url.pathname === "/manifest.webmanifest") {
+    event.respondWith(
+      caches.open(SHELL_CACHE).then(async (cache) => {
+        const cached = await cache.match("/manifest.webmanifest");
+        const networkPromise = fetch(request)
+          .then(async (res) => {
+            if (isSafeToCacheResponse(res)) {
+              await cache.put("/manifest.webmanifest", res.clone());
+            }
+            return res;
+          })
+          .catch(() => null);
+        return cached || (await networkPromise) || new Response("{}", { status: 503 });
+      }),
+    );
+    return;
+  }
+
+  // 7. Public HTML navigations (/ and /offline) -> Network First with offline fallback
+  if (
+    request.mode === "navigate" &&
+    !request.headers.has("rsc") &&
+    isPublicNavigationPath(url.pathname)
+  ) {
+    event.respondWith(
+      caches.open(SHELL_CACHE).then(async (cache) => {
+        try {
+          const networkResponse = await fetch(request);
+          if (isSafeToCacheResponse(networkResponse)) {
+            await cache.put(url.pathname, networkResponse.clone());
+          }
+          return networkResponse;
+        } catch {
+          const cachedPage = await cache.match(url.pathname);
+          if (cachedPage) {
+            return cachedPage;
+          }
+          const offlineFallback = await cache.match("/offline");
+          if (offlineFallback) {
+            return offlineFallback;
+          }
+          return new Response("Offline", {
+            status: 503,
+            headers: { "Content-Type": "text/plain; charset=utf-8" },
+          });
+        }
+      }),
+    );
+  }
+});

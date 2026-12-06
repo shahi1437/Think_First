@@ -242,11 +242,15 @@ async def get_lesson_detail(
 )
 async def mark_lesson_reading_complete(
     lesson_id: UUID,
-    _payload: LessonReadingCompleteRequest,
+    payload: LessonReadingCompleteRequest,
     current_user: UserRecord = Depends(get_current_user),
     service: LessonsAndTracksService = Depends(get_lessons_and_tracks_service),
 ) -> LessonDetailView:
-    return await service.mark_reading_complete(user=current_user, lesson_id=lesson_id)
+    return await service.mark_reading_complete(
+        user=current_user,
+        lesson_id=lesson_id,
+        client_event_id=payload.client_event_id,
+    )
 
 
 @phase5_learning_router.post(
