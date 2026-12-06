@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager, suppress
 import structlog
 from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -68,6 +69,9 @@ def _apply_security_headers(response: Response, *, path: str, is_production: boo
         )
     if path.startswith("/api/"):
         response.headers.setdefault("Cache-Control", "no-store")
+        response.headers.setdefault(
+            "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"
+        )
 
 
 def _parse_ip(raw: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
@@ -213,22 +217,37 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         content_length_raw = request.headers.get("Content-Length")
         if content_length_raw is not None:
             try:
-                if int(content_length_raw) > max_bytes:
-                    payload = ErrorResponse(
-                        code="PAYLOAD_TOO_LARGE",
-                        message="Request body exceeds maximum allowed size.",
-                        details={"max_bytes": max_bytes},
-                        request_id=request_id,
-                    )
-                    resp = JSONResponse(
-                        status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-                        content=payload.model_dump(),
-                    )
-                    resp.headers["X-Request-ID"] = request_id
-                    _apply_security_headers(resp, path=path, is_production=is_prod)
-                    return resp
+                content_length = int(content_length_raw.strip())
             except ValueError:
-                pass
+                content_length = -1
+            if content_length < 0:
+                payload = ErrorResponse(
+                    code="INVALID_CONTENT_LENGTH",
+                    message="Invalid Content-Length header.",
+                    details={},
+                    request_id=request_id,
+                )
+                resp = JSONResponse(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    content=payload.model_dump(),
+                )
+                resp.headers["X-Request-ID"] = request_id
+                _apply_security_headers(resp, path=path, is_production=is_prod)
+                return resp
+            if content_length > max_bytes:
+                payload = ErrorResponse(
+                    code="PAYLOAD_TOO_LARGE",
+                    message="Request body exceeds maximum allowed size.",
+                    details={"max_bytes": max_bytes},
+                    request_id=request_id,
+                )
+                resp = JSONResponse(
+                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                    content=payload.model_dump(),
+                )
+                resp.headers["X-Request-ID"] = request_id
+                _apply_security_headers(resp, path=path, is_production=is_prod)
+                return resp
         elif request.method in _MUTATING_METHODS:
             # Enforce body-size limit even for Transfer-Encoding: chunked payloads (CR-38).
             received = 0
@@ -257,7 +276,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             (request.method in _MUTATING_METHODS and path.startswith("/api/v1/"))
             or (
                 request.method == "GET"
-                and normalized_path == "/api/v1/users/teacher-invitations/inspect"
+                and normalized_path
+                in {
+                    "/api/v1/users/teacher-invitations/inspect",
+                    "/api/v1/users/me/profile/avatar",
+                }
             )
         )
         if should_rate_limit:
@@ -314,6 +337,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         duration_ms = round((time.perf_counter() - start) * 1000, 2)
 
         response.headers["X-Request-ID"] = request_id
+        response.headers["Server-Timing"] = f"app;dur={duration_ms}"
         _apply_security_headers(response, path=path, is_production=is_prod)
         logger.info(
             "http_request",
@@ -332,15 +356,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         return response
 
-    # Register CORSMiddleware AFTER request_context_middleware so Starlette runs it
-    # outermost and early 413/429 responses include valid CORS headers (CR-38).
+    # Compress JSON payloads >= 1 KiB while keeping CORSMiddleware outermost so
+    # preflight and early 400/413/429 responses always carry valid CORS headers.
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=resolved_settings.cors_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
-        expose_headers=["X-Request-ID", "Retry-After"],
+        expose_headers=["X-Request-ID", "Retry-After", "Server-Timing"],
     )
 
     register_exception_handlers(app)

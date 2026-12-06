@@ -359,20 +359,62 @@ class DailyPlanService:
         problems, _ = await self._problem_repo.list_published_problems(
             language=language_slug, limit=20, offset=0
         )
-        for prob, ver in problems:
+        candidate_problems = [
+            (prob, ver) for prob, ver in problems if not prob.slug.startswith("transfer-")
+        ]
+        candidate_ids = [prob.id for prob, _ in candidate_problems]
+
+        batch_accepted_fn = getattr(self._mentor_repo, "list_accepted_submit_problem_ids", None)
+        accepted_ids: set[UUID] | None = (
+            await batch_accepted_fn(student_id=user.id, problem_ids=candidate_ids)
+            if batch_accepted_fn is not None
+            else None
+        )
+        batch_links_fn = getattr(
+            self._mentor_repo, "list_active_verification_links_by_source", None
+        )
+        links_by_source = (
+            await batch_links_fn(candidate_ids) if batch_links_fn is not None else None
+        )
+        batch_attempts_fn = getattr(
+            self._mentor_repo, "list_latest_verification_attempts_by_links", None
+        )
+        attempts_by_link = (
+            await batch_attempts_fn(
+                student_id=user.id,
+                verification_link_ids=[tup[0].id for tup in links_by_source.values()],
+            )
+            if batch_attempts_fn is not None and links_by_source is not None
+            else None
+        )
+
+        for prob, ver in candidate_problems:
             if used_minutes >= available_minutes or len(tasks) >= 5:
                 break
-            if prob.slug.startswith("transfer-"):
-                continue
-            accepted = await self._mentor_repo.has_accepted_submit(
-                student_id=user.id, problem_id=prob.id
+            accepted_flag = (
+                prob.id in accepted_ids
+                if accepted_ids is not None
+                else (
+                    await self._mentor_repo.has_accepted_submit(
+                        student_id=user.id, problem_id=prob.id
+                    )
+                )
+                is not None
             )
-            link_tuple = await self._mentor_repo.get_verification_link_for_source_problem(prob.id)
+            link_tuple = (
+                links_by_source.get(prob.id)
+                if links_by_source is not None
+                else await self._mentor_repo.get_verification_link_for_source_problem(prob.id)
+            )
 
-            if accepted is not None and link_tuple is not None:
+            if accepted_flag and link_tuple is not None:
                 link, _, transfer_ver = link_tuple
-                latest_att = await self._mentor_repo.get_latest_verification_attempt(
-                    student_id=user.id, verification_link_id=link.id
+                latest_att = (
+                    attempts_by_link.get(link.id)
+                    if attempts_by_link is not None
+                    else await self._mentor_repo.get_latest_verification_attempt(
+                        student_id=user.id, verification_link_id=link.id
+                    )
                 )
                 if latest_att is None or latest_att.outcome != "verified_independent":
                     est = 20
@@ -411,7 +453,7 @@ class DailyPlanService:
                         used_minutes += est
                     continue
 
-            if accepted is None:
+            if not accepted_flag:
                 est = 20 if ver.mode == "debugging" else 15
                 if not can_fit(est):
                     continue

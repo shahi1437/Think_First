@@ -8,7 +8,7 @@ from uuid import UUID
 import httpx
 import jwt
 from fastapi import status
-from jwt import InvalidTokenError, PyJWK
+from jwt import InvalidTokenError, PyJWK, PyJWKError
 
 from app.core.config import Settings
 from app.core.errors import AppError
@@ -180,7 +180,7 @@ class SupabaseJWTVerifier:
                 issuer=f"{base_url}/auth/v1",
                 options={"require": ["sub", "exp", "aud", "iss"]},
             )
-        except InvalidTokenError as exc:
+        except (InvalidTokenError, PyJWKError) as exc:
             raise AppError(
                 code="UNAUTHORIZED",
                 message="Authentication token validation failed.",

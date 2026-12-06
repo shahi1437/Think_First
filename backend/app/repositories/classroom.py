@@ -726,10 +726,12 @@ class ClassroomRepository:
         )
         return list(res.scalars().all())
 
-    async def list_attempts_for_courses(self, course_ids: list[UUID]) -> list[AssignmentAttempt]:
+    async def list_attempts_for_courses(
+        self, course_ids: list[UUID], *, student_id: UUID | None = None
+    ) -> list[AssignmentAttempt]:
         if not course_ids:
             return []
-        res = await self._session.execute(
+        stmt = (
             select(AssignmentAttempt)
             .options(
                 load_only(
@@ -741,8 +743,10 @@ class ClassroomRepository:
                 )
             )
             .where(AssignmentAttempt.course_id.in_(course_ids))
-            .order_by(desc(AssignmentAttempt.submitted_at))
         )
+        if student_id is not None:
+            stmt = stmt.where(AssignmentAttempt.student_id == student_id)
+        res = await self._session.execute(stmt.order_by(desc(AssignmentAttempt.submitted_at)))
         return list(res.scalars().all())
 
     async def count_misconceptions_for_students(

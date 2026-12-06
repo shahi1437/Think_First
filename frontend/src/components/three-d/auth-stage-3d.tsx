@@ -42,6 +42,7 @@ const STAGE_CONTENT = {
 
 export function AuthStage3D({ accent = "indigo" }: AuthStage3DProps) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const rafRef = useRef<number | null>(null);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const [paused, setPaused] = useState(false);
   const [allowMotion, setAllowMotion] = useState(false);
@@ -85,6 +86,10 @@ export function AuthStage3D({ accent = "indigo" }: AuthStage3DProps) {
     }
 
     return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
       reduced?.removeEventListener?.("change", sync);
       finePointer?.removeEventListener?.("change", sync);
       document.removeEventListener("visibilitychange", onVis);
@@ -95,12 +100,23 @@ export function AuthStage3D({ accent = "indigo" }: AuthStage3DProps) {
   function onMove(e: React.PointerEvent<HTMLDivElement>) {
     if (!allowMotion || paused || !ref.current) return;
     const rect = ref.current.getBoundingClientRect();
-    const nx = (e.clientX - rect.left) / rect.width - 0.5;
-    const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({
-      rx: Number((-ny * 6).toFixed(2)),
-      ry: Number((nx * 7).toFixed(2)),
+    const rx = Number((-((e.clientY - rect.top) / rect.height - 0.5) * 6).toFixed(2));
+    const ry = Number((((e.clientX - rect.left) / rect.width - 0.5) * 7).toFixed(2));
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+    }
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      setTilt({ rx, ry });
     });
+  }
+
+  function onLeave() {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    setTilt({ rx: 0, ry: 0 });
   }
 
   return (
@@ -108,7 +124,7 @@ export function AuthStage3D({ accent = "indigo" }: AuthStage3DProps) {
       ref={ref}
       data-paused={paused || !allowMotion ? "true" : "false"}
       onPointerMove={onMove}
-      onPointerLeave={() => setTilt({ rx: 0, ry: 0 })}
+      onPointerLeave={onLeave}
       className="tf-scene-3d mt-6 hidden sm:block"
       aria-hidden="true"
     >

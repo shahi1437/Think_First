@@ -125,11 +125,31 @@ export function DailyPlanClient({
     setError(null);
     setOfflineNotice(null);
     setUpdatingTaskId(taskId);
+    const previousWorkspace = workspace;
     try {
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         const queued = await queueTaskOffline(taskId, nextStatus);
         if (queued) return;
       }
+
+      // Optimistic task status update with exact snapshot rollback on error
+      setWorkspace((prev) => {
+        const nextTasks = prev.active_plan.tasks.map((t) =>
+          t.id === taskId ? { ...t, status: nextStatus } : t,
+        );
+        const completedTasks = nextTasks.filter(
+          (t) => t.status === "completed",
+        ).length;
+        return {
+          ...prev,
+          active_plan: {
+            ...prev.active_plan,
+            tasks: nextTasks,
+            completed_tasks: completedTasks,
+          },
+        };
+      });
+
       const updatedPlan = await updateDailyPlanTaskStatus(
         accessToken,
         taskId,
@@ -156,6 +176,7 @@ export function DailyPlanClient({
         const queued = await queueTaskOffline(taskId, nextStatus);
         if (queued) return;
       }
+      setWorkspace(previousWorkspace);
       setError(
         err instanceof Error ? err.message : "Could not update task status.",
       );

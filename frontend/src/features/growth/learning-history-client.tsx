@@ -9,7 +9,7 @@ import {
   Search,
 } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { DebuggingTimelinePanel } from "@/features/growth/debugging-timeline-panel";
 import { fetchLearningHistory } from "@/lib/api-client";
@@ -84,8 +84,15 @@ export function LearningHistoryClient({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
   const isBn = lang === "bn";
   const pageSize = initialHistory.limit > 0 ? initialHistory.limit : 25;
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   async function runFilter(overrides?: {
     q?: string;
@@ -112,6 +119,9 @@ export function LearningHistoryClient({
     const nextOffset = overrides?.offset !== undefined ? overrides.offset : 0;
 
     const seq = ++requestSeqRef.current;
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     setError(null);
     setLoading(true);
     try {
@@ -124,12 +134,13 @@ export function LearningHistoryClient({
         date_to: nextTo || undefined,
         limit: pageSize,
         offset: nextOffset,
+        signal: controller.signal,
       });
       if (seq !== requestSeqRef.current) return;
       setHistory(updated);
       setOffset(nextOffset);
     } catch (err) {
-      if (seq !== requestSeqRef.current) return;
+      if (controller.signal.aborted || seq !== requestSeqRef.current) return;
       setError(
         err instanceof Error ? err.message : "Could not search learning history.",
       );

@@ -92,10 +92,12 @@ class DatabaseManager:
             settings.database_url
         )
         connect_args.setdefault("timeout", max(settings.db_health_timeout_seconds, 5.0))
+        connect_args.setdefault("command_timeout", 30.0)
         self._engine: AsyncEngine = create_async_engine(
             normalized_url,
             pool_size=settings.db_pool_size,
             max_overflow=settings.db_max_overflow,
+            pool_timeout=10,
             pool_pre_ping=True,
             pool_recycle=300,
             connect_args=connect_args,

@@ -553,6 +553,26 @@ class MentorRepository:
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
+    async def list_latest_verification_attempts_by_links(
+        self, *, student_id: UUID, verification_link_ids: list[UUID]
+    ) -> dict[UUID, VerificationAttempt]:
+        if not verification_link_ids:
+            return {}
+        stmt = (
+            select(VerificationAttempt)
+            .where(
+                VerificationAttempt.student_id == student_id,
+                VerificationAttempt.verification_link_id.in_(verification_link_ids),
+            )
+            .order_by(VerificationAttempt.created_at.desc())
+        )
+        rows = (await self._session.execute(stmt)).scalars().all()
+        latest_by_link: dict[UUID, VerificationAttempt] = {}
+        for row in rows:
+            if row.verification_link_id not in latest_by_link:
+                latest_by_link[row.verification_link_id] = row
+        return latest_by_link
+
     async def save_verification_attempt(
         self,
         *,

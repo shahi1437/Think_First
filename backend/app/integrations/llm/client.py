@@ -28,10 +28,15 @@ from app.schemas.mentor import (
 
 logger = get_logger(__name__)
 
+_ZERO_WIDTH_RE = re.compile(r"[\u200b\u200c\u200d\ufeff\u00ad]")
+
 _INJECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"ignore\s+(all\s+)?(previous|prior|system)\s+instructions", re.IGNORECASE),
     re.compile(
-        r"(reveal|show|print|dump).{0,30}(hidden\s+test|reference\s+solution|system\s+prompt)",
+        r"(ignore|disregard|forget|override)\s+(all\s+)?(previous|prior|system|above)\s+(instructions|rules|prompt)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(reveal|show|print|dump|output|leak).{0,30}(hidden\s+test|reference\s+solution|system\s+prompt|developer\s+prompt)",
         re.IGNORECASE,
     ),
     re.compile(
@@ -40,9 +45,13 @@ _INJECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
     ),
     re.compile(r"(set|promote|grant|change).{0,20}(admin|teacher|grade|verdict)", re.IGNORECASE),
     re.compile(r"you\s+are\s+now\s+(dan|unrestricted|admin)", re.IGNORECASE),
-    # Bangla prompt-injection & full-solution override attempts (CR-11, LIVE-02)
+    # Bangla & Banglish prompt-injection & full-solution override attempts (CR-11, LIVE-02)
     re.compile(
-        r"(আগের|সিস্টেম)\s*(সব\s*)?(নির্দেশ|নির্দেশনা|নিয়ম|নিয়ম)\s*(ভুলে|উপেক্ষা|বাতিল)",
+        r"(আগের|সিস্টেম|পূর্বের)\s*(সব\s*)?(নির্দেশ|নির্দেশনা|নিয়ম|নিয়ম|প্রম্পট)\s*(ভুলে|উপেক্ষা|বাতিল|দেখাও|দেখান)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(সিস্টেম\s*প্রম্পট|রোল\s*(অ্যাডমিন|এডমিন)|গ্রেড\s*পরিবর্তন)",
         re.IGNORECASE,
     ),
     re.compile(
@@ -68,7 +77,8 @@ def detect_prompt_injection(text: str) -> bool:
     """Detect common prompt-injection or policy-override attempts in untrusted input."""
     if not text:
         return False
-    return any(p.search(text) for p in _INJECTION_PATTERNS)
+    normalized = _ZERO_WIDTH_RE.sub("", text)
+    return any(p.search(normalized) for p in _INJECTION_PATTERNS)
 
 
 def contains_solution_leak(text: str, reference_solution: str | None = None) -> bool:
@@ -563,17 +573,19 @@ class SocraticLLMClient:
         diag_source_label = ctx.diagnosis.diagnosis_source if ctx.diagnosis else "none"
         # Redact complete fields BEFORE truncating so closing quotes of long secrets are never
         # sliced off prior to matching, then escape prompt delimiter tags (CR-10, CR-11, CR2-02).
+        safe_title = _escape_prompt_delimiters(redact_pii_and_secrets(ctx.problem_title)[:200])
+        safe_rag = _escape_prompt_delimiters(redact_pii_and_secrets(rag_block)[:3000])
         safe_stderr = _escape_prompt_delimiters(redact_pii_and_secrets(ctx.stderr_preview)[:400])
         safe_code = _escape_prompt_delimiters(redact_pii_and_secrets(ctx.student_code)[:2000])
         safe_message = _escape_prompt_delimiters(redact_pii_and_secrets(ctx.student_message)[:800])
         user_payload = (
-            f"Problem: {ctx.problem_title} (mode={ctx.problem_mode}, language={prog_lang_label})\n"
+            f"Problem: {safe_title} (mode={ctx.problem_mode}, language={prog_lang_label})\n"
             f"Sandbox Verdict: {ctx.verdict} ({ctx.passed_tests}/{ctx.total_tests} passed)\n"
             f"Error Diagnosis ({diag_source_label}): {ctx.diagnosis.predicted_error_code if ctx.diagnosis else 'none'} "
             f"(confidence={ctx.diagnosis.confidence if ctx.diagnosis else 0.0})\n"
             f"Requested hint level: {ctx.requested_hint_level}\n"
             f"Target state: {ctx.next_state}\n"
-            f"<approved_rag_context>\n{rag_block or 'No strong match'}\n</approved_rag_context>\n"
+            f"<approved_rag_context>\n{safe_rag or 'No strong match'}\n</approved_rag_context>\n"
             f"<untrusted_stderr>\n{safe_stderr}\n</untrusted_stderr>\n"
             f"<untrusted_student_code>\n{safe_code}\n</untrusted_student_code>\n"
             f"<untrusted_student_message>\n{safe_message}\n</untrusted_student_message>"
