@@ -27,7 +27,7 @@ router = APIRouter(prefix="/users/me/profile", tags=["Profiles"])
 logger = get_logger(__name__)
 Portal = Literal["student", "teacher", "admin"]
 AVATAR_CLEANUP_BATCH_SIZE = 3
-AVATAR_RETIRED_OBJECT_GRACE = "65 minutes"
+AVATAR_RETIRED_OBJECT_GRACE_SECONDS = 65 * 60
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=160)]
 LongText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1200)]
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -158,26 +158,31 @@ async def _retry_pending_avatar_cleanup(
     storage: SupabaseProfileAvatarStorage,
     user_id: UUID | None,
 ) -> bool:
-    user_filter = "AND user_id = :user_id" if user_id is not None else ""
-    params = {"user_id": user_id} if user_id is not None else {}
-    rows = (
-        (
-            await session.execute(
-                text(f"""
-                SELECT object_path, user_id
-                FROM public.profile_avatar_cleanup_queue
-                WHERE (retry_after IS NULL OR retry_after <= now())
-                    {user_filter}
-                ORDER BY last_attempt_at NULLS FIRST, created_at
-                LIMIT {AVATAR_CLEANUP_BATCH_SIZE}
-                FOR UPDATE SKIP LOCKED
-            """),
-                params,
-            )
-        )
-        .mappings()
-        .all()
-    )
+    if user_id is not None:
+        select_stmt = text("""
+            SELECT object_path, user_id
+            FROM public.profile_avatar_cleanup_queue
+            WHERE (retry_after IS NULL OR retry_after <= now())
+              AND user_id = :user_id
+            ORDER BY last_attempt_at NULLS FIRST, created_at
+            LIMIT :batch_size
+            FOR UPDATE SKIP LOCKED
+        """)
+        select_params: dict[str, object] = {
+            "user_id": user_id,
+            "batch_size": AVATAR_CLEANUP_BATCH_SIZE,
+        }
+    else:
+        select_stmt = text("""
+            SELECT object_path, user_id
+            FROM public.profile_avatar_cleanup_queue
+            WHERE (retry_after IS NULL OR retry_after <= now())
+            ORDER BY last_attempt_at NULLS FIRST, created_at
+            LIMIT :batch_size
+            FOR UPDATE SKIP LOCKED
+        """)
+        select_params = {"batch_size": AVATAR_CLEANUP_BATCH_SIZE}
+    rows = (await session.execute(select_stmt, select_params)).mappings().all()
     for row in rows:
         path = row["object_path"]
         owner_id = row["user_id"]
@@ -227,14 +232,19 @@ async def _retry_pending_avatar_cleanup(
             )
     if rows:
         await session.commit()
-    pending_filter = "WHERE user_id = :user_id" if user_id is not None else ""
+    if user_id is not None:
+        return bool(
+            await session.scalar(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM public.profile_avatar_cleanup_queue "
+                    "WHERE user_id = :user_id)"
+                ),
+                {"user_id": user_id},
+            )
+        )
     return bool(
         await session.scalar(
-            text(
-                "SELECT EXISTS (SELECT 1 FROM public.profile_avatar_cleanup_queue "
-                f"{pending_filter})"
-            ),
-            params,
+            text("SELECT EXISTS (SELECT 1 FROM public.profile_avatar_cleanup_queue)")
         )
     )
 
@@ -251,14 +261,18 @@ async def _enqueue_avatar_cleanup(
     path: str,
 ) -> None:
     await session.execute(
-        text(f"""
+        text("""
             INSERT INTO public.profile_avatar_cleanup_queue
                 (object_path, user_id, retry_after)
-            VALUES (:path, :user_id, now() + interval '{AVATAR_RETIRED_OBJECT_GRACE}')
+            VALUES (:path, :user_id, now() + make_interval(secs => :grace_seconds))
             ON CONFLICT (object_path) DO UPDATE SET
                 retry_after = EXCLUDED.retry_after
         """),
-        {"path": path, "user_id": user_id},
+        {
+            "path": path,
+            "user_id": user_id,
+            "grace_seconds": AVATAR_RETIRED_OBJECT_GRACE_SECONDS,
+        },
     )
 
 
