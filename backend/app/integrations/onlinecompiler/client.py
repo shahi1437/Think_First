@@ -428,12 +428,15 @@ class HttpOnlineCompilerClient:
             remaining = int(raw_rem) if raw_rem is not None else max(0, monthly_limit - submissions)
             # Check optional per-key numeric quota object (`key.remaining`) without ever
             # reading, logging, or exposing any raw key string/credential field.
+            # OnlineCompiler.io returns `key.remaining = null` when the key has no separate
+            # per-key cap and inherits the account-level monthly quota.
             raw_key_obj = raw.get("key")
             if isinstance(raw_key_obj, dict) and "remaining" in raw_key_obj:
                 raw_key_rem = raw_key_obj["remaining"]
-                if type(raw_key_rem) is not int or raw_key_rem < 0:
-                    return None
-                remaining = min(remaining, raw_key_rem)
+                if raw_key_rem is not None:
+                    if type(raw_key_rem) is not int or raw_key_rem < 0:
+                        return None
+                    remaining = min(remaining, raw_key_rem)
             if submissions < 0 or monthly_limit <= 0 or remaining < 0:
                 return None
             resets_at = _parse_iso_datetime(raw.get("resets_at"))
@@ -1289,10 +1292,20 @@ class HttpOnlineCompilerClient:
             status_id == 12
             and sandbox_message
             and "caught fatal signal 9" in sandbox_message.lower()
-            and memory_kb is not None
-            and memory_kb >= int(ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB * 0.95)
+            and (
+                (
+                    memory_kb is not None
+                    and memory_kb >= int(ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB * 0.95)
+                )
+                or (
+                    (memory_kb is None or memory_kb == 0)
+                    and stderr is not None
+                    and stderr.startswith("Memory limit exceeded: the run went over the sandbox's")
+                )
+            )
         ):
-            # Require OOM-like memory telemetry; signal 9 alone can also be a process limit.
+            # OnlineCompiler.io cgroup OOM kills report status 12 + "Caught fatal signal 9"
+            # with either peak memory near 512 MiB or memory=0 and sandbox OOM stderr.
             verdict = "memory_limit_exceeded"
             final_status_id = 12
             final_desc = "Memory Limit Exceeded"

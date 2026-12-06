@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Literal
 from uuid import UUID
 
 from fastapi import status
@@ -456,7 +457,7 @@ class LessonsAndTracksService:
                 stdin=tc.input_data,
                 expected_output=tc.expected_output,
                 cpu_time_limit_seconds=2.5,
-                memory_limit_kb=131072,
+                memory_limit_kb=524288,
             )
             providers_used.append(outcome.execution_provider)
             passed = outcome.verdict == "accepted"
@@ -498,7 +499,11 @@ class LessonsAndTracksService:
                     )
                 break
 
-        effective_provider = "piston" if "piston" in providers_used else "judge0"
+        effective_provider: Literal["onlinecompiler", "judge0", "piston"] = (
+            "piston"
+            if "piston" in providers_used
+            else ("onlinecompiler" if "onlinecompiler" in providers_used else "judge0")
+        )
         all_passed = passed_count == len(exercise.test_cases)
         prog = await self._learning_repo.upsert_lesson_progress(
             student_id=user.id,

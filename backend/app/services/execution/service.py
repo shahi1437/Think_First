@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import status
 
 from app.core.config import Settings
+from app.core.database import get_db_manager
 from app.core.errors import AppError
 from app.integrations.execution.router import ResilientExecutionClient
 from app.integrations.judge0.client import (
@@ -811,9 +812,10 @@ class ExecutionService:
                         local_used = int(getattr(u_row, "runs_used", 0))
                 except Exception:
                     local_used = None
-            readiness = await HttpOnlineCompilerClient(self._settings).verify_readiness(
-                local_monthly_used=local_used
-            )
+            oc_db_manager = get_db_manager() if self._settings.app_env != "test" else None
+            readiness = await HttpOnlineCompilerClient(
+                self._settings, db_manager=oc_db_manager
+            ).verify_readiness(local_monthly_used=local_used)
             cloud_ready = readiness.ready
             cloud_readiness_state = readiness.state
             cloud_readiness_detail = readiness.detail
@@ -996,6 +998,7 @@ class ExecutionService:
                 job_id=job.id,
                 submission_id=submission.id,
                 test_map=test_map,
+                cloud_eligible=bool(cloud_eligible and cloud_ready),
             )
 
         loaded = await self._repo.get_submission_by_id(submission.id)
@@ -1007,6 +1010,7 @@ class ExecutionService:
         job_id: UUID,
         submission_id: UUID,
         test_map: dict[UUID, TestCase],
+        cloud_eligible: bool = False,
     ) -> SubmissionResponse:
         assert self._queue_repo is not None
         # Snapshot lightweight test-case metadata BEFORE expire_all()/rollback() so expired
@@ -1048,8 +1052,13 @@ class ExecutionService:
         raise AppError(
             code="EXECUTION_TIMEOUT",
             message=(
-                "Code execution timed out waiting for the local Judge0 runner. "
-                "Please verify ThinkFirst Code Runner is online and try again."
+                "Code execution timed out while waiting for the cloud execution sandbox. "
+                "Please retry shortly."
+                if cloud_eligible
+                else (
+                    "Code execution timed out waiting for the local Judge0 runner. "
+                    "Please verify ThinkFirst Code Runner is online and try again."
+                )
             ),
             status_code=status.HTTP_504_GATEWAY_TIMEOUT,
         )

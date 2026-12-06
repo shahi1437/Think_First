@@ -283,7 +283,7 @@ class AdminCurriculumService:
                 stdin=tc.input_data,
                 expected_output=tc.expected_output,
                 cpu_time_limit_seconds=2.0,
-                memory_limit_kb=131072,
+                memory_limit_kb=524288,
             )
             if out.verdict == "accepted":
                 passed_count += 1
@@ -461,7 +461,7 @@ class AdminCurriculumService:
                         stdin=str(tc.get("input_data", "")),
                         expected_output=str(tc.get("expected_output", "")),
                         cpu_time_limit_seconds=2.0,
-                        memory_limit_kb=131072,
+                        memory_limit_kb=524288,
                     )
                     if out.verdict == "accepted":
                         passed_count += 1
