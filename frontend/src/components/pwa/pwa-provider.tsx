@@ -246,9 +246,12 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     }
 
     let cancelled = false;
+    // Only reload on controllerchange when upgrading an existing Service Worker,
+    // NEVER on a user's initial first-visit clients.claim() activation.
+    const hadControllerAtMount = Boolean(navigator.serviceWorker.controller);
 
     const handleControllerChange = () => {
-      if (reloadingRef.current) return;
+      if (!hadControllerAtMount || reloadingRef.current) return;
       reloadingRef.current = true;
       window.location.reload();
     };

@@ -78,12 +78,16 @@ export function detectInstallPlatform(
     platform = "ios";
   } else if (lowerUa.includes("android")) {
     platform = "android";
-  } else if (lowerUa.includes("windows") || lowerPlat.includes("win")) {
+  } else if (lowerUa.includes("windows")) {
     platform = "windows";
-  } else if (lowerUa.includes("mac os") || lowerPlat.includes("mac")) {
+  } else if (lowerUa.includes("mac os") || lowerUa.includes("macintosh")) {
     platform = "macos";
   } else if (lowerUa.includes("linux") || lowerUa.includes("x11")) {
     platform = "linux";
+  } else if (lowerPlat.includes("win")) {
+    platform = "windows";
+  } else if (lowerPlat.includes("mac")) {
+    platform = "macos";
   }
 
   let browser: InstallBrowser = "other";
