@@ -229,10 +229,13 @@ class ExecutionQueueRepository:
             was_running = job.status == "running"
             prev_worker_id = job.claimed_by_worker_id
             is_cloud_job = bool((job.payload_json or {}).get("cloud_eligible"))
+            is_cloud_timeout = (
+                (prev_worker_id is None and is_cloud_job) if was_running else is_cloud_job
+            )
             job.status = "timed_out"
             job.completed_at = now
             job.error_code = "EXECUTION_TIMEOUT"
-            if is_cloud_job:
+            if is_cloud_timeout:
                 job.error_message = (
                     "Execution timed out while running on the cloud execution sandbox."
                     if was_running

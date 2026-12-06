@@ -1298,9 +1298,9 @@ class HttpOnlineCompilerClient:
                     and memory_kb >= int(ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB * 0.95)
                 )
                 or (
-                    stderr is not None
-                    and "memory limit exceeded" in stderr.lower()
-                    and "sandbox" in stderr.lower()
+                    (memory_kb is None or memory_kb == 0)
+                    and stderr is not None
+                    and stderr.startswith("Memory limit exceeded: the run went over the sandbox's")
                 )
             )
         ):

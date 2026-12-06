@@ -610,6 +610,10 @@ export function CodingWorkspace({
     { label: "Verify", done: hasAcceptedSubmit },
   ];
 
+  const isCloudExecutionActive = activeSubmission?.execution_provider
+    ? activeSubmission.execution_provider === "onlinecompiler"
+    : Boolean(executionStatus?.pc_independent && problem.memory_limit_kb === 524288);
+
   return (
     <div className="tf-animate-enter space-y-4 overflow-x-hidden">
       {/* Workspace Header */}
@@ -1132,18 +1136,18 @@ export function CodingWorkspace({
                           </Badge>
                           <span className="font-semibold text-slate-900">
                             {executionPhase === "running"
-                              ? executionStatus?.pc_independent
+                              ? isCloudExecutionActive
                                 ? "Running in OnlineCompiler Cloud sandbox"
                                 : "Running in isolated Judge0 sandbox"
-                              : executionStatus?.pc_independent
+                              : isCloudExecutionActive
                                 ? "Queued for OnlineCompiler Cloud"
                                 : "Queued for local Judge0 runner"}
                           </span>
                         </div>
                         <p className="mt-1 text-xs text-slate-600">
                           {executionPhase === "running"
-                            ? `Executing ${runningKind === "run" ? "public tests" : "public + hidden tests"} safely in ${executionStatus?.pc_independent ? "OnlineCompiler Cloud" : "Judge0"}...`
-                            : executionStatus?.pc_independent
+                            ? `Executing ${runningKind === "run" ? "public tests" : "public + hidden tests"} safely in ${isCloudExecutionActive ? "OnlineCompiler Cloud" : "Judge0"}...`
+                            : isCloudExecutionActive
                               ? "Waiting for the cloud execution consumer to run your code..."
                               : "Waiting for the authenticated local Judge0 runner to claim this job..."}
                         </p>
@@ -1194,10 +1198,15 @@ export function CodingWorkspace({
                       </button>
                     </div>
                     <p className="mt-2 text-xs text-amber-900">
-                      {executionStatus?.message ? (
+                      {!executionStatus?.available && executionStatus?.message ? (
                         <>
                           {executionStatus.message} Your code draft can still be
                           saved as a revision.
+                        </>
+                      ) : errorMessage ? (
+                        <>
+                          {errorMessage} Your code draft can still be saved as a
+                          revision.
                         </>
                       ) : (
                         <>
