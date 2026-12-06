@@ -111,7 +111,7 @@ export function ProblemBankClient({
       recommendedOnly,
     ],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) =>
+    queryFn: ({ pageParam, signal }) =>
       fetchProblems(accessToken, {
         search: debouncedSearch || undefined,
         mode: mode || undefined,
@@ -122,6 +122,7 @@ export function ProblemBankClient({
         recommended_only: recommendedOnly || undefined,
         limit: PAGE_SIZE,
         offset: pageParam,
+        signal,
       }),
     getNextPageParam: (lastPage, allPages) => {
       const loaded = allPages.reduce((sum, p) => sum + p.items.length, 0);

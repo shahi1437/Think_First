@@ -909,6 +909,7 @@ export async function fetchProblems(
     recommended_only?: boolean;
     limit?: number;
     offset?: number;
+    signal?: AbortSignal;
   },
   baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
   signal?: AbortSignal,
@@ -931,7 +932,7 @@ export async function fetchProblems(
     {
       headers: authHeaders(accessToken),
       cache: "no-store",
-      signal,
+      signal: params?.signal ?? signal,
     },
   );
   if (!response.ok) throw await parseErrorResponse(response);
@@ -1644,8 +1645,10 @@ export async function fetchLearningHistory(
     problem_q?: string;
     limit?: number;
     offset?: number;
+    signal?: AbortSignal;
   } = {},
   baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+  signal?: AbortSignal,
 ): Promise<LearningHistoryResponseView> {
   const sp = new URLSearchParams();
   if (params.q?.trim()) sp.set("q", params.q.trim());
@@ -1664,6 +1667,7 @@ export async function fetchLearningHistory(
     {
       headers: authHeaders(accessToken),
       cache: "no-store",
+      signal: params.signal ?? signal,
     },
   );
   if (!response.ok) throw await parseErrorResponse(response);
@@ -2249,8 +2253,14 @@ export async function fetchAdminOverview(
 
 export async function fetchAdminAuditLogs(
   accessToken: string,
-  params?: { action_prefix?: string; target_type?: string; limit?: number },
+  params?: {
+    action_prefix?: string;
+    target_type?: string;
+    limit?: number;
+    signal?: AbortSignal;
+  },
   baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+  signal?: AbortSignal,
 ): Promise<{ items: AdminAuditLogItem[]; total: number }> {
   const sp = new URLSearchParams();
   if (params?.action_prefix) sp.set("action_prefix", params.action_prefix);
@@ -2262,6 +2272,7 @@ export async function fetchAdminAuditLogs(
     {
       headers: authHeaders(accessToken),
       cache: "no-store",
+      signal: params?.signal ?? signal,
     },
   );
   if (!response.ok) throw await parseErrorResponse(response);
@@ -2561,8 +2572,15 @@ export async function fetchAdminUsers(
   accessToken: string,
   limitOrOptions:
     | number
-    | { limit?: number; offset?: number; role?: "student" | "teacher" | "admin"; q?: string } = 50,
+    | {
+        limit?: number;
+        offset?: number;
+        role?: "student" | "teacher" | "admin";
+        q?: string;
+        signal?: AbortSignal;
+      } = 50,
   baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+  signal?: AbortSignal,
 ): Promise<{ items: AdminUserSummary[]; total: number }> {
   const opts =
     typeof limitOrOptions === "number"
@@ -2579,6 +2597,7 @@ export async function fetchAdminUsers(
     {
       headers: authHeaders(accessToken),
       cache: "no-store",
+      signal: opts.signal ?? signal,
     },
   );
   if (!response.ok) throw await parseErrorResponse(response);

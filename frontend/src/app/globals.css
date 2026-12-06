@@ -57,6 +57,7 @@ html.dark {
     color: var(--ink-primary);
     font-family:
       var(--font-sans),
+      var(--font-bengali),
       "Plus Jakarta Sans",
       "Inter",
       "Noto Sans Bengali",

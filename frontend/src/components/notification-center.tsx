@@ -206,6 +206,22 @@ export function NotificationCenter({
 
   async function handleMarkRead(item: NotificationItemView) {
     if (!accessToken || item.is_read) return;
+    const prevItems = items;
+    const prevUnread = unreadCount;
+    const optimisticReadAt = new Date().toISOString();
+
+    // Optimistic update for instant feedback, rolling back on failure
+    setItems((prev) =>
+      filter === "unread"
+        ? prev.filter((n) => n.id !== item.id)
+        : prev.map((n) =>
+            n.id === item.id
+              ? { ...n, is_read: true, read_at: n.read_at ?? optimisticReadAt }
+              : n,
+          ),
+    );
+    setUnreadCount((c) => Math.max(0, c - 1));
+
     try {
       const updated = await markNotificationRead(accessToken, item.id);
       setItems((prev) =>
@@ -213,28 +229,36 @@ export function NotificationCenter({
           ? prev.filter((n) => n.id !== item.id)
           : prev.map((n) => (n.id === item.id ? updated : n)),
       );
-      setUnreadCount((c) => Math.max(0, c - 1));
     } catch {
-      // Keep UI responsive; next open refreshes state
+      setItems(prevItems);
+      setUnreadCount(prevUnread);
     }
   }
 
   async function handleMarkAllRead() {
     if (!accessToken || unreadCount === 0) return;
+    const prevItems = items;
+    const prevUnread = unreadCount;
+    const optimisticReadAt = new Date().toISOString();
+
     setBusyAll(true);
+    setError(null);
+    setUnreadCount(0);
+    setItems((prev) =>
+      filter === "unread"
+        ? []
+        : prev.map((n) => ({
+            ...n,
+            is_read: true,
+            read_at: n.read_at ?? optimisticReadAt,
+          })),
+    );
     try {
       const res = await markAllNotificationsRead(accessToken, activeRole);
       setUnreadCount(res.unread_count);
-      setItems((prev) =>
-        filter === "unread"
-          ? []
-          : prev.map((n) => ({
-              ...n,
-              is_read: true,
-              read_at: n.read_at ?? new Date().toISOString(),
-            })),
-      );
     } catch (err) {
+      setItems(prevItems);
+      setUnreadCount(prevUnread);
       setError(
         err instanceof Error ? err.message : "Could not mark all as read.",
       );

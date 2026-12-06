@@ -7,7 +7,7 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
   fetchAdminAuditLogs,
@@ -39,6 +39,15 @@ export function AuditAccessClient({
   const [busy, setBusy] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const userFilterAbortRef = useRef<AbortController | null>(null);
+  const logFilterAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      userFilterAbortRef.current?.abort();
+      logFilterAbortRef.current?.abort();
+    };
+  }, []);
 
   async function refreshUsersAndLogs(
     nextRole: "all" | "student" | "teacher" | "admin" = roleFilter,
@@ -63,6 +72,9 @@ export function AuditAccessClient({
     nextRole: "all" | "student" | "teacher" | "admin" = roleFilter,
     nextSearch: string = userSearch,
   ) {
+    userFilterAbortRef.current?.abort();
+    const controller = new AbortController();
+    userFilterAbortRef.current = controller;
     setBusy("filter-users");
     setErrorMsg(null);
     try {
@@ -70,14 +82,19 @@ export function AuditAccessClient({
         limit: 50,
         role: nextRole === "all" ? undefined : nextRole,
         q: nextSearch.trim() || undefined,
+        signal: controller.signal,
       });
+      if (controller.signal.aborted) return;
       setUsers(uRes.items);
     } catch (err) {
+      if (controller.signal.aborted) return;
       setErrorMsg(
         err instanceof Error ? err.message : "Failed to filter users.",
       );
     } finally {
-      setBusy(null);
+      if (!controller.signal.aborted) {
+        setBusy(null);
+      }
     }
   }
 
@@ -120,18 +137,26 @@ export function AuditAccessClient({
   }
 
   async function handleFilterLogs() {
+    logFilterAbortRef.current?.abort();
+    const controller = new AbortController();
+    logFilterAbortRef.current = controller;
     setBusy("filter-logs");
     setErrorMsg(null);
     try {
       const lRes = await fetchAdminAuditLogs(accessToken, {
         action_prefix: actionFilter.trim() || undefined,
         limit: 50,
+        signal: controller.signal,
       });
+      if (controller.signal.aborted) return;
       setLogs(lRes.items);
     } catch (err) {
+      if (controller.signal.aborted) return;
       setErrorMsg(err instanceof Error ? err.message : "Log filter failed.");
     } finally {
-      setBusy(null);
+      if (!controller.signal.aborted) {
+        setBusy(null);
+      }
     }
   }
 

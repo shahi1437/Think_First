@@ -1,17 +1,72 @@
 import type { NextConfig } from "next";
 
+function extractOrigin(raw?: string): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.origin;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+const isProduction = process.env.NODE_ENV === "production";
+const isHttpsDeployment =
+  process.env.VERCEL === "1" ||
+  (process.env.NEXT_PUBLIC_APP_URL || "").startsWith("https://");
+
+const apiOrigin = extractOrigin(process.env.NEXT_PUBLIC_API_BASE_URL);
+const supabaseOrigin = extractOrigin(process.env.NEXT_PUBLIC_SUPABASE_URL);
+const supabaseWsOrigin = supabaseOrigin
+  ? supabaseOrigin.replace(/^http/, "ws")
+  : null;
+
+const scriptSrc = [
+  "'self'",
+  "'unsafe-inline'",
+  ...(isProduction ? [] : ["'unsafe-eval'"]),
+  "https://cdn.jsdelivr.net",
+].join(" ");
+
+const connectSrcParts = [
+  "'self'",
+  "https://cdn.jsdelivr.net",
+  apiOrigin ?? "https://*.onrender.com",
+  supabaseOrigin ?? "https://*.supabase.co",
+  supabaseWsOrigin ?? "wss://*.supabase.co",
+  ...(isProduction
+    ? []
+    : [
+        "http://127.0.0.1:*",
+        "http://localhost:*",
+        "ws://127.0.0.1:*",
+        "ws://localhost:*",
+      ]),
+];
+
+const imgSrcParts = [
+  "'self'",
+  "data:",
+  "blob:",
+  supabaseOrigin ?? "https://*.supabase.co",
+];
+
 const contentSecurityPolicy = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net",
-  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
-  "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https:",
+  `script-src ${scriptSrc}`,
+  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+  "font-src 'self' data: https://cdn.jsdelivr.net",
+  `img-src ${Array.from(new Set(imgSrcParts)).join(" ")}`,
   "worker-src 'self' blob: https://cdn.jsdelivr.net",
-  "connect-src 'self' https: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:* wss:",
+  `connect-src ${Array.from(new Set(connectSrcParts)).join(" ")}`,
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
+  ...(isHttpsDeployment ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
 const securityHeaders = [
@@ -43,6 +98,13 @@ const noStoreHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  compress: true,
+  images: {
+    formats: ["image/avif", "image/webp"],
+  },
+  experimental: {
+    optimizePackageImports: ["lucide-react"],
+  },
   ...(process.env.NEXT_OUTPUT_STANDALONE === "true"
     ? { output: "standalone" as const }
     : {}),

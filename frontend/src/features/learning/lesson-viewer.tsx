@@ -113,6 +113,7 @@ export function LessonViewer({
     setErrorMsg(null);
     setOfflineQueuedMsg(null);
     setMarkingRead(true);
+    const previousLesson = lesson;
     try {
       if (
         !onMarkReading &&
@@ -122,6 +123,15 @@ export function LessonViewer({
         const queued = await queueReadingOffline();
         if (queued) return;
       }
+
+      // Optimistic reading state update with exact snapshot rollback on failure
+      setLesson((prev) => ({
+        ...prev,
+        reading_completed: true,
+        progress_status:
+          prev.progress_status === "completed" ? "completed" : "in_progress",
+      }));
+
       const updated = onMarkReading
         ? await onMarkReading(lesson.lesson_id)
         : await markLessonReadingComplete(accessToken, lesson.lesson_id);
@@ -136,6 +146,7 @@ export function LessonViewer({
         const queued = await queueReadingOffline();
         if (queued) return;
       }
+      setLesson(previousLesson);
       setErrorMsg(
         err instanceof Error ? err.message : "Could not save reading progress.",
       );
