@@ -134,17 +134,24 @@ class LearningHistoryService:
                 )
             )
 
-        # 3. Sandbox Submissions (Judge0 / Piston)
+        # 3. Sandbox Submissions (OnlineCompiler Cloud / Judge0 / Piston)
         subs = await self._growth_repo.list_student_submissions_all(
             student_id=user.id, limit=80, language_slug=language_slug
         )
+        provider_labels = {
+            "onlinecompiler": ("OnlineCompiler Cloud", "OnlineCompiler ক্লাউড"),
+            "piston": ("Piston Sandbox", "Piston স্যান্ডবক্স"),
+            "judge0": ("Judge0", "Judge0"),
+        }
         for sub, prob, prob_ver in subs:
+            raw_provider = str(getattr(sub, "execution_provider", None) or "judge0")
+            prov_en, prov_bn = provider_labels.get(raw_provider, ("Sandbox", "স্যান্ডবক্স"))
             events.append(
                 LearningHistoryItemView(
                     id=f"submission:{sub.id}",
                     category="submission",
-                    title_en=f"Judge0 {sub.submission_kind.title()}: {prob_ver.title}",
-                    title_bn=f"Judge0 {sub.submission_kind}: {prob_ver.title}",
+                    title_en=f"{prov_en} {sub.submission_kind.title()}: {prob_ver.title}",
+                    title_bn=f"{prov_bn} {sub.submission_kind}: {prob_ver.title}",
                     summary_en=(
                         f"Verdict: {sub.verdict} ({sub.passed_tests}/{sub.total_tests} tests passed) "
                         f"· Language: {sub.language_slug}"
@@ -159,6 +166,7 @@ class LearningHistoryService:
                     metadata={
                         "problem_slug": prob.slug,
                         "submission_kind": sub.submission_kind,
+                        "execution_provider": raw_provider,
                         "passed_tests": sub.passed_tests,
                         "total_tests": sub.total_tests,
                     },

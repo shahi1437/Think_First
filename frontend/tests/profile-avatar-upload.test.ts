@@ -19,7 +19,9 @@ import {
   ApiClientError,
   BackendUnavailableError,
   clearApiClientTokenCache,
+  removePrivateProfileAvatar,
   requestPrivateProfile,
+  requestPrivateProfileAvatar,
   uploadPrivateProfileAvatar,
 } from "@/lib/api-client";
 
@@ -200,5 +202,80 @@ describe("private profile mutations", () => {
     );
 
     expect(MockXmlHttpRequest.latest?.send).toHaveBeenCalledOnce();
+  });
+
+  it("caches profile and avatar reads per account, invalidates on mutation, and clears on logout", async () => {
+    const user1Token = jwt("user-1", "t1");
+    const user2Token = jwt("user-2", "t2");
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.endsWith("/avatar") && init?.method === "DELETE") {
+        return Promise.resolve(
+          new Response(JSON.stringify({ avatar_path: null, signed_url: null }), { status: 200 }),
+        );
+      }
+      if (url.endsWith("/avatar")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ avatar_path: "u/a.webp", signed_url: "https://signed.test/a.webp" }),
+            { status: 200 },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            full_name: init?.method === "PATCH" ? "Updated" : "Initial",
+            email: "u@example.test",
+            portal: "student",
+            authorized_instructor: false,
+            account_created_at: "2026-01-01T00:00:00Z",
+            completion_percent: 40,
+            learning_preferences: null,
+            common: {},
+            student: {},
+            teacher: null,
+          }),
+          { status: 200 },
+        ),
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    // Same account second GET hits cache (1 network call total)
+    const p1 = await requestPrivateProfile(user1Token, "student");
+    const p2 = await requestPrivateProfile(user1Token, "student");
+    expect(p1.full_name).toBe("Initial");
+    expect(p2.full_name).toBe("Initial");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Different account NEVER receives user-1 cache
+    await requestPrivateProfile(user2Token, "student");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    // PATCH updates cached entry immediately
+    const patched = await requestPrivateProfile(user1Token, "student", {
+      update: { full_name: "Updated" },
+    });
+    expect(patched.full_name).toBe("Updated");
+    const afterPatch = await requestPrivateProfile(user1Token, "student");
+    expect(afterPatch.full_name).toBe("Updated");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    // Avatar GET caches, forceRefresh bypasses, DELETE invalidates
+    await requestPrivateProfileAvatar(user1Token);
+    await requestPrivateProfileAvatar(user1Token);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    await requestPrivateProfileAvatar(user1Token, { forceRefresh: true });
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    const removed = await removePrivateProfileAvatar(user1Token);
+    expect(removed.avatar_path).toBeNull();
+    const afterRemove = await requestPrivateProfileAvatar(user1Token);
+    expect(afterRemove.avatar_path).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+
+    // Logout / account switch wipes cache cleanly
+    clearApiClientTokenCache();
+    await requestPrivateProfile(user1Token, "student");
+    expect(fetchMock).toHaveBeenCalledTimes(7);
   });
 });

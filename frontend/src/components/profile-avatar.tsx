@@ -97,7 +97,7 @@ export function ProfileAvatar({
     refreshedAfterError.current = true;
     const generation = readGeneration.current;
     try {
-      const avatar = await requestPrivateProfileAvatar(accessToken);
+      const avatar = await requestPrivateProfileAvatar(accessToken, { forceRefresh: true });
       if (generation !== readGeneration.current || currentAccountId.current !== accountId) return;
       setSignedUrl(avatar.signed_url);
       window.dispatchEvent(new CustomEvent<ProfileAvatarUpdateDetail>("profile-avatar-updated", {
