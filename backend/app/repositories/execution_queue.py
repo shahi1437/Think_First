@@ -228,17 +228,27 @@ class ExecutionQueueRepository:
         for job in expired_jobs:
             was_running = job.status == "running"
             prev_worker_id = job.claimed_by_worker_id
+            is_cloud_job = bool((job.payload_json or {}).get("cloud_eligible"))
             job.status = "timed_out"
             job.completed_at = now
             job.error_code = "EXECUTION_TIMEOUT"
-            job.error_message = (
-                "Execution timed out while running on the local Judge0 runner."
-                if was_running
-                else (
-                    "Execution timed out in the queue because the local Judge0 runner "
-                    "did not pick it up in time."
+            if is_cloud_job:
+                job.error_message = (
+                    "Execution timed out while running on the cloud execution sandbox."
+                    if was_running
+                    else (
+                        "Execution timed out in the queue waiting for the cloud execution consumer."
+                    )
                 )
-            )
+            else:
+                job.error_message = (
+                    "Execution timed out while running on the local Judge0 runner."
+                    if was_running
+                    else (
+                        "Execution timed out in the queue because the local Judge0 runner "
+                        "did not pick it up in time."
+                    )
+                )
             if was_running and prev_worker_id:
                 await self._session.execute(
                     update(ExecutionWorker)
@@ -297,11 +307,19 @@ class ExecutionQueueRepository:
                         .values(status="queued", updated_at=now)
                     )
             else:
+                is_cloud_job = prev_worker_id is None and bool(
+                    (job.payload_json or {}).get("cloud_eligible")
+                )
                 job.status = "failed"
                 job.completed_at = now
-                job.error_code = "WORKER_DISCONNECTED"
+                job.error_code = (
+                    "CLOUD_CONSUMER_INTERRUPTED" if is_cloud_job else "WORKER_DISCONNECTED"
+                )
                 job.error_message = (
-                    "The local Judge0 runner disconnected before completing execution."
+                    "The cloud execution consumer was interrupted before completing execution. "
+                    "Please retry your run."
+                    if is_cloud_job
+                    else "The local Judge0 runner disconnected before completing execution."
                 )
                 if job.submission_id is not None:
                     await self._fail_submission_if_unfinished(

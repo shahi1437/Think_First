@@ -488,7 +488,9 @@ export function CodingWorkspace({
         if (result.status === "queued" || result.status === "running") {
           setExecutionPhase("timed_out");
           setErrorMessage(
-            "Timed out waiting for the local Judge0 runner to finish. Check that ThinkFirst Code Runner is running, or click 'Recheck Status' below.",
+            executionStatus?.pc_independent
+              ? "Timed out waiting for cloud code execution to finish. Please retry or click 'Recheck' to verify runner status."
+              : "Timed out waiting for the local Judge0 runner to finish. Check that ThinkFirst Code Runner is running, or click 'Recheck' below.",
           );
           void refreshExecutionAvailability();
           return;
@@ -665,7 +667,7 @@ export function CodingWorkspace({
                     void refreshExecutionAvailability();
                   }}
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                  title="Recheck local Judge0 runner availability"
+                  title="Recheck code execution availability"
                 >
                   <RefreshCw
                     className={`h-3 w-3 ${refreshingRunnerStatus ? "animate-spin" : ""}`}
@@ -1130,14 +1132,20 @@ export function CodingWorkspace({
                           </Badge>
                           <span className="font-semibold text-slate-900">
                             {executionPhase === "running"
-                              ? "Running in isolated Judge0 sandbox"
-                              : "Queued for local Judge0 runner"}
+                              ? executionStatus?.pc_independent
+                                ? "Running in OnlineCompiler Cloud sandbox"
+                                : "Running in isolated Judge0 sandbox"
+                              : executionStatus?.pc_independent
+                                ? "Queued for OnlineCompiler Cloud"
+                                : "Queued for local Judge0 runner"}
                           </span>
                         </div>
                         <p className="mt-1 text-xs text-slate-600">
                           {executionPhase === "running"
-                            ? `Executing ${runningKind === "run" ? "public tests" : "public + hidden tests"} safely in Judge0...`
-                            : "Waiting for the authenticated local Judge0 runner to claim this job..."}
+                            ? `Executing ${runningKind === "run" ? "public tests" : "public + hidden tests"} safely in ${executionStatus?.pc_independent ? "OnlineCompiler Cloud" : "Judge0"}...`
+                            : executionStatus?.pc_independent
+                              ? "Waiting for the cloud execution consumer to run your code..."
+                              : "Waiting for the authenticated local Judge0 runner to claim this job..."}
                         </p>
                       </div>
                     </div>
@@ -1186,10 +1194,19 @@ export function CodingWorkspace({
                       </button>
                     </div>
                     <p className="mt-2 text-xs text-amber-900">
-                      The local Judge0 runner is currently offline. Start{" "}
-                      <strong>ThinkFirst Code Runner</strong> on your Windows PC
-                      and click <strong>Run Code</strong> again. Your code draft
-                      can still be saved as a revision.
+                      {executionStatus?.message ? (
+                        <>
+                          {executionStatus.message} Your code draft can still be
+                          saved as a revision.
+                        </>
+                      ) : (
+                        <>
+                          Code execution is currently unavailable. Retry shortly
+                          or start <strong>ThinkFirst Code Runner</strong> on
+                          the host PC and click <strong>Run Code</strong> again.
+                          Your code draft can still be saved as a revision.
+                        </>
+                      )}
                     </p>
                   </div>
                 ) : activeSubmission ? (
