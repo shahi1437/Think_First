@@ -138,6 +138,7 @@ const SAMPLES: LangSample[] = [
 
 export function HeroWorkspace3D() {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const rafRef = useRef<number | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [activeLang, setActiveLang] = useState<DemoLang>("python");
   const [showMentorHint, setShowMentorHint] = useState(true);
@@ -189,6 +190,10 @@ export function HeroWorkspace3D() {
     }
 
     return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
       reduced?.removeEventListener?.("change", syncPrefs);
       finePointer?.removeEventListener?.("change", syncPrefs);
       document.removeEventListener("visibilitychange", onVisibility);
@@ -199,15 +204,22 @@ export function HeroWorkspace3D() {
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (!allowMotion || paused || !containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
-    const nx = (e.clientX - rect.left) / rect.width - 0.5;
-    const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({
-      rx: Number((-ny * 7).toFixed(2)),
-      ry: Number((nx * 8).toFixed(2)),
+    const rx = Number((-((e.clientY - rect.top) / rect.height - 0.5) * 7).toFixed(2));
+    const ry = Number((((e.clientX - rect.left) / rect.width - 0.5) * 8).toFixed(2));
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+    }
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      setTilt({ rx, ry });
     });
   }
 
   function handlePointerLeave() {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
     setTilt({ rx: 0, ry: 0 });
   }
 
