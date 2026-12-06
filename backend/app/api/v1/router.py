@@ -16,6 +16,7 @@ from app.api.v1.profiles import router as profiles_router
 from app.api.v1.student_classroom import student_classroom_router
 from app.api.v1.submissions import submissions_router, workspace_router
 from app.api.v1.teacher import teacher_classroom_router
+from app.api.v1.telemetry import telemetry_router
 from app.api.v1.users import teacher_identity_router, users_router
 from app.api.v1.verifications import learning_router, verifications_router
 
@@ -46,3 +47,4 @@ api_v1_router.include_router(student_classroom_router)
 api_v1_router.include_router(admin_knowledge_router)
 api_v1_router.include_router(admin_learning_router)
 api_v1_router.include_router(admin_overview_router)
+api_v1_router.include_router(telemetry_router)

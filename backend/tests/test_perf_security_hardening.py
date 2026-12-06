@@ -98,3 +98,86 @@ async def test_http_headers_server_timing_gzip_and_malformed_content_length() ->
         )
         assert neg_len_res.status_code == 400
         assert neg_len_res.json()["code"] == "INVALID_CONTENT_LENGTH"
+
+        # Privacy-safe Web Vitals telemetry intake
+        vital_ok = await client.post(
+            "/api/v1/telemetry/web-vitals",
+            json={
+                "metric": "LCP",
+                "value": 1420.5,
+                "rating": "good",
+                "pathname": "/student/problems/11111111-1111-1111-1111-111111111111?secret=no",
+            },
+        )
+        assert vital_ok.status_code == 204
+        assert vital_ok.headers.get("server-timing", "").startswith("app;dur=")
+
+        # Rejects extra PII fields (extra="forbid")
+        vital_bad = await client.post(
+            "/api/v1/telemetry/web-vitals",
+            json={
+                "metric": "LCP",
+                "value": 1200,
+                "pathname": "/",
+                "email": "student@example.com",
+            },
+        )
+        assert vital_bad.status_code == 422
+
+
+def test_web_vital_pathname_sanitizer_strips_uuids_and_queries() -> None:
+    from app.api.v1.telemetry import sanitize_telemetry_pathname
+
+    assert (
+        sanitize_telemetry_pathname(
+            "/student/assignments/11111111-2222-3333-4444-555555555555?token=abc#sec"
+        )
+        == "/student/assignments/:id"
+    )
+    assert (
+        sanitize_telemetry_pathname("/teacher/classes/42/roster") == "/teacher/classes/:id/roster"
+    )
+    assert sanitize_telemetry_pathname("/bad<script>") == "/unknown"
+
+
+@pytest.mark.asyncio
+async def test_notification_sync_batches_student_upserts_in_single_bulk_call() -> None:
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from uuid import uuid4
+
+    from app.services.notifications.service import NotificationService
+
+    student_id = uuid4()
+    teacher_id = uuid4()
+    course_id = uuid4()
+    asn_id = uuid4()
+    mem = SimpleNamespace(id=uuid4(), status="active")
+    course = SimpleNamespace(id=course_id, teacher_id=teacher_id, code="CS101", title="Intro CS")
+    asn = SimpleNamespace(
+        id=asn_id,
+        teacher_id=teacher_id,
+        title="Loops Lab",
+        due_at=datetime.now(UTC) + timedelta(hours=12),
+    )
+    user = SimpleNamespace(id=student_id, roles=["student"])
+    notif_repo = SimpleNamespace(
+        bulk_upsert_notifications_by_source_key=AsyncMock(return_value=3),
+        upsert_notification_by_source_key=AsyncMock(),
+    )
+    cls_repo = SimpleNamespace(
+        list_student_memberships=AsyncMock(return_value=[(mem, course)]),
+        list_assignments_for_courses=AsyncMock(return_value=[asn]),
+        list_submissions_for_student=AsyncMock(return_value={}),
+    )
+    svc = NotificationService(
+        notification_repo=notif_repo,  # type: ignore[arg-type]
+        classroom_repo=cls_repo,  # type: ignore[arg-type]
+        growth_repo=None,
+    )
+    await svc._sync_student_notifications(user)  # type: ignore[arg-type]
+    assert notif_repo.bulk_upsert_notifications_by_source_key.await_count == 1
+    assert notif_repo.upsert_notification_by_source_key.await_count == 0
+    rows = notif_repo.bulk_upsert_notifications_by_source_key.await_args.args[0]
+    assert len(rows) == 3  # enrolled + assignment published + deadline approaching

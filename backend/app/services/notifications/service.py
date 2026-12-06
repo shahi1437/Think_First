@@ -72,26 +72,50 @@ class NotificationService:
         self._classroom_repo = classroom_repo
         self._growth_repo = growth_repo
 
+    async def _flush_upserts(self, pending_rows: list[dict[str, object]]) -> None:
+        if not pending_rows:
+            return
+        bulk_fn = getattr(self._repo, "bulk_upsert_notifications_by_source_key", None)
+        if bulk_fn is not None:
+            await bulk_fn(pending_rows)
+            return
+        for row in pending_rows:
+            await self._repo.upsert_notification_by_source_key(
+                recipient_user_id=row["recipient_user_id"],  # type: ignore[arg-type]
+                actor_user_id=row.get("actor_user_id"),  # type: ignore[arg-type]
+                recipient_role=row["recipient_role"],  # type: ignore[arg-type]
+                category=row["category"],  # type: ignore[arg-type]
+                title=row["title"],  # type: ignore[arg-type]
+                body=row["body"],  # type: ignore[arg-type]
+                href=row.get("href"),  # type: ignore[arg-type]
+                source_key=row["source_key"],  # type: ignore[arg-type]
+                metadata=row.get("metadata"),  # type: ignore[arg-type]
+            )
+
     async def _sync_student_notifications(self, user: UserRecord) -> None:
+        pending_rows: list[dict[str, object]] = []
         if self._classroom_repo is not None:
             memberships = await self._classroom_repo.list_student_memberships(student_id=user.id)
             active_course_ids: list[UUID] = []
             for mem, course in memberships:
                 if mem.status == "active":
                     active_course_ids.append(course.id)
-                    await self._repo.upsert_notification_by_source_key(
-                        recipient_user_id=user.id,
-                        actor_user_id=course.teacher_id,
-                        recipient_role="student",
-                        category="classroom",
-                        title=f"Enrolled in {course.code}: {course.title}",
-                        body=(
-                            f"You are actively enrolled in {course.title}. "
-                            "Check published assignments and deadlines in your classroom workspace."
-                        ),
-                        href="/student/classes",
-                        source_key=f"student:enrolled:{mem.id}",
-                        metadata={"course_id": str(course.id), "course_code": course.code},
+                    pending_rows.append(
+                        {
+                            "recipient_user_id": user.id,
+                            "actor_user_id": course.teacher_id,
+                            "recipient_role": "student",
+                            "category": "classroom",
+                            "title": f"Enrolled in {course.code}: {course.title}",
+                            "body": (
+                                f"You are actively enrolled in {course.title}. "
+                                "Check published assignments and deadlines in your "
+                                "classroom workspace."
+                            ),
+                            "href": "/student/classes",
+                            "source_key": f"student:enrolled:{mem.id}",
+                            "metadata": {"course_id": str(course.id), "course_code": course.code},
+                        }
                     )
             if active_course_ids:
                 assignments = await self._classroom_repo.list_assignments_for_courses(
@@ -107,16 +131,18 @@ class NotificationService:
                         if asn.due_at is not None
                         else ""
                     )
-                    await self._repo.upsert_notification_by_source_key(
-                        recipient_user_id=user.id,
-                        actor_user_id=asn.teacher_id,
-                        recipient_role="student",
-                        category="assignment",
-                        title=f"Assignment published: {asn.title}",
-                        body=f"New classroom coding assignment available.{due_note}",
-                        href=f"/student/assignments/{asn.id}",
-                        source_key=f"student:assignment:{asn.id}",
-                        metadata={"assignment_id": str(asn.id)},
+                    pending_rows.append(
+                        {
+                            "recipient_user_id": user.id,
+                            "actor_user_id": asn.teacher_id,
+                            "recipient_role": "student",
+                            "category": "assignment",
+                            "title": f"Assignment published: {asn.title}",
+                            "body": f"New classroom coding assignment available.{due_note}",
+                            "href": f"/student/assignments/{asn.id}",
+                            "source_key": f"student:assignment:{asn.id}",
+                            "metadata": {"assignment_id": str(asn.id)},
+                        }
                     )
                     sub = subs_by_asn.get(asn.id)
 
@@ -130,62 +156,70 @@ class NotificationService:
                         )
                     ):
                         hours_left = max(1, int((asn.due_at - now_utc).total_seconds() // 3600))
-                        await self._repo.upsert_notification_by_source_key(
-                            recipient_user_id=user.id,
-                            actor_user_id=asn.teacher_id,
-                            recipient_role="student",
-                            category="assignment",
-                            title=f"Deadline approaching: {asn.title}",
-                            body=(
-                                f"Due in ~{hours_left} hour(s) "
-                                f"({asn.due_at.strftime('%b %d, %Y %H:%M UTC')}). "
-                                "Submit your verified code before the deadline."
-                            ),
-                            href=f"/student/assignments/{asn.id}",
-                            source_key=f"student:deadline:{asn.id}:{now_utc.date().isoformat()}",
-                            metadata={
-                                "assignment_id": str(asn.id),
-                                "hours_remaining": hours_left,
-                            },
+                        pending_rows.append(
+                            {
+                                "recipient_user_id": user.id,
+                                "actor_user_id": asn.teacher_id,
+                                "recipient_role": "student",
+                                "category": "assignment",
+                                "title": f"Deadline approaching: {asn.title}",
+                                "body": (
+                                    f"Due in ~{hours_left} hour(s) "
+                                    f"({asn.due_at.strftime('%b %d, %Y %H:%M UTC')}). "
+                                    "Submit your verified code before the deadline."
+                                ),
+                                "href": f"/student/assignments/{asn.id}",
+                                "source_key": (
+                                    f"student:deadline:{asn.id}:{now_utc.date().isoformat()}"
+                                ),
+                                "metadata": {
+                                    "assignment_id": str(asn.id),
+                                    "hours_remaining": hours_left,
+                                },
+                            }
                         )
 
                     if sub is None:
                         continue
                     if sub.status == "revision_requested":
-                        await self._repo.upsert_notification_by_source_key(
-                            recipient_user_id=user.id,
-                            actor_user_id=asn.teacher_id,
-                            recipient_role="student",
-                            category="submission_feedback",
-                            title=f"Revision requested: {asn.title}",
-                            body=(
-                                "Your instructor requested a revision on your assignment "
-                                "submission. Review the feedback and resubmit."
-                            ),
-                            href=f"/student/assignments/{asn.id}",
-                            source_key=f"student:revision:{sub.id}:{sub.attempts_used}",
-                            metadata={"assignment_id": str(asn.id)},
+                        pending_rows.append(
+                            {
+                                "recipient_user_id": user.id,
+                                "actor_user_id": asn.teacher_id,
+                                "recipient_role": "student",
+                                "category": "submission_feedback",
+                                "title": f"Revision requested: {asn.title}",
+                                "body": (
+                                    "Your instructor requested a revision on your assignment "
+                                    "submission. Review the feedback and resubmit."
+                                ),
+                                "href": f"/student/assignments/{asn.id}",
+                                "source_key": f"student:revision:{sub.id}:{sub.attempts_used}",
+                                "metadata": {"assignment_id": str(asn.id)},
+                            }
                         )
                     for fb in getattr(sub, "feedback_entries", []) or []:
                         if getattr(fb, "is_visible_to_student", True):
                             preview = str(getattr(fb, "body_md", "")).strip()[:160]
-                            await self._repo.upsert_notification_by_source_key(
-                                recipient_user_id=user.id,
-                                actor_user_id=getattr(fb, "teacher_id", asn.teacher_id),
-                                recipient_role="student",
-                                category="submission_feedback",
-                                title=f"Instructor feedback: {asn.title}",
-                                body=(
-                                    preview
-                                    if preview
-                                    else "Your instructor posted feedback on your submission."
-                                ),
-                                href=f"/student/assignments/{asn.id}",
-                                source_key=f"student:feedback:{fb.id}",
-                                metadata={
-                                    "assignment_id": str(asn.id),
-                                    "feedback_id": str(fb.id),
-                                },
+                            pending_rows.append(
+                                {
+                                    "recipient_user_id": user.id,
+                                    "actor_user_id": getattr(fb, "teacher_id", asn.teacher_id),
+                                    "recipient_role": "student",
+                                    "category": "submission_feedback",
+                                    "title": f"Instructor feedback: {asn.title}",
+                                    "body": (
+                                        preview
+                                        if preview
+                                        else "Your instructor posted feedback on your submission."
+                                    ),
+                                    "href": f"/student/assignments/{asn.id}",
+                                    "source_key": f"student:feedback:{fb.id}",
+                                    "metadata": {
+                                        "assignment_id": str(asn.id),
+                                        "feedback_id": str(fb.id),
+                                    },
+                                }
                             )
                     grade = sub.grade
                     if grade is not None and grade.status == "published":
@@ -194,23 +228,25 @@ class NotificationService:
                             if getattr(grade, "updated_at", None) is not None
                             else str(grade.marks_awarded)
                         )
-                        await self._repo.upsert_notification_by_source_key(
-                            recipient_user_id=user.id,
-                            actor_user_id=grade.graded_by,
-                            recipient_role="student",
-                            category="grading",
-                            title=f"Grade published: {asn.title}",
-                            body=(
-                                f"Awarded {grade.marks_awarded} / {grade.max_marks}. "
-                                "Open the assignment to review instructor feedback."
-                            ),
-                            href=f"/student/assignments/{asn.id}",
-                            source_key=f"student:grade:{grade.id}:{grade_rev}",
-                            metadata={
-                                "assignment_id": str(asn.id),
-                                "marks_awarded": float(grade.marks_awarded),
-                                "max_marks": float(grade.max_marks),
-                            },
+                        pending_rows.append(
+                            {
+                                "recipient_user_id": user.id,
+                                "actor_user_id": grade.graded_by,
+                                "recipient_role": "student",
+                                "category": "grading",
+                                "title": f"Grade published: {asn.title}",
+                                "body": (
+                                    f"Awarded {grade.marks_awarded} / {grade.max_marks}. "
+                                    "Open the assignment to review instructor feedback."
+                                ),
+                                "href": f"/student/assignments/{asn.id}",
+                                "source_key": f"student:grade:{grade.id}:{grade_rev}",
+                                "metadata": {
+                                    "assignment_id": str(asn.id),
+                                    "marks_awarded": float(grade.marks_awarded),
+                                    "max_marks": float(grade.max_marks),
+                                },
+                            }
                         )
 
         if self._growth_repo is not None:
@@ -220,23 +256,30 @@ class NotificationService:
                 if sched.status in ("due", "needs_review") or (
                     sched.status == "scheduled" and sched.due_at <= now
                 ):
-                    await self._repo.upsert_notification_by_source_key(
-                        recipient_user_id=user.id,
-                        actor_user_id=None,
-                        recipient_role="student",
-                        category="ai_reminder",
-                        title=f"Spaced retention check due: {sched.skill_slug}",
-                        body=(
-                            f"24-hour spaced verification is ready for skill '{sched.skill_slug}' "
-                            f"({sched.language_slug}). Pass without hints to verify retention."
-                        ),
-                        href="/student/retention",
-                        source_key=f"student:retention:{sched.id}:{sched.due_at.date().isoformat()}",
-                        metadata={
-                            "skill_slug": sched.skill_slug,
-                            "language_slug": sched.language_slug,
-                        },
+                    pending_rows.append(
+                        {
+                            "recipient_user_id": user.id,
+                            "actor_user_id": None,
+                            "recipient_role": "student",
+                            "category": "ai_reminder",
+                            "title": f"Spaced retention check due: {sched.skill_slug}",
+                            "body": (
+                                "24-hour spaced verification is ready for skill "
+                                f"'{sched.skill_slug}' ({sched.language_slug}). "
+                                "Pass without hints to verify retention."
+                            ),
+                            "href": "/student/retention",
+                            "source_key": (
+                                f"student:retention:{sched.id}:{sched.due_at.date().isoformat()}"
+                            ),
+                            "metadata": {
+                                "skill_slug": sched.skill_slug,
+                                "language_slug": sched.language_slug,
+                            },
+                        }
                     )
+
+        await self._flush_upserts(pending_rows)
 
     async def _sync_teacher_notifications(self, user: UserRecord) -> None:
         if self._classroom_repo is None or "teacher" not in user.roles:
