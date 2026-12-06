@@ -8,6 +8,7 @@ from uuid import UUID
 from fastapi import status
 
 from app.core.config import Settings
+from app.core.database import get_db_manager
 from app.core.errors import AppError
 from app.integrations.judge0.client import is_judge0_configured
 from app.integrations.onlinecompiler.client import (
@@ -70,7 +71,8 @@ class ExecutionWorkerService:
                         local_used = int(getattr(usage_row, "runs_used", 0))
                 except Exception:
                     local_used = None
-            oc_client = HttpOnlineCompilerClient(self._settings)
+            oc_db_manager = get_db_manager() if self._settings.app_env != "test" else None
+            oc_client = HttpOnlineCompilerClient(self._settings, db_manager=oc_db_manager)
             readiness = await oc_client.verify_readiness(local_monthly_used=local_used)
             cloud_ready = readiness.ready
             cloud_state = readiness.state
@@ -211,9 +213,10 @@ class ExecutionWorkerService:
                         local_used_hb = int(getattr(u_row, "runs_used", 0))
                 except Exception:
                     local_used_hb = None
-            readiness_hb = await HttpOnlineCompilerClient(self._settings).verify_readiness(
-                local_monthly_used=local_used_hb
-            )
+            oc_db_manager = get_db_manager() if self._settings.app_env != "test" else None
+            readiness_hb = await HttpOnlineCompilerClient(
+                self._settings, db_manager=oc_db_manager
+            ).verify_readiness(local_monthly_used=local_used_hb)
             cloud_state = readiness_hb.state
             cloud_ready = readiness_hb.ready
             if readiness_hb.usage is not None:

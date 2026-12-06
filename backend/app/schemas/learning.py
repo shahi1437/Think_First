@@ -244,7 +244,7 @@ class LessonExerciseCaseResult(BaseModel):
 class LessonExerciseRunResponse(BaseModel):
     lesson_id: UUID
     language_slug: str = "python"
-    execution_provider: Literal["judge0", "piston"] = "judge0"
+    execution_provider: Literal["onlinecompiler", "judge0", "piston"] = "judge0"
     verdict: str
     passed_tests: int
     total_tests: int
