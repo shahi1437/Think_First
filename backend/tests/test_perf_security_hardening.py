@@ -181,3 +181,48 @@ async def test_notification_sync_batches_student_upserts_in_single_bulk_call() -
     assert notif_repo.upsert_notification_by_source_key.await_count == 0
     rows = notif_repo.bulk_upsert_notifications_by_source_key.await_args.args[0]
     assert len(rows) == 3  # enrolled + assignment published + deadline approaching
+
+
+@pytest.mark.asyncio
+async def test_admin_overview_uses_consolidated_aggregate_query_and_skips_audit_total() -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from app.services.admin.overview_service import AdminOverviewService
+
+    repo = SimpleNamespace(
+        get_latest_problem_status_rows=AsyncMock(return_value=[]),
+        list_lesson_overview_rows=AsyncMock(return_value=[]),
+        list_tracks=AsyncMock(return_value=[]),
+        get_overview_aggregate_counts=AsyncMock(
+            return_value={
+                "diagnostic_published": 44,
+                "diagnostic_stretch": 8,
+                "knowledge_approved": 6,
+                "knowledge_total": 6,
+                "skill_nodes_count": 12,
+                "students_count": 20,
+                "teachers_count": 3,
+                "admins_count": 1,
+                "courses_total": 2,
+                "courses_active": 2,
+                "enrollments_active": 15,
+                "assignments_published": 4,
+            }
+        ),
+        get_diagnostic_question_counts=AsyncMock(),
+        list_knowledge_status_counts=AsyncMock(),
+        count_skill_nodes=AsyncMock(),
+        get_role_and_classroom_counts=AsyncMock(),
+        list_audit_logs=AsyncMock(return_value=([], 0)),
+    )
+    svc = AdminOverviewService(repo=repo)  # type: ignore[arg-type]
+    overview = await svc.get_overview()
+    assert overview.diagnostic_published == 44
+    assert overview.students_count == 20
+    assert repo.get_overview_aggregate_counts.await_count == 1
+    assert repo.get_diagnostic_question_counts.await_count == 0
+    assert repo.list_knowledge_status_counts.await_count == 0
+    assert repo.count_skill_nodes.await_count == 0
+    assert repo.get_role_and_classroom_counts.await_count == 0
+    assert repo.list_audit_logs.await_args.kwargs.get("include_total") is False

@@ -88,6 +88,19 @@ test.describe("Universal PWA, Offline IndexedDB & Responsive Security E2E", () =
     // Wait for Service Worker registration & activation at root scope
     const swInfo = await page.evaluate(async () => {
       const reg = await navigator.serviceWorker.ready;
+      if (reg.active && reg.active.state !== "activated") {
+        await new Promise<void>((resolve) => {
+          const worker = reg.active!;
+          const onChange = () => {
+            if (worker.state === "activated") {
+              worker.removeEventListener("statechange", onChange);
+              resolve();
+            }
+          };
+          worker.addEventListener("statechange", onChange);
+          setTimeout(resolve, 5000);
+        });
+      }
       return {
         scope: reg.scope,
         state: reg.active?.state ?? null,
@@ -158,7 +171,7 @@ test.describe("Universal PWA, Offline IndexedDB & Responsive Security E2E", () =
     page,
     context,
   }) => {
-    await page.goto("/offline", { waitUntil: "networkidle" });
+    await page.goto("/offline", { waitUntil: "load" });
     await page.evaluate(async () => {
       await navigator.serviceWorker.ready;
     });

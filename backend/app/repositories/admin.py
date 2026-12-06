@@ -10,7 +10,7 @@ from uuid import UUID
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import defer, selectinload
 
 from app.models.classroom import Assignment, Course, CourseMembership
 from app.models.identity import AuditLog, Profile, UserRole
@@ -44,6 +44,7 @@ class AdminRepository:
         )
         stmt = (
             select(Problem, ProblemVersion)
+            .options(defer(ProblemVersion.statement_md))
             .join(latest_subq, Problem.id == latest_subq.c.problem_id)
             .join(
                 ProblemVersion,
@@ -380,6 +381,68 @@ class AdminRepository:
         stmt = select(LearningTrack).order_by(LearningTrack.display_order.asc())
         return list((await self._session.execute(stmt)).scalars().all())
 
+    async def get_overview_aggregate_counts(self) -> dict[str, int]:
+        """Consolidate diagnostic, knowledge, skill-node, role, and classroom counts in 1 query."""
+        stmt = select(
+            select(func.count())
+            .select_from(DiagnosticQuestion)
+            .where(DiagnosticQuestion.status == "published")
+            .scalar_subquery(),
+            select(func.count())
+            .select_from(DiagnosticQuestion)
+            .where(
+                (DiagnosticQuestion.status == "published")
+                & (DiagnosticQuestion.difficulty == "stretch")
+            )
+            .scalar_subquery(),
+            select(func.count())
+            .select_from(KnowledgeDocument)
+            .where(KnowledgeDocument.status == "approved")
+            .scalar_subquery(),
+            select(func.count()).select_from(KnowledgeDocument).scalar_subquery(),
+            select(func.count()).select_from(SkillNode).scalar_subquery(),
+            select(func.count(func.distinct(UserRole.user_id)))
+            .select_from(UserRole)
+            .where(UserRole.role == "student")
+            .scalar_subquery(),
+            select(func.count(func.distinct(UserRole.user_id)))
+            .select_from(UserRole)
+            .where(UserRole.role == "teacher")
+            .scalar_subquery(),
+            select(func.count(func.distinct(UserRole.user_id)))
+            .select_from(UserRole)
+            .where(UserRole.role == "admin")
+            .scalar_subquery(),
+            select(func.count()).select_from(Course).scalar_subquery(),
+            select(func.count())
+            .select_from(Course)
+            .where(Course.status == "active")
+            .scalar_subquery(),
+            select(func.count())
+            .select_from(CourseMembership)
+            .where(CourseMembership.status == "active")
+            .scalar_subquery(),
+            select(func.count())
+            .select_from(Assignment)
+            .where(Assignment.status == "published")
+            .scalar_subquery(),
+        )
+        row = (await self._session.execute(stmt)).one()
+        return {
+            "diagnostic_published": int(row[0] or 0),
+            "diagnostic_stretch": int(row[1] or 0),
+            "knowledge_approved": int(row[2] or 0),
+            "knowledge_total": int(row[3] or 0),
+            "skill_nodes_count": int(row[4] or 0),
+            "students_count": int(row[5] or 0),
+            "teachers_count": int(row[6] or 0),
+            "admins_count": int(row[7] or 0),
+            "courses_total": int(row[8] or 0),
+            "courses_active": int(row[9] or 0),
+            "enrollments_active": int(row[10] or 0),
+            "assignments_published": int(row[11] or 0),
+        }
+
     async def list_audit_logs(
         self,
         *,
@@ -387,16 +450,21 @@ class AdminRepository:
         target_type: str | None = None,
         limit: int = 40,
         offset: int = 0,
+        include_total: bool = True,
     ) -> tuple[list[tuple[AuditLog, Profile | None]], int]:
         base = select(AuditLog, Profile).outerjoin(Profile, AuditLog.actor_user_id == Profile.id)
         if action_prefix:
             base = base.where(AuditLog.action.ilike(f"{action_prefix.strip()}%"))
         if target_type:
             base = base.where(AuditLog.target_type == target_type.strip())
-        total = int(
-            (
-                await self._session.execute(select(func.count()).select_from(base.subquery()))
-            ).scalar_one()
+        total = (
+            int(
+                (
+                    await self._session.execute(select(func.count()).select_from(base.subquery()))
+                ).scalar_one()
+            )
+            if include_total
+            else 0
         )
         rows = (
             await self._session.execute(
