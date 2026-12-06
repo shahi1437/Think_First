@@ -20,6 +20,7 @@ from fastapi import status
 
 from app.core.errors import AppError
 from app.models.growth import RetentionSchedule
+from app.models.problems import Problem, ProblemVersion
 from app.repositories.growth import GrowthRepository
 from app.repositories.identity import UserRecord
 from app.repositories.learning import LearningRepository
@@ -61,13 +62,20 @@ class RetentionVerificationService:
         self._execution = execution_service
 
     async def _pick_problem_for_skill(
-        self, skill_slug: str, *, language_slug: str = "python"
+        self,
+        skill_slug: str,
+        *,
+        language_slug: str = "python",
+        preloaded_problems: list[tuple[Problem, ProblemVersion]] | None = None,
     ) -> UUID | None:
-        problems, _ = await self._problem_repo.list_published_problems(
-            language=language_slug, limit=40, offset=0
-        )
-        if not problems:
-            problems, _ = await self._problem_repo.list_published_problems(limit=40, offset=0)
+        if preloaded_problems is not None:
+            problems = preloaded_problems
+        else:
+            problems, _ = await self._problem_repo.list_published_problems(
+                language=language_slug, limit=40, offset=0
+            )
+            if not problems:
+                problems, _ = await self._problem_repo.list_published_problems(limit=40, offset=0)
         if not problems:
             return None
         # Prefer a problem matching the skill topic/slug
@@ -109,6 +117,7 @@ class RetentionVerificationService:
 
         # Create a 24h retention schedule only for independently verified/transferred skills
         # (which have first_verified_at set, preventing guided -> retained deadlocks: CR-26).
+        preloaded_problems: list[tuple[Problem, ProblemVersion]] | None = None
         for st in skill_states:
             if st.skill_slug in existing_by_skill:
                 continue
@@ -116,7 +125,20 @@ class RetentionVerificationService:
                 continue
             if st.first_verified_at is None:
                 continue
-            prob_id = await self._pick_problem_for_skill(st.skill_slug, language_slug=lang)
+            if preloaded_problems is None:
+                fetched, _ = await self._problem_repo.list_published_problems(
+                    language=lang, limit=40, offset=0
+                )
+                if not fetched:
+                    fetched, _ = await self._problem_repo.list_published_problems(
+                        limit=40, offset=0
+                    )
+                preloaded_problems = fetched
+            prob_id = await self._pick_problem_for_skill(
+                st.skill_slug,
+                language_slug=lang,
+                preloaded_problems=preloaded_problems,
+            )
             if prob_id is None:
                 continue
             verified_at = st.first_verified_at

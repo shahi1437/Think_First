@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import desc, func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import defer, selectinload
 
 from app.models.growth import (
     DailyLearningPlan,
@@ -487,6 +487,16 @@ class GrowthRepository:
             .join(Lesson, Lesson.id == LessonProgress.lesson_id)
             .join(LessonVersion, LessonVersion.id == LessonProgress.lesson_version_id)
             .where(LessonProgress.student_id == student_id)
+            .options(
+                defer(LessonProgress.last_code),
+                defer(LessonProgress.last_stdout),
+                defer(LessonProgress.last_stderr),
+                defer(LessonVersion.content_en_md),
+                defer(LessonVersion.content_bn_md),
+                defer(LessonVersion.interactive_examples),
+                defer(LessonVersion.guided_exercise),
+                defer(LessonVersion.learning_objectives),
+            )
         )
         if language_slug is not None:
             stmt = stmt.where(Lesson.language_slug == language_slug)

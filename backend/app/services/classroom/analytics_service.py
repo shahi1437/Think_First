@@ -279,11 +279,9 @@ class TeacherAnalyticsService:
         subs_map = await self._repo.list_submissions_for_student(
             student_id=student_id, assignment_ids=[a.id for a in asns]
         )
-        course_attempts = [
-            att
-            for att in await self._repo.list_attempts_for_courses([course_id])
-            if att.student_id == student_id
-        ]
+        course_attempts = await self._repo.list_attempts_for_courses(
+            [course_id], student_id=student_id
+        )
         total_att = len(course_attempts)
         accepted_att = sum(1 for att in course_attempts if att.verdict == "accepted")
         attempt_hints = sum(int(att.hints_used) for att in course_attempts)

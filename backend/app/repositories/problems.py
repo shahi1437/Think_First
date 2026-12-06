@@ -4,7 +4,7 @@ from uuid import UUID
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import defer, selectinload
 
 from app.models.identity import AuditLog
 from app.models.learning import StudentSkillState
@@ -129,7 +129,16 @@ class ProblemRepository:
             select(Problem, ProblemVersion)
             .join(ProblemVersion, Problem.current_published_version_id == ProblemVersion.id)
             .where(Problem.is_archived.is_(False), ProblemVersion.status == "published")
-            .options(selectinload(ProblemVersion.variants))
+            .options(
+                defer(ProblemVersion.statement_md),
+                defer(ProblemVersion.examples),
+                defer(ProblemVersion.learning_objectives),
+                selectinload(ProblemVersion.variants).load_only(
+                    ProblemLanguageVariant.id,
+                    ProblemLanguageVariant.problem_version_id,
+                    ProblemLanguageVariant.language_slug,
+                ),
+            )
         )
 
         if search:
@@ -627,14 +636,121 @@ class ProblemRepository:
         return sub_cnt + lesson_cnt + diag_event_cnt + legacy_diag_cnt
 
     async def get_quota_counts(self, student_id: UUID) -> tuple[int, int]:
+        """Compute 1-minute and 24-hour shared sandbox quota counts in a single SQL round-trip."""
+        from sqlalchemy import String, cast, exists
+
+        from app.models.learning import DiagnosticResponse
+        from app.models.mentor import LearningEvent
+
         now = datetime.now(UTC)
-        last_minute = await self.count_recent_submissions(
-            student_id=student_id, since=now - timedelta(minutes=1)
+        since_1m = now - timedelta(minutes=1)
+        since_24h = now - timedelta(hours=24)
+
+        sub_1m = (
+            select(func.count())
+            .select_from(Submission)
+            .where(Submission.student_id == student_id, Submission.created_at >= since_1m)
+            .scalar_subquery()
         )
-        last_day = await self.count_recent_submissions(
-            student_id=student_id, since=now - timedelta(hours=24)
+        sub_24h = (
+            select(func.count())
+            .select_from(Submission)
+            .where(Submission.student_id == student_id, Submission.created_at >= since_24h)
+            .scalar_subquery()
         )
-        return last_minute, last_day
+        lesson_1m = (
+            select(func.count())
+            .select_from(LearningEvent)
+            .where(
+                LearningEvent.student_id == student_id,
+                LearningEvent.event_type.in_(("lesson.exercise_run", "submission.custom_run")),
+                LearningEvent.created_at >= since_1m,
+            )
+            .scalar_subquery()
+        )
+        lesson_24h = (
+            select(func.count())
+            .select_from(LearningEvent)
+            .where(
+                LearningEvent.student_id == student_id,
+                LearningEvent.event_type.in_(("lesson.exercise_run", "submission.custom_run")),
+                LearningEvent.created_at >= since_24h,
+            )
+            .scalar_subquery()
+        )
+        diag_1m = (
+            select(func.count())
+            .select_from(LearningEvent)
+            .where(
+                LearningEvent.student_id == student_id,
+                LearningEvent.event_type == "diagnostic.code_run",
+                LearningEvent.created_at >= since_1m,
+            )
+            .scalar_subquery()
+        )
+        diag_24h = (
+            select(func.count())
+            .select_from(LearningEvent)
+            .where(
+                LearningEvent.student_id == student_id,
+                LearningEvent.event_type == "diagnostic.code_run",
+                LearningEvent.created_at >= since_24h,
+            )
+            .scalar_subquery()
+        )
+        matched_1m = exists(
+            select(1).where(
+                LearningEvent.student_id == DiagnosticResponse.student_id,
+                LearningEvent.event_type == "diagnostic.code_run",
+                LearningEvent.created_at >= since_1m,
+                LearningEvent.metadata_json["session_id"].astext
+                == cast(DiagnosticResponse.session_id, String),
+                LearningEvent.metadata_json["question_id"].astext
+                == cast(DiagnosticResponse.question_id, String),
+            )
+        )
+        legacy_1m = (
+            select(func.count())
+            .select_from(DiagnosticResponse)
+            .where(
+                DiagnosticResponse.student_id == student_id,
+                DiagnosticResponse.execution_verdict.is_not(None),
+                DiagnosticResponse.created_at >= since_1m,
+                ~matched_1m,
+            )
+            .scalar_subquery()
+        )
+        matched_24h = exists(
+            select(1).where(
+                LearningEvent.student_id == DiagnosticResponse.student_id,
+                LearningEvent.event_type == "diagnostic.code_run",
+                LearningEvent.created_at >= since_24h,
+                LearningEvent.metadata_json["session_id"].astext
+                == cast(DiagnosticResponse.session_id, String),
+                LearningEvent.metadata_json["question_id"].astext
+                == cast(DiagnosticResponse.question_id, String),
+            )
+        )
+        legacy_24h = (
+            select(func.count())
+            .select_from(DiagnosticResponse)
+            .where(
+                DiagnosticResponse.student_id == student_id,
+                DiagnosticResponse.execution_verdict.is_not(None),
+                DiagnosticResponse.created_at >= since_24h,
+                ~matched_24h,
+            )
+            .scalar_subquery()
+        )
+        row = (
+            await self._session.execute(
+                select(
+                    sub_1m + lesson_1m + diag_1m + legacy_1m,
+                    sub_24h + lesson_24h + diag_24h + legacy_24h,
+                )
+            )
+        ).one()
+        return int(row[0] or 0), int(row[1] or 0)
 
     async def reserve_execution_quota(
         self,
