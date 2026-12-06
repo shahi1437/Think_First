@@ -342,8 +342,8 @@ export function LessonViewer({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-slate-900">
                 {isBn
-                  ? "নির্দেশিত প্র্যাকটিস (আসল Judge0 এক্সিকিউশন)"
-                  : "Guided Exercise (Real Judge0 Execution)"}
+                  ? "নির্দেশিত প্র্যাকটিস (বিচ্ছিন্ন স্যান্ডবক্স এক্সিকিউশন)"
+                  : "Guided Exercise (Isolated Sandbox Execution)"}
               </h2>
               <Badge variant="teal">Skill: {lesson.skill_slug}</Badge>
             </div>

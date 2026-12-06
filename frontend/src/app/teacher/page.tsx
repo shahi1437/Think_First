@@ -1,5 +1,6 @@
 import { TeacherDashboardClient } from "@/features/teacher/teacher-dashboard-client";
 import { DashboardOpening } from "@/features/dashboard/dashboard-opening";
+import { ProfileCompletionCard } from "@/features/profile/profile-completion-card";
 import { fetchTeacherDashboard } from "@/lib/api-client";
 import { requireAuthenticatedUser } from "@/lib/auth/server-guard";
 import { Suspense } from "react";
@@ -19,6 +20,7 @@ export default async function TeacherDashboardPage({
 
   return (
     <div className="space-y-4">
+      <ProfileCompletionCard accessToken={accessToken} userId={user.id} portal="teacher" />
       {params.error === "forbidden" ? (
         <div
           role="alert"

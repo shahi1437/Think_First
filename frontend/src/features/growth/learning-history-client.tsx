@@ -35,7 +35,7 @@ const CATEGORIES: Array<{
   { value: "", labelEn: "All Events", labelBn: "সব ইভেন্ট" },
   { value: "lesson", labelEn: "Lessons", labelBn: "লেসন" },
   { value: "diagnostic", labelEn: "Diagnostics", labelBn: "ডায়াগনস্টিক" },
-  { value: "submission", labelEn: "Judge0", labelBn: "Judge0" },
+  { value: "submission", labelEn: "Code Runs", labelBn: "কোড রান" },
   { value: "revision", labelEn: "Revisions", labelBn: "রিভিশন" },
   { value: "mentor", labelEn: "AI Mentor", labelBn: "AI মেন্টর" },
   { value: "hint", labelEn: "Hints", labelBn: "হিন্ট" },

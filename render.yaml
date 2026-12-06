@@ -17,6 +17,9 @@ services:
         sync: false
       - key: SUPABASE_URL
         sync: false
+      # Server-only key used by the private profile-avatar Storage API.
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
       - key: SUPABASE_JWT_AUDIENCE
         value: authenticated
       - key: CORS_ORIGINS

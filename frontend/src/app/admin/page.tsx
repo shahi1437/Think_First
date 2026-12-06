@@ -8,6 +8,7 @@ import { requireAuthenticatedUser } from "@/lib/auth/server-guard";
 import { AdminDashboardClient } from "@/features/admin/admin-dashboard-client";
 import { Suspense } from "react";
 import { DashboardOpening } from "@/features/dashboard/dashboard-opening";
+import { ProfileCompletionCard } from "@/features/profile/profile-completion-card";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ export default async function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
+      <ProfileCompletionCard accessToken={accessToken} userId={user.id} portal="admin" />
       <Suspense
         fallback={
           <DashboardOpening

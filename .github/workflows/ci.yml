@@ -78,6 +78,20 @@ jobs:
             email text,
             raw_user_meta_data jsonb DEFAULT '{}'::jsonb
           );
+          CREATE SCHEMA IF NOT EXISTS storage;
+          CREATE TABLE IF NOT EXISTS storage.buckets (
+            id text PRIMARY KEY,
+            name text NOT NULL,
+            public boolean NOT NULL DEFAULT false,
+            file_size_limit bigint,
+            allowed_mime_types text[]
+          );
+          CREATE TABLE IF NOT EXISTS storage.objects (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            bucket_id text NOT NULL,
+            name text NOT NULL
+          );
+          ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
           CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
             SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid;
           $$;
@@ -85,6 +99,7 @@ jobs:
             SELECT COALESCE(NULLIF(current_setting('request.jwt.claim.role', true), ''), current_user::text);
           $$;
           GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+          GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
           SQL
 
           for f in $(ls -1 supabase/migrations/*.sql | sort); do
@@ -95,9 +110,13 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
           DO $$
           DECLARE
+            managed_avatar_owner constant uuid := '190687a0-87ea-48f1-98a6-16890ac4f49c';
+            legacy_avatar_owner constant uuid := '916cd71e-fb76-4954-b474-28ad6fc52cae';
+            managed_avatar_path text := managed_avatar_owner::text || '/' || repeat('a', 32) || '.webp';
             unprotected_rls int;
             public_policies int;
             bad_search_path int;
+            avatar_bucket_public boolean;
           BEGIN
             SELECT count(*) INTO unprotected_rls
             FROM pg_class c
@@ -125,7 +144,145 @@ jobs:
             IF bad_search_path > 0 THEN
               RAISE EXCEPTION 'Found % SECURITY DEFINER functions without pg_temp in search_path!', bad_search_path;
             END IF;
+
+            IF has_column_privilege('authenticated', 'public.profiles', 'avatar_url', 'UPDATE') THEN
+              RAISE EXCEPTION 'authenticated must not update profiles.avatar_url directly';
+            END IF;
+            IF NOT has_column_privilege('authenticated', 'public.profiles', 'full_name', 'UPDATE') THEN
+              RAISE EXCEPTION 'authenticated must retain the profiles.full_name update privilege';
+            END IF;
+
+            IF has_table_privilege('authenticated', 'public.profile_details', 'SELECT')
+               OR has_table_privilege('authenticated', 'public.profile_details', 'INSERT')
+               OR has_table_privilege('authenticated', 'public.profile_details', 'UPDATE') THEN
+              RAISE EXCEPTION 'authenticated must not access private profile_details directly';
+            END IF;
+            IF NOT has_table_privilege('service_role', 'public.profile_details', 'SELECT')
+               OR NOT has_table_privilege('service_role', 'public.profile_details', 'INSERT')
+               OR NOT has_table_privilege('service_role', 'public.profile_details', 'UPDATE') THEN
+              RAISE EXCEPTION 'service_role must retain profile_details persistence access';
+            END IF;
+            IF has_table_privilege('anon', 'public.profile_avatar_cleanup_queue', 'SELECT')
+               OR has_table_privilege('authenticated', 'public.profile_avatar_cleanup_queue', 'SELECT')
+               OR has_table_privilege('authenticated', 'public.profile_avatar_cleanup_queue', 'INSERT')
+               OR has_table_privilege('authenticated', 'public.profile_avatar_cleanup_queue', 'UPDATE')
+               OR has_table_privilege('authenticated', 'public.profile_avatar_cleanup_queue', 'DELETE') THEN
+              RAISE EXCEPTION 'avatar cleanup queue must remain private to application roles';
+            END IF;
+            IF NOT has_table_privilege('service_role', 'public.profile_avatar_cleanup_queue', 'SELECT')
+               OR NOT has_table_privilege('service_role', 'public.profile_avatar_cleanup_queue', 'INSERT')
+               OR NOT has_table_privilege('service_role', 'public.profile_avatar_cleanup_queue', 'UPDATE')
+               OR NOT has_table_privilege('service_role', 'public.profile_avatar_cleanup_queue', 'DELETE') THEN
+              RAISE EXCEPTION 'service_role must retain avatar cleanup queue access';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1
+              FROM information_schema.columns
+              WHERE table_schema = 'public'
+                AND table_name = 'profile_avatar_cleanup_queue'
+                AND column_name = 'retry_after'
+                AND is_nullable = 'YES'
+            ) THEN
+              RAISE EXCEPTION 'avatar cleanup queue must support delayed retry eligibility';
+            END IF;
+
+            INSERT INTO auth.users (id, email) VALUES
+              (managed_avatar_owner, 'managed-avatar@example.test'),
+              (legacy_avatar_owner, 'legacy-avatar@example.test');
+            UPDATE public.profiles SET avatar_url = managed_avatar_path
+              WHERE id IN (managed_avatar_owner, legacy_avatar_owner);
+            DELETE FROM auth.users WHERE id IN (managed_avatar_owner, legacy_avatar_owner);
+
+            IF (SELECT count(*) FROM public.profile_avatar_cleanup_queue
+                WHERE user_id IN (managed_avatar_owner, legacy_avatar_owner)) <> 1
+               OR NOT EXISTS (SELECT 1 FROM public.profile_avatar_cleanup_queue
+                              WHERE object_path = managed_avatar_path
+                                AND user_id = managed_avatar_owner) THEN
+              RAISE EXCEPTION 'auth user deletion must queue only the deleted owner''s avatar';
+            END IF;
+            DELETE FROM public.profile_avatar_cleanup_queue WHERE object_path = managed_avatar_path;
+
+            SELECT public INTO avatar_bucket_public
+            FROM storage.buckets
+            WHERE id = 'profile-avatars';
+            IF avatar_bucket_public IS DISTINCT FROM false THEN
+              RAISE EXCEPTION 'profile-avatars bucket must exist and remain private';
+            END IF;
+            IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'storage.objects'::regclass) THEN
+              RAISE EXCEPTION 'storage.objects must have row-level security enabled';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_policies
+              WHERE schemaname = 'storage'
+                AND tablename = 'objects'
+                AND policyname = 'profile_avatars_private_deny_clients'
+                AND permissive = 'RESTRICTIVE'
+                AND roles @> ARRAY['anon', 'authenticated']::name[]
+            ) THEN
+              RAISE EXCEPTION 'profile avatar objects must deny direct client access';
+            END IF;
           END $$;
+          SQL
+
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO storage.buckets (id, name, public)
+          VALUES ('ci-ordinary', 'ci-ordinary', false);
+          INSERT INTO storage.objects (bucket_id, name)
+          VALUES ('ci-ordinary', 'existing'), ('profile-avatars', 'private-existing');
+          CREATE POLICY ci_allow_storage_control
+            ON storage.objects
+            AS PERMISSIVE
+            FOR ALL
+            TO anon, authenticated
+            USING (true)
+            WITH CHECK (true);
+          GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO anon, authenticated;
+
+          SET ROLE authenticated;
+          DO $$
+          DECLARE
+            affected int;
+          BEGIN
+            IF NOT EXISTS (
+              SELECT 1 FROM storage.objects
+              WHERE bucket_id = 'ci-ordinary' AND name = 'existing'
+            ) THEN
+              RAISE EXCEPTION 'ordinary storage objects should remain readable';
+            END IF;
+            IF EXISTS (
+              SELECT 1 FROM storage.objects WHERE bucket_id = 'profile-avatars'
+            ) THEN
+              RAISE EXCEPTION 'profile avatar objects must not be readable by authenticated';
+            END IF;
+            INSERT INTO storage.objects (bucket_id, name)
+            VALUES ('ci-ordinary', 'new');
+            BEGIN
+              INSERT INTO storage.objects (bucket_id, name)
+              VALUES ('profile-avatars', 'forbidden');
+              RAISE EXCEPTION 'profile avatar objects must not be writable by authenticated';
+            EXCEPTION WHEN insufficient_privilege THEN
+              NULL;
+            END;
+            UPDATE storage.objects SET name = 'updated'
+            WHERE bucket_id = 'ci-ordinary' AND name = 'existing';
+            GET DIAGNOSTICS affected = ROW_COUNT;
+            IF affected <> 1 THEN
+              RAISE EXCEPTION 'ordinary storage objects should remain writable';
+            END IF;
+            UPDATE storage.objects SET name = 'forbidden'
+            WHERE bucket_id = 'profile-avatars' AND name = 'private-existing';
+            GET DIAGNOSTICS affected = ROW_COUNT;
+            IF affected <> 0 THEN
+              RAISE EXCEPTION 'profile avatar objects must not be updateable by authenticated';
+            END IF;
+            DELETE FROM storage.objects
+            WHERE bucket_id = 'profile-avatars' AND name = 'private-existing';
+            GET DIAGNOSTICS affected = ROW_COUNT;
+            IF affected <> 0 THEN
+              RAISE EXCEPTION 'profile avatar objects must not be deletable by authenticated';
+            END IF;
+          END $$;
+          RESET ROLE;
           SQL
 
   backend:

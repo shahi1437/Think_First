@@ -4,6 +4,7 @@ import { AuthSessionSync } from "@/components/auth-session-sync";
 import { LogoutButton } from "@/components/logout-button";
 import { NavLinks } from "@/components/nav-links";
 import { NotificationCenter } from "@/components/notification-center";
+import { ProfileAvatar, ProfileDisplayName } from "@/components/profile-avatar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getAuthorizedPortals, PORTAL_LABELS } from "@/lib/auth/roles";
 import type { RoleName, UserMeResponse } from "@/types/identity";
@@ -67,10 +68,46 @@ export function AppShell({
               accessToken={accessToken}
               activeRole={activeRole}
             />
-            <span className="hidden max-w-[180px] truncate text-sm font-medium text-slate-700 dark:text-slate-200 sm:inline">
-              {user.full_name || user.email}
-            </span>
-            <LogoutButton />
+            <details className="relative">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-1 focus-visible:outline focus-visible:outline-indigo-500">
+                {accessToken ? (
+                  <ProfileAvatar
+                    key={accessToken}
+                    accessToken={accessToken}
+                    name={user.full_name || ""}
+                    email={user.email}
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-600 text-sm font-semibold text-white"
+                  >
+                    {(user.full_name || user.email)
+                      .trim()
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((word) => word[0])
+                      .join("")
+                      .toUpperCase()}
+                  </span>
+                )}
+                <span className="sr-only sm:not-sr-only sm:max-w-32 sm:truncate">
+                  <ProfileDisplayName
+                    accessToken={accessToken}
+                    name={user.full_name || user.email}
+                  />
+                </span>
+              </summary>
+              <div className="absolute right-0 mt-1 grid w-48 gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                <p className="font-semibold">{PORTAL_LABELS[activeRole]} account</p>
+                <Link href={`/${activeRole}/profile`}>My profile</Link>
+                <Link href={`/${activeRole}/profile?edit=1`}>Edit profile</Link>
+                <Link href={`/${activeRole}/profile#account-settings`}>Account settings</Link>
+                {activeRole === "student" && <Link href="/student/settings">Learning preferences</Link>}
+                <Link href={`/forgot-password?portal=${activeRole}`}>Password recovery</Link>
+                <LogoutButton />
+              </div>
+            </details>
           </div>
         </div>
       </header>
