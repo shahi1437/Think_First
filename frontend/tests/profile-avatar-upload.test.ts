@@ -278,4 +278,87 @@ describe("private profile mutations", () => {
     await requestPrivateProfile(user1Token, "student");
     expect(fetchMock).toHaveBeenCalledTimes(7);
   });
+
+  it("does not allow a stale in-flight GET to overwrite a newer profile or avatar mutation", async () => {
+    const token = jwt("user-race", "r1");
+    let resolveStaleProfileGet!: (response: Response) => void;
+    let resolveStaleAvatarGet!: (response: Response) => void;
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.endsWith("/avatar") && init?.method === "DELETE") {
+        return Promise.resolve(
+          new Response(JSON.stringify({ avatar_path: null, signed_url: null }), { status: 200 }),
+        );
+      }
+      if (url.endsWith("/avatar")) {
+        return new Promise<Response>((resolve) => {
+          resolveStaleAvatarGet = resolve;
+        });
+      }
+      if (init?.method === "PATCH") {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              full_name: "Fresh Name",
+              email: "u@example.test",
+              portal: "student",
+              authorized_instructor: false,
+              account_created_at: "2026-01-01T00:00:00Z",
+              completion_percent: 60,
+              learning_preferences: null,
+              common: {},
+              student: {},
+              teacher: null,
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      return new Promise<Response>((resolve) => {
+        resolveStaleProfileGet = resolve;
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    // Start slow profile GET, then complete PATCH before GET settles
+    const staleProfilePromise = requestPrivateProfile(token, "student");
+    const patched = await requestPrivateProfile(token, "student", {
+      update: { full_name: "Fresh Name" },
+    });
+    expect(patched.full_name).toBe("Fresh Name");
+    resolveStaleProfileGet(
+      new Response(
+        JSON.stringify({
+          full_name: "Stale Name",
+          email: "u@example.test",
+          portal: "student",
+          authorized_instructor: false,
+          account_created_at: "2026-01-01T00:00:00Z",
+          completion_percent: 20,
+          learning_preferences: null,
+          common: {},
+          student: {},
+          teacher: null,
+        }),
+        { status: 200 },
+      ),
+    );
+    await staleProfilePromise;
+    // Cached value must remain the newer PATCH result
+    const cachedProfile = await requestPrivateProfile(token, "student");
+    expect(cachedProfile.full_name).toBe("Fresh Name");
+
+    // Start slow avatar GET, then complete DELETE before GET settles
+    const staleAvatarPromise = requestPrivateProfileAvatar(token);
+    const removed = await removePrivateProfileAvatar(token);
+    expect(removed.avatar_path).toBeNull();
+    resolveStaleAvatarGet(
+      new Response(
+        JSON.stringify({ avatar_path: "u/stale.webp", signed_url: "https://signed.test/stale.webp" }),
+        { status: 200 },
+      ),
+    );
+    await staleAvatarPromise;
+    const cachedAvatar = await requestPrivateProfileAvatar(token);
+    expect(cachedAvatar.avatar_path).toBeNull();
+  });
 });

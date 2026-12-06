@@ -273,9 +273,13 @@ const PRIVATE_PROFILE_CACHE_TTL_MS = 60_000;
 const PRIVATE_AVATAR_CACHE_TTL_MS = 300_000;
 const privateProfileCache = new Map<string, TimedCacheEntry<PrivateProfile>>();
 const privateAvatarCache = new Map<string, TimedCacheEntry<PrivateProfileAvatar>>();
+let privateProfileCacheVersion = 0;
+let privateAvatarCacheVersion = 0;
 
 export function clearApiClientTokenCache(): void {
   authGeneration += 1;
+  privateProfileCacheVersion += 1;
+  privateAvatarCacheVersion += 1;
   inFlightBrowserRefresh = null;
   browserGetInFlight.clear();
   privateProfileCache.clear();
@@ -614,6 +618,9 @@ export async function requestPrivateProfile(
   const accountId = extractJwtSub(accessToken);
   const cacheKey = accountId ? `${accountId}:${portal}` : null;
   const requestGen = authGeneration;
+  const requestProfileVersion = options.update
+    ? ++privateProfileCacheVersion
+    : privateProfileCacheVersion;
 
   if (isBrowser && !options.update && !options.forceRefresh && cacheKey) {
     const cached = privateProfileCache.get(cacheKey);
@@ -636,12 +643,20 @@ export async function requestPrivateProfile(
   const data = (await response.json()) as PrivateProfile;
   if (isBrowser && accountId && requestGen === authGeneration) {
     if (options.update) {
+      const noNewerMutation = requestProfileVersion === privateProfileCacheVersion;
+      privateProfileCacheVersion += 1;
       // Common profile edits (full_name/institution/bio) affect all portals for this account.
       for (const key of Array.from(privateProfileCache.keys())) {
         if (key.startsWith(`${accountId}:`)) privateProfileCache.delete(key);
       }
-    }
-    if (cacheKey) {
+      if (cacheKey && noNewerMutation) {
+        privateProfileCache.set(cacheKey, {
+          value: data,
+          expiresAt: Date.now() + PRIVATE_PROFILE_CACHE_TTL_MS,
+          generation: authGeneration,
+        });
+      }
+    } else if (cacheKey && requestProfileVersion === privateProfileCacheVersion) {
       privateProfileCache.set(cacheKey, {
         value: data,
         expiresAt: Date.now() + PRIVATE_PROFILE_CACHE_TTL_MS,
@@ -676,6 +691,7 @@ export async function requestPrivateProfileAvatar(
   const isBrowser = typeof window !== "undefined";
   const accountId = extractJwtSub(accessToken);
   const requestGen = authGeneration;
+  const requestAvatarVersion = privateAvatarCacheVersion;
 
   if (isBrowser && !options.forceRefresh && accountId) {
     const cached = privateAvatarCache.get(accountId);
@@ -694,7 +710,12 @@ export async function requestPrivateProfileAvatar(
   );
   if (!response.ok) throw await parseErrorResponse(response);
   const data = (await response.json()) as PrivateProfileAvatar;
-  if (isBrowser && accountId && requestGen === authGeneration) {
+  if (
+    isBrowser &&
+    accountId &&
+    requestGen === authGeneration &&
+    requestAvatarVersion === privateAvatarCacheVersion
+  ) {
     privateAvatarCache.set(accountId, {
       value: data,
       expiresAt: Date.now() + PRIVATE_AVATAR_CACHE_TTL_MS,
@@ -711,6 +732,7 @@ export async function uploadPrivateProfileAvatar(
 ): Promise<PrivateProfileAvatar> {
   const url = `${publicEnv.NEXT_PUBLIC_API_BASE_URL}/api/v1/users/me/profile/avatar`;
   const requestGeneration = authGeneration;
+  const mutationAvatarVersion = ++privateAvatarCacheVersion;
   const send = (token: string) => new Promise<Response>((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("POST", url);
@@ -763,11 +785,18 @@ export async function uploadPrivateProfileAvatar(
   const uploaded = (await response.json()) as PrivateProfileAvatar;
   const uploadedAccount = extractJwtSub(accessToken);
   if (typeof window !== "undefined" && uploadedAccount && requestGeneration === authGeneration) {
-    privateAvatarCache.set(uploadedAccount, {
-      value: uploaded,
-      expiresAt: Date.now() + PRIVATE_AVATAR_CACHE_TTL_MS,
-      generation: authGeneration,
-    });
+    const noNewerAvatarMutation = mutationAvatarVersion === privateAvatarCacheVersion;
+    privateAvatarCacheVersion += 1;
+    privateProfileCacheVersion += 1;
+    if (noNewerAvatarMutation) {
+      privateAvatarCache.set(uploadedAccount, {
+        value: uploaded,
+        expiresAt: Date.now() + PRIVATE_AVATAR_CACHE_TTL_MS,
+        generation: authGeneration,
+      });
+    } else {
+      privateAvatarCache.delete(uploadedAccount);
+    }
     for (const key of Array.from(privateProfileCache.keys())) {
       if (key.startsWith(`${uploadedAccount}:`)) privateProfileCache.delete(key);
     }
@@ -779,6 +808,7 @@ export async function removePrivateProfileAvatar(
   accessToken: string,
 ): Promise<PrivateProfileAvatar> {
   const requestGeneration = authGeneration;
+  const mutationAvatarVersion = ++privateAvatarCacheVersion;
   const response = await safeFetch(
     `${publicEnv.NEXT_PUBLIC_API_BASE_URL}/api/v1/users/me/profile/avatar`,
     {
@@ -790,11 +820,18 @@ export async function removePrivateProfileAvatar(
   const removed = (await response.json()) as PrivateProfileAvatar;
   const removedAccount = extractJwtSub(accessToken);
   if (typeof window !== "undefined" && removedAccount && requestGeneration === authGeneration) {
-    privateAvatarCache.set(removedAccount, {
-      value: removed,
-      expiresAt: Date.now() + PRIVATE_AVATAR_CACHE_TTL_MS,
-      generation: authGeneration,
-    });
+    const noNewerAvatarMutation = mutationAvatarVersion === privateAvatarCacheVersion;
+    privateAvatarCacheVersion += 1;
+    privateProfileCacheVersion += 1;
+    if (noNewerAvatarMutation) {
+      privateAvatarCache.set(removedAccount, {
+        value: removed,
+        expiresAt: Date.now() + PRIVATE_AVATAR_CACHE_TTL_MS,
+        generation: authGeneration,
+      });
+    } else {
+      privateAvatarCache.delete(removedAccount);
+    }
     for (const key of Array.from(privateProfileCache.keys())) {
       if (key.startsWith(`${removedAccount}:`)) privateProfileCache.delete(key);
     }
