@@ -1445,13 +1445,17 @@ export async function markLessonReadingComplete(
   accessToken: string,
   lessonId: string,
   baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+  clientEventId?: string,
 ): Promise<LessonDetailView> {
+  const payload = clientEventId
+    ? { reading_completed: true, client_event_id: clientEventId }
+    : { reading_completed: true };
   const response = await safeFetch(
     `${baseUrl}/api/v1/learning/lessons/${lessonId}/reading`,
     {
       method: "POST",
       headers: authHeaders(accessToken, true),
-      body: JSON.stringify({ reading_completed: true }),
+      body: JSON.stringify(payload),
     },
   );
   if (!response.ok) throw await parseErrorResponse(response);

@@ -4,6 +4,10 @@ import { redirect } from "next/navigation";
 import { LanguageSelector } from "@/components/language-selector";
 import { Badge } from "@/components/ui/badge";
 import {
+  LessonOfflineButton,
+  OfflineLessonsManagerBar,
+} from "@/features/learning/offline-lesson-controls";
+import {
   fetchLanguageProgressOverview,
   fetchLessons,
 } from "@/lib/api-client";
@@ -80,6 +84,8 @@ export default async function StudentLessonsPage() {
         ) : null}
       </div>
 
+      <OfflineLessonsManagerBar accessToken={accessToken} />
+
       <div className="grid gap-5 md:grid-cols-2">
         {lessons.map((lesson) => (
           <article
@@ -136,10 +142,10 @@ export default async function StudentLessonsPage() {
               </div>
             </div>
 
-            <div className="mt-5 pt-2">
+            <div className="mt-5 flex flex-wrap items-center gap-2.5 pt-2">
               <Link
                 href={`/student/lessons/${lesson.slug}`}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-[15px] font-semibold text-white transition hover:bg-indigo-500"
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500"
               >
                 <span>
                   {lesson.progress_status === "completed"
@@ -148,6 +154,11 @@ export default async function StudentLessonsPage() {
                 </span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
+              <LessonOfflineButton
+                accessToken={accessToken}
+                slug={lesson.slug}
+                compact
+              />
             </div>
           </article>
         ))}

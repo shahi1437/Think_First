@@ -3,6 +3,7 @@
 import { GraduationCap, LogIn, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { InstallAppButton } from "@/components/pwa/install-app-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const navItems = [
@@ -48,6 +49,7 @@ export function PublicNavbar() {
         </nav>
 
         <div className="hidden items-center gap-2.5 md:flex">
+          <InstallAppButton variant="navbar" />
           <ThemeToggle variant="dark-bar" />
           <Link
             href="/login"
@@ -104,6 +106,12 @@ export function PublicNavbar() {
                 {item.label}
               </Link>
             ))}
+            <div className="mt-2 border-t border-slate-800 pt-3">
+              <InstallAppButton
+                variant="mobile"
+                onActionComplete={() => setMobileOpen(false)}
+              />
+            </div>
             <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-800 pt-3">
               <Link
                 href="/login"

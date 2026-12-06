@@ -4,11 +4,13 @@ import { QueryClientContext } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useContext, useState } from "react";
+import { clearServiceWorkerRuntimeCache } from "@/components/pwa/pwa-provider";
 import {
   broadcastLogoutEvent,
   clearClientAuthCaches,
 } from "@/lib/auth/auth-helpers";
 import { clearApiClientTokenCache } from "@/lib/api-client";
+import { clearOfflineStoreForLogout } from "@/lib/pwa/offline-store";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export function LogoutButton() {
@@ -29,6 +31,8 @@ export function LogoutButton() {
       queryClient?.clear();
       clearApiClientTokenCache();
       clearClientAuthCaches();
+      clearServiceWorkerRuntimeCache();
+      await clearOfflineStoreForLogout();
       broadcastLogoutEvent();
       // Navigate cleanly to /login without calling router.refresh() on the departing
       // protected route (which races proxy.ts and redirects to /login/<portal>?next=...).

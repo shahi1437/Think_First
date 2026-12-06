@@ -14,9 +14,16 @@ import Link from "next/link";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
+  BackendUnavailableError,
   regenerateDailyPlan,
   updateDailyPlanTaskStatus,
 } from "@/lib/api-client";
+import {
+  enqueueOfflineProgressEvent,
+  extractAccountIdFromToken,
+  isIndexedDbAvailable,
+} from "@/lib/pwa/offline-store";
+import { requestBackgroundSync } from "@/lib/pwa/sync-engine";
 import type {
   DailyLearningPlanView,
   DailyPlanWorkspaceView,
@@ -57,6 +64,7 @@ export function DailyPlanClient({
   const [regenerating, setRegenerating] = useState(false);
   const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
   const isBn = lang === "bn";
 
   const plan: DailyLearningPlanView = workspace.active_plan;
@@ -76,10 +84,52 @@ export function DailyPlanClient({
     }
   }
 
+  async function queueTaskOffline(
+    taskId: string,
+    nextStatus: DailyTaskStatus,
+  ): Promise<boolean> {
+    const accountId = extractAccountIdFromToken(accessToken);
+    if (!accountId || !isIndexedDbAvailable()) {
+      return false;
+    }
+    await enqueueOfflineProgressEvent({
+      accountId,
+      type: "daily_plan_task_status",
+      dedupeKey: `${accountId}:daily_task:${taskId}`,
+      payload: { taskId, status: nextStatus },
+    });
+    await requestBackgroundSync();
+    setWorkspace((prev) => {
+      const nextTasks = prev.active_plan.tasks.map((t) =>
+        t.id === taskId ? { ...t, status: nextStatus } : t,
+      );
+      const completedTasks = nextTasks.filter(
+        (t) => t.status === "completed",
+      ).length;
+      return {
+        ...prev,
+        active_plan: {
+          ...prev.active_plan,
+          tasks: nextTasks,
+          completed_tasks: completedTasks,
+        },
+      };
+    });
+    setOfflineNotice(
+      "Saved task update offline — it will synchronize automatically when you reconnect.",
+    );
+    return true;
+  }
+
   async function handleToggleTask(taskId: string, nextStatus: DailyTaskStatus) {
     setError(null);
+    setOfflineNotice(null);
     setUpdatingTaskId(taskId);
     try {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        const queued = await queueTaskOffline(taskId, nextStatus);
+        if (queued) return;
+      }
       const updatedPlan = await updateDailyPlanTaskStatus(
         accessToken,
         taskId,
@@ -99,6 +149,13 @@ export function DailyPlanClient({
         ),
       }));
     } catch (err) {
+      if (
+        err instanceof BackendUnavailableError ||
+        (typeof navigator !== "undefined" && navigator.onLine === false)
+      ) {
+        const queued = await queueTaskOffline(taskId, nextStatus);
+        if (queued) return;
+      }
       setError(
         err instanceof Error ? err.message : "Could not update task status.",
       );
@@ -109,6 +166,15 @@ export function DailyPlanClient({
 
   return (
     <div className="tf-animate-enter space-y-6" lang={lang}>
+      {offlineNotice ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900"
+        >
+          {offlineNotice}
+        </p>
+      ) : null}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">

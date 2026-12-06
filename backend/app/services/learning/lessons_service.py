@@ -324,7 +324,14 @@ class LessonsAndTracksService:
             completed_at=prog.completed_at if prog else None,
         )
 
-    async def mark_reading_complete(self, *, user: UserRecord, lesson_id: UUID) -> LessonDetailView:
+    async def mark_reading_complete(
+        self,
+        *,
+        user: UserRecord,
+        lesson_id: UUID,
+        client_event_id: str | None = None,
+    ) -> LessonDetailView:
+        del client_event_id  # Reserved for client-side idempotency correlation
         found = await self._learning_repo.get_published_lesson_by_id(lesson_id)
         if found is None:
             raise AppError(
@@ -333,6 +340,14 @@ class LessonsAndTracksService:
                 status_code=status.HTTP_404_NOT_FOUND,
             )
         lesson, version = found
+        existing_progress = await self._learning_repo.get_lesson_progress(
+            student_id=user.id, lesson_id=lesson.id
+        )
+        if existing_progress is not None and existing_progress.reading_completed:
+            # Strict server-side idempotency: repeated offline/online retries NEVER
+            # duplicate skill evidence counts or skill state transitions.
+            return await self.get_lesson_detail(user=user, slug=lesson.slug)
+
         await self._learning_repo.upsert_lesson_progress(
             student_id=user.id,
             lesson_id=lesson.id,

@@ -5,6 +5,7 @@ import { LogoutButton } from "@/components/logout-button";
 import { NavLinks } from "@/components/nav-links";
 import { NotificationCenter } from "@/components/notification-center";
 import { ProfileAvatar, ProfileDisplayName } from "@/components/profile-avatar";
+import { OfflineStatusBanner } from "@/components/pwa/offline-status-banner";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getAuthorizedPortals, PORTAL_LABELS } from "@/lib/auth/roles";
 import type { RoleName, UserMeResponse } from "@/types/identity";
@@ -41,8 +42,8 @@ export function AppShell({
   return (
     <div className="tf-portal-canvas flex min-h-screen flex-col overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-[#070d1a] dark:text-slate-100">
       <AuthSessionSync activeRole={activeRole} />
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 text-slate-900 backdrop-blur dark:border-slate-800 dark:bg-[#0b1221]/95 dark:text-slate-100">
-        <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top,0px)] text-slate-900 backdrop-blur dark:border-slate-800 dark:bg-[#0b1221]/95 dark:text-slate-100">
+        <div className="flex h-16 items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
           <Link href="/" className="flex items-center gap-3">
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 font-mono text-xs font-semibold tracking-tight text-white ring-1 ring-inset ring-indigo-500/20">
               TF
@@ -98,7 +99,7 @@ export function AppShell({
                   />
                 </span>
               </summary>
-              <div className="absolute right-0 mt-1 grid w-48 gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900">
+              <div className="absolute right-0 mt-1 grid w-48 max-w-[calc(100vw-1.5rem)] gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900">
                 <p className="font-semibold">{PORTAL_LABELS[activeRole]} account</p>
                 <Link href={`/${activeRole}/profile`}>My profile</Link>
                 <Link href={`/${activeRole}/profile?edit=1`}>Edit profile</Link>
@@ -111,6 +112,8 @@ export function AppShell({
           </div>
         </div>
       </header>
+
+      <OfflineStatusBanner />
 
       <div className="flex flex-1 flex-col md:flex-row">
         <NavLinks
