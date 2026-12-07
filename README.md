@@ -1,226 +1,193 @@
-# CodeMentor AI — Think First. Code Better.
+<div align="center">
 
-An industry-oriented AI-powered adaptive programming and debugging learning platform built as a university capstone project.
+# CodeMentor AI (`Think_First`)
 
-## Architecture Overview
+**Think First. Code Better.**
 
-CodeMentor AI is implemented as a **Modular Monolith** with strict execution isolation:
+*An AI-assisted adaptive programming, debugging, and classroom learning platform engineered as a security-hardened modular monolith with isolated 5-language execution and Universal PWA offline learning.*
 
-- **Frontend (`frontend/`):** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, TanStack Query, Zod, Monaco Editor (Phase 3+), Supabase SSR (`@supabase/ssr`, Phase 2+).
-- **Backend (`backend/`):** FastAPI, Pydantic v2, SQLAlchemy 2.x (async), `asyncpg`, structured JSON logging (`structlog`), OpenAPI 3.1 contract generation.
-- **Database & Auth (`supabase/`):** Supabase PostgreSQL with Row Level Security (RLS), `pgvector` for RAG retrieval, and single-source-of-truth SQL migrations.
-- **Code Execution (`docker-compose.yml`):** Isolated Judge0 CE execution service (Phase 3+).
-- **AI / ML (`ml/`, `backend/app/services/mentor/`):** Own `scikit-learn` error classifier, `pgvector` RAG over approved knowledge documents, and a bounded Socratic state-machine tutor (Phase 4 & 6).
+[![CI](https://github.com/shahi1437/Think_First/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/shahi1437/Think_First/actions/workflows/ci.yml)
+[![Next.js](https://img.shields.io/badge/Next.js-16.4-000000?logo=nextdotjs&logoColor=white)](frontend/package.json)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](backend/pyproject.toml)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white)](docker-compose.yml)
+[![Supabase](https://img.shields.io/badge/Supabase-Auth%20%26%20RLS-3FCF8E?logo=supabase&logoColor=white)](supabase/migrations/)
+[![PWA](https://img.shields.io/badge/PWA-Offline%20Ready-5A0FC8)](frontend/next.config.ts)
 
-## Local Prerequisites
+[Live Demo](https://think-first-pi.vercel.app) · [Repository](https://github.com/shahi1437/Think_First) · [Backend Health](https://codementor-ai-backend-6sbr.onrender.com/health/ready) · [Deployment Guide](DEPLOYMENT_GUIDE.md)
 
-- Node.js `>= 22` and npm
-- Python `>= 3.12, < 3.15`
-- Docker Desktop (for local PostgreSQL + `pgvector` and Judge0 CE)
+</div>
 
-## Quick Start (Phase 1 Foundation)
+---
 
-### 1. Configure Environment Variables
+**Contents:** [Overview](#project-overview) · [Features](#key-features) · [How It Works](#how-it-works) · [Roles](#user-roles-and-permissions) · [Stack](#technology-stack) · [Architecture](#system-architecture) · [Structure](#project-structure) · [Setup](#installation-and-local-setup) · [Env](#environment-variables) · [Testing](#testing-and-quality-assurance) · [PWA](#pwa-and-offline-capabilities) · [Deployment](#deployment-architecture) · [Security](#security-and-access-control) · [Screenshots](#screenshots-and-preview) · [Docs](#documentation) · [Contributing](#contributing)
 
-Copy `.env.example` to `.env` (root), `backend/.env`, and `frontend/.env.local` as needed. Never commit `.env` files.
+---
+
+## Project Overview
+
+**CodeMentor AI (`Think_First`)** helps learners build genuine algorithmic and debugging mastery instead of copy-pasting complete AI-generated solutions.
+
+- **Problem Solved:** Generic coding chatbots give away answers without verifying comprehension, while traditional judges return cryptic errors without pedagogical guidance.
+- **Solution:** Combines real sandboxed code execution, error diagnosis, approved-only `pgvector` RAG citations, a bounded Socratic AI tutor, unseen transfer challenges, and 24-hour spaced retention checks.
+- **Target Users:** Self-paced programming beginners, university CS students (English & Bangla support), instructors managing coding classrooms, and curriculum administrators.
+
+## Key Features
+
+- **🧠 AI Programming Mentor:** Bounded Socratic tutor with 3 progressive hint levels, zero hints on independent transfer challenges, and live LLM support (`Gemini`, `OpenAI`, `Ollama`) with automatic `deterministic_fallback`.
+- **🔎 Smart Error Detection:** Deployed `scikit-learn` (`TF-IDF + Calibrated LinearSVC`) classifier trained on an execution-validated **Python** corpus (`error_classifier_v1.joblib`) with low-confidence uncertainty flags; non-Python languages use deterministic rule-based diagnostics in production while candidate multi-language ML pipelines remain offline in `ml/multilang/`.
+- **🎯 Adaptive Learning System:** 4 learner tracks, 8-domain adaptive diagnostic, bilingual (EN/BN) lessons, Adaptive Daily Plan, Learning DNA, and 24-hour spaced retention checks.
+- **💻 Interactive Code Editor:** Monaco Editor workspace with custom input runs, sample/hidden test separation, code revision history, and debugging timeline replay.
+- **🌐 Five Programming Languages:** Sandboxed compilation and execution for **Python 3, JavaScript (Node.js), C, C++, and Java** via a 3-tier execution router.
+- **📈 Skill Graph & Progress:** Prerequisite-aware Skill Graph distinguishing reading (`introduced`), guided execution (`guided`), independent transfer (`verified_independent`), and delayed recall (`retained`).
+- **🏫 Teacher & Admin Dashboards:** Classrooms with hashed invite codes, version-pinned assignments, auditable grading, misconception analytics, curriculum/RAG governance, and immutable audit logs.
+- **📱 PWA & Offline Learning:** Installable cross-platform Universal PWA with IndexedDB offline lesson storage, offline sync queue, and strict public-only Service Worker caching.
+
+## How It Works
+
+```text
+Adaptive Diagnostic ──▶ Personalized Track & Bilingual Lessons ──▶ 5-Language Practice (Monaco + Sandbox)
+        ▲                                                                          │
+        │                                                                          ▼
+24h Spaced Retention ◀── Unseen Transfer Verification (0 Hints) ◀── ML Diagnosis + Verified RAG + Socratic AI
+```
+
+1. **Assessment:** An 8-domain diagnostic evaluates baseline skill using MCQs and sandboxed coding tasks.
+2. **Learning:** Learners study track-aligned bilingual lessons and guided exercises.
+3. **Practice:** Code runs in isolated sandboxes across Python, JavaScript, C, C++, or Java against sample and hidden tests.
+4. **AI Guidance:** Failures trigger error diagnosis, approved RAG citations, and progressive Socratic prompts.
+5. **Progress Tracking:** Independent transfer challenges and 24-hour spaced retention update the Skill Graph and Learning DNA.
+
+## User Roles and Permissions
+
+| Role | Portal | Core Capabilities |
+| :--- | :--- | :--- |
+| **Student** | `/student/*` | Adaptive dashboard, bilingual lessons, offline library, 5-language coding workspace, AI Mentor, transfer & retention checks, classes, assignments, notifications, profile. |
+| **Teacher** | `/teacher/*` | Class & hashed invite code management, roster approval, version-pinned assignments, submission review, auditable grading & revision requests, class analytics, announcements. |
+| **Admin** | `/admin/*` | Platform overview, problem/lesson/diagnostic authoring & sandbox validation, RAG corpus approval, teacher invite & role management, execution/operations health, audit logs. |
+
+## Technology Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | Next.js `16.4.6` (App Router, Turbopack), React `19.3.1`, TypeScript `5.8`, Tailwind CSS `4.3`, TanStack Query `5`, Zod `4`, React Hook Form, Monaco Editor |
+| **Backend** | FastAPI (`>=0.115`), Uvicorn, Pydantic v2, SQLAlchemy `2.x` (async), `asyncpg`, `httpx`, `PyJWT[crypto]`, Pillow, `structlog` |
+| **Database** | PostgreSQL `17` + `pgvector` (`0.8.7`), Supabase Auth (JWKS), Supabase Storage (private avatars), Row-Level Security (`ENABLE + FORCE RLS`) |
+| **AI / ML** | `scikit-learn`, `joblib`, `pandas`, `numpy`, 256-dim `pgvector` RAG, configurable Google Gemini / OpenAI / Ollama |
+| **Code Execution** | `ResilientExecutionClient`: OnlineCompiler.io Cloud (primary), Judge0 CE `1.13.1` (Isolate sandbox / worker queue), optional isolated Piston v2 |
+| **Infrastructure** | Vercel (Frontend), Render Docker (Backend via `render.yaml`), Supabase Cloud, Docker Compose, GitHub Actions CI & uptime monitor |
+
+## System Architecture
+
+```mermaid
+flowchart TB
+    Client["Browser / Installed PWA (Service Worker + IndexedDB)"] -->|HTTPS| Next["Next.js 16 App Router (Vercel)"]
+    Client -->|HTTPS + Bearer JWT| API["FastAPI Modular Monolith (Render Docker)"]
+    Next -->|SSR API Calls| API
+    API -->|JWKS Auth| Auth["Supabase Auth"]
+    API -->|Async SQL + RLS| PG["PostgreSQL 17 + pgvector (Supabase)"]
+    API -->|Signed URLs| Storage["Supabase Storage (Private Avatars)"]
+    API -->|ML + Approved RAG| AI["scikit-learn Classifier + LLM (Gemini / OpenAI / Ollama)"]
+    API -->|3-Tier Failover| Exec["Sandboxed Execution (OnlineCompiler / Judge0 CE / Isolated Piston)"]
+```
+
+## Project Structure
+
+```text
+Think_First/
+├── frontend/               # Next.js 16 App Router, Monaco workspace, PWA (public/sw.js), Vitest & Playwright E2E
+├── backend/                # FastAPI API v1, domain services, repositories, integrations, worker, scripts & pytest
+├── ml/                     # Python ML training/eval, multilang candidate pipelines, RAG evaluators & tests
+├── supabase/               # Authoritative sequential SQL migrations (0001–0022) & dev seeds
+├── infrastructure/         # Backend, Frontend & Judge0 cgroup-v2 Dockerfiles + optional Piston config
+├── docs/                   # ADRs (001–009), AI/ML/RAG reports, capstone deck/scripts, screenshots & runbooks
+├── .github/workflows/      # CI verification & 30-min synthetic production health monitor
+├── docker-compose.yml      # Local PostgreSQL + pgvector, API, frontend & Judge0 execution profile
+├── render.yaml             # Production Render backend blueprint
+└── DEPLOYMENT_GUIDE.md     # End-to-end cloud deployment & operations runbook
+```
+
+## Installation and Local Setup
+
+**Prerequisites:** Node.js `22.x`, Python `>= 3.12, < 3.15`, Docker Desktop, and a Supabase project (local or cloud) for Auth/Storage.
 
 ```bash
+git clone https://github.com/shahi1437/Think_First.git && cd Think_First
 cp .env.example .env
+docker compose up -d postgres                             # Add `--profile execution` for local Judge0 CE
+
+cd backend && python -m venv .venv                        # Windows: .venv\Scripts\Activate.ps1 | Unix: source .venv/bin/activate
+pip install -e ".[dev]" && uvicorn app.main:app --reload --port 8000
+
+cd ../frontend && npm install && npm run dev              # New terminal: opens http://localhost:3000
 ```
 
-### 2. Start Local Database (PostgreSQL + pgvector)
+Apply SQL migrations under `supabase/migrations/` in lexical order (`npx supabase db push`). Verify `http://localhost:8000/health/ready` and `http://localhost:8000/docs`.
+
+## Environment Variables
+
+Configure `backend/.env` and `frontend/.env.local` from [`.env.example`](.env.example) and [`render.yaml`](render.yaml). Never commit secrets or private curriculum bundles (`*.local.json`).
+
+| Category | Key Variables | Purpose |
+| :--- | :--- | :--- |
+| **Core & Database** | `APP_ENV`, `DATABASE_URL`, `CORS_ORIGINS`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_API_BASE_URL` | Runtime mode, async Postgres DSN, CORS allowlist, public URLs |
+| **Supabase Auth & Storage** | `SUPABASE_URL`, `SUPABASE_JWT_AUDIENCE`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | JWKS JWT verification, browser auth client, server-only avatar signing |
+| **Code Execution** | `ONLINECOMPILER_ENABLED`, `ONLINECOMPILER_API_KEY`, `JUDGE0_AUTH_MODE`, `JUDGE0_BASE_URL`, `JUDGE0_AUTH_TOKEN`, `EXECUTION_WORKER_TOKEN`, `PISTON_ENABLED` | 3-tier sandboxed execution routing and quota/isolation controls |
+| **AI / ML / RAG** | `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL`, `ML_MODEL_ARTIFACT_PATH`, `RAG_SIMILARITY_THRESHOLD` | Live LLM (`gemini`/`openai`/`ollama`/`none`), classifier path, RAG gate |
+| **Security & Guards** | `RATE_LIMIT_ENABLED`, `MAX_REQUEST_BODY_BYTES`, `TRUSTED_PROXY_CIDRS`, `TRUSTED_PROXY_HOPS` | Sliding-window rate limits, 2 MiB payload cap, reverse-proxy IP rules |
+
+## Testing and Quality Assurance
 
 ```bash
-docker compose up -d postgres
+cd backend && ruff check app worker tests scripts && ruff format --check app worker tests scripts && mypy app worker && pytest -m "not live"
+python -m pytest -v ml/tests                              # Run from repository root
+cd frontend && npm run lint && npm run typecheck && npm test && npm run build && npm run test:e2e
 ```
 
-### 3. Run Backend (FastAPI)
+## PWA and Offline Capabilities
 
-```bash
-cd backend
-python3 -m venv .venv
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-# macOS/Linux: source .venv/bin/activate
-pip install -e ".[dev]"
-uvicorn app.main:app --reload --port 8000
-```
+- **Installation:** Desktop (Windows Chrome/Edge, macOS Safari/Chrome) and mobile (Android Chrome `beforeinstallprompt`, iOS Safari Add to Home Screen) with icons in `frontend/public/icons/`.
+- **Supported Offline:** Public shell, `/offline` fallback, user-downloaded bilingual lessons in IndexedDB, and queued offline progress events syncing idempotently on reconnect.
+- **Limitations & Privacy:** Code execution, AI Tutor, live diagnostics, and login require internet access; authenticated portals and `/api/*` enforce `Cache-Control: no-store` and are never cached by `sw.js`.
 
-Verify health endpoints:
-- Liveness: `GET http://localhost:8000/health/live`
-- Readiness: `GET http://localhost:8000/health/ready`
-- OpenAPI docs: `http://localhost:8000/docs`
+## Deployment Architecture
 
-### 4. Run Frontend (Next.js)
+| Service | Platform | Notes |
+| :--- | :--- | :--- |
+| **Frontend** | Vercel | Deployed from `develop` (`frontend/` root), Node `22.x`, strict CSP in [`frontend/next.config.ts`](frontend/next.config.ts). |
+| **Backend** | Render | Docker Web Service via [`render.yaml`](render.yaml), `/health/ready` probe, GZip & `Server-Timing`. |
+| **Database & Auth** | Supabase Cloud | PostgreSQL 17 + `pgvector`, JWKS Auth, private Storage bucket, 22 sequential SQL migrations. |
+| **Code Execution** | OnlineCompiler / Judge0 | OnlineCompiler.io Cloud primary; optional Judge0 CE (`worker_queue` or VPS) and isolated Piston fallback. |
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+## Security and Access Control
 
-Open `http://localhost:3000`.
+- **Auth & RBAC:** Asymmetric Supabase JWKS JWT validation (`PyJWT`), dedicated role portals, database-backed RBAC, and advisory-locked teacher invitations.
+- **Database RLS:** All 61 `public.*` tables enforce `ENABLE + FORCE ROW LEVEL SECURITY`; `SECURITY DEFINER` functions lock explicit `search_path`.
+- **Execution & Assessment Isolation:** Untrusted code never runs in FastAPI (`eval`/`exec` prohibited). Hidden tests, reference solutions, and answer keys remain server-side; private bundles (`backend/protected_content/*.local.json`) are git-ignored.
+- **HTTP, AI & Privacy:** Strict production CSP (no `'unsafe-eval'`, `upgrade-insecure-requests`), HSTS, `X-Frame-Options: DENY`, rate limits, EN/BN prompt-injection filters, recursive log scrubbing, and signed avatar URLs.
 
-## Quality & Verification Commands
+## Screenshots and Preview
 
-### Backend
-```bash
-cd backend
-ruff check .
-ruff format --check .
-mypy app
-pytest
-```
-
-### Frontend
-```bash
-cd frontend
-npm run lint
-npx tsc --noEmit
-npm test
-npm run build
-```
-
-### ML & RAG Evaluation (Phase 4)
-```bash
-# 1. Regenerate execution-validated Python error dataset (42 families, 309 samples)
-python -m ml.preprocessing.generate_dataset
-
-# 2. Train & evaluate grouped-split models (Rule-Based vs TF-IDF+LogReg vs Random Forest)
-python -m ml.training.train
-
-# 3. Evaluate verified RAG retrieval & no-match fallback
-python -m ml.evaluation.evaluate_rag
-
-# 4. Run ML pipeline tests
-python -m pytest -v ml/tests
-```
-
-## Phase 4 API Endpoints (AI Mentor, Verified RAG & Independent Transfer)
-
-| Method & Path | Role | Purpose |
-| --- | --- | --- |
-| `POST /api/v1/mentor/sessions` | Authenticated | Start or resume a Socratic AI Mentor session grounded in real Judge0 evidence |
-| `GET /api/v1/mentor/sessions/{session_id}` | Owner / Admin | Fetch session dialogue, ML diagnosis, and approved RAG citations |
-| `POST /api/v1/mentor/sessions/{session_id}/turns` | Owner / Admin | Submit `diagnose`, `respond`, or `request_hint` (3 progressive levels; 0 hints on transfer challenges) |
-| `POST /api/v1/mentor/diagnose/{submission_id}` | Owner / Admin | Run own scikit-learn error classifier directly on a Judge0 submission |
-| `GET /api/v1/verifications/problem/{source_problem_id}` | Authenticated | Inspect linked unseen transfer challenge and unlock status |
-| `POST /api/v1/verifications/{link_id}/attempts` | Authenticated | Submit independent transfer solution evaluated on real Judge0 |
-| `GET /api/v1/verifications/attempts` | Owner | List persisted transfer verification outcomes (`verified_independent` / `attempted_not_verified`) |
-| `GET /api/v1/learning/events` | Owner | List traceable Phase 4 learning evidence events |
-| `GET/POST /api/v1/admin/knowledge` | Admin | Manage instructor-reviewable RAG documents & `pgvector` embeddings |
-| `POST /api/v1/admin/knowledge/seed` | Admin | Idempotently seed all 10 curated approved Python educational documents |
-| `PATCH /api/v1/admin/knowledge/{doc_id}/status` | Admin | Approve, draft, or archive a knowledge document |
-| `POST /api/v1/admin/knowledge/search` | Admin | Debug `pgvector` retrieval strictly over approved documents |
-
-## Phase 5 API Endpoints (Tracks, Beginner Lessons, Adaptive Diagnostic & Skill Graph)
-
-| Method & Path | Role | Purpose |
-| --- | --- | --- |
-| `GET /api/v1/learning/dashboard` | Authenticated | Unified Student Learning Dashboard (track status, lessons, Skill Graph, explainable recommendations) |
-| `GET /api/v1/learning/tracks` | Authenticated | List 4 learner tracks and student's active vs. evidence-recommended track |
-| `POST /api/v1/learning/tracks/select` | Authenticated | Select active learner track |
-| `GET /api/v1/learning/lessons` | Authenticated | List 8 published bilingual beginner Python lessons with per-student progress |
-| `GET /api/v1/learning/lessons/{slug}` | Authenticated | Fetch bilingual lesson markdown, interactive examples, and Judge0 guided exercise |
-| `POST /api/v1/learning/lessons/{id}/reading` | Authenticated | Record reading completion (advances Skill Graph to `introduced`, not mastery) |
-| `POST /api/v1/learning/lessons/{id}/exercise/run` | Authenticated | Execute guided practice on real Judge0 CE and persist lesson completion (`guided`) |
-| `POST /api/v1/learning/diagnostics/sessions` | Authenticated | Start or resume 8-domain adaptive diagnostic assessment |
-| `GET /api/v1/learning/diagnostics/sessions/{id}` | Owner / Admin | Fetch diagnostic state, adaptive follow-ups, and factual 8-domain evidence |
-| `POST /api/v1/learning/diagnostics/sessions/{id}/answers` | Owner / Admin | Submit MCQ or real Judge0 code check and trigger adaptive next-question selection |
-| `GET /api/v1/learning/skill-graph` | Authenticated | Fetch prerequisite-aware 10-node Skill Graph, uncertainty notes, and audited transitions |
-| `GET /api/v1/learning/recommendations` | Authenticated | Explainable prerequisite-based next lesson, diagnostic, debugging, and transfer recommendations |
-| `POST /api/v1/admin/learning/lessons` | Admin | Create/version/publish bilingual beginner lessons |
-| `POST /api/v1/admin/learning/diagnostic-questions` | Admin | Create/publish diagnostic items with isolated private answer keys |
-
-## Phase 6 API Endpoints (Learning DNA, Adaptive Daily Plan, Persistent History & Retention)
-
-| Method & Path | Role | Purpose |
-| --- | --- | --- |
-| `GET /api/v1/growth/learning-dna` | Authenticated | Compute & persist evidence-based 6-dimension Learning DNA snapshot (tracing, coding, debugging, testing, transfer, retention) |
-| `GET /api/v1/growth/daily-plan` | Authenticated | Fetch or generate today's time-budgeted Adaptive Daily Learning Plan & version history |
-| `POST /api/v1/growth/daily-plan/regenerate` | Authenticated | Regenerate today's plan with updated study time budget while archiving prior versions |
-| `PATCH /api/v1/growth/daily-plan/tasks/{task_id}` | Owner / Admin | Update task completion status (`pending` / `completed` / `skipped`) |
-| `GET /api/v1/growth/history` | Authenticated | Searchable, category-filterable longitudinal timeline across lessons, diagnostics, Judge0, revisions, Mentor, hints, transfers, skills, daily plans, and retention |
-| `GET /api/v1/growth/retention` | Authenticated | Sync 24-hour spaced retention schedules & list upcoming/due checks + attempt history |
-| `POST /api/v1/growth/retention/{schedule_id}/attempts` | Owner / Admin | Execute real Judge0 retention check enforcing `>=24h` spacing before promoting Skill Graph to `retained` |
-
-## Phase 7 API Endpoints (Teacher Dashboard, Classrooms, Assignments, Judge0 Submissions & Grading)
-
-| Method & Path | Role | Purpose |
-| --- | --- | --- |
-| `GET /api/v1/teacher/dashboard` | Teacher / Admin | Real aggregated Teacher Dashboard (classes, enrolled students, active assignments, pending grading, Judge0 verdicts, ML misconceptions, skill gaps, support flags) |
-| `GET/POST /api/v1/teacher/classes` | Teacher / Admin | List or create courses with auto-generated high-entropy invitation codes |
-| `GET/PATCH /api/v1/teacher/classes/{course_id}` | Course Owner / Admin | Inspect or edit class metadata, invitations, student roster, assignments, and class analytics |
-| `POST /api/v1/teacher/classes/{course_id}/archive` | Course Owner / Admin | Archive or restore a class without losing historical submissions or grades |
-| `POST /api/v1/teacher/classes/{course_id}/invitations` | Course Owner / Admin | Generate new high-entropy SHA-256 hashed class invitation codes |
-| `POST /api/v1/teacher/classes/{course_id}/invitations/{id}/revoke` | Course Owner / Admin | Revoke an invitation code |
-| `PATCH /api/v1/teacher/classes/{course_id}/memberships/{id}` | Course Owner / Admin | Approve pending student membership or remove student from class roster |
-| `GET/POST /api/v1/teacher/assignments` | Teacher / Admin | List or create draft/published assignments pinned to Admin-approved problem versions |
-| `GET/PATCH /api/v1/teacher/assignments/{id}` | Assignment Owner / Admin | Inspect assignment submissions, code, Judge0 verdicts, grades, and immutable audit trail |
-| `POST /api/v1/teacher/assignments/{id}/publish` | Assignment Owner / Admin | Publish a draft assignment to enrolled students |
-| `POST /api/v1/teacher/assignments/{id}/archive` | Assignment Owner / Admin | Archive an assignment safely |
-| `POST /api/v1/teacher/submissions/{id}/grade` | Assignment Owner / Admin | Save draft grade, request revision, or publish grade & written feedback with audit logging |
-| `GET /api/v1/student/classes` | Authenticated | List student's active/pending enrolled classes |
-| `POST /api/v1/student/classes/join` | Authenticated | Redeem a rate-limited class invitation code (`CM-XXXXX-XXXXX`) |
-| `POST /api/v1/student/classes/{course_id}/leave` | Enrolled Student | Leave an enrolled class when permitted by class policy |
-| `GET /api/v1/student/assignments` | Enrolled Student | Filter assignments (`all`, `pending`, `submitted`, `revision_requested`, `graded`, `overdue`) |
-| `GET /api/v1/student/assignments/{id}` | Enrolled Student | Fetch assignment details, pinned problems, attempts, released grade, and feedback |
-| `POST /api/v1/student/assignments/{id}/submit` | Enrolled Student | Evaluate code on real Judge0 and record an assignment attempt with server-enforced deadline, attempt, and hint limits |
-
-## Phase 8 API Endpoints (Advanced Admin Studio, Validation Engine & Expanded Curriculum)
-
-| Method & Path | Role | Purpose |
-| --- | --- | --- |
-| `GET /api/v1/admin/overview` | Admin | Real DB counts across problems, review queue, 4-track curriculum coverage, diagnostics, RAG docs, and audit trail |
-| `GET /api/v1/admin/audit-logs` | Admin | Paginated immutable governance audit logs filterable by action prefix and target type |
-| `POST /api/v1/admin/problems/{id}/submit-review` | Admin | Advance validated problem version into human curriculum review queue |
-| `POST /api/v1/admin/problems/{id}/reject` | Admin | Return candidate version to draft with mandatory reviewer feedback notes |
-| `POST /api/v1/admin/problems/{id}/archive` | Admin | Archive problem from discovery while preserving pinned versions for teacher assignments |
-| `GET /api/v1/admin/problems/{id}/versions` | Admin | Inspect immutable problem version history and content reviews |
-| `GET/PATCH /api/v1/admin/learning/tracks` | Admin | Manage track summaries and Skill Graph focus sets across all 4 tracks |
-| `GET/POST/PATCH /api/v1/admin/learning/lessons` | Admin | Author, version, validate guided exercises via Judge0, publish, and archive 24 bilingual lessons |
-| `GET/POST/PATCH /api/v1/admin/learning/diagnostic-questions` | Admin | Author, validate via Judge0, publish, and archive diagnostic items with private answer keys |
-| `POST /api/v1/admin/learning/import-bundle` | Admin | Bulk import and Judge0-validate protected curriculum bundles safely without public secret leakage |
-
-## Phase 9 & 10 Security, Outbound Judge0 Worker Queue, Teacher Management & Observability
-
-| Area | Addition | Reference |
-|---|---|---|
-| Telemetry & Health | `GET /api/v1/admin/operations/health` (Admin-only live DB, ML, Judge0/Worker & LLM telemetry) | [Admin Overview API](backend/app/api/v1/admin_overview.py) |
-| Outbound Execution Worker Queue | `GET /api/v1/execution/status`, `POST /api/v1/internal/execution-worker/*`, `POST /api/v1/submissions/{id}/cancel` (`JUDGE0_AUTH_MODE=worker_queue`, 5 languages) | [Execution Worker API](backend/app/api/v1/execution_worker.py) & [Migration 0010](supabase/migrations/20261123000010_execution_worker_queue.sql) |
-| Admin Teacher Management | `GET /api/v1/admin/teachers`, `GET /api/v1/admin/teachers/lookup`, `POST/DELETE /api/v1/admin/teachers/invitations`, `GET /api/v1/users/teacher-invitations/inspect`, `POST /api/v1/users/me/accept-teacher-invitation` | [Admin Users API](backend/app/api/v1/admin_users.py) & [Users API](backend/app/api/v1/users.py) |
-| Student Dashboard Bundle | `GET /api/v1/learning/dashboard-bundle` (Unified SSR bundle for dashboard, tracks, and recent submissions) | [Learning API](backend/app/api/v1/learning.py) |
-| HTTP & API Defense | Security headers (`X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Cache-Control: no-store`), 2 MiB body guard & sliding-window rate limiter | [FastAPI App](backend/app/main.py) & [Next Config](frontend/next.config.ts) |
-| Performance & Multilanguage | Migration `0008` hot B-tree indexes, Migration `0009` 5-language support (`python`, `javascript`, `c`, `cpp`, `java`), Migration `0010` worker queue (`57/57` `FORCE RLS` tables) | [Migrations](supabase/migrations/) |
-| Backup Verification | Disposable-DB `pg_dump` / `psql` round-trip restore & `FORCE RLS` parity script | [Backup Script](backend/scripts/backup_verify.py) |
+| Student Dashboard (5 Languages & EN/BN) | Smart Adaptive Problem Bank |
+| :---: | :---: |
+| ![Student Dashboard](docs/screenshots/01-student-dashboard.png) | ![Adaptive Problem Bank](docs/screenshots/02-adaptive-problem-bank.png) |
+| **Evidence-Based Learning DNA** | **Teacher Dashboard & Classroom Analytics** |
+| ![Learning DNA](docs/screenshots/03-learning-dna-skill-profile.png) | ![Teacher Dashboard](docs/screenshots/04-teacher-dashboard.png) |
+| **Admin Studio & Live Operations Telemetry** | **Mobile PWA Interface (`390×844`)** |
+| ![Admin Dashboard](docs/screenshots/05-admin-dashboard.png) | ![Mobile PWA](docs/screenshots/06-mobile-pwa-interface.png) |
 
 ## Documentation
 
-- [ADR-001: Modular Monolith Architecture](docs/architecture/ADR-001-modular-monolith.md)
-- [ADR-002: Authoritative Supabase SQL Migrations](docs/architecture/ADR-002-database-migrations.md)
-- [ADR-003: Asymmetric JWKS Auth, DB-Backed RBAC & PostgreSQL RLS](docs/architecture/ADR-003-auth-jwks-and-rls.md)
-- [ADR-004: Isolated Judge0 CE Execution & Problem Content Governance](docs/architecture/ADR-004-judge0-and-problem-governance.md)
-- [ADR-005: Hybrid ML, Verified pgvector RAG, Socratic Mentor & Transfer Verification](docs/architecture/ADR-005-hybrid-ml-rag-socratic-mentor.md)
-- [ADR-006: Adaptive Learning Tracks, Bilingual Lessons, 8-Domain Diagnostics & Skill Graph](docs/architecture/ADR-006-adaptive-learning-diagnostics-skill-graph.md)
-- [ADR-007: Live Gemini Socratic Tutor, Learning DNA, Daily Plan, History & Spaced Retention](docs/architecture/ADR-007-learning-dna-daily-plan-history-retention.md)
-- [ADR-008: Teacher Dashboard, Classroom Management, Assignments, Judge0 Evaluation & Auditable Grading](docs/architecture/ADR-008-teacher-dashboard-classrooms-assignments-grading.md)
-- [ADR-009: Advanced Admin Studio, Curriculum Validation Engine & Protected Content Governance](docs/architecture/ADR-009-advanced-admin-studio-curriculum-governance.md)
-- [Local Setup & CI Verification Guide](docs/operations/LOCAL_AND_CI_GUIDE.md)
-- [Backup, Restore & Least-Privilege Recovery Guide](docs/operations/BACKUP_AND_RECOVERY.md)
-- [Release Readiness Checklist & Rollback Plan](docs/release/RELEASE_READINESS_CHECKLIST.md)
-- [Phase 10 Security Audit & Remediation Report](docs/release/PHASE10_SECURITY_AUDIT.md)
-- [Thesis / Viva AI, ML, RAG & Verification Pipeline Notes](docs/release/THESIS_VIVA_PIPELINE_NOTES.md)
-- [Capstone Architecture, Workflow & Database ER Diagrams](docs/capstone/ARCHITECTURE_AND_ER_DIAGRAMS.md)
-- [Capstone Live Demo Scripts (Student / Teacher / Admin)](docs/capstone/DEMO_SCRIPTS.md)
-- [Technical Feature Inventory, Deployment Runbook & ML Evaluation](docs/capstone/TECHNICAL_INVENTORY_AND_EVALUATION.md)
-- [User Testing Plan & Informed Consent Materials (Pending)](docs/capstone/USER_TESTING_AND_CONSENT.md)
-- [Thesis / Viva Presentation Outline & Examiner Q&A](docs/capstone/VIVA_PRESENTATION_OUTLINE.md)
-- [ML Error Classifier Evaluation Report](docs/ai/ml-evaluation-report.md)
-- [Verified RAG Retrieval Evaluation Report](docs/ai/rag-evaluation-report.md)
+| Topic | Documents |
+| :--- | :--- |
+| **Architecture & DB** | [ADRs 001–009](docs/architecture/ADR-001-modular-monolith.md) · [Auth & RLS](docs/architecture/ADR-003-auth-jwks-and-rls.md) · [Execution](docs/architecture/ADR-004-judge0-and-problem-governance.md) · [ER Diagrams](docs/capstone/ARCHITECTURE_AND_ER_DIAGRAMS.md) · OpenAPI `/docs` |
+| **Deployment & Ops** | [Deployment Guide](DEPLOYMENT_GUIDE.md) · [Monitoring & Release Runbook](docs/production-monitoring-and-release-runbook.md) · [Prod Verification Report](docs/release/PRODUCTION_VERIFICATION_REPORT.md) · [Backup & Recovery](docs/operations/BACKUP_AND_RECOVERY.md) |
+| **AI / ML & Security** | [Python ML Eval](docs/ai/ml-evaluation-report.md) · [Multi-Lang ML Eval](docs/ai/multilang-ml-evaluation-report.md) · [RAG Eval](docs/ai/rag-evaluation-report.md) · [Security Audit](docs/release/PHASE10_SECURITY_AUDIT.md) |
+| **Capstone & Viva** | [10-Slide Presentation](docs/capstone/Think_First_Capstone_Presentation.pptx) · [5–7 Min Demo Script](docs/capstone/LIVE_DEMO_SCRIPT_5_TO_7_MIN.md) · [Viva Q&A & Limitations](docs/capstone/VIVA_QA_AND_LIMITATIONS.md) |
 
-## Configuring a Live LLM Provider (Google Gemini / OpenAI / Ollama)
+## Contributing
 
-When configured in `backend/.env` (never commit real keys), the Socratic AI Mentor authenticates directly with the live provider and reports `provider_mode="live_llm"`, while keeping deterministic prompt-injection blocking, solution-leakage checks, and safe fallback (`provider_mode="deterministic_fallback"`):
+Branch from `develop`, keep secrets and `*.local.json` bundles out of Git, run backend/ML/frontend verification locally, and open a Pull Request targeting `develop`.
 
-- **Google Gemini (Verified Live):** `LLM_PROVIDER=gemini`, `LLM_MODEL=gemini-2.5-flash-lite`, `LLM_API_KEY=<your-key>`
-- **OpenAI:** `LLM_PROVIDER=openai`, `LLM_MODEL=gpt-4o-mini`, `LLM_API_KEY=<your-key>`
-- **Local Ollama:** `LLM_PROVIDER=ollama`, `LLM_MODEL=qwen2.5-coder:7b`, `LLM_BASE_URL=http://127.0.0.1:11434`
+## Project Information
+
+- **Repository:** [https://github.com/shahi1437/Think_First](https://github.com/shahi1437/Think_First) · **Live App:** [https://think-first-pi.vercel.app](https://think-first-pi.vercel.app) · **Maintainer:** [@shahi1437](https://github.com/shahi1437)
