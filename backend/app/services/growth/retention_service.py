@@ -109,11 +109,18 @@ class RetentionVerificationService:
         now = datetime.now(UTC)
         mutated = False
 
-        # Refresh `scheduled` -> `due` when due_at has arrived
-        for sched in existing:
-            if sched.status == "scheduled" and sched.due_at <= now:
-                await self._growth_repo.update_retention_schedule(schedule=sched, status="due")
-                mutated = True
+        # Refresh `scheduled` -> `due` when due_at has arrived (1 bulk UPDATE instead of N)
+        overdue_scheduled = [s for s in existing if s.status == "scheduled" and s.due_at <= now]
+        if overdue_scheduled:
+            bulk_mark_due = getattr(self._growth_repo, "bulk_mark_retention_schedules_due", None)
+            if callable(bulk_mark_due):
+                updated_count = await bulk_mark_due(student_id=user.id, language_slug=lang, now=now)
+                if updated_count > 0:
+                    mutated = True
+            else:
+                for sched in overdue_scheduled:
+                    await self._growth_repo.update_retention_schedule(schedule=sched, status="due")
+                    mutated = True
 
         # Create a 24h retention schedule only for independently verified/transferred skills
         # (which have first_verified_at set, preventing guided -> retained deadlocks: CR-26).
@@ -194,8 +201,22 @@ class RetentionVerificationService:
         schedule_views: list[RetentionScheduleView] = []
         due_count = 0
 
+        # Batch-load all referenced published problems + variants (2 SQL queries instead of 3N)
+        batch_problems_loader = getattr(self._problem_repo, "get_published_problems_by_ids", None)
+        problems_by_id: dict[UUID, tuple[Problem, ProblemVersion]] | None = None
+        if callable(batch_problems_loader) and schedules:
+            problems_by_id = await batch_problems_loader(
+                [sched.problem_id for sched in schedules],
+                include_variants=True,
+                include_test_cases=False,
+            )
+
         for sched in schedules:
-            loaded = await self._problem_repo.get_published_problem(sched.problem_id)
+            loaded = (
+                problems_by_id.get(sched.problem_id)
+                if problems_by_id is not None
+                else await self._problem_repo.get_published_problem(sched.problem_id)
+            )
             if loaded is None:
                 continue
             prob, ver = loaded

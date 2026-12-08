@@ -224,10 +224,10 @@ export function VerifiedProgressPanel({
                       <div
                         className={`w-full rounded-sm transition-all ${
                           pt.accepted_count > 0
-                            ? "bg-teal-600"
+                            ? "bg-teal-600 dark:bg-teal-400"
                             : total > 0
-                              ? "bg-slate-400"
-                              : "bg-slate-200"
+                              ? "bg-slate-400 dark:bg-slate-500"
+                              : "bg-slate-200 dark:bg-slate-800"
                         }`}
                         style={{ height: `${heightPct}%` }}
                       />
@@ -235,7 +235,7 @@ export function VerifiedProgressPanel({
                   );
                 })}
               </div>
-              <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
+              <div className="mt-2 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
                 <span>14 days ago</span>
                 <span>Today</span>
               </div>

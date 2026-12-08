@@ -21,7 +21,7 @@ export default async function StudentLayout({
   } catch (err) {
     if (err instanceof BackendUnavailableError) {
       return (
-        <main className="min-h-screen bg-[#f7f8fa]">
+        <main className="min-h-screen bg-[#f7f8fa] text-slate-900 dark:bg-[#070d1a] dark:text-slate-100">
           <ServiceUnavailableState />
         </main>
       );

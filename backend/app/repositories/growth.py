@@ -327,6 +327,30 @@ class GrowthRepository:
         await self._session.refresh(schedule)
         return schedule
 
+    async def bulk_mark_retention_schedules_due(
+        self,
+        *,
+        student_id: UUID,
+        language_slug: str,
+        now: datetime,
+    ) -> int:
+        """Promote all overdue 'scheduled' retention checks to 'due' in a single SQL UPDATE."""
+        stmt = (
+            update(RetentionSchedule)
+            .where(
+                RetentionSchedule.student_id == student_id,
+                RetentionSchedule.language_slug == language_slug,
+                RetentionSchedule.status == "scheduled",
+                RetentionSchedule.due_at <= now,
+            )
+            .values(status="due")
+        )
+        res = await self._session.execute(stmt)
+        affected = int(getattr(res, "rowcount", 0) or 0)
+        if affected > 0:
+            await self._session.commit()
+        return affected
+
     async def record_retention_attempt(
         self,
         *,

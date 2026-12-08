@@ -463,7 +463,7 @@ export function TeacherDashboardClient({
                           {row.total_attempts})
                         </span>
                       ) : (
-                        <span className="text-slate-400">No attempts yet</span>
+                        <span className="text-slate-500 dark:text-slate-400">No attempts yet</span>
                       )}
                     </td>
                     <td className="py-2.5 pl-2 text-right">

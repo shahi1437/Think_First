@@ -19,8 +19,17 @@ import {
   WifiOff,
   XCircle,
 } from "lucide-react";
+import { QueryClientContext } from "@tanstack/react-query";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Badge } from "@/components/ui/badge";
 import { VerdictBadge } from "@/components/ui/verdict-badge";
 import { MentorPanel } from "@/features/mentor/mentor-panel";
@@ -116,6 +125,7 @@ export function CodingWorkspace({
   onCancelSubmission,
   onSaveRevision,
 }: CodingWorkspaceProps) {
+  const queryClient = useContext(QueryClientContext);
   const defaultVariant =
     problem.variants.find((v) => v.language_slug === preferredLanguageSlug) ??
     problem.variants[0];
@@ -200,21 +210,23 @@ export function CodingWorkspace({
     null,
   );
 
+  const deferredCode = useDeferredValue(code);
+
   const codeDiffPreview = useMemo(() => {
     if (!compareRevisionId) return null;
     if (compareRevisionId === "__starter__") {
       return {
         label: "Starter Code",
-        diff: computeLineDiff(initialStarter, code),
+        diff: computeLineDiff(initialStarter, deferredCode),
       };
     }
     const rev = revisions.find((r) => r.id === compareRevisionId);
     if (!rev) return null;
     return {
       label: `${rev.revision_type} (${formatUtcTime(rev.created_at)})`,
-      diff: computeLineDiff(rev.source_code, code),
+      diff: computeLineDiff(rev.source_code, deferredCode),
     };
-  }, [compareRevisionId, initialStarter, code, revisions]);
+  }, [compareRevisionId, initialStarter, deferredCode, revisions]);
 
   const lastSavedCodeRef = useRef<string>(code);
   const draftsByLangRef = useRef<Record<string, string>>({
@@ -447,6 +459,7 @@ export function CodingWorkspace({
   }
 
   async function handleExecute(kind: "run" | "submit") {
+    if (runningKind !== null) return;
     const runToken = activePollRunRef.current + 1;
     activePollRunRef.current = runToken;
     setErrorMessage(null);
@@ -508,6 +521,7 @@ export function CodingWorkspace({
         result.submission_kind === "submit" &&
         result.verdict === "accepted"
       ) {
+        void queryClient?.invalidateQueries({ queryKey: ["problems"] });
         // Refresh linked independent transfer challenge unlock state after Submit Code passes
         fetchTransferChallenge(accessToken, problem.problem_id)
           .then((nextChallenge) => {

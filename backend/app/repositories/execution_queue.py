@@ -214,6 +214,10 @@ class ExecutionQueueRepository:
         now = datetime.now(UTC)
         changed = 0
 
+        # Aggregate per-worker active_job_count decrements and batch submission requeues
+        worker_decrements: dict[str, int] = {}
+        requeue_submission_ids: list[UUID] = []
+
         # 1. Hard-expired queued or running jobs
         expired_stmt = (
             select(ExecutionJob)
@@ -253,14 +257,7 @@ class ExecutionQueueRepository:
                     )
                 )
             if was_running and prev_worker_id:
-                await self._session.execute(
-                    update(ExecutionWorker)
-                    .where(ExecutionWorker.worker_id == prev_worker_id)
-                    .values(
-                        active_job_count=func.greatest(ExecutionWorker.active_job_count - 1, 0),
-                        updated_at=now,
-                    )
-                )
+                worker_decrements[prev_worker_id] = worker_decrements.get(prev_worker_id, 0) + 1
             if job.submission_id is not None:
                 await self._fail_submission_if_unfinished(
                     submission_id=job.submission_id,
@@ -286,14 +283,7 @@ class ExecutionQueueRepository:
         for job in stale_jobs:
             prev_worker_id = job.claimed_by_worker_id
             if prev_worker_id:
-                await self._session.execute(
-                    update(ExecutionWorker)
-                    .where(ExecutionWorker.worker_id == prev_worker_id)
-                    .values(
-                        active_job_count=func.greatest(ExecutionWorker.active_job_count - 1, 0),
-                        updated_at=now,
-                    )
-                )
+                worker_decrements[prev_worker_id] = worker_decrements.get(prev_worker_id, 0) + 1
             if job.attempt_count < job.max_attempts:
                 job.status = "queued"
                 job.claimed_by_worker_id = None
@@ -301,14 +291,7 @@ class ExecutionQueueRepository:
                 job.lease_expires_at = None
                 job.error_code = "LEASE_EXPIRED_REQUEUED"
                 if job.submission_id is not None:
-                    await self._session.execute(
-                        update(Submission)
-                        .where(
-                            Submission.id == job.submission_id,
-                            Submission.status == "running",
-                        )
-                        .values(status="queued", updated_at=now)
-                    )
+                    requeue_submission_ids.append(job.submission_id)
             else:
                 is_cloud_job = prev_worker_id is None and bool(
                     (job.payload_json or {}).get("cloud_eligible")
@@ -332,6 +315,30 @@ class ExecutionQueueRepository:
                         user_message=job.error_message,
                     )
             changed += 1
+
+        # Flush aggregated worker decrements (1 UPDATE per distinct worker instead of per job)
+        for worker_id, decrement_by in worker_decrements.items():
+            await self._session.execute(
+                update(ExecutionWorker)
+                .where(ExecutionWorker.worker_id == worker_id)
+                .values(
+                    active_job_count=func.greatest(
+                        ExecutionWorker.active_job_count - decrement_by, 0
+                    ),
+                    updated_at=now,
+                )
+            )
+
+        # Flush batched submission requeues (1 UPDATE instead of N)
+        if requeue_submission_ids:
+            await self._session.execute(
+                update(Submission)
+                .where(
+                    Submission.id.in_(requeue_submission_ids),
+                    Submission.status == "running",
+                )
+                .values(status="queued", updated_at=now)
+            )
 
         if changed > 0:
             await self._session.commit()

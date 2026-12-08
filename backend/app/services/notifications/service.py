@@ -291,28 +291,61 @@ class NotificationService:
         assignments = await self._classroom_repo.list_assignments_for_courses(
             course_ids=course_ids, published_only=False
         )
+        if not assignments:
+            return
+        assignment_by_id = {asn.id: asn for asn in assignments}
         pending_rows: list[dict[str, object]] = []
-        for asn in assignments:
-            subs = await self._classroom_repo.list_submissions_for_assignment(assignment_id=asn.id)
-            for sub in subs:
-                if sub.status in ("submitted", "resubmitted"):
-                    latest_verdict = sub.attempts[0].verdict if sub.attempts else "pending"
-                    pending_rows.append(
-                        {
-                            "recipient_user_id": user.id,
-                            "actor_user_id": sub.student_id,
-                            "recipient_role": "teacher",
-                            "category": "submission_feedback",
-                            "title": f"Submission ready to grade: {asn.title}",
-                            "body": (
-                                f"A student {sub.status} attempt #{sub.attempts_used} "
-                                f"(latest verdict: {latest_verdict})."
-                            ),
-                            "href": f"/teacher/assignments/{asn.id}",
-                            "source_key": f"teacher:sub:{sub.id}:{sub.attempts_used}",
-                            "metadata": {"assignment_id": str(asn.id)},
-                        }
-                    )
+
+        batched_subs_loader = getattr(
+            self._classroom_repo, "list_pending_grading_submissions_for_assignments", None
+        )
+        if callable(batched_subs_loader):
+            pending_subs = await batched_subs_loader(list(assignment_by_id.keys()))
+            for sub, latest_verdict_raw in pending_subs:
+                asn = assignment_by_id.get(sub.assignment_id)
+                if asn is None:
+                    continue
+                latest_verdict = latest_verdict_raw or "pending"
+                pending_rows.append(
+                    {
+                        "recipient_user_id": user.id,
+                        "actor_user_id": sub.student_id,
+                        "recipient_role": "teacher",
+                        "category": "submission_feedback",
+                        "title": f"Submission ready to grade: {asn.title}",
+                        "body": (
+                            f"A student {sub.status} attempt #{sub.attempts_used} "
+                            f"(latest verdict: {latest_verdict})."
+                        ),
+                        "href": f"/teacher/assignments/{asn.id}",
+                        "source_key": f"teacher:sub:{sub.id}:{sub.attempts_used}",
+                        "metadata": {"assignment_id": str(asn.id)},
+                    }
+                )
+        else:
+            for asn in assignments:
+                subs = await self._classroom_repo.list_submissions_for_assignment(
+                    assignment_id=asn.id
+                )
+                for sub in subs:
+                    if sub.status in ("submitted", "resubmitted"):
+                        latest_verdict = sub.attempts[0].verdict if sub.attempts else "pending"
+                        pending_rows.append(
+                            {
+                                "recipient_user_id": user.id,
+                                "actor_user_id": sub.student_id,
+                                "recipient_role": "teacher",
+                                "category": "submission_feedback",
+                                "title": f"Submission ready to grade: {asn.title}",
+                                "body": (
+                                    f"A student {sub.status} attempt #{sub.attempts_used} "
+                                    f"(latest verdict: {latest_verdict})."
+                                ),
+                                "href": f"/teacher/assignments/{asn.id}",
+                                "source_key": f"teacher:sub:{sub.id}:{sub.attempts_used}",
+                                "metadata": {"assignment_id": str(asn.id)},
+                            }
+                        )
         bulk_upsert = getattr(self._repo, "bulk_upsert_notifications_by_source_key", None)
         if bulk_upsert is not None:
             await bulk_upsert(pending_rows)

@@ -324,12 +324,13 @@ export function ProfileEditor({
   }
 
   function field([key, label, type]: Field, value: string | number | null | undefined) {
-    return <label key={key} className="block space-y-1 text-sm">
+    const fieldId = `profile-field-${portal}-${key}`;
+    return <label key={key} htmlFor={editing ? fieldId : undefined} className="block space-y-1 text-sm">
       <span>{label}</span>
       {editing ? type === "multiline"
-        ? <textarea className={inputClass} name={key} defaultValue={value ?? ""} maxLength={1200} rows={4}
+        ? <textarea id={fieldId} className={inputClass} name={key} defaultValue={value ?? ""} maxLength={1200} rows={4}
             disabled={saving} />
-        : <input className={inputClass} name={key} defaultValue={value ?? ""} type={type ?? "text"}
+        : <input id={fieldId} className={inputClass} name={key} defaultValue={value ?? ""} type={type ?? "text"}
             maxLength={key === "full_name" ? 120 : type === "url" ? 2083 : 160}
             min={type === "number" ? 0 : undefined}
             max={type === "number" ? 80 : undefined} required={key === "full_name"} disabled={saving} />
@@ -350,13 +351,28 @@ export function ProfileEditor({
   return <section className="mx-auto max-w-4xl space-y-5">
     <header className="flex flex-wrap items-center gap-4">
       <div
-        aria-label={visibleAvatar ? `${profile?.full_name || "Your"} profile photo` : undefined}
         aria-hidden={!visibleAvatar}
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 bg-cover bg-center text-lg font-semibold text-white"
-        role={visibleAvatar ? "img" : undefined}
-        style={visibleAvatar ? { backgroundImage: `url("${visibleAvatar}")` } : undefined}
+        className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-indigo-600 text-lg font-semibold text-white"
       >
-        {!visibleAvatar && initials}
+        {visibleAvatar ? (
+          // Signed URLs are private and short-lived; load directly with intrinsic dimensions and error fallback.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            alt={`${profile?.full_name || "Your"} profile photo`}
+            className="h-full w-full object-cover"
+            decoding="async"
+            height={56}
+            onError={() => {
+              if (!avatarPreview) {
+                setAvatar((prev) => (prev ? { ...prev, signed_url: null } : null));
+              }
+            }}
+            src={visibleAvatar}
+            width={56}
+          />
+        ) : (
+          initials
+        )}
       </div>
       <div><h1 className="text-2xl font-semibold">{profile?.full_name || "My profile"}</h1>
         <p className="text-sm capitalize">{portal} {profile?.authorized_instructor && portal === "teacher" ? "· Authorized instructor" : ""}</p>

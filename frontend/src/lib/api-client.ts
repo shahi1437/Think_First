@@ -653,6 +653,36 @@ async function safeFetchInternal(
 
 const browserGetInFlight = new Map<string, Promise<Response>>();
 
+function attachAbortRace(
+  promise: Promise<Response>,
+  signal: AbortSignal,
+): Promise<Response> {
+  if (signal.aborted) {
+    return Promise.reject(
+      signal.reason ?? new DOMException("The operation was aborted.", "AbortError"),
+    );
+  }
+  return new Promise<Response>((resolve, reject) => {
+    const onAbort = () => {
+      reject(
+        signal.reason ??
+          new DOMException("The operation was aborted.", "AbortError"),
+      );
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (res) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(res);
+      },
+      (err) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(err);
+      },
+    );
+  });
+}
+
 function safeFetch(
   input: string,
   init?: RequestInit,
@@ -661,8 +691,7 @@ function safeFetch(
 ): Promise<Response> {
   if (
     typeof window === "undefined" ||
-    (init?.method || "GET").trim().toUpperCase() !== "GET" ||
-    init?.signal
+    (init?.method || "GET").trim().toUpperCase() !== "GET"
   ) {
     return safeFetchInternal(input, init, timeoutMs, onAuthTokenUsed);
   }
@@ -671,7 +700,12 @@ function safeFetch(
   const key = authorization ? `${input}|${authorization}` : input;
   const existing = browserGetInFlight.get(key);
   if (existing) {
-    return existing.then((response) => response.clone());
+    const cloned = existing.then((response) => response.clone());
+    return init?.signal ? attachAbortRace(cloned, init.signal) : cloned;
+  }
+
+  if (init?.signal) {
+    return safeFetchInternal(input, init, timeoutMs, onAuthTokenUsed);
   }
 
   const request = safeFetchInternal(

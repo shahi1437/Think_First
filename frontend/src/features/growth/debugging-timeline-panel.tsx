@@ -514,7 +514,7 @@ export function DebuggingTimelinePanel({
                                   {meta.label}
                                 </span>
                               </div>
-                              <time className="text-[11px] text-slate-400 tabular-nums">
+                              <time className="text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
                                 {formatUtcDateTime(step.occurred_at)}
                               </time>
                             </div>

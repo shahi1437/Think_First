@@ -86,7 +86,7 @@ export function OfflineStatusBanner() {
           {!isOnline && downloadedLessonCount > 0 ? (
             <Link
               href="/offline"
-              className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-current/25 bg-white/70 px-2.5 py-1 font-semibold transition-colors hover:bg-white dark:bg-slate-900/60"
+              className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-current/25 bg-white/70 px-2.5 py-1 font-semibold transition-colors hover:bg-white dark:bg-slate-900/60 dark:hover:bg-slate-900"
             >
               <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
               Open {downloadedLessonCount} downloaded{" "}

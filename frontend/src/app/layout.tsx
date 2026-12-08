@@ -68,8 +68,8 @@ export const viewport: Viewport = {
   ],
 };
 
-// Synchronously restores stored theme before hydration to prevent light/dark flash
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("tf-theme");if(t==="dark"){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}}catch(e){}})();`;
+// Synchronously restores stored (or system-preferred) theme before hydration to prevent light/dark flash
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("tf-theme");var isDark=t==="dark"||(t===null&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(isDark){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}else{document.documentElement.classList.remove("dark");document.documentElement.style.colorScheme="light";}}catch(e){}})();`;
 
 export default function RootLayout({
   children,

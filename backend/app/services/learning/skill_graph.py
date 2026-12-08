@@ -15,6 +15,7 @@ Key invariants:
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from app.repositories.learning import LearningRepository
@@ -197,30 +198,50 @@ class SkillGraphService:
         self, student_id: UUID, *, language_slug: str = "python"
     ) -> None:
         """Project existing Phase 3 Judge0 & Phase 4 Transfer Verification evidence into Skill Graph."""
-        attempts = await self._mentor_repo.list_verification_attempts(student_id=student_id)
-        for att in attempts:
-            if att.outcome != "verified_independent":
-                continue
-            sub = (
-                await self._problem_repo.get_submission_by_id(att.transfer_submission_id)
-                if att.transfer_submission_id
-                else None
+        batched_loader = getattr(
+            self._mentor_repo, "list_verified_independent_attempts_with_context", None
+        )
+        attempt_contexts: list[tuple[Any, str]] = []
+        if callable(batched_loader):
+            attempt_contexts = await batched_loader(
+                student_id=student_id, language_slug=language_slug
             )
-            att_lang = sub.language_slug if sub is not None else "python"
-            if att_lang != language_slug:
-                continue
-            link_tuple = await self._mentor_repo.get_verification_link_by_id(
-                att.verification_link_id
+        else:
+            attempts = await self._mentor_repo.list_verification_attempts(student_id=student_id)
+            for att in attempts:
+                if att.outcome != "verified_independent":
+                    continue
+                sub = (
+                    await self._problem_repo.get_submission_by_id(att.transfer_submission_id)
+                    if att.transfer_submission_id
+                    else None
+                )
+                att_lang = sub.language_slug if sub is not None else "python"
+                if att_lang != language_slug:
+                    continue
+                link_tuple = await self._mentor_repo.get_verification_link_by_id(
+                    att.verification_link_id
+                )
+                if link_tuple is None:
+                    continue
+                attempt_contexts.append((att, link_tuple[0].skill_focus))
+
+        if not attempt_contexts:
+            return
+
+        # Preload existing student skill states once (1 query instead of N)
+        existing_states = {
+            st.skill_slug: st.state
+            for st in await self._learning_repo.list_student_skill_states(
+                student_id, language_slug=language_slug
             )
-            if link_tuple is None:
-                continue
-            link = link_tuple[0]
-            node_slug = SKILL_FOCUS_TO_NODE.get(link.skill_focus, "mixed_problem_solving")
-            existing = await self._learning_repo.get_student_skill_state(
-                student_id=student_id, skill_slug=node_slug, language_slug=language_slug
-            )
-            if existing is None or STATE_RANK[existing.state] < STATE_RANK["transferred"]:
-                await self.record_evidence(
+        }
+
+        for att, skill_focus in attempt_contexts:
+            node_slug = SKILL_FOCUS_TO_NODE.get(skill_focus, "mixed_problem_solving")
+            current_state = existing_states.get(node_slug)
+            if current_state is None or STATE_RANK[current_state] < STATE_RANK["transferred"]:
+                upgraded = await self.record_evidence(
                     student_id=student_id,
                     language_slug=language_slug,
                     skill_slug=node_slug,
@@ -236,6 +257,7 @@ class SkillGraphService:
                         "long-term retention requires later re-verification."
                     ),
                 )
+                existing_states[node_slug] = upgraded
 
     async def get_student_skill_graph(
         self, student_id: UUID, *, language_slug: str = "python"

@@ -1,4 +1,5 @@
 import ast
+import time
 from typing import Any
 from uuid import UUID
 
@@ -128,6 +129,15 @@ def _to_language_item(lang: SupportedLanguage) -> LanguageItem:
     )
 
 
+_LANGUAGES_CACHE_TTL_SECONDS = 300.0
+_languages_cache: dict[bool, tuple[float, list[LanguageItem]]] = {}
+
+
+def invalidate_languages_cache() -> None:
+    """Clear the process-local supported_languages metadata TTL cache."""
+    _languages_cache.clear()
+
+
 class ProblemService:
     """Handles student problem discovery and Admin authoring/validation/publishing workflows."""
 
@@ -138,8 +148,17 @@ class ProblemService:
     # --- Languages ---
 
     async def list_languages(self, *, enabled_only: bool = True) -> list[LanguageItem]:
+        use_cache = type(self._repo) is ProblemRepository
+        now = time.monotonic()
+        if use_cache:
+            cached = _languages_cache.get(enabled_only)
+            if cached is not None and (now - cached[0]) < _LANGUAGES_CACHE_TTL_SECONDS:
+                return [item.model_copy() for item in cached[1]]
         languages = await self._repo.list_languages(enabled_only=enabled_only)
-        return [_to_language_item(lang) for lang in languages]
+        items = [_to_language_item(lang) for lang in languages]
+        if use_cache:
+            _languages_cache[enabled_only] = (now, [item.model_copy() for item in items])
+        return items
 
     async def sync_languages_from_judge0(
         self, *, actor: UserRecord, request_id: str | None
@@ -169,6 +188,7 @@ class ProblemService:
             metadata={"synced_slugs": [s.slug for s in synced]},
             request_id=request_id,
         )
+        invalidate_languages_cache()
         all_langs = await self._repo.list_languages(enabled_only=False)
         return AdminLanguageSyncResponse(
             synced_count=len(synced),
