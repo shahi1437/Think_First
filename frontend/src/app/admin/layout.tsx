@@ -40,6 +40,8 @@ export default async function AdminLayout({
         { href: "/admin/curriculum", label: "Curriculum & Lessons" },
         { href: "/admin/diagnostics", label: "Diagnostics & RAG" },
         { href: "/admin/audit", label: "Users & Audit" },
+        { href: "/admin/security", label: "Security & Sessions" },
+        { href: "/admin/operations", label: "System Operations" },
       ]}
     >
       {children}

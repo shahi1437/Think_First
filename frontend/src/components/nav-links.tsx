@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Code2,
+  Database,
   Dna,
   FileCheck2,
   History,
@@ -15,6 +16,7 @@ import {
   Menu,
   RotateCcw,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Users,
   X,
@@ -54,6 +56,8 @@ function getNavIcon(href: string): LucideIcon {
   if (href.includes("/retention")) return RotateCcw;
   if (href.includes("/history")) return History;
   if (href.includes("/settings")) return Settings;
+  if (href === "/admin/security") return ShieldAlert;
+  if (href === "/admin/operations") return Database;
   if (href.includes("/audit")) return ShieldCheck;
   if (href.includes("/review")) return FileCheck2;
   return Layers;
