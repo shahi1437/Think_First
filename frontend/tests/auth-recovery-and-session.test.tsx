@@ -798,11 +798,11 @@ describe("ForgotPasswordForm & ResetPasswordForm (6-digit Email OTP)", () => {
     ).toBeInTheDocument();
     expect(mockVerifyOtp).not.toHaveBeenCalled();
 
-    // Paste formatted 6-digit code ("123 456") -> sanitized to "123456"
+    // Paste formatted 6-digit code with leading zeros ("004 219") -> sanitized to "004219" preserving leading zeros
     fireEvent.paste(otpInput, {
-      clipboardData: { getData: () => "123 456" },
+      clipboardData: { getData: () => "004 219" },
     });
-    expect(otpInput).toHaveValue("123456");
+    expect(otpInput).toHaveValue("004219");
 
     // Invalid OTP response
     mockVerifyOtp.mockResolvedValueOnce({
@@ -826,13 +826,13 @@ describe("ForgotPasswordForm & ResetPasswordForm (6-digit Email OTP)", () => {
     });
     expect(pushMock).not.toHaveBeenCalled();
 
-    // Valid OTP response -> verifyOtp({ email, token, type: "recovery" }) & redirect
+    // Valid OTP response -> verifyOtp({ email, token, type: "recovery" }) preserving leading zeros & redirect
     mockVerifyOtp.mockResolvedValueOnce({ error: null });
     fireEvent.click(screen.getByRole("button", { name: /Verify code/i }));
     await waitFor(() => {
       expect(mockVerifyOtp).toHaveBeenLastCalledWith({
         email: "teacher@thinkfirst.test",
-        token: "123456",
+        token: "004219",
         type: "recovery",
       });
       expect(pushMock).toHaveBeenCalledWith("/reset-password?portal=teacher");
