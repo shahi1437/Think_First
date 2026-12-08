@@ -618,6 +618,40 @@ class MentorRepository:
         rows = (await self._session.execute(stmt)).all()
         return [(row[0], str(row[1])) for row in rows]
 
+    async def list_zero_hint_accepted_submissions_with_skills(
+        self,
+        *,
+        student_id: UUID,
+        language_slug: str,
+        limit: int = 30,
+    ) -> list[tuple[Submission, list[str], list[str]]]:
+        """Batch-load accepted full submits with zero AI hints used on that problem."""
+        hint_exists = (
+            select(HintEvent.id)
+            .join(MentorSession, MentorSession.id == HintEvent.session_id)
+            .where(
+                HintEvent.student_id == student_id,
+                MentorSession.problem_id == Submission.problem_id,
+            )
+            .exists()
+        )
+        stmt = (
+            select(Submission, ProblemVersion.skills, ProblemVersion.topics)
+            .join(ProblemVersion, ProblemVersion.id == Submission.problem_version_id)
+            .where(
+                Submission.student_id == student_id,
+                Submission.language_slug == language_slug,
+                Submission.submission_kind == "submit",
+                Submission.verdict == "accepted",
+                Submission.total_tests > 0,
+                ~hint_exists,
+            )
+            .order_by(Submission.created_at.desc())
+            .limit(limit)
+        )
+        rows = (await self._session.execute(stmt)).all()
+        return [(row[0], list(row[1] or []), list(row[2] or [])) for row in rows]
+
     async def save_verification_attempt(
         self,
         *,

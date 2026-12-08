@@ -317,7 +317,7 @@ export function AuditAccessClient({
                             type="button"
                             disabled={busy !== null}
                             onClick={() => void handleGrant(u.id, "teacher")}
-                            className="rounded-lg bg-teal-600 px-2.5 py-1 font-semibold text-white hover:bg-teal-700"
+                            className="rounded-lg bg-teal-700 px-2.5 py-1 font-semibold text-white hover:bg-teal-800"
                           >
                             Grant Teacher
                           </button>

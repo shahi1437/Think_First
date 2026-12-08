@@ -601,7 +601,7 @@ export function DiagnosticsKnowledgeClient({
                     type="button"
                     disabled={busyKey !== null}
                     onClick={() => void handleDiagStatus(q.id, "published")}
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
+                    className="rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                   >
                     Publish
                   </button>
@@ -721,7 +721,7 @@ export function DiagnosticsKnowledgeClient({
               type="button"
               disabled={busyKey !== null || !kSlug.trim() || !kContentMd.trim()}
               onClick={() => void handleUpsertKnowledge("approved")}
-              className="rounded-lg bg-teal-600 px-3.5 py-1.5 font-semibold text-white"
+              className="rounded-lg bg-teal-700 px-3.5 py-1.5 font-semibold text-white hover:bg-teal-800"
             >
               Approve &amp; Index pgvector
             </button>
@@ -759,7 +759,7 @@ export function DiagnosticsKnowledgeClient({
                     onClick={() =>
                       void handleKnowledgeStatus(doc.id, "approved")
                     }
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
+                    className="rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                   >
                     Approve
                   </button>

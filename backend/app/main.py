@@ -19,6 +19,7 @@ from app.api.v1.router import api_v1_router
 from app.core.config import IPNetwork, Settings, get_settings
 from app.core.database import get_db_manager
 from app.core.errors import AppError, register_exception_handlers
+from app.core.http_client import close_shared_http_client, init_shared_http_client
 from app.core.logging import configure_logging, get_logger
 from app.core.rate_limit import InMemorySlidingWindowRateLimiter
 from app.schemas.common import ErrorResponse
@@ -138,6 +139,7 @@ def _extract_client_ip(
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = getattr(app.state, "settings", None) or get_settings()
+    app.state.http_client = await init_shared_http_client()
     embedded_worker: EmbeddedExecutionWorker | None = None
     cloud_consumer: CloudExecutionConsumer | None = None
     profile_avatar_cleanup_task: asyncio.Task[None] | None = None
@@ -172,6 +174,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
             await stop_cloud_consumer(cloud_consumer)
         if embedded_worker is not None:
             await stop_embedded_worker(embedded_worker)
+        await close_shared_http_client()
         await get_db_manager().dispose()
         logger.info("application_shutdown")
 

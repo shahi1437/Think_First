@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.core.http_client import shared_http_client
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -219,13 +220,14 @@ class SupabaseProfileAvatarStorage:
         if headers:
             request_headers.update(headers)
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with shared_http_client(timeout=10.0) as client:
                 response = await client.request(
                     method,
                     url,
                     headers=request_headers,
                     content=content,
                     json=json,
+                    timeout=10.0,
                 )
         except httpx.RequestError as exc:
             logger.warning(

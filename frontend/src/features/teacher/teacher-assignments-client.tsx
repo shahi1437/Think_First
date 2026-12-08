@@ -386,7 +386,7 @@ export function TeacherAssignmentsClient({
                       <p className="truncate font-bold text-slate-900">
                         {prob.title}
                       </p>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300">
                         {prob.mode} · {prob.difficulty}
                       </p>
                     </div>

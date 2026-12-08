@@ -198,6 +198,15 @@ class SkillGraphService:
         self, student_id: UUID, *, language_slug: str = "python"
     ) -> None:
         """Project existing Phase 3 Judge0 & Phase 4 Transfer Verification evidence into Skill Graph."""
+        zero_hint_loader = getattr(
+            self._mentor_repo, "list_zero_hint_accepted_submissions_with_skills", None
+        )
+        zero_hint_subs: list[tuple[Any, list[str], list[str]]] = (
+            await zero_hint_loader(student_id=student_id, language_slug=language_slug)
+            if callable(zero_hint_loader)
+            else []
+        )
+
         batched_loader = getattr(
             self._mentor_repo, "list_verified_independent_attempts_with_context", None
         )
@@ -226,7 +235,7 @@ class SkillGraphService:
                     continue
                 attempt_contexts.append((att, link_tuple[0].skill_focus))
 
-        if not attempt_contexts:
+        if not zero_hint_subs and not attempt_contexts:
             return
 
         # Preload existing student skill states once (1 query instead of N)
@@ -237,6 +246,37 @@ class SkillGraphService:
             )
         }
 
+        # 1. Project Phase 3 zero-hint accepted Judge0 full submits -> `independent`
+        for sub, skills, topics in zero_hint_subs:
+            mapped_nodes: list[str] = []
+            for raw in [*skills, *topics]:
+                node_slug = SKILL_FOCUS_TO_NODE.get(str(raw).strip().lower())
+                if node_slug and node_slug not in mapped_nodes:
+                    mapped_nodes.append(node_slug)
+            if not mapped_nodes:
+                mapped_nodes = ["mixed_problem_solving"]
+            for node_slug in mapped_nodes:
+                current_state = existing_states.get(node_slug)
+                if current_state is None or STATE_RANK[current_state] < STATE_RANK["independent"]:
+                    upgraded = await self.record_evidence(
+                        student_id=student_id,
+                        language_slug=language_slug,
+                        skill_slug=node_slug,
+                        target_state="independent",
+                        evidence_source="phase3_zero_hint_submit",
+                        evidence_ref_id=str(sub.id),
+                        reason=(
+                            f"Passed full hidden Judge0 test suite ({sub.passed_tests}/"
+                            f"{sub.total_tests}) in {language_slug} with 0 AI hints."
+                        ),
+                        uncertainty_note=(
+                            "Independent execution verified without AI hints; unseen transfer "
+                            "and >=24h retention still require separate verification."
+                        ),
+                    )
+                    existing_states[node_slug] = upgraded
+
+        # 2. Project Phase 4 unseen Transfer Verification passes -> `transferred`
         for att, skill_focus in attempt_contexts:
             node_slug = SKILL_FOCUS_TO_NODE.get(skill_focus, "mixed_problem_solving")
             current_state = existing_states.get(node_slug)

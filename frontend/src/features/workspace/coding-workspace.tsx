@@ -1029,7 +1029,7 @@ export function CodingWorkspace({
                   onClick={() => {
                     void handleExecute("run");
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-teal-500/40 bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-teal-700/40 bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {runningKind === "run" ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1333,7 +1333,7 @@ export function CodingWorkspace({
                               setBottomTab("verify");
                               setMobileTab("verify");
                             }}
-                            className="rounded-md bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-500"
+                            className="rounded-md bg-teal-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-800"
                           >
                             Open Transfer Check →
                           </button>

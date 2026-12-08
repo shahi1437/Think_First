@@ -40,7 +40,7 @@ async function setTheme(page: Page, mode: "light" | "dark"): Promise<void> {
       document.documentElement.style.colorScheme = "light";
     }
   }, mode);
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(350);
 }
 
 async function auditPageContrast(page: Page): Promise<ContrastAuditResult> {

@@ -570,3 +570,178 @@ def test_index_migration_is_additive_idempotent_and_non_duplicate() -> None:
 
     overlap = set(i.lower() for i in new_indexes) & prior_indexes
     assert overlap == set(), f"Duplicate index names detected: {overlap}"
+
+
+@pytest.mark.asyncio
+async def test_shared_http_client_pooling_lifecycle_and_monkeypatch_transparency(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Pooled httpx.AsyncClient reuses connections, closes cleanly, and respects mocks."""
+    from app.core.http_client import (
+        close_shared_http_client,
+        init_shared_http_client,
+        shared_http_client,
+    )
+
+    await close_shared_http_client()
+    c1 = await init_shared_http_client()
+    async with shared_http_client(timeout=10.0) as c2:
+        assert c2 is c1
+        assert not c2.is_closed
+
+    # Monkeypatch transparency: unit tests patching httpx.AsyncClient must receive their fake client
+    created_fakes: list[object] = []
+
+    class _FakeAsyncClient:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            self.kwargs = kwargs
+            created_fakes.append(self)
+
+        async def __aenter__(self) -> _FakeAsyncClient:
+            return self
+
+        async def __aexit__(self, *args: object) -> None:
+            return None
+
+    monkeypatch.setattr(httpx, "AsyncClient", _FakeAsyncClient)
+    async with shared_http_client(timeout=12.5) as patched:
+        assert isinstance(patched, _FakeAsyncClient)
+        assert patched.kwargs.get("timeout") == 12.5
+    assert len(created_fakes) == 1
+
+    monkeypatch.undo()
+    await close_shared_http_client()
+    assert c1.is_closed
+
+
+@pytest.mark.asyncio
+async def test_learning_dna_uses_single_sql_aggregate_query_matching_legacy_output() -> None:
+    """LearningDnaService uses 1 SQL aggregate call and matches the legacy Python computation."""
+    from app.repositories.growth import LearningDnaAggregates
+    from app.services.growth.dna_service import LearningDnaService
+
+    student = _fake_student()
+    track_status = SimpleNamespace(selected_track_slug="basic_university")
+    skill_graph = SimpleNamespace(
+        nodes=[
+            SimpleNamespace(state="independent"),
+            SimpleNamespace(state="transferred"),
+            SimpleNamespace(state="retained"),
+            SimpleNamespace(state="guided"),
+        ]
+    )
+    snap_stub = SimpleNamespace(
+        id=uuid4(),
+        computed_at=datetime.now(UTC),
+        selected_track_slug="basic_university",
+        strengths=[],
+        growth_areas=[],
+        skill_state_summary={},
+        source_counts={},
+        dimensions_json=[],
+    )
+
+    agg_repo = SimpleNamespace(
+        get_learning_dna_aggregates=AsyncMock(
+            return_value=LearningDnaAggregates(
+                submissions_total=4,
+                accepted_submits=2,
+                debug_submissions=2,
+                debug_accepted=1,
+                public_runs=2,
+                hidden_submits=2,
+                full_hidden_passes=2,
+                total_tests_passed=10,
+                total_tests_run=12,
+                sub_predictions_written=2,
+                sub_explanations_written=1,
+                revisions_total=3,
+                rev_predictions_written=1,
+                rev_explanations_written=1,
+                diagnoses_total=2,
+                hints_total=1,
+                diag_responses_total=5,
+                trace_diag_total=4,
+                trace_diag_correct=4,
+                diag_code_passed=1,
+                lessons_with_progress=3,
+                lessons_read=2,
+                lessons_passed=2,
+                verifications_total=1,
+                verified_transfers=1,
+                zero_hint_transfers=1,
+                retention_schedules_total=1,
+                retention_attempts_total=1,
+                verified_retentions=1,
+                early_retentions=0,
+            )
+        ),
+        list_student_submissions_all=AsyncMock(
+            side_effect=AssertionError("Legacy 9-query path must not run when aggregates exist")
+        ),
+        create_dna_snapshot=AsyncMock(return_value=snap_stub),
+        list_dna_snapshots=AsyncMock(return_value=[snap_stub]),
+    )
+
+    svc = LearningDnaService(
+        growth_repo=agg_repo,  # type: ignore[arg-type]
+        lessons_service=SimpleNamespace(),  # type: ignore[arg-type]
+        skill_graph_service=SimpleNamespace(),  # type: ignore[arg-type]
+    )
+    profile = await svc.compute_and_persist_profile(
+        student,
+        language_slug="python",
+        track_status=track_status,  # type: ignore[arg-type]
+        skill_graph=skill_graph,  # type: ignore[arg-type]
+    )
+    assert agg_repo.get_learning_dna_aggregates.await_count == 1
+    dims = {d.dimension: d for d in profile.dimensions}
+    assert dims["tracing"].evidence_band == "verified"
+    assert dims["coding"].evidence_band == "verified"
+    assert dims["debugging"].evidence_band == "verified"
+    assert dims["testing"].evidence_band == "verified"
+    assert dims["transfer"].evidence_band == "verified"
+    assert dims["retention"].evidence_band == "verified"
+    assert profile.source_counts["judge0_submissions"] == 4
+    assert profile.source_counts["retention_attempts"] == 1
+
+
+@pytest.mark.asyncio
+async def test_skill_graph_promotes_zero_hint_phase3_submit_to_independent() -> None:
+    """Zero-hint accepted Judge0 full submits promote mapped skills to 'independent'."""
+    from app.services.learning.skill_graph import SkillGraphService
+
+    student_id = uuid4()
+    sub_id = uuid4()
+    loop_node = SimpleNamespace(id=uuid4(), slug="loops", title_en="Loops", title_bn="লুপ")
+
+    learning_repo = SimpleNamespace(
+        list_skill_nodes=AsyncMock(return_value=[loop_node]),
+        list_student_skill_states=AsyncMock(return_value=[]),
+        get_student_skill_state=AsyncMock(return_value=None),
+        upsert_skill_state=AsyncMock(return_value=SimpleNamespace(state="independent")),
+    )
+    mentor_repo = SimpleNamespace(
+        list_verified_independent_attempts_with_context=AsyncMock(return_value=[]),
+        list_zero_hint_accepted_submissions_with_skills=AsyncMock(
+            return_value=[
+                (SimpleNamespace(id=sub_id, passed_tests=4, total_tests=4), ["loops"], [])
+            ]
+        ),
+    )
+
+    svc = SkillGraphService(
+        learning_repo=learning_repo,  # type: ignore[arg-type]
+        problem_repo=SimpleNamespace(),  # type: ignore[arg-type]
+        mentor_repo=mentor_repo,  # type: ignore[arg-type]
+    )
+    await svc.sync_phase3_and_phase4_evidence(student_id, language_slug="python")
+
+    assert mentor_repo.list_zero_hint_accepted_submissions_with_skills.await_count == 1
+    assert learning_repo.upsert_skill_state.await_count == 1
+    kwargs = learning_repo.upsert_skill_state.await_args.kwargs
+    assert kwargs["new_state"] == "independent"
+    assert kwargs["skill_slug"] == "loops"
+    assert kwargs["evidence_source"] == "phase3_zero_hint_submit"
+    assert kwargs["evidence_ref_id"] == str(sub_id)
+    assert kwargs["mark_verified"] is True
