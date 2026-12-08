@@ -17,7 +17,7 @@ export default async function ForgotPasswordPage({
     <AuthPortalShell
       badge="Account Recovery"
       title="Reset your password"
-      subtitle="Enter your registered email address and we will send you a secure password recovery link."
+      subtitle="Enter your registered email address and we will send a 6-digit verification code to reset your password."
       icon={KeyRound}
       accent="indigo"
       footerLinks={[

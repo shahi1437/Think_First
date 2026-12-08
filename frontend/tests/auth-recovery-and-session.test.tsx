@@ -12,6 +12,7 @@ import { ApiClientError, BackendUnavailableError } from "@/lib/api-client";
 import {
   AUTH_LOGOUT_STORAGE_KEY,
   buildAuthCallbackUrl,
+  formatRecoveryOtpError,
   formatRecoveryRequestError,
   mapAuthPageError,
   sanitizeCallbackNextPath,
@@ -178,6 +179,15 @@ describe("auth-helpers security & formatting", () => {
     expect(mapAuthPageError("session_expired")).toMatch(/expired or was signed out/i);
     expect(formatRecoveryRequestError("Email rate limit exceeded (429)")).toMatch(
       /Too many recovery requests/i,
+    );
+    expect(formatRecoveryOtpError("Token has expired or is invalid")).toMatch(
+      /expired/i,
+    );
+    expect(formatRecoveryOtpError("Invalid otp token")).toMatch(
+      /invalid or has already been used/i,
+    );
+    expect(formatRecoveryOtpError("429 Too Many Requests")).toMatch(
+      /Too many verification attempts/i,
     );
     expect(formatAuthError("Email not confirmed", "student")).toMatch(
       /not confirmed yet/i,
@@ -667,54 +677,210 @@ it("does not start verification while account sign-out is pending", async () => 
   expect(pushMock).not.toHaveBeenCalled();
 });
 
-describe("ForgotPasswordForm & ResetPasswordForm", () => {
-  it("submits password recovery with portal context and safe non-enumerating feedback", async () => {
+describe("ForgotPasswordForm & ResetPasswordForm (6-digit Email OTP)", () => {
+  it("renders Forgot Password form and rejects invalid email formats without calling Supabase", async () => {
+    render(<ForgotPasswordForm portal="student" />);
+
+    expect(
+      screen.getByRole("link", { name: /Back to sign in/i }),
+    ).toHaveAttribute("href", "/login/student");
+
+    fireEvent.change(screen.getByLabelText(/Account email/i), {
+      target: { value: "not-an-email" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Send verification code/i }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Please enter a valid email address/i),
+      ).toBeInTheDocument();
+    });
+    expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
+  });
+
+  it("requests a 6-digit OTP without redirectTo, shows generic non-enumerating feedback, and handles resend cooldown", async () => {
     mockResetPasswordForEmail.mockResolvedValue({ error: null });
     render(<ForgotPasswordForm portal="teacher" />);
 
     fireEvent.change(screen.getByLabelText(/Account email/i), {
-      target: { value: "Teacher@ThinkFirst.test" },
+      target: { value: "  Teacher@ThinkFirst.test  " },
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /Send password reset link/i }),
+      screen.getByRole("button", { name: /Send verification code/i }),
     );
 
     await waitFor(() => {
       expect(mockResetPasswordForEmail).toHaveBeenCalledWith(
         "teacher@thinkfirst.test",
-        expect.objectContaining({
-          redirectTo: expect.stringContaining(
-            "/auth/callback?next=%2Freset-password%3Fportal%3Dteacher",
-          ),
-        }),
       );
     });
-    expect(screen.getByText(/Recovery link sent/i)).toBeInTheDocument();
+    expect(mockResetPasswordForEmail.mock.calls[0]).toHaveLength(1);
+    expect(screen.getByText(/Verification code sent/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /If an account exists with this email address, a 6-digit verification code has been sent/i,
+      ),
+    ).toBeInTheDocument();
+
+    const resendBtn = screen.getByRole("button", { name: /Resend in 60s/i });
+    expect(resendBtn).toBeDisabled();
   });
 
-  it("renders clear expired-link recovery state when recovery link is invalid or missing", async () => {
+  it("supports OTP resend after 60-second cooldown expires and Change email reset", async () => {
+    vi.useFakeTimers();
+    try {
+      mockResetPasswordForEmail.mockResolvedValue({ error: null });
+      render(<ForgotPasswordForm portal="admin" />);
+
+      fireEvent.change(screen.getByLabelText(/Account email/i), {
+        target: { value: "admin@thinkfirst.test" },
+      });
+      await act(async () => {
+        fireEvent.submit(
+          screen
+            .getByRole("button", { name: /Send verification code/i })
+            .closest("form")!,
+        );
+      });
+
+      expect(screen.getByText(/Verification code sent/i)).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Resend in 60s/i }),
+      ).toBeDisabled();
+
+      await act(async () => {
+        vi.advanceTimersByTime(60_000);
+      });
+
+      const resendBtn = screen.getByRole("button", { name: /Resend code/i });
+      expect(resendBtn).not.toBeDisabled();
+
+      await act(async () => {
+        fireEvent.click(resendBtn);
+      });
+
+      expect(mockResetPasswordForEmail).toHaveBeenCalledTimes(2);
+      expect(
+        screen.getByText(/A new 6-digit verification code has been requested/i),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Resend in 60s/i }),
+      ).toBeDisabled();
+
+      fireEvent.click(screen.getByRole("button", { name: /Change email/i }));
+      expect(screen.getByLabelText(/Account email/i)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("validates 6-digit OTP format, sanitizes pasted digits, handles invalid/expired OTP errors, and redirects on valid OTP", async () => {
+    mockResetPasswordForEmail.mockResolvedValue({ error: null });
+    render(<ForgotPasswordForm portal="teacher" />);
+
+    fireEvent.change(screen.getByLabelText(/Account email/i), {
+      target: { value: "teacher@thinkfirst.test" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Send verification code/i }),
+    );
+
+    const otpInput = await screen.findByLabelText(/6-digit verification code/i);
+
+    // Reject incomplete OTP without calling Supabase
+    fireEvent.change(otpInput, { target: { value: "12ab3" } });
+    expect(otpInput).toHaveValue("123");
+    fireEvent.click(screen.getByRole("button", { name: /Verify code/i }));
+    expect(
+      screen.getByText(/Please enter the 6-digit verification code/i),
+    ).toBeInTheDocument();
+    expect(mockVerifyOtp).not.toHaveBeenCalled();
+
+    // Paste formatted 6-digit code ("123 456") -> sanitized to "123456"
+    fireEvent.paste(otpInput, {
+      clipboardData: { getData: () => "123 456" },
+    });
+    expect(otpInput).toHaveValue("123456");
+
+    // Invalid OTP response
+    mockVerifyOtp.mockResolvedValueOnce({
+      error: { message: "Invalid token" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Verify code/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /invalid or has already been used/i,
+      );
+    });
+    expect(pushMock).not.toHaveBeenCalled();
+
+    // Expired OTP response
+    mockVerifyOtp.mockResolvedValueOnce({
+      error: { message: "Token has expired or is invalid" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Verify code/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/expired/i);
+    });
+    expect(pushMock).not.toHaveBeenCalled();
+
+    // Valid OTP response -> verifyOtp({ email, token, type: "recovery" }) & redirect
+    mockVerifyOtp.mockResolvedValueOnce({ error: null });
+    fireEvent.click(screen.getByRole("button", { name: /Verify code/i }));
+    await waitFor(() => {
+      expect(mockVerifyOtp).toHaveBeenLastCalledWith({
+        email: "teacher@thinkfirst.test",
+        token: "123456",
+        type: "recovery",
+      });
+      expect(pushMock).toHaveBeenCalledWith("/reset-password?portal=teacher");
+    });
+  });
+
+  it("blocks /reset-password when recovery session is missing or invalid and never trusts URL params", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/reset-password?portal=teacher&token_hash=forged-hash&type=recovery",
+    );
     mockGetUser.mockResolvedValue({ data: { user: null }, error: null });
     mockGetSession.mockResolvedValue({ data: { session: null } });
 
+    render(<ResetPasswordForm portal="teacher" />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Password recovery session unavailable/i),
+      ).toBeInTheDocument();
+    });
+    expect(mockVerifyOtp).not.toHaveBeenCalled();
+    expect(mockExchangeCodeForSession).not.toHaveBeenCalled();
+    expect(mockSetSession).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("link", { name: /Request a New Verification Code/i }),
+    ).toHaveAttribute("href", "/forgot-password?portal=teacher");
+  });
+
+  it("renders clear expired-session state when initialErrorCode is recovery_expired", () => {
     render(
       <ResetPasswordForm portal="teacher" initialErrorCode="recovery_expired" />,
     );
 
     expect(
-      screen.getByText(/Password recovery link unavailable/i),
+      screen.getByText(/Password recovery session unavailable/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /Request a New Reset Link/i }),
+      screen.getByRole("link", { name: /Request a New Verification Code/i }),
     ).toHaveAttribute("href", "/forgot-password?portal=teacher");
   });
 
-  it("verifies token_hash directly, validates password, updates password, and signs out globally", async () => {
-    window.history.replaceState(
-      null,
-      "",
-      "/reset-password?portal=teacher&token_hash=direct-hash&type=recovery",
-    );
-    mockVerifyOtp.mockResolvedValue({ error: null });
+  it("allows password reset with an active recovery session, enforces password rules, signs out globally, and redirects to portal login", async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: "u-teacher", email: "teacher@thinkfirst.test" } },
+      error: null,
+    });
     mockUpdateUser.mockResolvedValue({ error: null });
 
     render(<ResetPasswordForm portal="teacher" />);
@@ -722,11 +888,38 @@ describe("ForgotPasswordForm & ResetPasswordForm", () => {
     await waitFor(() => {
       expect(screen.getByLabelText(/^New password$/i)).toBeInTheDocument();
     });
-    expect(mockVerifyOtp).toHaveBeenCalledWith({
-      token_hash: "direct-hash",
-      type: "recovery",
+
+    // Reject weak password (too short)
+    fireEvent.change(screen.getByLabelText(/^New password$/i), {
+      target: { value: "short1" },
+    });
+    fireEvent.change(screen.getByLabelText(/Confirm new password/i), {
+      target: { value: "short1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save New Password/i }));
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Password must be at least 8 characters/i),
+      ).toBeInTheDocument();
     });
 
+    // Reject password without numbers
+    fireEvent.change(screen.getByLabelText(/^New password$/i), {
+      target: { value: "NoNumbersHere" },
+    });
+    fireEvent.change(screen.getByLabelText(/Confirm new password/i), {
+      target: { value: "NoNumbersHere" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save New Password/i }));
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          /Password must include at least one letter and one number/i,
+        ),
+      ).toBeInTheDocument();
+    });
+
+    // Reject password mismatch
     fireEvent.change(screen.getByLabelText(/^New password$/i), {
       target: { value: "NewSecurePass123!" },
     });
@@ -734,11 +927,12 @@ describe("ForgotPasswordForm & ResetPasswordForm", () => {
       target: { value: "MismatchPass123!" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Save New Password/i }));
-
     await waitFor(() => {
       expect(screen.getByText(/Passwords do not match/i)).toBeInTheDocument();
     });
+    expect(mockUpdateUser).not.toHaveBeenCalled();
 
+    // Valid matching password -> updateUser + global signOut + portal login CTA
     fireEvent.change(screen.getByLabelText(/Confirm new password/i), {
       target: { value: "NewSecurePass123!" },
     });
@@ -756,6 +950,36 @@ describe("ForgotPasswordForm & ResetPasswordForm", () => {
     expect(
       screen.getByRole("link", { name: /Continue to Teacher Login/i }),
     ).toHaveAttribute("href", "/login/teacher");
+  });
+
+  it("transitions to invalid state if recovery session expires during password submission", async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: "u-student", email: "student@thinkfirst.test" } },
+      error: null,
+    });
+    mockUpdateUser.mockResolvedValue({
+      error: { message: "Auth session missing!" },
+    });
+
+    render(<ResetPasswordForm portal="student" />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/^New password$/i)).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText(/^New password$/i), {
+      target: { value: "ValidPass123!" },
+    });
+    fireEvent.change(screen.getByLabelText(/Confirm new password/i), {
+      target: { value: "ValidPass123!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save New Password/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Password recovery session unavailable/i),
+      ).toBeInTheDocument();
+    });
   });
 });
 
