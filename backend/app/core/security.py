@@ -146,9 +146,7 @@ class SupabaseJWTVerifier:
         """Cryptographically verify a Bearer JWT and extract the authenticated principal."""
         base_url = self._require_supabase_url()
         expected_issuer = f"{base_url}/auth/v1"
-        expected_audience = (
-            (self._settings.supabase_jwt_audience or "").strip() or "authenticated"
-        )
+        expected_audience = (self._settings.supabase_jwt_audience or "").strip() or "authenticated"
 
         try:
             header = jwt.get_unverified_header(token)
