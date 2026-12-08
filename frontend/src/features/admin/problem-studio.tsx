@@ -762,7 +762,7 @@ export function AdminProblemStudio({
                     </Badge>
                     <Badge variant="neutral">{item.difficulty}</Badge>
                   </div>
-                  <span className="font-mono text-[11px] text-slate-400">
+                  <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
                     v{item.latest_version_number}
                   </span>
                 </div>
@@ -822,7 +822,7 @@ export function AdminProblemStudio({
                 onClick={() => {
                   void handleValidate();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
               >
                 {busyAction === "validate" ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -890,7 +890,7 @@ export function AdminProblemStudio({
                 onClick={() => {
                   void handlePublish();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
               >
                 <Rocket className="h-3.5 w-3.5" />
                 <span>Publish</span>

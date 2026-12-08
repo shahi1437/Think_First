@@ -8,11 +8,11 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 from urllib.parse import urlparse
 
-import httpx
 from fastapi import status
 
 from app.core.config import Settings, is_loopback_host
 from app.core.errors import AppError
+from app.core.http_client import shared_http_client
 from app.core.logging import get_logger
 from app.integrations.judge0.client import Judge0ExecutionOutcome, Verdict
 
@@ -167,8 +167,10 @@ class HttpPistonClient:
     async def list_runtimes(self) -> list[PistonRuntime]:
         self._ensure_configured()
         try:
-            async with httpx.AsyncClient(timeout=min(self._timeout, 5.0)) as client:
-                resp = await client.get(f"{self._base_url}/api/v2/runtimes")
+            async with shared_http_client(timeout=min(self._timeout, 5.0)) as client:
+                resp = await client.get(
+                    f"{self._base_url}/api/v2/runtimes", timeout=min(self._timeout, 5.0)
+                )
                 resp.raise_for_status()
                 items = resp.json()
         except Exception as exc:
@@ -275,11 +277,12 @@ class HttpPistonClient:
 
         started = time.perf_counter()
         try:
-            async with httpx.AsyncClient(timeout=self._timeout) as client:
+            async with shared_http_client(timeout=self._timeout) as client:
                 resp = await client.post(
                     f"{self._base_url}/api/v2/execute",
                     json=payload,
                     headers={"Content-Type": "application/json", "Accept": "application/json"},
+                    timeout=self._timeout,
                 )
                 if resp.status_code >= 500 or resp.status_code == 429:
                     raise AppError(

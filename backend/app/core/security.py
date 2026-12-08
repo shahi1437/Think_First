@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-import httpx
 import jwt
 from fastapi import status
 from jwt import (
@@ -23,6 +22,7 @@ from jwt import (
 
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.core.http_client import shared_http_client
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -43,8 +43,8 @@ JWKSFetcher = Callable[[str], Awaitable[dict[str, Any]]]
 
 
 async def _default_jwks_fetcher(jwks_url: str, timeout: float = 5.0) -> dict[str, Any]:
-    async with httpx.AsyncClient(timeout=timeout) as client:
-        response = await client.get(jwks_url)
+    async with shared_http_client(timeout=timeout) as client:
+        response = await client.get(jwks_url, timeout=timeout)
         response.raise_for_status()
         payload = response.json()
         if not isinstance(payload, dict) or not isinstance(payload.get("keys"), list):

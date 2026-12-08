@@ -4,7 +4,6 @@ import asyncio
 import time
 from datetime import UTC, datetime, timedelta
 
-import httpx
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 
@@ -16,6 +15,7 @@ from app.api.v1.deps import (
 from app.core.config import Settings, get_settings
 from app.core.database import DatabaseManager, get_db_manager
 from app.core.errors import AppError
+from app.core.http_client import shared_http_client
 from app.integrations.judge0.client import build_judge0_auth_headers, is_judge0_configured
 from app.integrations.onlinecompiler.client import (
     CloudReadinessSnapshot,
@@ -117,10 +117,11 @@ async def get_admin_operations_health(
         else:
             try:
                 headers = build_judge0_auth_headers(settings) or None
-                async with httpx.AsyncClient(timeout=1.5) as client:
+                async with shared_http_client(timeout=1.5) as client:
                     resp = await client.get(
                         f"{settings.judge0_base_url.rstrip('/')}/about",
                         headers=headers,
+                        timeout=1.5,
                     )
                     lat = round((time.perf_counter() - j_start) * 1000, 2)
                     if resp.status_code == 200:
@@ -170,9 +171,10 @@ async def get_admin_operations_health(
             lat = 0.0
         else:
             try:
-                async with httpx.AsyncClient(timeout=1.2) as client:
+                async with shared_http_client(timeout=1.2) as client:
                     p_resp = await client.get(
-                        f"{settings.piston_base_url.rstrip('/')}/api/v2/runtimes"
+                        f"{settings.piston_base_url.rstrip('/')}/api/v2/runtimes",
+                        timeout=1.2,
                     )
                     lat = round((time.perf_counter() - p_start) * 1000, 2)
                     if p_resp.status_code == 200:

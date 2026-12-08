@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID
@@ -34,6 +35,42 @@ from app.models.mentor import (
     VerificationAttempt,
 )
 from app.models.problems import CodeRevision, Problem, ProblemVersion, Submission
+
+
+@dataclass(frozen=True, slots=True)
+class LearningDnaAggregates:
+    """Single-query SQL aggregate summary powering LearningDnaService."""
+
+    submissions_total: int = 0
+    accepted_submits: int = 0
+    debug_submissions: int = 0
+    debug_accepted: int = 0
+    public_runs: int = 0
+    hidden_submits: int = 0
+    full_hidden_passes: int = 0
+    total_tests_passed: int = 0
+    total_tests_run: int = 0
+    sub_predictions_written: int = 0
+    sub_explanations_written: int = 0
+    revisions_total: int = 0
+    rev_predictions_written: int = 0
+    rev_explanations_written: int = 0
+    diagnoses_total: int = 0
+    hints_total: int = 0
+    diag_responses_total: int = 0
+    trace_diag_total: int = 0
+    trace_diag_correct: int = 0
+    diag_code_passed: int = 0
+    lessons_with_progress: int = 0
+    lessons_read: int = 0
+    lessons_passed: int = 0
+    verifications_total: int = 0
+    verified_transfers: int = 0
+    zero_hint_transfers: int = 0
+    retention_schedules_total: int = 0
+    retention_attempts_total: int = 0
+    verified_retentions: int = 0
+    early_retentions: int = 0
 
 
 class GrowthRepository:
@@ -562,3 +599,259 @@ class GrowthRepository:
             .limit(limit)
         )
         return list(res.scalars().all())
+
+    async def get_learning_dna_aggregates(
+        self, *, student_id: UUID, language_slug: str | None = None
+    ) -> LearningDnaAggregates:
+        """Compute all Learning DNA evidence counts in a single SQL COUNT(*) FILTER query.
+
+        Replaces 9 sequential ORM row fetches (+ selectinload variant hydration) with
+        one round-trip returning only scalar aggregates, preserving identical semantics
+        and per-source window caps.
+        """
+        sql = text(
+            """
+            WITH recent_subs AS (
+                SELECT
+                    s.submission_kind,
+                    s.verdict,
+                    s.passed_tests,
+                    s.total_tests,
+                    s.prediction_text,
+                    s.explanation_text,
+                    pv.mode AS pv_mode
+                FROM public.submissions s
+                JOIN public.problems p ON p.id = s.problem_id
+                JOIN public.problem_versions pv ON pv.id = s.problem_version_id
+                WHERE s.student_id = :student_id
+                  AND (
+                      CAST(:language_slug AS text) IS NULL
+                      OR s.language_slug = CAST(:language_slug AS text)
+                  )
+                ORDER BY s.created_at DESC
+                LIMIT 120
+            ),
+            sub_agg AS (
+                SELECT
+                    COUNT(*)::int AS submissions_total,
+                    COUNT(*) FILTER (
+                        WHERE submission_kind = 'submit' AND verdict = 'accepted'
+                    )::int AS accepted_submits,
+                    COUNT(*) FILTER (WHERE pv_mode = 'debugging')::int AS debug_submissions,
+                    COUNT(*) FILTER (
+                        WHERE pv_mode = 'debugging'
+                          AND submission_kind = 'submit'
+                          AND verdict = 'accepted'
+                    )::int AS debug_accepted,
+                    COUNT(*) FILTER (WHERE submission_kind = 'run')::int AS public_runs,
+                    COUNT(*) FILTER (WHERE submission_kind = 'submit')::int AS hidden_submits,
+                    COUNT(*) FILTER (
+                        WHERE submission_kind = 'submit'
+                          AND verdict = 'accepted'
+                          AND total_tests > 0
+                    )::int AS full_hidden_passes,
+                    COALESCE(SUM(passed_tests), 0)::int AS total_tests_passed,
+                    COALESCE(SUM(total_tests), 0)::int AS total_tests_run,
+                    COUNT(*) FILTER (
+                        WHERE NULLIF(BTRIM(COALESCE(prediction_text, '')), '') IS NOT NULL
+                    )::int AS sub_predictions_written,
+                    COUNT(*) FILTER (
+                        WHERE NULLIF(BTRIM(COALESCE(explanation_text, '')), '') IS NOT NULL
+                    )::int AS sub_explanations_written
+                FROM recent_subs
+            ),
+            recent_revs AS (
+                SELECT
+                    cr.revision_type,
+                    cr.prediction_text,
+                    cr.explanation_text
+                FROM public.code_revisions cr
+                JOIN public.problem_versions pv ON pv.id = cr.problem_version_id
+                WHERE cr.student_id = :student_id
+                  AND (
+                      CAST(:language_slug AS text) IS NULL
+                      OR cr.language_slug = CAST(:language_slug AS text)
+                  )
+                ORDER BY cr.created_at DESC
+                LIMIT 80
+            ),
+            rev_agg AS (
+                SELECT
+                    COUNT(*)::int AS revisions_total,
+                    COUNT(*) FILTER (
+                        WHERE COALESCE(revision_type, 'autosave') NOT IN ('run', 'submit')
+                          AND NULLIF(BTRIM(COALESCE(prediction_text, '')), '') IS NOT NULL
+                    )::int AS rev_predictions_written,
+                    COUNT(*) FILTER (
+                        WHERE COALESCE(revision_type, 'autosave') NOT IN ('run', 'submit')
+                          AND NULLIF(BTRIM(COALESCE(explanation_text, '')), '') IS NOT NULL
+                    )::int AS rev_explanations_written
+                FROM recent_revs
+            ),
+            diag_err_agg AS (
+                SELECT COUNT(*)::int AS diagnoses_total
+                FROM (
+                    SELECT 1
+                    FROM public.error_diagnoses
+                    WHERE student_id = :student_id
+                    ORDER BY created_at DESC
+                    LIMIT 80
+                ) t
+            ),
+            hint_agg AS (
+                SELECT COUNT(*)::int AS hints_total
+                FROM (
+                    SELECT 1
+                    FROM public.hint_events
+                    WHERE student_id = :student_id
+                    ORDER BY created_at DESC
+                    LIMIT 80
+                ) t
+            ),
+            recent_diag_resps AS (
+                SELECT dr.question_type, dr.is_correct
+                FROM public.diagnostic_responses dr
+                LEFT JOIN public.diagnostic_sessions ds
+                  ON ds.id = dr.session_id
+                WHERE dr.student_id = :student_id
+                  AND (
+                      CAST(:language_slug AS text) IS NULL
+                      OR ds.language_slug = CAST(:language_slug AS text)
+                  )
+                ORDER BY dr.created_at DESC
+                LIMIT 120
+            ),
+            diag_resp_agg AS (
+                SELECT
+                    COUNT(*)::int AS diag_responses_total,
+                    COUNT(*) FILTER (
+                        WHERE question_type IN ('trace', 'mcq')
+                    )::int AS trace_diag_total,
+                    COUNT(*) FILTER (
+                        WHERE question_type IN ('trace', 'mcq') AND is_correct
+                    )::int AS trace_diag_correct,
+                    COUNT(*) FILTER (
+                        WHERE question_type = 'code_execution' AND is_correct
+                    )::int AS diag_code_passed
+                FROM recent_diag_resps
+            ),
+            lesson_agg AS (
+                SELECT
+                    COUNT(*)::int AS lessons_with_progress,
+                    COUNT(*) FILTER (WHERE lp.reading_completed)::int AS lessons_read,
+                    COUNT(*) FILTER (WHERE lp.exercise_passed)::int AS lessons_passed
+                FROM public.lesson_progress lp
+                JOIN public.lessons l ON l.id = lp.lesson_id
+                JOIN public.lesson_versions lv ON lv.id = lp.lesson_version_id
+                WHERE lp.student_id = :student_id
+                  AND (
+                      CAST(:language_slug AS text) IS NULL
+                      OR l.language_slug = CAST(:language_slug AS text)
+                  )
+            ),
+            recent_verifs AS (
+                SELECT va.outcome, va.hints_used
+                FROM public.verification_attempts va
+                WHERE va.student_id = :student_id
+                ORDER BY va.created_at DESC
+                LIMIT 50
+            ),
+            verif_agg AS (
+                SELECT
+                    COUNT(*)::int AS verifications_total,
+                    COUNT(*) FILTER (
+                        WHERE outcome = 'verified_independent'
+                    )::int AS verified_transfers,
+                    COUNT(*) FILTER (
+                        WHERE outcome = 'verified_independent' AND hints_used = 0
+                    )::int AS zero_hint_transfers
+                FROM recent_verifs
+            ),
+            ret_sched_agg AS (
+                SELECT COUNT(*)::int AS retention_schedules_total
+                FROM public.retention_schedules rs
+                WHERE rs.student_id = :student_id
+                  AND (
+                      CAST(:language_slug AS text) IS NULL
+                      OR rs.language_slug = CAST(:language_slug AS text)
+                  )
+            ),
+            recent_ret_att AS (
+                SELECT ra.outcome
+                FROM public.retention_attempts ra
+                WHERE ra.student_id = :student_id
+                  AND (
+                      CAST(:language_slug AS text) IS NULL
+                      OR ra.language_slug = CAST(:language_slug AS text)
+                  )
+                ORDER BY ra.created_at DESC
+                LIMIT 30
+            ),
+            ret_att_agg AS (
+                SELECT
+                    COUNT(*)::int AS retention_attempts_total,
+                    COUNT(*) FILTER (
+                        WHERE outcome = 'retained_verified'
+                    )::int AS verified_retentions,
+                    COUNT(*) FILTER (
+                        WHERE outcome = 'passed_too_early'
+                    )::int AS early_retentions
+                FROM recent_ret_att
+            )
+            SELECT
+                sub_agg.*,
+                rev_agg.*,
+                diag_err_agg.*,
+                hint_agg.*,
+                diag_resp_agg.*,
+                lesson_agg.*,
+                verif_agg.*,
+                ret_sched_agg.*,
+                ret_att_agg.*
+            FROM sub_agg
+            CROSS JOIN rev_agg
+            CROSS JOIN diag_err_agg
+            CROSS JOIN hint_agg
+            CROSS JOIN diag_resp_agg
+            CROSS JOIN lesson_agg
+            CROSS JOIN verif_agg
+            CROSS JOIN ret_sched_agg
+            CROSS JOIN ret_att_agg
+            """
+        )
+        res = await self._session.execute(
+            sql, {"student_id": student_id, "language_slug": language_slug}
+        )
+        row = res.mappings().one()
+        return LearningDnaAggregates(
+            submissions_total=int(row["submissions_total"]),
+            accepted_submits=int(row["accepted_submits"]),
+            debug_submissions=int(row["debug_submissions"]),
+            debug_accepted=int(row["debug_accepted"]),
+            public_runs=int(row["public_runs"]),
+            hidden_submits=int(row["hidden_submits"]),
+            full_hidden_passes=int(row["full_hidden_passes"]),
+            total_tests_passed=int(row["total_tests_passed"]),
+            total_tests_run=int(row["total_tests_run"]),
+            sub_predictions_written=int(row["sub_predictions_written"]),
+            sub_explanations_written=int(row["sub_explanations_written"]),
+            revisions_total=int(row["revisions_total"]),
+            rev_predictions_written=int(row["rev_predictions_written"]),
+            rev_explanations_written=int(row["rev_explanations_written"]),
+            diagnoses_total=int(row["diagnoses_total"]),
+            hints_total=int(row["hints_total"]),
+            diag_responses_total=int(row["diag_responses_total"]),
+            trace_diag_total=int(row["trace_diag_total"]),
+            trace_diag_correct=int(row["trace_diag_correct"]),
+            diag_code_passed=int(row["diag_code_passed"]),
+            lessons_with_progress=int(row["lessons_with_progress"]),
+            lessons_read=int(row["lessons_read"]),
+            lessons_passed=int(row["lessons_passed"]),
+            verifications_total=int(row["verifications_total"]),
+            verified_transfers=int(row["verified_transfers"]),
+            zero_hint_transfers=int(row["zero_hint_transfers"]),
+            retention_schedules_total=int(row["retention_schedules_total"]),
+            retention_attempts_total=int(row["retention_attempts_total"]),
+            verified_retentions=int(row["verified_retentions"]),
+            early_retentions=int(row["early_retentions"]),
+        )

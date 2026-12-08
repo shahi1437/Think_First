@@ -9,6 +9,7 @@ from fastapi import status
 
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.core.http_client import shared_http_client
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -356,7 +357,7 @@ class HttpJudge0Client:
 
     async def list_languages(self) -> list[Judge0Language]:
         self._ensure_configured()
-        async with httpx.AsyncClient(timeout=self._http_timeout) as client:
+        async with shared_http_client(timeout=self._http_timeout) as client:
             response = await self._request_with_retry(client, "GET", f"{self._base_url}/languages")
             items = response.json()
             languages: list[Judge0Language] = []
@@ -379,7 +380,7 @@ class HttpJudge0Client:
         memory_limit_kb: int,
     ) -> Judge0ExecutionOutcome:
         self._ensure_configured()
-        async with httpx.AsyncClient(timeout=self._http_timeout) as client:
+        async with shared_http_client(timeout=self._http_timeout) as client:
             if judge0_language_id in (62, 63):
                 await self._probe_server_memory_mode(client)
 
