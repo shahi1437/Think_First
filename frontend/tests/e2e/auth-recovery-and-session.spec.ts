@@ -46,7 +46,7 @@ async function signInViaSupabaseToken(
   return payload.access_token;
 }
 
-async function fetchLatestRecoveryLink(
+async function fetchLatestRecoveryOtp(
   request: import("@playwright/test").APIRequestContext,
   recipientEmail: string,
 ): Promise<string> {
@@ -74,19 +74,18 @@ async function fetchLatestRecoveryLink(
           Text?: string;
           HTML?: string;
         };
-        const body = `${detail.HTML ?? ""}\n${detail.Text ?? ""}`.replaceAll(
-          "&amp;",
-          "&",
-        );
-        const urlMatch = body.match(/https?:\/\/[^\s"'<>]+verify[^\s"'<>]*/i);
-        if (urlMatch) {
-          return urlMatch[0];
+        const textBody = `${detail.Text ?? ""}\n${(detail.HTML ?? "").replace(/<[^>]+>/g, " ")}`;
+        const otpMatch = textBody.match(/\b(\d{6})\b/);
+        if (otpMatch) {
+          return otpMatch[1];
         }
       }
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  throw new Error(`No recovery email found in Mailpit for ${recipientEmail}`);
+  throw new Error(
+    `No 6-digit recovery OTP email found in Mailpit for ${recipientEmail}`,
+  );
 }
 
 test.describe("Complete Auth, Recovery, Multi-Tab & Mobile Responsive Matrix", () => {
@@ -194,7 +193,7 @@ test.describe("Complete Auth, Recovery, Multi-Tab & Mobile Responsive Matrix", (
     }
     expect(serverErrors).toEqual([]);
 
-    // 2. Callback negative cases: expired/invalid/missing token & open redirect protection
+    // 2. Callback negative cases: expired/invalid/missing session & open redirect protection
     await responsivePage.goto(
       "/auth/callback?error=access_denied&error_code=otp_expired&next=%2Freset-password%3Fportal%3Dteacher",
     );
@@ -202,18 +201,20 @@ test.describe("Complete Auth, Recovery, Multi-Tab & Mobile Responsive Matrix", (
       "**/reset-password?error=recovery_expired&portal=teacher",
     );
     await expect(
-      responsivePage.getByText(/Password recovery link unavailable/i),
+      responsivePage.getByText(/Password recovery session unavailable/i),
     ).toBeVisible();
 
     await responsivePage.goto("/auth/callback?next=%2Freset-password");
     await responsivePage.waitForURL("**/reset-password?error=recovery_missing");
     await expect(
-      responsivePage.getByRole("link", { name: /Request a New Reset Link/i }),
+      responsivePage.getByRole("link", {
+        name: /Request a New Verification Code/i,
+      }),
     ).toBeVisible();
 
     await responsivePage.goto("/reset-password");
     await expect(
-      responsivePage.getByText(/Password recovery link unavailable/i),
+      responsivePage.getByText(/Password recovery session unavailable/i),
     ).toBeVisible({ timeout: 15_000 });
     await responsiveCtx.close();
 
@@ -295,7 +296,7 @@ test.describe("Complete Auth, Recovery, Multi-Tab & Mobile Responsive Matrix", (
     ).toBeVisible();
     await studentCtx.close();
 
-    // 4. REAL Forgot Password + Email Link + Mobile Viewport (390x844) Recovery + Refresh + New Password Login
+    // 4. REAL Forgot Password + 6-Digit Email OTP + Mobile Viewport (390x844) Recovery + Refresh + New Password Login
     const mobileCtx = await browser.newContext({
       viewport: { width: 390, height: 844 },
     });
@@ -304,15 +305,22 @@ test.describe("Complete Auth, Recovery, Multi-Tab & Mobile Responsive Matrix", (
     await mobilePage.goto("/forgot-password?portal=teacher");
     await mobilePage.getByLabel(/Account email/i).fill(teacherEmail);
     await mobilePage
-      .getByRole("button", { name: /Send password reset link/i })
+      .getByRole("button", { name: /Send verification code/i })
       .click();
-    await expect(mobilePage.getByText(/Recovery link sent/i)).toBeVisible({
+    await expect(
+      mobilePage.getByText(/Verification code sent/i),
+    ).toBeVisible({
       timeout: 15_000,
     });
 
-    const recoveryLink = await fetchLatestRecoveryLink(request, teacherEmail);
-    await mobilePage.goto(recoveryLink);
-    await mobilePage.waitForURL("**/reset-password**", { timeout: 20_000 });
+    const recoveryOtp = await fetchLatestRecoveryOtp(request, teacherEmail);
+    await mobilePage
+      .getByLabel(/6-digit verification code/i)
+      .fill(recoveryOtp);
+    await mobilePage.getByRole("button", { name: /Verify code/i }).click();
+    await mobilePage.waitForURL("**/reset-password?portal=teacher", {
+      timeout: 20_000,
+    });
     await expect(mobilePage.getByLabel(/^New password$/i)).toBeVisible({
       timeout: 15_000,
     });
@@ -347,11 +355,10 @@ test.describe("Complete Auth, Recovery, Multi-Tab & Mobile Responsive Matrix", (
       mobilePage.getByText(/Password updated successfully/i),
     ).toBeVisible({ timeout: 20_000 });
 
-    // Reusing the already-used recovery link must show clear error!
-    await mobilePage.goto(recoveryLink);
-    await mobilePage.waitForURL("**/reset-password**", { timeout: 20_000 });
+    // Reusing /reset-password directly after global sign-out must block access!
+    await mobilePage.goto("/reset-password?portal=teacher");
     await expect(
-      mobilePage.getByText(/Password recovery link unavailable/i),
+      mobilePage.getByText(/Password recovery session unavailable/i),
     ).toBeVisible({ timeout: 15_000 });
 
     // Old password must fail; new password must log into /teacher cleanly!

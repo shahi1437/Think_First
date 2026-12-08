@@ -12,6 +12,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -66,6 +67,7 @@ export function ResetPasswordForm({
   portal,
   initialErrorCode,
 }: ResetPasswordFormProps) {
+  const router = useRouter();
   const configured = isSupabaseConfigured();
   const [recoveryState, setRecoveryState] = useState<RecoveryState>(() =>
     initialErrorCode || !configured ? "invalid" : "checking",
@@ -74,7 +76,7 @@ export function ResetPasswordForm({
     if (initialErrorCode) {
       return (
         mapAuthPageError(initialErrorCode) ??
-        "Your password recovery link is invalid, expired, or has already been used. Please request a fresh reset link."
+        "Your password recovery session or verification code is invalid, expired, or has already been used. Please request a new 6-digit verification code."
       );
     }
     if (!configured) {
@@ -93,6 +95,14 @@ export function ResetPasswordForm({
   const loginLabel = portal
     ? `Continue to ${PORTAL_LABELS[portal]} Login`
     : "Continue to Login";
+
+  useEffect(() => {
+    if (recoveryState !== "updated") return;
+    const timer = window.setTimeout(() => {
+      router.replace(loginHref);
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [loginHref, recoveryState, router]);
 
   useEffect(() => {
     if (initialErrorCode || !configured) {
@@ -134,73 +144,22 @@ export function ResetPasswordForm({
           if (!cancelled) {
             setRecoveryError(
               mapAuthPageError("recovery_expired") ??
-                "Your password recovery link is invalid or expired.",
+                "Your password recovery session is invalid or expired.",
             );
             setRecoveryState("invalid");
           }
           return;
         }
 
-        // 1. Cross-device / mobile OTP token_hash landing directly on /reset-password
-        const tokenHash = searchParams.get("token_hash");
-        const queryType = searchParams.get("type");
-        if (tokenHash && (!queryType || queryType === "recovery")) {
-          const { error } = await supabase.auth.verifyOtp({
-            token_hash: tokenHash,
-            type: "recovery",
-          });
+        // Never trust URL parameters as proof of verification; always validate an active Supabase session.
+        if (
+          searchParams.has("token_hash") ||
+          searchParams.has("code") ||
+          hashParams.has("access_token")
+        ) {
           stripSensitiveUrlParams(portal);
-          if (cancelled) return;
-          if (error) {
-            setRecoveryError(
-              mapAuthPageError("recovery_expired") ?? error.message,
-            );
-            setRecoveryState("invalid");
-            return;
-          }
-          setRecoveryState("ready");
-          return;
         }
 
-        // 2. PKCE code landing directly on /reset-password
-        const code = searchParams.get("code");
-        if (code) {
-          const { error } = await supabase.auth.exchangeCodeForSession(code);
-          stripSensitiveUrlParams(portal);
-          if (cancelled) return;
-          if (error) {
-            setRecoveryError(
-              mapAuthPageError("recovery_expired") ?? error.message,
-            );
-            setRecoveryState("invalid");
-            return;
-          }
-          setRecoveryState("ready");
-          return;
-        }
-
-        // 3. Implicit/hash recovery tokens (#access_token=...&refresh_token=...&type=recovery)
-        const accessToken = hashParams.get("access_token");
-        const refreshToken = hashParams.get("refresh_token");
-        if (accessToken && refreshToken) {
-          const { error } = await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
-          });
-          stripSensitiveUrlParams(portal);
-          if (cancelled) return;
-          if (error) {
-            setRecoveryError(
-              mapAuthPageError("recovery_expired") ?? error.message,
-            );
-            setRecoveryState("invalid");
-            return;
-          }
-          setRecoveryState("ready");
-          return;
-        }
-
-        // 4. Existing recovery session established by /auth/callback (also supports browser refresh!)
         const {
           data: { user },
           error: userError,
@@ -222,13 +181,13 @@ export function ResetPasswordForm({
 
         setRecoveryError(
           mapAuthPageError("recovery_missing") ??
-            "No active password recovery session was found. Please request a fresh reset link.",
+            "No active password recovery session was found. Please request and verify a 6-digit verification code.",
         );
         setRecoveryState("invalid");
       } catch {
         if (!cancelled) {
           setRecoveryError(
-            "Unable to verify your password recovery link right now. Please request a fresh reset link and try again.",
+            "Unable to verify your password recovery session right now. Please request a fresh verification code and try again.",
           );
           setRecoveryState("invalid");
         }
@@ -277,7 +236,7 @@ export function ResetPasswordForm({
         ) {
           setRecoveryError(
             mapAuthPageError("recovery_expired") ??
-              "Your recovery session has expired. Please request a new reset link.",
+              "Your recovery session has expired. Please request a new 6-digit verification code.",
           );
           setRecoveryState("invalid");
           return;
@@ -290,7 +249,7 @@ export function ResetPasswordForm({
         }
         setServerError(
           error.message ||
-            "Your recovery session may have expired. Please request a new reset link.",
+            "Your recovery session may have expired. Please request a new verification code.",
         );
         return;
       }
@@ -323,10 +282,10 @@ export function ResetPasswordForm({
           aria-hidden="true"
         />
         <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-          Verifying your recovery link...
+          Verifying your recovery session...
         </p>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Confirming your secure password reset session.
+          Confirming your verified password reset session.
         </p>
       </div>
     );
@@ -342,19 +301,19 @@ export function ResetPasswordForm({
           />
           <div className="space-y-1.5">
             <p className="font-bold text-rose-950 dark:text-rose-100">
-              Password recovery link unavailable
+              Password recovery session unavailable
             </p>
             <p className="text-sm leading-relaxed text-rose-900 dark:text-rose-200">
               {recoveryError ??
-                "Your password recovery link is invalid, expired, or has already been used. Please request a fresh link."}
+                "Your password recovery session or verification code is invalid, expired, or has already been used. Please request a new 6-digit verification code."}
             </p>
           </div>
         </div>
 
         <p className="rounded-xl border border-rose-200/80 bg-white/80 px-3.5 py-2.5 text-xs leading-relaxed text-slate-700 dark:border-rose-500/20 dark:bg-slate-950/60 dark:text-slate-300">
-          Password reset links are single-use and time-limited. If you opened an
-          older email or switched devices/browsers mid-recovery, request a new
-          link below and open it right away.
+          Password recovery verification codes are single-use and time-limited.
+          If your code expired or you opened this page directly, request a new
+          6-digit verification code below.
         </p>
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -363,7 +322,7 @@ export function ResetPasswordForm({
             className="tf-btn-press inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            <span>Request a New Reset Link</span>
+            <span>Request a New Verification Code</span>
           </Link>
           <Link
             href={loginHref}
@@ -378,18 +337,21 @@ export function ResetPasswordForm({
 
   if (recoveryState === "updated") {
     return (
-      <div className="space-y-4 rounded-2xl border border-teal-200 bg-teal-50/80 p-6 text-base text-teal-950">
+      <div className="space-y-4 rounded-2xl border border-teal-200 bg-teal-50/80 p-6 text-base text-teal-950 dark:border-teal-500/30 dark:bg-teal-950/30 dark:text-teal-100">
         <div className="flex items-center gap-2.5 font-bold">
-          <CheckCircle2 className="h-5 w-5 text-teal-700" aria-hidden="true" />
+          <CheckCircle2
+            className="h-5 w-5 text-teal-700 dark:text-teal-400"
+            aria-hidden="true"
+          />
           <span>Password updated successfully</span>
         </div>
-        <p className="text-sm leading-relaxed text-slate-700 sm:text-base">
+        <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300 sm:text-base">
           Your new password is now active and previous sessions have been signed
-          out. Sign in through your authorized portal to access your workspace.
+          out. Redirecting you to your login portal shortly...
         </p>
         <Link
           href={loginHref}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#0b1221] px-5 py-3 text-[15px] font-semibold text-white transition hover:bg-slate-800"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#0b1221] px-5 py-3 text-[15px] font-semibold text-white transition hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500"
         >
           <span>{loginLabel}</span>
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -524,12 +486,12 @@ export function ResetPasswordForm({
       </button>
 
       <p className="text-center text-sm text-slate-600 dark:text-slate-400">
-        Need a fresh recovery email?{" "}
+        Need a fresh verification code?{" "}
         <Link
           href={forgotHref}
           className="font-semibold text-blue-700 hover:underline dark:text-blue-400"
         >
-          Request reset link again
+          Request a new code
         </Link>
       </p>
     </form>
