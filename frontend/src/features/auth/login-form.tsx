@@ -8,6 +8,7 @@ import { useContext, useEffect, useRef, useState, useTransition } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { clearServiceWorkerRuntimeCache } from "@/components/pwa/pwa-provider";
 import {
   ApiClientError,
   BackendUnavailableError,
@@ -15,6 +16,7 @@ import {
   fetchCurrentUser,
   verifyLoginPortal,
 } from "@/lib/api-client";
+import { pruneOfflineStoreForAccount } from "@/lib/pwa/offline-store";
 import {
   buildAuthCallbackUrl,
   clearClientAuthCaches,
@@ -259,6 +261,8 @@ export function LoginForm({
     queryClient?.clear();
     clearApiClientTokenCache();
     clearClientAuthCaches();
+    clearServiceWorkerRuntimeCache();
+    void pruneOfflineStoreForAccount(user.id);
     const target = portal
       ? resolvePostLoginRedirect(
           user.roles,

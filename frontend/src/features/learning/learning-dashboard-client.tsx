@@ -14,7 +14,7 @@ import {
   Timer,
 } from "lucide-react";
 import Link from "next/link";
-import { Suspense, use, useState } from "react";
+import { Suspense, use, useMemo, useState } from "react";
 import { LanguageSelector } from "@/components/language-selector";
 import { Badge } from "@/components/ui/badge";
 import { DashboardSectionState } from "@/features/dashboard/dashboard-section-state";
@@ -167,20 +167,34 @@ export function LearningDashboardClient({
             100,
         )
       : 0;
-  const observedSkills = initialDashboard.skill_graph.nodes.filter(
-    (n) => n.state !== "unobserved",
-  ).length;
-  const verifiedSkills = initialDashboard.skill_graph.nodes.filter((n) =>
-    ["independent", "transferred", "retained"].includes(n.state),
-  ).length;
+  const { observedSkills, verifiedSkills } = useMemo(() => {
+    let observed = 0;
+    let verified = 0;
+    for (const n of initialDashboard.skill_graph.nodes) {
+      if (n.state !== "unobserved") observed += 1;
+      if (
+        n.state === "independent" ||
+        n.state === "transferred" ||
+        n.state === "retained"
+      ) {
+        verified += 1;
+      }
+    }
+    return { observedSkills: observed, verifiedSkills: verified };
+  }, [initialDashboard.skill_graph.nodes]);
 
   async function handleSelectTrack(slug: TrackSlug) {
+    if (savingTrack !== null || trackStatus.selected_track_slug === slug) return;
+    const previousTrackStatus = trackStatus;
     setTrackError(null);
     setSavingTrack(slug);
+    // Optimistically reflect track selection immediately; roll back on error
+    setTrackStatus((prev) => ({ ...prev, selected_track_slug: slug }));
     try {
       const updated = await selectLearningTrack(accessToken, slug);
       setTrackStatus(updated);
     } catch (err) {
+      setTrackStatus(previousTrackStatus);
       setTrackError(
         err instanceof Error ? err.message : "Could not update track.",
       );

@@ -4,7 +4,6 @@ import asyncio
 import time
 from datetime import UTC, datetime, timedelta
 
-import httpx
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 
@@ -16,6 +15,7 @@ from app.api.v1.deps import (
 from app.core.config import Settings, get_settings
 from app.core.database import DatabaseManager, get_db_manager
 from app.core.errors import AppError
+from app.core.http_client import shared_http_client
 from app.integrations.judge0.client import build_judge0_auth_headers, is_judge0_configured
 from app.integrations.onlinecompiler.client import (
     CloudReadinessSnapshot,
@@ -78,39 +78,50 @@ async def get_admin_operations_health(
             else "Database connectivity check failed.",
         )
 
+    async def _probe_worker_summary() -> tuple[int, int, float | None, str | None]:
+        if not is_worker_queue_mode(settings):
+            return 0, 0, None, None
+        w_start = time.perf_counter()
+        try:
+            async with db_manager.session_scope() as db_sess:
+                q_repo = ExecutionQueueRepository(db_sess)
+                active_w, _, q_depth = await q_repo.get_online_workers_summary(
+                    heartbeat_ttl_seconds=settings.execution_worker_heartbeat_ttl_seconds
+                )
+                return active_w, q_depth, round((time.perf_counter() - w_start) * 1000, 2), None
+        except Exception as exc:
+            return 0, 0, round((time.perf_counter() - w_start) * 1000, 2), type(exc).__name__
+
+    worker_summary_task = asyncio.create_task(_probe_worker_summary())
+
     async def _probe_judge0() -> tuple[bool, OperationalCheckStatus]:
         ok = False
         lat: float | None = None
         detail = "Judge0 endpoint unreachable."
         j_start = time.perf_counter()
         if is_worker_queue_mode(settings):
-            try:
-                async with db_manager.session_scope() as db_sess:
-                    q_repo = ExecutionQueueRepository(db_sess)
-                    active_workers, _, q_depth = await q_repo.get_online_workers_summary(
-                        heartbeat_ttl_seconds=settings.execution_worker_heartbeat_ttl_seconds
-                    )
-                    lat = round((time.perf_counter() - j_start) * 1000, 2)
-                    ok = active_workers > 0
-                    detail = (
-                        f"Execution queue worker online "
-                        f"(workers={active_workers}, queue={q_depth})."
-                        if ok
-                        else f"Execution queue worker offline (queue={q_depth})."
-                    )
-            except Exception as exc:
-                lat = round((time.perf_counter() - j_start) * 1000, 2)
-                detail = f"Worker queue health check failed ({type(exc).__name__})."
+            active_workers, q_depth, w_lat, w_err = await worker_summary_task
+            lat = w_lat
+            if w_err is not None:
+                detail = f"Worker queue health check failed ({w_err})."
+            else:
+                ok = active_workers > 0
+                detail = (
+                    f"Execution queue worker online (workers={active_workers}, queue={q_depth})."
+                    if ok
+                    else f"Execution queue worker offline (queue={q_depth})."
+                )
         elif not is_judge0_configured(settings):
             lat = 0.0
             detail = "Judge0 CE is disabled or not configured yet (code execution unavailable)."
         else:
             try:
                 headers = build_judge0_auth_headers(settings) or None
-                async with httpx.AsyncClient(timeout=1.5) as client:
+                async with shared_http_client(timeout=1.5) as client:
                     resp = await client.get(
                         f"{settings.judge0_base_url.rstrip('/')}/about",
                         headers=headers,
+                        timeout=1.5,
                     )
                     lat = round((time.perf_counter() - j_start) * 1000, 2)
                     if resp.status_code == 200:
@@ -138,23 +149,18 @@ async def get_admin_operations_health(
         detail = "Piston fallback disabled."
         p_start = time.perf_counter()
         if is_worker_queue_mode(settings) and not is_piston_configured(settings):
-            try:
-                async with db_manager.session_scope() as db_sess:
-                    q_repo = ExecutionQueueRepository(db_sess)
-                    active_workers, _, _ = await q_repo.get_online_workers_summary(
-                        heartbeat_ttl_seconds=settings.execution_worker_heartbeat_ttl_seconds
-                    )
-                    lat = round((time.perf_counter() - p_start) * 1000, 2)
-                    ok = active_workers > 0
-                    detail = (
-                        f"Managed by online outbound execution worker "
-                        f"(workers={active_workers}; local Piston failover active if Judge0 fails)."
-                        if ok
-                        else "Managed by outbound execution worker (currently offline)."
-                    )
-            except Exception as exc:
-                lat = round((time.perf_counter() - p_start) * 1000, 2)
-                detail = f"Worker-managed Piston check failed ({type(exc).__name__})."
+            active_workers, _, w_lat, w_err = await worker_summary_task
+            lat = w_lat
+            if w_err is not None:
+                detail = f"Worker-managed Piston check failed ({w_err})."
+            else:
+                ok = active_workers > 0
+                detail = (
+                    f"Managed by online outbound execution worker "
+                    f"(workers={active_workers}; local Piston failover active if Judge0 fails)."
+                    if ok
+                    else "Managed by outbound execution worker (currently offline)."
+                )
             return ok, OperationalCheckStatus(
                 name="piston_fallback",
                 status="ok" if ok else "unavailable",
@@ -165,9 +171,10 @@ async def get_admin_operations_health(
             lat = 0.0
         else:
             try:
-                async with httpx.AsyncClient(timeout=1.2) as client:
+                async with shared_http_client(timeout=1.2) as client:
                     p_resp = await client.get(
-                        f"{settings.piston_base_url.rstrip('/')}/api/v2/runtimes"
+                        f"{settings.piston_base_url.rstrip('/')}/api/v2/runtimes",
+                        timeout=1.2,
                     )
                     lat = round((time.perf_counter() - p_start) * 1000, 2)
                     if p_resp.status_code == 200:
@@ -271,32 +278,19 @@ async def get_admin_operations_health(
             readiness,
         )
 
-    async def _probe_worker_summary() -> tuple[int, int]:
-        if not is_worker_queue_mode(settings):
-            return 0, 0
-        try:
-            async with db_manager.session_scope() as db_sess:
-                q_repo = ExecutionQueueRepository(db_sess)
-                active_w, _, q_depth = await q_repo.get_online_workers_summary(
-                    heartbeat_ttl_seconds=settings.execution_worker_heartbeat_ttl_seconds
-                )
-                return active_w, q_depth
-        except Exception:
-            return 0, 0
-
     (
         (db_ok, db_check),
         (cloud_ok, cloud_check, cloud_usage_snap, cloud_readiness_snap),
         (judge0_ok, judge0_check),
         (piston_ok, piston_check),
-        (active_workers_count, queue_depth_count),
+        (active_workers_count, queue_depth_count, _, _),
         ml_status,
     ) = await asyncio.gather(
         _probe_db(),
         _probe_onlinecompiler(),
         _probe_judge0(),
         _probe_piston(),
-        _probe_worker_summary(),
+        worker_summary_task,
         asyncio.to_thread(get_ml_classifier_service(settings).get_status_summary),
     )
 

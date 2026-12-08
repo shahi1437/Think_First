@@ -5,13 +5,24 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-import httpx
 import jwt
 from fastapi import status
-from jwt import InvalidTokenError, PyJWK, PyJWKError
+from jwt import (
+    ExpiredSignatureError,
+    ImmatureSignatureError,
+    InvalidAlgorithmError,
+    InvalidAudienceError,
+    InvalidIssuerError,
+    InvalidSignatureError,
+    InvalidTokenError,
+    MissingRequiredClaimError,
+    PyJWK,
+    PyJWKError,
+)
 
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.core.http_client import shared_http_client
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -32,8 +43,8 @@ JWKSFetcher = Callable[[str], Awaitable[dict[str, Any]]]
 
 
 async def _default_jwks_fetcher(jwks_url: str, timeout: float = 5.0) -> dict[str, Any]:
-    async with httpx.AsyncClient(timeout=timeout) as client:
-        response = await client.get(jwks_url)
+    async with shared_http_client(timeout=timeout) as client:
+        response = await client.get(jwks_url, timeout=timeout)
         response.raise_for_status()
         payload = response.json()
         if not isinstance(payload, dict) or not isinstance(payload.get("keys"), list):
@@ -60,13 +71,14 @@ class SupabaseJWTVerifier:
         self._refresh_lock = asyncio.Lock()
 
     def _require_supabase_url(self) -> str:
-        if not self._settings.supabase_url:
+        normalized = (self._settings.supabase_url or "").strip().rstrip("/")
+        if not normalized:
             raise AppError(
                 code="AUTH_NOT_CONFIGURED",
                 message="Authentication provider is not configured on the backend.",
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
-        return self._settings.supabase_url.rstrip("/")
+        return normalized
 
     async def _fetch_jwks(self, force_refresh: bool = False) -> dict[str, dict[str, Any]]:
         now = time.monotonic()
@@ -133,10 +145,17 @@ class SupabaseJWTVerifier:
     async def verify_token(self, token: str) -> AuthenticatedPrincipal:
         """Cryptographically verify a Bearer JWT and extract the authenticated principal."""
         base_url = self._require_supabase_url()
+        expected_issuer = f"{base_url}/auth/v1"
+        expected_audience = (self._settings.supabase_jwt_audience or "").strip() or "authenticated"
 
         try:
             header = jwt.get_unverified_header(token)
         except InvalidTokenError as exc:
+            logger.warning(
+                "jwt_validation_failed",
+                reason="invalid_header",
+                error_type=type(exc).__name__,
+            )
             raise AppError(
                 code="UNAUTHORIZED",
                 message="Invalid authentication token header.",
@@ -146,12 +165,22 @@ class SupabaseJWTVerifier:
         alg = header.get("alg")
         kid = header.get("kid")
         if not isinstance(alg, str) or alg not in ALLOWED_ASYMMETRIC_ALGORITHMS:
+            logger.warning(
+                "jwt_validation_failed",
+                reason="unsupported_algorithm",
+                alg=alg if isinstance(alg, str) else None,
+            )
             raise AppError(
                 code="UNAUTHORIZED",
                 message="Unsupported token signing algorithm.",
                 status_code=status.HTTP_401_UNAUTHORIZED,
             )
         if not isinstance(kid, str) or not kid:
+            logger.warning(
+                "jwt_validation_failed",
+                reason="missing_kid",
+                alg=alg,
+            )
             raise AppError(
                 code="UNAUTHORIZED",
                 message="Missing token signing key identifier.",
@@ -164,6 +193,13 @@ class SupabaseJWTVerifier:
             keys = await self._fetch_jwks(force_refresh=True)
             jwk_dict = keys.get(kid)
         if jwk_dict is None:
+            logger.warning(
+                "jwt_validation_failed",
+                reason="unknown_signing_key",
+                alg=alg,
+                kid=kid,
+                cached_kid_count=len(keys),
+            )
             raise AppError(
                 code="UNAUTHORIZED",
                 message="Unknown token signing key identifier.",
@@ -176,11 +212,105 @@ class SupabaseJWTVerifier:
                 token,
                 key=signing_key,
                 algorithms=[alg],
-                audience=self._settings.supabase_jwt_audience,
-                issuer=f"{base_url}/auth/v1",
+                audience=expected_audience,
+                issuer=expected_issuer,
                 options={"require": ["sub", "exp", "aud", "iss"]},
             )
+        except ExpiredSignatureError as exc:
+            logger.warning(
+                "jwt_validation_failed",
+                reason="expired_token",
+                alg=alg,
+                kid=kid,
+            )
+            raise AppError(
+                code="UNAUTHORIZED",
+                message="Authentication token validation failed.",
+                status_code=status.HTTP_401_UNAUTHORIZED,
+            ) from exc
+        except InvalidSignatureError as exc:
+            logger.warning(
+                "jwt_validation_failed",
+                reason="invalid_signature",
+                alg=alg,
+                kid=kid,
+            )
+            raise AppError(
+                code="UNAUTHORIZED",
+                message="Authentication token validation failed.",
+                status_code=status.HTTP_401_UNAUTHORIZED,
+            ) from exc
+        except InvalidIssuerError as exc:
+            logger.warning(
+                "jwt_validation_failed",
+                reason="invalid_issuer",
+                alg=alg,
+                kid=kid,
+                expected_issuer=expected_issuer,
+            )
+            raise AppError(
+                code="UNAUTHORIZED",
+                message="Authentication token validation failed.",
+                status_code=status.HTTP_401_UNAUTHORIZED,
+            ) from exc
+        except InvalidAudienceError as exc:
+            logger.warning(
+                "jwt_validation_failed",
+                reason="invalid_audience",
+                alg=alg,
+                kid=kid,
+                expected_audience=expected_audience,
+            )
+            raise AppError(
+                code="UNAUTHORIZED",
+                message="Authentication token validation failed.",
+                status_code=status.HTTP_401_UNAUTHORIZED,
+            ) from exc
+        except InvalidAlgorithmError as exc:
+            logger.warning(
+                "jwt_validation_failed",
+                reason="unsupported_algorithm",
+                alg=alg,
+                kid=kid,
+            )
+            raise AppError(
+                code="UNAUTHORIZED",
+                message="Authentication token validation failed.",
+                status_code=status.HTTP_401_UNAUTHORIZED,
+            ) from exc
+        except ImmatureSignatureError as exc:
+            logger.warning(
+                "jwt_validation_failed",
+                reason="immature_token",
+                alg=alg,
+                kid=kid,
+            )
+            raise AppError(
+                code="UNAUTHORIZED",
+                message="Authentication token validation failed.",
+                status_code=status.HTTP_401_UNAUTHORIZED,
+            ) from exc
+        except MissingRequiredClaimError as exc:
+            logger.warning(
+                "jwt_validation_failed",
+                reason="missing_required_claim",
+                alg=alg,
+                kid=kid,
+                claim=exc.claim,
+            )
+            raise AppError(
+                code="UNAUTHORIZED",
+                message="Authentication token validation failed.",
+                status_code=status.HTTP_401_UNAUTHORIZED,
+            ) from exc
         except (InvalidTokenError, PyJWKError) as exc:
+            logger.warning(
+                "jwt_validation_failed",
+                reason="invalid_signing_key" if isinstance(exc, PyJWKError) else "invalid_token",
+                alg=alg,
+                kid=kid,
+                error_type=type(exc).__name__,
+            )
             raise AppError(
                 code="UNAUTHORIZED",
                 message="Authentication token validation failed.",
@@ -191,6 +321,12 @@ class SupabaseJWTVerifier:
         try:
             user_id = UUID(str(sub))
         except (ValueError, TypeError) as exc:
+            logger.warning(
+                "jwt_validation_failed",
+                reason="invalid_subject_claim",
+                alg=alg,
+                kid=kid,
+            )
             raise AppError(
                 code="UNAUTHORIZED",
                 message="Invalid subject claim in authentication token.",

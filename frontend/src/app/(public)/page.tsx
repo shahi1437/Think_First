@@ -154,7 +154,7 @@ const steps = [
 
 export default function LandingPage() {
   return (
-    <div className="tf-portal-canvas flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-[#070d1a] dark:text-slate-100">
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-[#070d1a] dark:text-slate-100">
       <PublicNavbar />
 
       {/* Hero Section — Immediate LCP (no opacity-0 delay on above-the-fold text) */}

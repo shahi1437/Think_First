@@ -9,19 +9,51 @@
 :root {
   --surface-canvas: #f8fafc;
   --surface-card: #ffffff;
+  --surface-elevated: #ffffff;
   --surface-subtle: #f1f5f9;
+  --surface-inset: #e2e8f0;
+  --surface-input: #ffffff;
+  --surface-disabled: #f1f5f9;
+  --surface-hover: #f1f5f9;
+  --surface-hover-strong: #e2e8f0;
   --surface-navy: #070d1a;
   --surface-navy-elevated: #0f172a;
   --surface-navy-panel: #131f38;
   --ink-primary: #0f172a;
   --ink-secondary: #475569;
   --ink-muted: #64748b;
+  --ink-placeholder: #64748b;
+  --ink-disabled: #64748b;
   --accent-primary: #2563eb;
   --accent-indigo: #4f46e5;
   --accent-violet: #6366f1;
   --accent-teal: #0f766e;
   --border-subtle: #e2e8f0;
   --border-strong: #cbd5e1;
+  --border-divider: #e2e8f0;
+  --focus-ring: #4f46e5;
+  --chart-track: #e2e8f0;
+  --status-indigo-bg: #eef2ff;
+  --status-indigo-border: #c7d2fe;
+  --status-indigo-ink: #3730a3;
+  --status-blue-bg: #eff6ff;
+  --status-blue-border: #bfdbfe;
+  --status-blue-ink: #1e40af;
+  --status-emerald-bg: #ecfdf5;
+  --status-emerald-border: #a7f3d0;
+  --status-emerald-ink: #065f46;
+  --status-teal-bg: #f0fdfa;
+  --status-teal-border: #99f6e4;
+  --status-teal-ink: #115e59;
+  --status-amber-bg: #fffbeb;
+  --status-amber-border: #fde68a;
+  --status-amber-ink: #92400e;
+  --status-rose-bg: #fff1f2;
+  --status-rose-border: #fecdd3;
+  --status-rose-ink: #9f1239;
+  --status-violet-bg: #f5f3ff;
+  --status-violet-border: #ddd6fe;
+  --status-violet-ink: #5b21b6;
   --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
   --shadow-elevated: 0 8px 24px rgba(15, 23, 42, 0.08);
 }
@@ -29,15 +61,48 @@
 html.dark {
   --surface-canvas: #070d1a;
   --surface-card: #0f172a;
+  --surface-elevated: #162136;
   --surface-subtle: #162136;
+  --surface-inset: #1e293b;
+  --surface-input: #0b1221;
+  --surface-disabled: #111b2e;
+  --surface-hover: #1e293b;
+  --surface-hover-strong: #273549;
   --ink-primary: #f1f5f9;
   --ink-secondary: #cbd5e1;
   --ink-muted: #94a3b8;
+  --ink-placeholder: #94a3b8;
+  --ink-disabled: #94a3b8;
   --accent-primary: #60a5fa;
   --accent-indigo: #818cf8;
   --accent-violet: #a78bfa;
-  --border-subtle: #1e293b;
-  --border-strong: #334155;
+  --accent-teal: #5eead4;
+  --border-subtle: #28354d;
+  --border-strong: #475569;
+  --border-divider: #1e293b;
+  --focus-ring: #818cf8;
+  --chart-track: #1e293b;
+  --status-indigo-bg: rgba(49, 46, 129, 0.36);
+  --status-indigo-border: rgba(129, 140, 248, 0.45);
+  --status-indigo-ink: #c7d2fe;
+  --status-blue-bg: rgba(30, 58, 138, 0.36);
+  --status-blue-border: rgba(96, 165, 250, 0.45);
+  --status-blue-ink: #bfdbfe;
+  --status-emerald-bg: rgba(6, 78, 59, 0.4);
+  --status-emerald-border: rgba(52, 211, 153, 0.45);
+  --status-emerald-ink: #a7f3d0;
+  --status-teal-bg: rgba(19, 78, 74, 0.4);
+  --status-teal-border: rgba(45, 212, 191, 0.45);
+  --status-teal-ink: #99f6e4;
+  --status-amber-bg: rgba(120, 53, 15, 0.42);
+  --status-amber-border: rgba(251, 191, 36, 0.45);
+  --status-amber-ink: #fde68a;
+  --status-rose-bg: rgba(136, 19, 55, 0.42);
+  --status-rose-border: rgba(251, 113, 133, 0.48);
+  --status-rose-ink: #fecdd3;
+  --status-violet-bg: rgba(76, 29, 149, 0.38);
+  --status-violet-border: rgba(167, 139, 250, 0.45);
+  --status-violet-ink: #ddd6fe;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
@@ -104,59 +169,365 @@ html.dark {
 }
 
 /* ============================================================================
-   Cohesive Dark Theme Surface & Typography Harmony for Portal Pages
-   (Keeps existing utility-styled feature components legible in Dark Mode)
+   Cohesive Dark Theme Surface, Semantic Status & Typography Harmony
+   Placed inside @layer utilities with explicit :not([class*="dark:..."]) guards
+   so component-level dark:* utilities always take precedence cleanly while
+   legacy light-styled portal views stay WCAG 2.2 AA legible in Dark Mode.
+   Light Mode is completely unaffected (scoped strictly under html.dark).
    ============================================================================ */
 
-html.dark .tf-portal-canvas {
-  background-color: var(--surface-canvas);
-  color: var(--ink-primary);
-}
+@layer utilities {
+  html.dark .tf-portal-canvas {
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
+  }
 
-html.dark .tf-portal-canvas .bg-white,
-html.dark .tf-portal-canvas .bg-white\/95 {
-  background-color: #0f172a;
-}
+  /* Neutral surfaces */
+  html.dark .tf-portal-canvas [class~="bg-white"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-white/95"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-white/90"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-white/80"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-white/70"]:not([class*="dark:bg-"]) {
+    background-color: var(--surface-card);
+  }
 
-html.dark .tf-portal-canvas .bg-\[\#f7f8fa\],
-html.dark .tf-portal-canvas .bg-slate-50,
-html.dark .tf-portal-canvas .bg-slate-50\/70,
-html.dark .tf-portal-canvas .bg-slate-100,
-html.dark .tf-portal-canvas .bg-slate-100\/80 {
-  background-color: #162136;
-}
+  html.dark .tf-portal-canvas [class~="bg-[#f7f8fa]"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-[#f7f8fa]/70"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-slate-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-slate-50/50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-slate-50/60"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-slate-50/70"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-slate-50/80"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-slate-100"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-slate-100/80"]:not([class*="dark:bg-"]) {
+    background-color: var(--surface-subtle);
+  }
 
-html.dark .tf-portal-canvas .border-slate-200,
-html.dark .tf-portal-canvas .border-slate-300 {
-  border-color: #1e293b;
-}
+  html.dark .tf-portal-canvas [class~="bg-slate-200"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-slate-200/80"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-slate-300"]:not([class*="dark:bg-"]) {
+    background-color: var(--chart-track);
+  }
 
-html.dark .tf-portal-canvas .text-slate-950,
-html.dark .tf-portal-canvas .text-slate-900,
-html.dark .tf-portal-canvas .text-slate-800 {
-  color: #f1f5f9;
-}
+  /* Semantic pastel status surfaces (prevent white-on-pastel invisible text) */
+  html.dark .tf-portal-canvas [class~="bg-indigo-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-indigo-50/40"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-indigo-50/50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-indigo-50/60"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-indigo-50/70"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-indigo-50/80"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-indigo-50/90"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-indigo-100"]:not([class*="dark:bg-"]) {
+    background-color: var(--status-indigo-bg);
+  }
 
-html.dark .tf-portal-canvas .text-slate-700,
-html.dark .tf-portal-canvas .text-slate-600 {
-  color: #cbd5e1;
-}
+  html.dark .tf-portal-canvas [class~="bg-blue-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-blue-50/70"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-blue-100"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-sky-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-sky-50/70"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-sky-100"]:not([class*="dark:bg-"]) {
+    background-color: var(--status-blue-bg);
+  }
 
-html.dark .tf-portal-canvas .text-slate-500 {
-  color: #94a3b8;
-}
+  html.dark .tf-portal-canvas [class~="bg-emerald-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-emerald-50/40"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-emerald-50/60"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-emerald-50/70"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-emerald-50/80"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-emerald-100"]:not([class*="dark:bg-"]) {
+    background-color: var(--status-emerald-bg);
+  }
 
-html.dark .tf-portal-canvas input,
-html.dark .tf-portal-canvas select,
-html.dark .tf-portal-canvas textarea {
-  background-color: #0b1221;
-  border-color: #334155;
-  color: #f1f5f9;
-}
+  html.dark .tf-portal-canvas [class~="bg-teal-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-teal-50/40"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-teal-50/50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-teal-50/60"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-teal-50/70"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-teal-50/80"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-teal-100"]:not([class*="dark:bg-"]) {
+    background-color: var(--status-teal-bg);
+  }
 
-html.dark .tf-portal-canvas input::placeholder,
-html.dark .tf-portal-canvas textarea::placeholder {
-  color: #64748b;
+  html.dark .tf-portal-canvas [class~="bg-amber-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-amber-50/40"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-amber-50/60"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-amber-50/70"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-amber-50/80"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-amber-100"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-yellow-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-orange-50"]:not([class*="dark:bg-"]) {
+    background-color: var(--status-amber-bg);
+  }
+
+  html.dark .tf-portal-canvas [class~="bg-rose-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-rose-50/60"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-rose-50/70"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-rose-50/80"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-rose-100"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-red-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-red-100"]:not([class*="dark:bg-"]) {
+    background-color: var(--status-rose-bg);
+  }
+
+  html.dark .tf-portal-canvas [class~="bg-violet-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-violet-100"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-purple-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-purple-100"]:not([class*="dark:bg-"]) {
+    background-color: var(--status-violet-bg);
+  }
+
+  /* Dark-on-dark interactive buttons & active pills -> crisp high-contrast indigo */
+  html.dark .tf-portal-canvas button[class~="bg-[#0b1221]"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas a[class~="bg-[#0b1221]"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas button[class~="bg-slate-900"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas a[class~="bg-slate-900"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas button[class~="bg-slate-950"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas a[class~="bg-slate-950"]:not([class*="dark:bg-"]) {
+    background-color: #4f46e5;
+    border-color: #6366f1;
+    color: #ffffff;
+  }
+
+  html.dark .tf-portal-canvas button[class~="bg-[#0b1221]"]:hover:not(:disabled):not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas a[class~="bg-[#0b1221]"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas button[class~="bg-slate-900"]:hover:not(:disabled):not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas a[class~="bg-slate-900"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas button[class~="bg-slate-950"]:hover:not(:disabled):not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas a[class~="bg-slate-950"]:hover:not([class*="dark:hover:bg-"]) {
+    background-color: #4338ca;
+    color: #ffffff;
+  }
+
+  /* Neutral borders, dividers & rings */
+  html.dark .tf-portal-canvas [class~="border-slate-100"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-slate-200"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-[#D8E2DC]"]:not([class*="dark:border-"]) {
+    border-color: var(--border-subtle);
+  }
+
+  html.dark .tf-portal-canvas [class~="border-slate-300"]:not([class*="dark:border-"]) {
+    border-color: var(--border-strong);
+  }
+
+  html.dark .tf-portal-canvas [class~="divide-slate-100"]:not([class*="dark:divide-"]) > :not(:last-child),
+  html.dark .tf-portal-canvas [class~="divide-slate-200"]:not([class*="dark:divide-"]) > :not(:last-child) {
+    border-color: var(--border-divider);
+  }
+
+  html.dark .tf-portal-canvas [class~="ring-slate-200"]:not([class*="dark:ring-"]) {
+    --tw-ring-color: var(--border-subtle);
+  }
+
+  /* Semantic borders */
+  html.dark .tf-portal-canvas [class~="border-indigo-200"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-indigo-300"]:not([class*="dark:border-"]) {
+    border-color: var(--status-indigo-border);
+  }
+
+  html.dark .tf-portal-canvas [class~="border-blue-200"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-blue-300"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-sky-200"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-sky-300"]:not([class*="dark:border-"]) {
+    border-color: var(--status-blue-border);
+  }
+
+  html.dark .tf-portal-canvas [class~="border-emerald-200"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-emerald-300"]:not([class*="dark:border-"]) {
+    border-color: var(--status-emerald-border);
+  }
+
+  html.dark .tf-portal-canvas [class~="border-teal-200"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-teal-300"]:not([class*="dark:border-"]) {
+    border-color: var(--status-teal-border);
+  }
+
+  html.dark .tf-portal-canvas [class~="border-amber-200"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-amber-300"]:not([class*="dark:border-"]) {
+    border-color: var(--status-amber-border);
+  }
+
+  html.dark .tf-portal-canvas [class~="border-rose-200"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-rose-300"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-red-200"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-red-300"]:not([class*="dark:border-"]) {
+    border-color: var(--status-rose-border);
+  }
+
+  html.dark .tf-portal-canvas [class~="border-violet-200"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-violet-300"]:not([class*="dark:border-"]) {
+    border-color: var(--status-violet-border);
+  }
+
+  /* Neutral text hierarchy */
+  html.dark .tf-portal-canvas [class~="text-slate-950"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-slate-900"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-slate-800"]:not([class*="dark:text-"]) {
+    color: var(--ink-primary);
+  }
+
+  html.dark .tf-portal-canvas [class~="text-slate-700"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-slate-600"]:not([class*="dark:text-"]) {
+    color: var(--ink-secondary);
+  }
+
+  html.dark .tf-portal-canvas [class~="text-slate-500"]:not([class*="dark:text-"]) {
+    color: var(--ink-muted);
+  }
+
+  /* Semantic colored text -> WCAG AA high-contrast dark mode ink (>= 9:1) */
+  html.dark .tf-portal-canvas [class~="text-indigo-600"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-indigo-700"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-indigo-800"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-indigo-800/80"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-indigo-900"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-indigo-950"]:not([class*="dark:text-"]) {
+    color: var(--status-indigo-ink);
+  }
+
+  html.dark .tf-portal-canvas [class~="text-blue-600"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-blue-700"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-blue-800"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-blue-900"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-sky-700"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-sky-800"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-sky-900"]:not([class*="dark:text-"]) {
+    color: var(--status-blue-ink);
+  }
+
+  html.dark .tf-portal-canvas [class~="text-emerald-600"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-emerald-700"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-emerald-800"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-emerald-900"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-emerald-950"]:not([class*="dark:text-"]) {
+    color: var(--status-emerald-ink);
+  }
+
+  html.dark .tf-portal-canvas [class~="text-teal-600"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-teal-700"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-teal-800"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-teal-900"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-teal-950"]:not([class*="dark:text-"]) {
+    color: var(--status-teal-ink);
+  }
+
+  html.dark .tf-portal-canvas [class~="text-amber-600"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-amber-700"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-amber-800"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-amber-900"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-amber-950"]:not([class*="dark:text-"]) {
+    color: var(--status-amber-ink);
+  }
+
+  html.dark .tf-portal-canvas [class~="text-rose-600"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-rose-700"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-rose-800"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-rose-900"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-rose-950"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-red-600"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-red-700"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-red-800"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-red-900"]:not([class*="dark:text-"]) {
+    color: var(--status-rose-ink);
+  }
+
+  html.dark .tf-portal-canvas [class~="text-violet-600"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-violet-700"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-violet-800"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-violet-900"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-purple-700"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-purple-800"]:not([class*="dark:text-"]) {
+    color: var(--status-violet-ink);
+  }
+
+  /* Interactive Hover states: eliminate white flashes & dark-on-dark hover text */
+  html.dark .tf-portal-canvas [class~="hover:bg-white"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas [class~="hover:bg-slate-50"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas [class~="hover:bg-slate-50/70"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas [class~="hover:bg-slate-100"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas [class~="hover:bg-slate-200"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas [class~="hover:bg-slate-200/70"]:hover:not([class*="dark:hover:bg-"]) {
+    background-color: var(--surface-hover);
+  }
+
+  html.dark .tf-portal-canvas [class~="hover:bg-indigo-50"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas [class~="hover:bg-indigo-50/40"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas [class~="hover:bg-indigo-100"]:hover:not([class*="dark:hover:bg-"]) {
+    background-color: rgba(79, 70, 229, 0.28);
+  }
+
+  html.dark .tf-portal-canvas [class~="hover:bg-teal-50"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas [class~="hover:bg-teal-100"]:hover:not([class*="dark:hover:bg-"]) {
+    background-color: rgba(20, 184, 166, 0.25);
+  }
+
+  html.dark .tf-portal-canvas [class~="hover:bg-emerald-50"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas [class~="hover:bg-emerald-100"]:hover:not([class*="dark:hover:bg-"]) {
+    background-color: rgba(16, 185, 129, 0.25);
+  }
+
+  html.dark .tf-portal-canvas [class~="hover:bg-rose-50"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas [class~="hover:bg-rose-100"]:hover:not([class*="dark:hover:bg-"]) {
+    background-color: rgba(244, 63, 94, 0.25);
+  }
+
+  html.dark .tf-portal-canvas [class~="hover:bg-amber-50"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas [class~="hover:bg-amber-100"]:hover:not([class*="dark:hover:bg-"]) {
+    background-color: rgba(245, 158, 11, 0.25);
+  }
+
+  html.dark .tf-portal-canvas [class~="hover:text-slate-800"]:hover:not([class*="dark:hover:text-"]),
+  html.dark .tf-portal-canvas [class~="hover:text-slate-900"]:hover:not([class*="dark:hover:text-"]),
+  html.dark .tf-portal-canvas [class~="hover:text-slate-950"]:hover:not([class*="dark:hover:text-"]) {
+    color: var(--ink-primary);
+  }
+
+  html.dark .tf-portal-canvas [class~="hover:text-teal-900"]:hover:not([class*="dark:hover:text-"]),
+  html.dark .tf-portal-canvas [class~="hover:text-teal-800"]:hover:not([class*="dark:hover:text-"]) {
+    color: #ccfbf1;
+  }
+
+  html.dark .tf-portal-canvas [class~="hover:text-indigo-800"]:hover:not([class*="dark:hover:text-"]),
+  html.dark .tf-portal-canvas [class~="hover:text-indigo-900"]:hover:not([class*="dark:hover:text-"]) {
+    color: #e0e7ff;
+  }
+
+  /* Form controls, placeholders, accessible focus rings & disabled states */
+  html.dark .tf-portal-canvas input:not([type="checkbox"]):not([type="radio"]):not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas select:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas textarea:not([class*="dark:bg-"]) {
+    background-color: var(--surface-input);
+    border-color: var(--border-strong);
+    color: var(--ink-primary);
+  }
+
+  html.dark .tf-portal-canvas select option {
+    background-color: var(--surface-card);
+    color: var(--ink-primary);
+  }
+
+  html.dark .tf-portal-canvas input::placeholder,
+  html.dark .tf-portal-canvas textarea::placeholder {
+    color: var(--ink-placeholder);
+    opacity: 1;
+  }
+
+  html.dark .tf-portal-canvas input:focus,
+  html.dark .tf-portal-canvas select:focus,
+  html.dark .tf-portal-canvas textarea:focus {
+    border-color: var(--focus-ring);
+    box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.35);
+  }
+
+  html.dark .tf-portal-canvas input:disabled,
+  html.dark .tf-portal-canvas select:disabled,
+  html.dark .tf-portal-canvas textarea:disabled,
+  html.dark .tf-portal-canvas [class~="disabled:bg-slate-100"]:disabled {
+    background-color: var(--surface-disabled);
+    border-color: var(--border-subtle);
+    color: var(--ink-disabled);
+    opacity: 0.85;
+  }
 }
 
 /* ============================================================================

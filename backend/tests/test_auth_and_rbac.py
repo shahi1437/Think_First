@@ -6,13 +6,15 @@ from uuid import UUID, uuid4
 
 import jwt
 import pytest
-from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from jwt.algorithms import RSAAlgorithm
+from jwt.algorithms import ECAlgorithm, RSAAlgorithm
 
 from app.api.v1.deps import get_identity_repository, get_jwt_verifier
+from app.core import security as security_module
 from app.core.config import Settings
+from app.core.errors import AppError
 from app.core.security import SupabaseJWTVerifier
 from app.main import create_app
 from app.repositories.identity import AuditRecord, PreferencesRecord, UserRecord
@@ -940,3 +942,140 @@ async def test_teacher_invitation_no_duplicate_folds_no_truncation_and_paginatio
     assert ip["invitations_offset"] == 1
     assert len(ip["invitations"]) == 3
     assert ip["invitations"][0]["email"] == p1["invitations"][1]["email"]
+
+
+async def test_supabase_jwt_verifier_es256_valid_and_diagnostic_failure_categories(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify valid ES256 Supabase JWTs and safe diagnostic logging for every failure category."""
+    ec_private = ec.generate_private_key(ec.SECP256R1())
+    ec_jwk: dict[str, Any] = json.loads(ECAlgorithm.to_jwk(ec_private.public_key()))
+    ec_kid = "37c72693-3302-4f56-bc63-58f96ce9ae1b"
+    ec_jwk["kid"] = ec_kid
+    ec_jwk["alg"] = "ES256"
+    ec_jwk["use"] = "sig"
+
+    other_ec_private = ec.generate_private_key(ec.SECP256R1())
+
+    # Include trailing space & slash to confirm URL normalization preserves exact issuer & JWKS URL.
+    project_url = "https://vsmrwfoqqjvomtjpypyv.supabase.co"
+    settings = Settings(
+        app_env="test",
+        supabase_url=f"  {project_url}/  ",
+        supabase_jwt_audience="authenticated",
+    )
+    fetched_urls: list[str] = []
+
+    async def fake_jwks_fetcher(url: str) -> dict[str, Any]:
+        fetched_urls.append(url)
+        return {"keys": [ec_jwk]}
+
+    logged_warnings: list[tuple[str, dict[str, Any]]] = []
+
+    def capture_warning(event: str, **kwargs: Any) -> None:
+        logged_warnings.append((event, kwargs))
+
+    monkeypatch.setattr(security_module.logger, "warning", capture_warning)
+
+    verifier = SupabaseJWTVerifier(
+        settings=settings,
+        jwks_fetcher=fake_jwks_fetcher,
+        force_refresh_cooldown_seconds=0.0,
+    )
+
+    user_id = uuid4()
+    now = datetime.now(UTC)
+
+    def sign_es256(
+        *,
+        private_key: ec.EllipticCurvePrivateKey = ec_private,
+        kid: str = ec_kid,
+        issuer: str = f"{project_url}/auth/v1",
+        audience: str = "authenticated",
+        expires_delta: timedelta = timedelta(minutes=30),
+    ) -> str:
+        return jwt.encode(
+            {
+                "sub": str(user_id),
+                "email": "learner@thinkfirst.edu",
+                "iss": issuer,
+                "aud": audience,
+                "iat": int(now.timestamp()),
+                "exp": int((now + expires_delta).timestamp()),
+            },
+            private_key,
+            algorithm="ES256",
+            headers={"kid": kid},
+        )
+
+    # 1. Valid Supabase ES256 access token
+    valid_token = sign_es256()
+    principal = await verifier.verify_token(valid_token)
+    assert principal.user_id == user_id
+    assert principal.email == "learner@thinkfirst.edu"
+    assert fetched_urls == [f"{project_url}/auth/v1/.well-known/jwks.json"]
+    assert logged_warnings == []
+
+    # 2. Expired access token
+    expired_token = sign_es256(expires_delta=timedelta(minutes=-2))
+    with pytest.raises(AppError) as exc_expired:
+        await verifier.verify_token(expired_token)
+    assert exc_expired.value.status_code == 401
+    assert exc_expired.value.code == "UNAUTHORIZED"
+    assert logged_warnings[-1][0] == "jwt_validation_failed"
+    assert logged_warnings[-1][1]["reason"] == "expired_token"
+    assert expired_token not in str(logged_warnings[-1])
+
+    # 3. Invalid issuer
+    wrong_iss_token = sign_es256(issuer="https://other-project.supabase.co/auth/v1")
+    with pytest.raises(AppError) as exc_iss:
+        await verifier.verify_token(wrong_iss_token)
+    assert exc_iss.value.status_code == 401
+    assert logged_warnings[-1][1]["reason"] == "invalid_issuer"
+    assert logged_warnings[-1][1]["expected_issuer"] == f"{project_url}/auth/v1"
+    assert wrong_iss_token not in str(logged_warnings[-1])
+
+    # 4. Invalid audience
+    wrong_aud_token = sign_es256(audience="anon")
+    with pytest.raises(AppError) as exc_aud:
+        await verifier.verify_token(wrong_aud_token)
+    assert exc_aud.value.status_code == 401
+    assert logged_warnings[-1][1]["reason"] == "invalid_audience"
+    assert logged_warnings[-1][1]["expected_audience"] == "authenticated"
+    assert wrong_aud_token not in str(logged_warnings[-1])
+
+    # 5. Invalid signature (different key claiming known kid)
+    wrong_sig_token = sign_es256(private_key=other_ec_private)
+    with pytest.raises(AppError) as exc_sig:
+        await verifier.verify_token(wrong_sig_token)
+    assert exc_sig.value.status_code == 401
+    assert logged_warnings[-1][1]["reason"] == "invalid_signature"
+    assert wrong_sig_token not in str(logged_warnings[-1])
+
+    # 6. Unknown signing key (kid absent even after force refresh)
+    unknown_kid_token = sign_es256(kid="unknown-rotated-kid")
+    with pytest.raises(AppError) as exc_kid:
+        await verifier.verify_token(unknown_kid_token)
+    assert exc_kid.value.status_code == 401
+    assert logged_warnings[-1][1]["reason"] == "unknown_signing_key"
+    assert logged_warnings[-1][1]["kid"] == "unknown-rotated-kid"
+    assert unknown_kid_token not in str(logged_warnings[-1])
+
+    # 7. Unsupported symmetric algorithm (HS256 rejected, never weakened)
+    hs256_token = jwt.encode(
+        {
+            "sub": str(user_id),
+            "iss": f"{project_url}/auth/v1",
+            "aud": "authenticated",
+            "exp": int((now + timedelta(minutes=10)).timestamp()),
+        },
+        "not-a-real-secret-key-32-bytes-minimum!",
+        algorithm="HS256",
+        headers={"kid": ec_kid},
+    )
+    with pytest.raises(AppError) as exc_alg:
+        await verifier.verify_token(hs256_token)
+    assert exc_alg.value.status_code == 401
+    assert logged_warnings[-1][1]["reason"] == "unsupported_algorithm"
+    assert logged_warnings[-1][1]["alg"] == "HS256"
+    assert hs256_token not in str(logged_warnings[-1])

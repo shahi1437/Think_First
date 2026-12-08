@@ -15,7 +15,7 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { fetchProblems } from "@/lib/api-client";
+import { fetchProblems, getAccessTokenSubject } from "@/lib/api-client";
 import type {
   Difficulty,
   ProblemCompletionStatus,
@@ -88,6 +88,11 @@ export function ProblemBankClient({
     recommendedOnly,
   );
 
+  const accountId = useMemo(
+    () => getAccessTokenSubject(accessToken) ?? "anonymous",
+    [accessToken],
+  );
+
   const {
     data,
     isLoading,
@@ -102,6 +107,8 @@ export function ProblemBankClient({
   } = useInfiniteQuery({
     queryKey: [
       "problems",
+      accountId,
+      activeLanguageSlug ?? "",
       debouncedSearch,
       mode,
       difficulty,
@@ -155,12 +162,15 @@ export function ProblemBankClient({
   const latestPage = data?.pages?.[data.pages.length - 1];
   const totalCount = latestPage?.total ?? initialTotal;
   const hasMore = Boolean(hasNextPage);
-  const solvedCount = initialProblems.filter(
-    (p) => p.completion_status === "solved",
-  ).length;
-  const recommendedCount = initialProblems.filter(
-    (p) => p.is_recommended,
-  ).length;
+  const { solvedCount, recommendedCount } = useMemo(() => {
+    let solved = 0;
+    let recommended = 0;
+    for (const p of initialProblems) {
+      if (p.completion_status === "solved") solved += 1;
+      if (p.is_recommended) recommended += 1;
+    }
+    return { solvedCount: solved, recommendedCount: recommended };
+  }, [initialProblems]);
 
   function clearAllFilters() {
     setSearch("");
@@ -466,7 +476,7 @@ export function ProblemBankClient({
               </div>
 
               <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-                <span className="font-mono text-xs text-slate-400">
+                <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
                   {problem.slug}
                 </span>
                 <Link

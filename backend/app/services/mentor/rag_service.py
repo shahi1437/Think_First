@@ -6,6 +6,7 @@ Never indexes or returns hidden Judge0 tests or private reference solutions.
 
 from __future__ import annotations
 
+import asyncio
 from uuid import UUID
 
 from fastapi import status
@@ -29,7 +30,9 @@ from app.services.mentor.knowledge_corpus import (
 )
 
 
-def _to_doc_response(doc: KnowledgeDocument) -> KnowledgeDocumentResponse:
+def _to_doc_response(
+    doc: KnowledgeDocument, *, chunk_count_override: int | None = None
+) -> KnowledgeDocumentResponse:
     return KnowledgeDocumentResponse(
         id=doc.id,
         slug=doc.slug,
@@ -40,7 +43,7 @@ def _to_doc_response(doc: KnowledgeDocument) -> KnowledgeDocumentResponse:
         source_name=doc.source_name,
         source_version=doc.source_version,
         status=doc.status,
-        chunk_count=len(doc.chunks),
+        chunk_count=chunk_count_override if chunk_count_override is not None else len(doc.chunks),
         approved_at=doc.approved_at,
         updated_at=doc.updated_at,
     )
@@ -70,22 +73,41 @@ class RagKnowledgeService:
         self._settings = settings
         self._embedder = LocalSemanticEmbedder(dimensions=settings.rag_embedding_dimensions)
 
+    def _build_embedded_chunks(
+        self,
+        *,
+        content_md: str,
+        language_slug: str,
+        title: str,
+        topic: str,
+        error_codes: list[str] | tuple[str, ...],
+    ) -> list[tuple[int, str, str, list[float]]]:
+        raw_chunks = chunk_markdown_document(content_md)
+        embedded_chunks: list[tuple[int, str, str, list[float]]] = []
+        for idx, (heading, body) in enumerate(raw_chunks):
+            embed_input = format_rag_chunk_embedding_text(
+                language_slug=language_slug,
+                title=title,
+                topic=topic,
+                error_codes=error_codes,
+                heading=heading,
+                body=body,
+            )
+            embedded_chunks.append((idx, heading, body, self._embedder.embed(embed_input)))
+        return embedded_chunks
+
     async def seed_approved_corpus(self, *, actor_id: UUID | None = None) -> int:
         """Idempotently ingest & embed all curated approved multi-language educational documents."""
         ingested = 0
         for doc in ALL_APPROVED_KNOWLEDGE_DOCS:
-            raw_chunks = chunk_markdown_document(doc.content_md)
-            embedded_chunks: list[tuple[int, str, str, list[float]]] = []
-            for idx, (heading, body) in enumerate(raw_chunks):
-                embed_input = format_rag_chunk_embedding_text(
-                    language_slug=doc.language_slug,
-                    title=doc.title,
-                    topic=doc.topic,
-                    error_codes=doc.error_codes,
-                    heading=heading,
-                    body=body,
-                )
-                embedded_chunks.append((idx, heading, body, self._embedder.embed(embed_input)))
+            embedded_chunks = await asyncio.to_thread(
+                self._build_embedded_chunks,
+                content_md=doc.content_md,
+                language_slug=doc.language_slug,
+                title=doc.title,
+                topic=doc.topic,
+                error_codes=doc.error_codes,
+            )
 
             await self._repo.upsert_knowledge_document(
                 slug=doc.slug,
@@ -109,25 +131,20 @@ class RagKnowledgeService:
         actor: UserRecord,
         payload: KnowledgeDocumentCreateRequest,
     ) -> KnowledgeDocumentResponse:
-        raw_chunks = chunk_markdown_document(payload.content_md)
-        if not raw_chunks:
+        embedded_chunks = await asyncio.to_thread(
+            self._build_embedded_chunks,
+            content_md=payload.content_md,
+            language_slug=payload.language_slug,
+            title=payload.title,
+            topic=payload.topic,
+            error_codes=payload.error_codes,
+        )
+        if not embedded_chunks:
             raise AppError(
                 code="EMPTY_KNOWLEDGE_CHUNKS",
                 message="Knowledge document must contain at least one non-empty section.",
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
-
-        embedded_chunks: list[tuple[int, str, str, list[float]]] = []
-        for idx, (heading, body) in enumerate(raw_chunks):
-            embed_input = format_rag_chunk_embedding_text(
-                language_slug=payload.language_slug,
-                title=payload.title,
-                topic=payload.topic,
-                error_codes=payload.error_codes,
-                heading=heading,
-                body=body,
-            )
-            embedded_chunks.append((idx, heading, body, self._embedder.embed(embed_input)))
 
         saved = await self._repo.upsert_knowledge_document(
             slug=payload.slug,
@@ -147,6 +164,10 @@ class RagKnowledgeService:
     async def list_documents(
         self, *, approved_only: bool = False
     ) -> list[KnowledgeDocumentResponse]:
+        batched_loader = getattr(self._repo, "list_knowledge_documents_with_chunk_counts", None)
+        if callable(batched_loader):
+            rows = await batched_loader(approved_only=approved_only)
+            return [_to_doc_response(d, chunk_count_override=cnt) for d, cnt in rows]
         docs = await self._repo.list_knowledge_documents(approved_only=approved_only)
         return [_to_doc_response(d) for d in docs]
 

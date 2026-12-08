@@ -3,11 +3,23 @@
 import dynamic from "next/dynamic";
 import { Loader2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { useTheme } from "@/components/theme-provider";
+
+const MONACO_OPTIONS = {
+  minimap: { enabled: false },
+  fontSize: 14,
+  tabSize: 4,
+  automaticLayout: true,
+  scrollBeyondLastLine: false,
+  wordWrap: "on" as const,
+  padding: { top: 12, bottom: 12 },
+  accessibilitySupport: "on" as const,
+};
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full min-h-[320px] items-center justify-center bg-[#1e1e1e] text-sm text-slate-300">
+    <div className="flex h-full min-h-[320px] items-center justify-center bg-slate-50 text-sm text-slate-700 dark:bg-[#1e1e1e] dark:text-slate-200">
       <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
       <span>Loading Monaco code editor...</span>
     </div>
@@ -35,6 +47,8 @@ export function CodeEditor({
   usePlainTextarea = false,
 }: CodeEditorProps) {
   const editorId = useId();
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
   const [monacoMounted, setMonacoMounted] = useState(false);
   const [fallbackToTextarea, setFallbackToTextarea] =
     useState(usePlainTextarea);
@@ -98,13 +112,16 @@ export function CodeEditor({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         spellCheck={false}
-        className="h-full min-h-[340px] w-full resize-none bg-[#0f172a] p-4 font-mono text-sm leading-relaxed text-slate-100 focus:outline-none"
+        className="h-full min-h-[340px] w-full resize-none bg-white p-4 font-mono text-sm leading-relaxed text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 dark:bg-[#0f172a] dark:text-slate-100"
       />
     );
   }
 
   return (
-    <div className="relative h-[320px] w-full overflow-hidden bg-[#1e1e1e] sm:h-[380px] lg:h-[420px]">
+    <div
+      data-editor-theme={isDark ? "vs-dark" : "vs"}
+      className="relative h-[320px] w-full overflow-hidden bg-white sm:h-[380px] lg:h-[420px] dark:bg-[#1e1e1e]"
+    >
       {fallbackToTextarea && !monacoMounted ? (
         <textarea
           id={`code-editor-fallback-${editorId}`}
@@ -113,13 +130,13 @@ export function CodeEditor({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           spellCheck={false}
-          className="monaco-editor absolute inset-0 z-10 h-full min-h-[340px] w-full resize-none bg-[#0f172a] p-4 font-mono text-sm leading-relaxed text-slate-100 focus:outline-none"
+          className="monaco-editor absolute inset-0 z-10 h-full min-h-[340px] w-full resize-none bg-white p-4 font-mono text-sm leading-relaxed text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 dark:bg-[#0f172a] dark:text-slate-100"
         />
       ) : (
         <MonacoEditor
           height="100%"
           language={language}
-          theme="vs-dark"
+          theme={isDark ? "vs-dark" : "vs"}
           value={value}
           onMount={(editor) => {
             setMonacoMounted(true);
@@ -145,16 +162,7 @@ export function CodeEditor({
             });
           }}
           onChange={(next) => onChange(next ?? "")}
-          options={{
-            minimap: { enabled: false },
-            fontSize: 14,
-            tabSize: 4,
-            automaticLayout: true,
-            scrollBeyondLastLine: false,
-            wordWrap: "on",
-            padding: { top: 12, bottom: 12 },
-            accessibilitySupport: "on",
-          }}
+          options={MONACO_OPTIONS}
         />
       )}
     </div>

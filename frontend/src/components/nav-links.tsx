@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Code2,
+  Database,
   Dna,
   FileCheck2,
   History,
@@ -15,6 +16,7 @@ import {
   Menu,
   RotateCcw,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Users,
   X,
@@ -54,6 +56,8 @@ function getNavIcon(href: string): LucideIcon {
   if (href.includes("/retention")) return RotateCcw;
   if (href.includes("/history")) return History;
   if (href.includes("/settings")) return Settings;
+  if (href === "/admin/security") return ShieldAlert;
+  if (href === "/admin/operations") return Database;
   if (href.includes("/audit")) return ShieldCheck;
   if (href.includes("/review")) return FileCheck2;
   return Layers;
@@ -205,25 +209,25 @@ export function NavLinks({
         </div>
 
         {/* Mobile Compact Bar & Collapsible Drawer */}
-        <div className="relative border-b border-slate-200 bg-white px-4 py-2.5 md:hidden">
+        <div className="relative border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-[#0b1221] md:hidden">
           {pendingHref ? (
             <div
               aria-hidden="true"
-              className="absolute inset-x-0 top-0 h-0.5 bg-teal-600"
+              className="absolute inset-x-0 top-0 h-0.5 bg-teal-600 dark:bg-indigo-400"
             />
           ) : null}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold capitalize text-slate-700">
+              <span className="text-sm font-semibold capitalize text-slate-700 dark:text-slate-200">
                 {PORTAL_LABELS[activeRole]} Navigation
               </span>
               {pendingHref ? (
                 <span
                   role="status"
-                  className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800"
+                  className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800 dark:bg-teal-950/60 dark:text-teal-200"
                 >
                   <Loader2
-                    className="h-3 w-3 animate-spin text-teal-600"
+                    className="h-3 w-3 animate-spin text-teal-600 dark:text-teal-300"
                     aria-hidden="true"
                   />
                   <span>Loading…</span>
@@ -237,7 +241,7 @@ export function NavLinks({
               aria-label={
                 mobileOpen ? "Close navigation menu" : "Open navigation menu"
               }
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
             >
               {mobileOpen ? (
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -251,15 +255,15 @@ export function NavLinks({
           {mobileOpen ? (
             <nav
               aria-label="Mobile navigation"
-              className="tf-drawer-enter mt-3 flex flex-col gap-1 border-t border-slate-200 pt-3"
+              className="tf-drawer-enter mt-3 flex flex-col gap-1 border-t border-slate-200 pt-3 dark:border-slate-800"
             >
               {showPortalSwitcher ? (
                 <div
                   role="group"
                   aria-label="Mobile portal switcher"
-                  className="mb-2 flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-3"
+                  className="mb-2 flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-3 dark:border-slate-800"
                 >
-                  <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     Portal:
                   </span>
                   {portals.map((portal) => {
@@ -275,8 +279,8 @@ export function NavLinks({
                               ? "bg-indigo-600 text-white"
                               : portal === "teacher"
                                 ? "bg-teal-600 text-white"
-                                : "bg-[#0b1221] text-white"
-                            : "border border-slate-300 text-slate-700 hover:bg-slate-100"
+                                : "bg-[#0b1221] text-white dark:bg-indigo-600 dark:text-white"
+                            : "border border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                           }`}
                       >
                         {PORTAL_LABELS[portal]}
@@ -297,20 +301,20 @@ export function NavLinks({
                     onClick={() => handleNavClick(item.href)}
                     aria-current={active ? "page" : undefined}
                     className={`flex items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-[15px] font-medium transition ${active
-                        ? "bg-[#0b1221] text-white"
-                        : "text-slate-700 hover:bg-slate-100"
+                        ? "bg-[#0b1221] text-white dark:bg-indigo-600 dark:text-white"
+                        : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
                       }`}
                   >
                     <span className="flex items-center gap-3">
                       <Icon
-                        className={`h-4 w-4 ${active ? "text-teal-300" : "text-slate-400"}`}
+                        className={`h-4 w-4 ${active ? "text-teal-300 dark:text-indigo-100" : "text-slate-500 dark:text-slate-400"}`}
                         aria-hidden="true"
                       />
                       <span>{item.label}</span>
                     </span>
                     {isPending ? (
                       <Loader2
-                        className="h-4 w-4 animate-spin text-teal-600"
+                        className="h-4 w-4 animate-spin text-teal-600 dark:text-indigo-300"
                         aria-hidden="true"
                       />
                     ) : null}
