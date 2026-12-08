@@ -228,6 +228,8 @@ class DiagnosticAssessmentService:
         self,
         session: DiagnosticSession,
         last_feedback: DiagnosticResponseFeedback | None = None,
+        *,
+        preloaded_questions: dict[UUID, DiagnosticQuestion] | None = None,
     ) -> DiagnosticSessionView:
         queue = list(session.question_queue or [])
         answered = len(session.responses)
@@ -236,7 +238,10 @@ class DiagnosticAssessmentService:
         current_q: DiagnosticQuestionPublicView | None = None
         if session.status == "in_progress" and session.current_index < len(queue):
             qid = UUID(queue[session.current_index])
-            q_row = await self._learning_repo.get_diagnostic_question_with_answer(qid)
+            if preloaded_questions is not None:
+                q_row = preloaded_questions.get(qid)
+            else:
+                q_row = await self._learning_repo.get_diagnostic_question_with_answer(qid)
             if q_row is not None:
                 current_q = _to_public_question(q_row)
 
@@ -385,7 +390,19 @@ class DiagnosticAssessmentService:
         rows = await self._learning_repo.list_student_diagnostic_sessions(
             student_id=user.id, limit=10, language_slug=lang
         )
-        return [await self._build_session_view(r) for r in rows]
+        needed_qids: list[UUID] = []
+        for r in rows:
+            queue = list(r.question_queue or [])
+            if r.status == "in_progress" and r.current_index < len(queue):
+                needed_qids.append(UUID(queue[r.current_index]))
+
+        batch_loader = getattr(self._learning_repo, "list_diagnostic_questions_by_ids", None)
+        preloaded_questions = (
+            await batch_loader(needed_qids) if needed_qids and callable(batch_loader) else None
+        )
+        return [
+            await self._build_session_view(r, preloaded_questions=preloaded_questions) for r in rows
+        ]
 
     async def submit_answer(
         self,

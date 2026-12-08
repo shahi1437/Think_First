@@ -178,12 +178,12 @@ export function SkillGraphPanel({
                         : `${node.evidence_count} evidence record${node.evidence_count === 1 ? "" : "s"}`}
                     </p>
                     {node.prerequisites.length > 0 ? (
-                      <div className="mt-2 flex flex-wrap items-center gap-1 text-[10px] text-slate-500">
+                      <div className="mt-2 flex flex-wrap items-center gap-1 text-[10px] text-slate-600 dark:text-slate-300">
                         <span className="font-semibold">Prereqs:</span>
                         {node.prerequisites.map((p) => (
                           <span
                             key={p}
-                            className="rounded bg-white/90 px-1.5 py-0.5 text-slate-700 ring-1 ring-slate-200"
+                            className="rounded bg-white/90 px-1.5 py-0.5 text-slate-700 ring-1 ring-slate-200 dark:bg-slate-800/90 dark:text-slate-200 dark:ring-slate-600"
                           >
                             {titleBySlug.get(p) ?? p}
                           </span>

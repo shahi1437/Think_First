@@ -121,11 +121,14 @@ export function ProfileAvatar({
         <img
           alt={`${displayName} profile photo`}
           className="h-full w-full object-cover"
+          decoding="async"
+          height={36}
           onError={() => void refreshExpiredAvatar()}
           onLoad={() => {
             refreshedAfterError.current = false;
           }}
           src={signedUrl}
+          width={36}
         />
       ) : (
         initials

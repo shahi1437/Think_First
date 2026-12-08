@@ -870,6 +870,19 @@ class LearningJourneyService:
             student_id=student_id, problem_ids=cand_ids
         )
         links_map = await self._mentor_repo.list_active_verification_links_by_source(cand_ids)
+        needed_link_ids = [
+            links_map[prob.id][0].id
+            for prob, _ in candidates
+            if prob.id in accepted_ids and prob.id in links_map
+        ]
+        batch_attempts = getattr(
+            self._mentor_repo, "list_latest_verification_attempts_by_links", None
+        )
+        attempts_by_link = (
+            await batch_attempts(student_id=student_id, verification_link_ids=needed_link_ids)
+            if needed_link_ids and callable(batch_attempts)
+            else None
+        )
 
         unlocked_transfers: list[TransferCandidate] = []
         unsolved_problems: list[PracticeProblemCandidate] = []
@@ -878,8 +891,12 @@ class LearningJourneyService:
                 link_tuple = links_map.get(prob.id)
                 if link_tuple is not None:
                     link, _, transfer_ver = link_tuple
-                    latest_att = await self._mentor_repo.get_latest_verification_attempt(
-                        student_id=student_id, verification_link_id=link.id
+                    latest_att = (
+                        attempts_by_link.get(link.id)
+                        if attempts_by_link is not None
+                        else await self._mentor_repo.get_latest_verification_attempt(
+                            student_id=student_id, verification_link_id=link.id
+                        )
                     )
                     if latest_att is None or latest_att.outcome != "verified_independent":
                         unlocked_transfers.append(
