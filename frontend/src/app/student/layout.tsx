@@ -3,6 +3,7 @@ import { AppShell } from "@/components/app-shell";
 import { ServiceUnavailableState } from "@/components/service-unavailable-state";
 import { BackendUnavailableError } from "@/lib/api-client";
 import { requireAuthenticatedUser } from "@/lib/auth/server-guard";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,9 @@ export default async function StudentLayout({
         { href: "/student/dna", label: "Learning DNA" },
         { href: "/student/retention", label: "Retention" },
         { href: "/student/history", label: "History" },
+        ...(isFeatureEnabled("FF_SOCIAL")
+          ? [{ href: "/student/community", label: "Community" }]
+          : []),
         { href: "/student/settings", label: "Settings" },
       ]}
     >

@@ -56,6 +56,7 @@ from app.services.mentor.socratic_agent import SocraticMentorService
 from app.services.notifications.push_service import PushNotificationService
 from app.services.notifications.service import NotificationService
 from app.services.problems.service import ProblemService
+from app.services.social.service import SocialService
 from app.services.verification.service import VerificationService
 
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -436,6 +437,12 @@ def get_push_notification_service(
     settings: Settings = Depends(get_settings),
 ) -> PushNotificationService:
     return PushNotificationService(session=session, settings=settings)
+
+
+def get_social_service(
+    session: AsyncSession = Depends(get_db_session),
+) -> SocialService:
+    return SocialService(session=session)
 
 
 def get_notification_service(

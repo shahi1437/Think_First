@@ -1,5 +1,5 @@
 # V2 Progress
-Current phase: 10   Last commit: 3f670b4
+Current phase: 11   Last commit: 1af9581
 
 ## Done
 - [Step 0] Saved verbatim `docs/development/v2/V2_MASTER_PLAN.md` in `Think_First_Hardening`.
@@ -12,13 +12,14 @@ Current phase: 10   Last commit: 3f670b4
 - [Phase 6] Server-verified Engagement & Fun Pack: migration `20261214000025`, `EngagementService`, 3 endpoints, Thinky SVG mascot, Today's Goal hero, Bug of the Day, Badge Shelf + PNG Shareable Progress Card, micro sounds, Settings controls (`3cfa11d`).
 - [Phase 7] Free Push Notifications: migration `20261214000026`, VAPID + FCM v1 `PushNotificationService`, `generate_vapid_keys.py`, constant-time reminder endpoint + `.github/workflows/reminders.yml`, SW `push`/`notificationclick` handlers, bilingual `PushNotificationCard` (`99017df`).
 - [Phase 8] Bilingual Landing Page, 11 original SVGs + 14 KB `og-image.png`, Public Demo (`FF_DEMO_TRY`), SEO (`sitemap.ts`/`robots.ts`/JSON-LD), 3-step onboarding banner (`3f670b4`).
-- [Phase 9] Android APK with Capacitor (`mobile/`): `capacitor.config.ts` (`com.thinkfirst.app`, `CAPACITOR_SERVER_URL`, `androidScheme: https`, strict `allowNavigation`), bilingual offline fallback `mobile/www/index.html`, `mobile/scripts/prepare-assets.mjs`, `.well-known/assetlinks.json` placeholder, web `capacitor-bridge.ts` + `CapacitorRuntimeBridge` (hides PWA install prompt in native shell, syncs StatusBar light/dark, wires Android back button + FCM push), `.github/workflows/android-release.yml`, `docs/mobile/ANDROID_APK.md` & `docs/mobile/ANDROID_APK_BN.md`, and unit tests (`phase9-capacitor-bridge.test.tsx`).
+- [Phase 9] Android APK with Capacitor (`mobile/`), `.well-known/assetlinks.json`, web bridge, `.github/workflows/android-release.yml`, EN/BN APK guides (`1af9581`).
+- [Phase 10] Privacy-First Weekly Leaderboard & Study Groups (`FF_SOCIAL`): additive migration `20261214000028_v2_social_leaderboard_and_groups.sql` (opt-in `show_on_leaderboard` default `false`, DB triggers enforcing 5-group/owner & member limits, `SECURITY DEFINER` scoped leaderboard function with `search_path` and zero email exposure, `ENABLE + FORCE RLS`), `SocialService` (EN+BN profanity filter, SHA-256 hashed invite codes + rate limits, milestones-only group view, report/block/teacher-admin moderation with `AuditLog`), `/student/community` bilingual mobile-first UI + desktop sidebar link behind `FF_SOCIAL`, backend & frontend tests.
 
 ## In progress
-- [Phase 10] Privacy-first Weekly Leaderboard & Study Groups (`FF_SOCIAL`).
+- [Phase 11] Final polish, full verification across all suites, Playwright E2E + after screenshots, Lighthouse, `npm audit`, docs/README/`.env.example`/`render.yaml`, Section 9 deliverables, and local annotated tag `v2-candidate`.
 
 ## Next
-- [Phase 11] Final polish, full verification, after screenshots, Lighthouse, and Section 9 deliverables.
+- Complete Section 9 deliverables and final plain summary.
 - [Phase 8] Landing page rewrite, illustrations, public demo (`FF_DEMO_TRY`), SEO, onboarding polish.
 - [Phase 9] Android APK with Capacitor (`mobile/`).
 - [Phase 10] Leaderboard and study groups (`FF_SOCIAL`).
