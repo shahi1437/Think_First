@@ -40,6 +40,7 @@ from app.services.execution.worker_service import ExecutionWorkerService, is_wor
 from app.services.growth.daily_plan_service import DailyPlanService
 from app.services.growth.debugging_timeline_service import DebuggingTimelineService
 from app.services.growth.dna_service import LearningDnaService
+from app.services.growth.engagement_service import EngagementService
 from app.services.growth.history_service import LearningHistoryService
 from app.services.growth.retention_service import RetentionVerificationService
 from app.services.growth.verified_progress_service import VerifiedProgressService
@@ -414,6 +415,13 @@ def get_verified_progress_service(
         learning_repo=learning_repo,
         classroom_repo=classroom_repo,
     )
+
+
+def get_engagement_service(
+    session: AsyncSession = Depends(get_db_session),
+    growth_repo: GrowthRepository = Depends(get_growth_repository),
+) -> EngagementService:
+    return EngagementService(session=session, growth_repo=growth_repo)
 
 
 def get_notification_repository(

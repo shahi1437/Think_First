@@ -23,7 +23,7 @@ export default async function StudentSettingsPage() {
         </p>
       </div>
 
-      <DevicePreferencesCard />
+      <DevicePreferencesCard accessToken={accessToken} />
 
       <OnboardingForm
         mode="settings"

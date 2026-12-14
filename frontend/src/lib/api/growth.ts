@@ -6,18 +6,22 @@ import {
   safeFetch,
 } from "@/lib/api/core";
 import {
+  bugOfTheDayViewSchema,
   dailyLearningPlanViewSchema,
   dailyPlanWorkspaceViewSchema,
   debuggingTimelineResponseViewSchema,
+  engagementOverviewViewSchema,
   learningDnaProfileViewSchema,
   learningHistoryResponseViewSchema,
   retentionAttemptViewSchema,
   retentionOverviewViewSchema,
   verifiedLearningProgressViewSchema,
+  type BugOfTheDayView,
   type DailyLearningPlanView,
   type DailyPlanWorkspaceView,
   type DailyTaskStatus,
   type DebuggingTimelineResponseView,
+  type EngagementOverviewView,
   type HistoryCategory,
   type LearningDnaProfileView,
   type LearningHistoryResponseView,
@@ -213,4 +217,47 @@ export async function fetchVerifiedLearningProgress(
   );
   if (!response.ok) throw await parseErrorResponse(response);
   return verifiedLearningProgressViewSchema.parse(await response.json());
+}
+
+export async function fetchEngagementOverview(
+  accessToken: string,
+  baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+): Promise<EngagementOverviewView> {
+  const response = await safeFetch(`${baseUrl}/api/v1/growth/engagement`, {
+    headers: authHeaders(accessToken),
+    cache: "no-store",
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  return engagementOverviewViewSchema.parse(await response.json());
+}
+
+export async function updateDailyGoalSetting(
+  accessToken: string,
+  payload: { daily_xp_target: number; timezone?: string },
+  baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+): Promise<EngagementOverviewView> {
+  const response = await safeFetch(`${baseUrl}/api/v1/growth/daily-goal`, {
+    method: "PUT",
+    headers: authHeaders(accessToken, true),
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  return engagementOverviewViewSchema.parse(await response.json());
+}
+
+export async function fetchBugOfTheDay(
+  accessToken: string,
+  language?: string,
+  baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+): Promise<BugOfTheDayView> {
+  const qs = language ? `?language=${encodeURIComponent(language)}` : "";
+  const response = await safeFetch(
+    `${baseUrl}/api/v1/growth/bug-of-the-day${qs}`,
+    {
+      headers: authHeaders(accessToken),
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) throw await parseErrorResponse(response);
+  return bugOfTheDayViewSchema.parse(await response.json());
 }

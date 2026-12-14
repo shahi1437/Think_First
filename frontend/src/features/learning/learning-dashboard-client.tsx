@@ -8,6 +8,7 @@ import { DashboardSectionState } from "@/features/dashboard/dashboard-section-st
 import { DebuggingTimelinePanel } from "@/features/growth/debugging-timeline-panel";
 import { VerifiedProgressPanel } from "@/features/growth/verified-progress-panel";
 import { DashboardHero } from "@/features/learning/dashboard/dashboard-hero";
+import { EngagementFunSection } from "@/features/learning/dashboard/engagement-fun-section";
 import { GrowthAndClassroomLinks } from "@/features/learning/dashboard/growth-and-classroom-links";
 import { LearningTracksSection } from "@/features/learning/dashboard/learning-tracks-section";
 import { RecommendedStepsSection } from "@/features/learning/dashboard/recommended-steps-section";
@@ -200,6 +201,12 @@ export function LearningDashboardClient({
         lessonPct={lessonPct}
         observedSkills={observedSkills}
         verifiedSkills={verifiedSkills}
+      />
+
+      <EngagementFunSection
+        accessToken={accessToken}
+        lang={lang}
+        languageSlug={initialDashboard.language_slug}
       />
 
       {languageOverview ? (

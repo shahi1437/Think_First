@@ -1,12 +1,29 @@
 "use client";
 
-import { Languages, WifiOff, Zap } from "lucide-react";
+import { Languages, Sparkles, Target, Volume2, WifiOff, Zap } from "lucide-react";
+import { useState } from "react";
 import { LanguageSwitch } from "@/components/language-switch";
 import { useI18n } from "@/i18n/provider";
+import { updateDailyGoalSetting } from "@/lib/api-client";
+import { playMicroSound, useFunPreferences } from "@/lib/fun-preferences";
 import { useLowData } from "@/lib/low-data";
 
-export function DevicePreferencesCard() {
+const DAILY_GOAL_PRESETS = [
+  { xp: 30, labelEn: "Casual (30 XP)", labelBn: "সহজ (30 XP)" },
+  { xp: 50, labelEn: "Steady (50 XP)", labelBn: "নিয়মিত (50 XP)" },
+  { xp: 100, labelEn: "Focused (100 XP)", labelBn: "দৃঢ় (100 XP)" },
+] as const;
+
+export function DevicePreferencesCard({
+  accessToken,
+}: {
+  accessToken?: string;
+} = {}) {
   const { lowData, setLowData } = useLowData();
+  const { funMode, soundsEnabled, setFunMode, setSoundsEnabled } =
+    useFunPreferences();
+  const [dailyGoalXp, setDailyGoalXp] = useState<number>(50);
+  const [goalSavedNote, setGoalSavedNote] = useState<string | null>(null);
   const {
     isBn,
     englishHints,
@@ -15,6 +32,34 @@ export function DevicePreferencesCard() {
     setBanglaDigits,
     t,
   } = useI18n();
+
+  async function handleSelectDailyGoal(xp: number) {
+    setDailyGoalXp(xp);
+    setGoalSavedNote(null);
+    playMicroSound("tap");
+    if (!accessToken) return;
+    try {
+      const tz =
+        typeof Intl !== "undefined"
+          ? Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Dhaka"
+          : "Asia/Dhaka";
+      await updateDailyGoalSetting(accessToken, {
+        daily_xp_target: xp,
+        timezone: tz,
+      });
+      setGoalSavedNote(
+        isBn
+          ? `দৈনিক লক্ষ্য ${xp} XP সংরক্ষিত হয়েছে।`
+          : `Daily goal saved (${xp} XP).`,
+      );
+    } catch {
+      setGoalSavedNote(
+        isBn
+          ? "লক্ষ্য সংরক্ষণ করা যায়নি, পরে আবার চেষ্টা করুন।"
+          : "Could not save daily goal right now.",
+      );
+    }
+  }
 
   return (
     <section
@@ -136,6 +181,108 @@ export function DevicePreferencesCard() {
           <WifiOff className="h-4 w-4" aria-hidden="true" />
           <span>{lowData ? "On · চালু" : "Off · বন্ধ"}</span>
         </button>
+      </div>
+
+      {/* Fun mode, micro sounds & daily goal size */}
+      <div className="space-y-4 border-t border-slate-100 pt-5 dark:border-slate-800">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900">
+            <div>
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <Sparkles className="h-4 w-4 text-indigo-500" aria-hidden="true" />
+                {isBn ? "ফান মোড ও থিংকি" : "Fun mode & Thinky mascot"}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                {isBn
+                  ? "ড্যাশবোর্ডে স্ট্রিক, ব্যাজ ও থিংকি মাসকট দেখান।"
+                  : "Show streaks, badges, celebrations, and mascot Thinky."}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={funMode}
+              aria-label="Toggle Fun mode"
+              onClick={() => setFunMode(!funMode)}
+              className={`inline-flex min-h-[40px] shrink-0 items-center rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                funMode
+                  ? "border-indigo-500 bg-indigo-600 text-white"
+                  : "border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              }`}
+            >
+              {funMode ? t("common.on") : t("common.off")}
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900">
+            <div>
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <Volume2 className="h-4 w-4 text-indigo-500" aria-hidden="true" />
+                {isBn ? "মৃদু সাউন্ড এফেক্ট" : "Micro sound effects"}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                {isBn
+                  ? "সফল সমাধানে হালকা সাউন্ড (ডিফল্ট বন্ধ)।"
+                  : "Subtle synthesized feedback tones (off by default)."}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={soundsEnabled}
+              aria-label="Toggle Micro sounds"
+              onClick={() => setSoundsEnabled(!soundsEnabled)}
+              className={`inline-flex min-h-[40px] shrink-0 items-center rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                soundsEnabled
+                  ? "border-indigo-500 bg-indigo-600 text-white"
+                  : "border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              }`}
+            >
+              {soundsEnabled ? t("common.on") : t("common.off")}
+            </button>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <Target className="h-4 w-4 text-indigo-500" aria-hidden="true" />
+                {isBn ? "দৈনিক লক্ষ্য (XP)" : "Daily XP goal size"}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                {isBn
+                  ? "প্রতিদিন কতটা অনুশীলন করতে চান বেছে নিন।"
+                  : "Pick a comfortable daily verified XP target."}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {DAILY_GOAL_PRESETS.map((preset) => (
+                <button
+                  key={preset.xp}
+                  type="button"
+                  aria-pressed={dailyGoalXp === preset.xp}
+                  onClick={() => handleSelectDailyGoal(preset.xp)}
+                  className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                    dailyGoalXp === preset.xp
+                      ? "border-indigo-500 bg-indigo-600 text-white"
+                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  }`}
+                >
+                  {isBn ? preset.labelBn : preset.labelEn}
+                </button>
+              ))}
+            </div>
+          </div>
+          {goalSavedNote && (
+            <p
+              role="status"
+              className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+            >
+              {goalSavedNote}
+            </p>
+          )}
+        </div>
       </div>
     </section>
   );
