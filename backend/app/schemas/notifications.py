@@ -78,3 +78,73 @@ class TeacherAnnouncementResponse(BaseModel):
     recipients_notified: int
     title: str
     created_at: datetime
+
+
+# ---------------------------------------------------------------------------
+# V2 Phase 7: Free Push Notifications (Web Push VAPID + FCM v1)
+# ---------------------------------------------------------------------------
+
+PushPlatform = Literal["web", "fcm"]
+
+
+class PushPublicConfigView(BaseModel):
+    vapid_public_key: str | None = None
+    web_push_enabled: bool = False
+
+
+class PushSubscriptionCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    platform: PushPlatform
+    endpoint_or_token: str = Field(..., min_length=16, max_length=2048)
+    keys: dict[str, str] = Field(default_factory=dict)
+    locale: Literal["en", "bn"] = "en"
+
+
+class PushSubscriptionDeleteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    endpoint_or_token: str = Field(..., min_length=16, max_length=2048)
+
+
+class PushSubscriptionView(BaseModel):
+    id: UUID
+    platform: PushPlatform
+    locale: Literal["en", "bn"]
+    created_at: datetime
+    last_seen_at: datetime
+
+
+class NotificationPreferencesView(BaseModel):
+    push_enabled: bool
+    streak_reminders: bool
+    retention_reminders: bool
+    assignment_reminders: bool
+    announcement_alerts: bool
+    quiet_hours_start: int = Field(..., ge=0, le=23)
+    quiet_hours_end: int = Field(..., ge=0, le=23)
+    timezone: str
+    daily_push_limit: int = Field(..., ge=1, le=10)
+    active_subscriptions_count: int = Field(default=0, ge=0)
+
+
+class NotificationPreferencesUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    push_enabled: bool | None = None
+    streak_reminders: bool | None = None
+    retention_reminders: bool | None = None
+    assignment_reminders: bool | None = None
+    announcement_alerts: bool | None = None
+    quiet_hours_start: int | None = Field(default=None, ge=0, le=23)
+    quiet_hours_end: int | None = Field(default=None, ge=0, le=23)
+    timezone: str | None = Field(default=None, min_length=2, max_length=64)
+    daily_push_limit: int | None = Field(default=None, ge=1, le=10)
+
+
+class ReminderDispatchResponse(BaseModel):
+    evaluated_users: int
+    sent_count: int
+    skipped_quiet_hours: int
+    skipped_daily_cap: int
+    revoked_stale_subscriptions: int

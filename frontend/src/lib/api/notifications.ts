@@ -4,11 +4,15 @@ import {
   markAllReadResponseSchema,
   notificationItemSchema,
   notificationListResponseSchema,
+  notificationPreferencesSchema,
+  pushPublicConfigSchema,
   teacherAnnouncementResponseSchema,
   type MarkAllReadResponse,
   type NotificationCategory,
   type NotificationItemView,
   type NotificationListResponse,
+  type NotificationPreferencesView,
+  type PushPublicConfig,
   type TeacherAnnouncementResponse,
 } from "@/types/notifications";
 
@@ -87,6 +91,94 @@ export async function postTeacherClassAnnouncement(
   );
   if (!response.ok) throw await parseErrorResponse(response);
   return teacherAnnouncementResponseSchema.parse(await response.json());
+}
+
+export async function fetchPushPublicConfig(
+  baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+): Promise<PushPublicConfig> {
+  const response = await safeFetch(`${baseUrl}/api/v1/notifications/push-config`, {
+    cache: "no-store",
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  return pushPublicConfigSchema.parse(await response.json());
+}
+
+export async function registerPushSubscription(
+  accessToken: string,
+  payload: {
+    platform: "web" | "fcm";
+    endpoint_or_token: string;
+    keys?: Record<string, string>;
+    locale: "en" | "bn";
+  },
+  baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+): Promise<void> {
+  const response = await safeFetch(
+    `${baseUrl}/api/v1/notifications/push-subscriptions`,
+    {
+      method: "POST",
+      headers: authHeaders(accessToken, true),
+      body: JSON.stringify({
+        platform: payload.platform,
+        endpoint_or_token: payload.endpoint_or_token,
+        keys: payload.keys ?? {},
+        locale: payload.locale,
+      }),
+    },
+  );
+  if (!response.ok) throw await parseErrorResponse(response);
+}
+
+export async function deletePushSubscription(
+  accessToken: string,
+  endpointOrToken: string,
+  baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+): Promise<void> {
+  const response = await safeFetch(
+    `${baseUrl}/api/v1/notifications/push-subscriptions`,
+    {
+      method: "DELETE",
+      headers: authHeaders(accessToken, true),
+      body: JSON.stringify({ endpoint_or_token: endpointOrToken }),
+    },
+  );
+  if (!response.ok) throw await parseErrorResponse(response);
+}
+
+export async function fetchNotificationPreferences(
+  accessToken: string,
+  baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+): Promise<NotificationPreferencesView> {
+  const response = await safeFetch(`${baseUrl}/api/v1/notifications/preferences`, {
+    headers: authHeaders(accessToken),
+    cache: "no-store",
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  return notificationPreferencesSchema.parse(await response.json());
+}
+
+export async function updateNotificationPreferences(
+  accessToken: string,
+  payload: Partial<{
+    push_enabled: boolean;
+    streak_reminders: boolean;
+    retention_reminders: boolean;
+    assignment_reminders: boolean;
+    announcement_alerts: boolean;
+    quiet_hours_start: number;
+    quiet_hours_end: number;
+    timezone: string;
+    daily_push_limit: number;
+  }>,
+  baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+): Promise<NotificationPreferencesView> {
+  const response = await safeFetch(`${baseUrl}/api/v1/notifications/preferences`, {
+    method: "PUT",
+    headers: authHeaders(accessToken, true),
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) throw await parseErrorResponse(response);
+  return notificationPreferencesSchema.parse(await response.json());
 }
 
 // =============================================================================

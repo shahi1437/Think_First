@@ -158,6 +158,14 @@ class Settings(BaseSettings):
     onlinecompiler_api_key: str | None = None
     onlinecompiler_base_url: str = "https://api.onlinecompiler.io"
     onlinecompiler_http_timeout_seconds: float = 25.0
+
+    # V2 Phase 7 Free Push Notifications (Web Push VAPID + FCM v1 + Cron Reminders)
+    vapid_public_key: str | None = None
+    vapid_private_key: SecretStr | None = Field(default=None, repr=False)
+    vapid_subject: str = "mailto:support@thinkfirst.app"
+    fcm_service_account_json: SecretStr | None = Field(default=None, repr=False)
+    reminder_cron_secret: SecretStr | None = Field(default=None, repr=False)
+    push_daily_max_per_user: int = Field(default=3, ge=1, le=10)
     onlinecompiler_max_retries: int = 1
     onlinecompiler_monthly_hard_quota_limit: int = Field(default=90000, ge=1, le=1000000)
     onlinecompiler_max_concurrent_requests: int = Field(default=4, ge=1, le=16)

@@ -53,6 +53,7 @@ from app.services.learning.skill_graph import SkillGraphService
 from app.services.mentor.ml_inference import MLErrorClassifierService
 from app.services.mentor.rag_service import RagKnowledgeService
 from app.services.mentor.socratic_agent import SocraticMentorService
+from app.services.notifications.push_service import PushNotificationService
 from app.services.notifications.service import NotificationService
 from app.services.problems.service import ProblemService
 from app.services.verification.service import VerificationService
@@ -428,6 +429,13 @@ def get_notification_repository(
     session: AsyncSession = Depends(get_db_session),
 ) -> NotificationRepository:
     return SQLAlchemyNotificationRepository(session)
+
+
+def get_push_notification_service(
+    session: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_settings),
+) -> PushNotificationService:
+    return PushNotificationService(session=session, settings=settings)
 
 
 def get_notification_service(

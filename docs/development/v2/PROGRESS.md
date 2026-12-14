@@ -1,5 +1,5 @@
 # V2 Progress
-Current phase: 7   Last commit: 9b0b660
+Current phase: 8   Last commit: 3cfa11d
 
 ## Done
 - [Step 0] Saved verbatim `docs/development/v2/V2_MASTER_PLAN.md` in `Think_First_Hardening`.
@@ -9,13 +9,14 @@ Current phase: 7   Last commit: 9b0b660
 - [Phase 3] Design system primitives, `GLOSSARY_BN.md`, 205-key `en.json`/`bn.json`, `I18nProvider` + `useT()` + `tf_lang` cookie + dynamic `<html lang>` + English hints/Bangla digits, visible `<LanguageSwitch />`, `i18n-audit.mjs` (`9e43a8e`).
 - [Phase 4] `MobileBottomNav` + More `BottomSheet` behind `FF_BOTTOM_NAV`, cursor-inserting `MobileCodeToolbar`, `PullToRefresh`, unit & Playwright mobile tests (`35430de`).
 - [Phase 5] Animated lesson experience behind `FF_LESSON_PLAYER`: markdown step parser, 9 visual explainers mapped to real `skill_slug`s with reduced-motion static step-through, `PredictOutputCard`, Check Yourself, `"Take the test / পরীক্ষা দিন"` CTA, `LessonMissionMap`, offline IndexedDB support (`9b0b660`).
-- [Phase 6] Server-verified Engagement & Fun Pack: additive migration `20261214000025_v2_engagement_xp_streaks_badges.sql` (`xp_events`, `user_badges`, `daily_goal_settings`, `user_engagement_state`, `ENABLE + FORCE RLS`, `SECURITY DEFINER` with `search_path`), `EngagementService` (idempotent XP with hint penalty & zero-hint transfer bonus, local-timezone streak with 1 weekly freeze, 8 bilingual levels, 9 badges, deterministic Bug of the Day), 3 endpoints (`GET /growth/engagement`, `PUT /growth/daily-goal`, `GET /growth/bug-of-the-day`), Thinky SVG mascot (`FF_MASCOT`), Today's Goal hero + Bug of the Day + quick Predict-the-Output (`FF_FUN_PACK`), Badge Shelf + Canvas PNG Shareable Progress Card, optional WebAudio micro sounds (default OFF), Fun mode & daily goal Settings controls. Verified: backend `ruff`/`mypy`/`pytest` 226 passed; frontend `lint`/`typecheck`/40 files 209 tests/`build` green.
+- [Phase 6] Server-verified Engagement & Fun Pack: migration `20261214000025`, `EngagementService`, 3 endpoints, Thinky SVG mascot, Today's Goal hero, Bug of the Day, Badge Shelf + PNG Shareable Progress Card, micro sounds, Settings controls (`3cfa11d`).
+- [Phase 7] Free Push Notifications: additive migration `20261214000026_v2_push_subscriptions.sql` (`push_subscriptions`, `notification_preferences`, `push_delivery_log`, `ENABLE + FORCE RLS`), Web Push VAPID + FCM v1 unified `PushNotificationService` with bounded concurrency, payload sanitization, 404/410 cleanup, quiet hours & daily cap, `scripts/generate_vapid_keys.py`, constant-time `X-Reminder-Secret` cron endpoint + `.github/workflows/reminders.yml`, `push`/`notificationclick` handlers in `public/sw.js` (preserving all never-cache invariants), bilingual `PushNotificationCard` with iOS Add-to-Home-Screen guidance. Verified: backend `ruff`/`mypy`/`pytest` 232 passed; frontend `lint`/`typecheck`/41 files 210 tests/`build` green.
 
 ## In progress
-- [Phase 7] Free push notifications (Web Push VAPID + FCM v1 + reminder endpoint + GitHub Actions schedule + SW push handlers + Settings opt-in).
+- [Phase 8] Landing page rewrite, original SVG illustration set + Open Graph image, public demo (`FF_DEMO_TRY`), SEO (`sitemap.ts`/`robots.ts`/JSON-LD), and onboarding polish.
 
 ## Next
-- [Phase 8] Landing page rewrite, illustrations, public demo (`FF_DEMO_TRY`), SEO, onboarding polish.
+- [Phase 9] Android APK with Capacitor (`mobile/`).
 - [Phase 8] Landing page rewrite, illustrations, public demo (`FF_DEMO_TRY`), SEO, onboarding polish.
 - [Phase 9] Android APK with Capacitor (`mobile/`).
 - [Phase 10] Leaderboard and study groups (`FF_SOCIAL`).
