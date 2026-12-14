@@ -13,10 +13,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { parseLessonSteps } from "@/features/learning/lesson-parser";
+import { LessonPlayer } from "@/features/learning/lesson-player";
 import { LessonOfflineButton } from "@/features/learning/offline-lesson-controls";
 import { CodeEditor } from "@/features/workspace/code-editor";
+import { useI18n } from "@/i18n/provider";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 import {
   BackendUnavailableError,
   markLessonReadingComplete,
@@ -59,8 +63,17 @@ export function LessonViewer({
   onRunExercise,
 }: LessonViewerProps) {
   const router = useRouter();
+  const { locale: globalLocale, setLocale: setGlobalLocale } = useI18n();
   const [lesson, setLesson] = useState<LessonDetailView>(initialLesson);
-  const [lang, setLang] = useState<"en" | "bn">(initialLanguage);
+  const [localLangOverride, setLocalLangOverride] = useState<"en" | "bn" | null>(
+    initialLanguage === "bn" ? "bn" : null,
+  );
+  const lang = localLangOverride ?? globalLocale;
+  const setLang = (next: "en" | "bn") => {
+    setLocalLangOverride(next);
+    setGlobalLocale(next);
+  };
+  const guidedExerciseRef = useRef<HTMLElement | null>(null);
   const [code, setCode] = useState<string>(
     initialLesson.last_code ?? initialLesson.guided_exercise.starter_code,
   );
@@ -330,7 +343,40 @@ export function LessonViewer({
 
       {/* Main Split: Concept & Interactive Examples vs Real Judge0 Guided Exercise */}
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Left: Concept Explanation + Examples */}
+        {/* Left: Step-Card Lesson Player (behind FF_LESSON_PLAYER) or Classic Full-Page View */}
+        {isFeatureEnabled("FF_LESSON_PLAYER") &&
+        parseLessonSteps(isBn ? lesson.content_bn_md : lesson.content_en_md)
+          .useStepPlayer ? (
+          <div className="min-w-0 space-y-4 lg:col-span-6">
+            <LessonPlayer
+              skillSlug={lesson.skill_slug}
+              contentEnMd={lesson.content_en_md}
+              contentBnMd={lesson.content_bn_md}
+              learningObjectives={lesson.learning_objectives}
+              interactiveExamples={lesson.interactive_examples}
+              estimatedMinutes={lesson.estimated_minutes}
+              lang={lang}
+              readingCompleted={lesson.reading_completed}
+              markingRead={markingRead}
+              onCompleteReading={handleMarkReading}
+              onStartTest={() => {
+                guidedExerciseRef.current?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "start",
+                });
+              }}
+            />
+            {offlineQueuedMsg ? (
+              <p
+                role="status"
+                aria-live="polite"
+                className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900"
+              >
+                {offlineQueuedMsg}
+              </p>
+            ) : null}
+          </div>
+        ) : (
         <article className="min-w-0 space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
@@ -429,9 +475,11 @@ export function LessonViewer({
             </button>
           </div>
         </article>
+        )}
 
         {/* Right: Guided Practice Exercise + Real Judge0 Execution */}
         <section
+          ref={guidedExerciseRef}
           aria-label="Guided Judge0 practice"
           className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-6"
         >

@@ -18,6 +18,9 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { usePwa } from "@/components/pwa/pwa-provider";
+import { parseLessonSteps } from "@/features/learning/lesson-parser";
+import { LessonPlayer } from "@/features/learning/lesson-player";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 import {
   enqueueOfflineProgressEvent,
   formatBytes,
@@ -171,6 +174,37 @@ export function OfflineWorkspaceClient() {
           </div>
         </div>
 
+        {isFeatureEnabled("FF_LESSON_PLAYER") &&
+        parseLessonSteps(
+          isBn ? selectedLesson.content_bn_md : selectedLesson.content_en_md,
+        ).useStepPlayer ? (
+          <div className="space-y-4">
+            <LessonPlayer
+              skillSlug={selectedLesson.skill_slug}
+              contentEnMd={selectedLesson.content_en_md}
+              contentBnMd={selectedLesson.content_bn_md}
+              learningObjectives={selectedLesson.learning_objectives}
+              interactiveExamples={selectedLesson.interactive_examples}
+              estimatedMinutes={selectedLesson.estimated_minutes}
+              lang={lang}
+              readingCompleted={selectedLesson.reading_completed}
+              onCompleteReading={() => handleOfflineMarkReading(selectedLesson)}
+              offlineMode
+            />
+            <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-xs text-amber-950 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-100">
+              <p className="font-semibold">Guided Exercise (Requires Internet)</p>
+              <p className="mt-1 leading-relaxed">
+                {isBn
+                  ? selectedLesson.guided_exercise_prompt_bn
+                  : selectedLesson.guided_exercise_prompt_en}
+              </p>
+              <p className="mt-2 text-[11px] opacity-90">
+                Reconnect to execute and verify this exercise in the isolated
+                Think_First sandbox.
+              </p>
+            </div>
+          </div>
+        ) : (
         <article className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="whitespace-pre-line text-base leading-relaxed text-slate-800 dark:text-slate-200">
             {isBn ? selectedLesson.content_bn_md : selectedLesson.content_en_md}
@@ -246,6 +280,7 @@ export function OfflineWorkspaceClient() {
             </button>
           </div>
         </article>
+        )}
       </div>
     );
   }
