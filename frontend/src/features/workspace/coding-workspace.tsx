@@ -2,25 +2,13 @@
 
 import {
   AlertCircle,
-  ArrowLeft,
-  Bug,
-  CheckCircle2,
-  Clock,
-  Code2,
-  History,
   Loader2,
-  Lock,
   Play,
-  RefreshCw,
   RotateCcw,
   Save,
   Send,
-  Wifi,
-  WifiOff,
-  XCircle,
 } from "lucide-react";
 import { QueryClientContext } from "@tanstack/react-query";
-import Link from "next/link";
 import {
   useCallback,
   useContext,
@@ -30,11 +18,25 @@ import {
   useRef,
   useState,
 } from "react";
-import { Badge } from "@/components/ui/badge";
-import { VerdictBadge } from "@/components/ui/verdict-badge";
 import { MentorPanel } from "@/features/mentor/mentor-panel";
 import { TransferVerificationPanel } from "@/features/verification/transfer-verification-panel";
 import { CodeEditor } from "@/features/workspace/code-editor";
+import {
+  CustomInputTab,
+  ExecutionResultsTab,
+} from "@/features/workspace/execution-results-tab";
+import { ProblemStatementPane } from "@/features/workspace/problem-statement-pane";
+import { WorkspaceHeader } from "@/features/workspace/workspace-header";
+import {
+  RevisionsHistoryTab,
+  SubmissionsHistoryTab,
+} from "@/features/workspace/workspace-history-tabs";
+import type {
+  BottomTab,
+  CodingWorkspaceProps,
+  ExecutionLifecycleState,
+  MobileTab,
+} from "@/features/workspace/workspace-types";
 import {
   ApiClientError,
   cancelSubmission,
@@ -46,7 +48,7 @@ import {
   saveWorkspaceRevision,
 } from "@/lib/api-client";
 import { computeLineDiff } from "@/lib/code-diff";
-import { formatUtcDateTime, formatUtcTime } from "@/lib/format-date";
+import { formatUtcTime } from "@/lib/format-date";
 import type {
   MentorSessionDetail,
   TransferChallengeSummary,
@@ -55,60 +57,12 @@ import type {
   CustomRunResponse,
   ExecutionAvailability,
   RevisionResponse,
-  StudentProblemDetail,
   SubmissionResponse,
   SubmissionSummaryItem,
 } from "@/types/problems";
 
-type MobileTab = "problem" | "editor" | "results" | "mentor" | "verify";
-type BottomTab =
-  | "results"
-  | "custom"
-  | "mentor"
-  | "verify"
-  | "submissions"
-  | "revisions";
-type ExecutionLifecycleState =
-  | "idle"
-  | "queued"
-  | "running"
-  | "completed"
-  | "failed"
-  | "timed_out"
-  | "unavailable";
-
 const EXECUTION_POLL_INTERVAL_MS = 1200;
 const EXECUTION_MAX_POLL_MS = 75_000;
-
-interface CodingWorkspaceProps {
-  accessToken: string;
-  problem: StudentProblemDetail;
-  initialSubmissions: SubmissionSummaryItem[];
-  initialRevisions: RevisionResponse[];
-  initialTransferChallenge?: TransferChallengeSummary | null;
-  initialExecutionStatus?: ExecutionAvailability | null;
-  preferredLanguageSlug?: string;
-  initialBottomTab?: BottomTab;
-  usePlainEditor?: boolean;
-  onExecuteCode?: (payload: {
-    problem_id: string;
-    language_slug: string;
-    submission_kind: "run" | "submit";
-    source_code: string;
-    prediction_text?: string;
-    explanation_text?: string;
-  }) => Promise<SubmissionResponse>;
-  onPollSubmission?: (submissionId: string) => Promise<SubmissionResponse>;
-  onCancelSubmission?: (submissionId: string) => Promise<SubmissionResponse>;
-  onSaveRevision?: (payload: {
-    problem_version_id: string;
-    language_slug: string;
-    source_code: string;
-    prediction_text?: string;
-    explanation_text?: string;
-    revision_type: "autosave" | "manual";
-  }) => Promise<RevisionResponse>;
-}
 
 export function CodingWorkspace({
   accessToken,
@@ -630,343 +584,45 @@ export function CodingWorkspace({
 
   return (
     <div className="tf-animate-enter space-y-4 overflow-x-hidden">
-      {/* Workspace Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href="/student/problems"
-            className="tf-btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Problems</span>
-          </Link>
+      <WorkspaceHeader
+        problem={problem}
+        isDebugging={isDebugging}
+        executionStatus={executionStatus}
+        refreshingRunnerStatus={refreshingRunnerStatus}
+        onRefreshRunnerStatus={() => {
+          void refreshExecutionAvailability();
+        }}
+        hasAcceptedSubmit={hasAcceptedSubmit}
+        transferChallenge={transferChallenge}
+        debuggingSteps={debuggingSteps}
+        mobileTab={mobileTab}
+        onSelectMobileTab={(tab, syncBottom) => {
+          setMobileTab(tab);
+          if (syncBottom) setBottomTab(syncBottom);
+        }}
+        onOpenTransferVerify={() => {
+          setBottomTab("verify");
+          setMobileTab("verify");
+        }}
+      />
 
-          <h1 className="text-lg font-bold text-slate-900 sm:text-xl">
-            {problem.title}
-          </h1>
-
-          <Badge variant={isDebugging ? "indigo" : "teal"}>
-            {isDebugging ? (
-              <Bug className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            <span className="capitalize">{problem.mode} Mode</span>
-          </Badge>
-          <Badge variant="neutral">
-            <span className="capitalize">{problem.difficulty}</span>
-          </Badge>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
-          {executionStatus ? (
-            <div className="flex items-center gap-1.5">
-              <Badge
-                variant={executionStatus.available ? "emerald" : "rose"}
-              >
-                {executionStatus.available ? (
-                  <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <span>
-                  {executionStatus.available
-                    ? executionStatus.pc_independent
-                      ? "Cloud Runner Online"
-                      : "Runner Online"
-                    : "Execution Unavailable"}
-                </span>
-              </Badge>
-              {!executionStatus.available ? (
-                <button
-                  type="button"
-                  disabled={refreshingRunnerStatus}
-                  onClick={() => {
-                    void refreshExecutionAvailability();
-                  }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                  title="Recheck code execution availability"
-                >
-                  <RefreshCw
-                    className={`h-3 w-3 ${refreshingRunnerStatus ? "animate-spin" : ""}`}
-                    aria-hidden="true"
-                  />
-                  <span>Recheck</span>
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-          <div className="flex items-center gap-1.5">
-            <Clock className="h-4 w-4" aria-hidden="true" />
-            <span>
-              Limit: {problem.time_limit_ms / 1000}s ·{" "}
-              {Math.round(problem.memory_limit_kb / 1024)} MB
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Post-Accepted Next Recommended Step Callout (No Dead End) */}
-      {hasAcceptedSubmit ? (
-        <div
-          role="status"
-          className="tf-celebrate-pop flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-5 py-3.5 text-sm text-emerald-950"
-        >
-          <div className="flex items-center gap-2.5">
-            <CheckCircle2
-              className="h-5 w-5 shrink-0 text-emerald-700"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="font-bold">
-                Accepted Solution Verified in Isolated Sandbox!
-              </p>
-              <p className="text-emerald-900">
-                {transferChallenge?.unlocked &&
-                  transferChallenge.latest_attempt?.outcome !==
-                  "verified_independent"
-                  ? "Your Independent Transfer Verification challenge is now unlocked — solve it with zero hints to earn Transferred."
-                  : "Your progress and Skill Graph have been updated. Ready for your next learning step?"}
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {transferChallenge?.unlocked &&
-              transferChallenge.latest_attempt?.outcome !==
-              "verified_independent" ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setBottomTab("verify");
-                  setMobileTab("verify");
-                }}
-                className="tf-btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-600"
-              >
-                <span>Open Independent Transfer Check →</span>
-              </button>
-            ) : null}
-            <Link
-              href="/student"
-              className="tf-btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
-            >
-              <span>Continue Learning →</span>
-            </Link>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Debugging 7-step Workflow Strip */}
-      {isDebugging ? (
-        <nav
-          aria-label="Debugging workflow steps"
-          className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/60 px-4 py-2.5"
-        >
-          {debuggingSteps.map((step, idx) => (
-            <div key={step.label} className="flex items-center gap-1.5 text-xs">
-              <span
-                className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold ${step.done
-                  ? "bg-indigo-600 text-white"
-                  : "border border-indigo-300 bg-white text-indigo-700"
-                  }`}
-              >
-                {idx + 1}
-              </span>
-              <span
-                className={
-                  step.done
-                    ? "font-semibold text-indigo-950"
-                    : "text-indigo-800/80"
-                }
-              >
-                {step.label}
-              </span>
-              {idx < debuggingSteps.length - 1 ? (
-                <span className="mx-1 text-indigo-300" aria-hidden="true">
-                  →
-                </span>
-              ) : null}
-            </div>
-          ))}
-        </nav>
-      ) : null}
-
-      {/* Mobile / Tablet Accessible Tab Bar */}
-      <div
-        role="tablist"
-        aria-label="Workspace panels"
-        className="grid grid-cols-5 gap-1 rounded-xl border border-slate-200 bg-white p-1 lg:hidden"
-      >
-        {(
-          [
-            ["problem", "Problem"],
-            ["editor", "Editor"],
-            ["results", "Results"],
-            ["mentor", "Mentor"],
-            ["verify", "Transfer"],
-          ] as const
-        ).map(([tabKey, label]) => (
-          <button
-            key={tabKey}
-            type="button"
-            role="tab"
-            aria-selected={mobileTab === tabKey}
-            onClick={() => {
-              setMobileTab(tabKey);
-              if (tabKey === "results") setBottomTab("results");
-              if (tabKey === "mentor") setBottomTab("mentor");
-              if (tabKey === "verify") setBottomTab("verify");
-            }}
-            className={`truncate rounded-lg px-1.5 py-2 text-[11px] font-semibold transition sm:text-xs ${mobileTab === tabKey
-              ? "bg-indigo-600 text-white"
-              : "text-slate-600 hover:bg-slate-100"
-              }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* Main Split Layout */}
       <div className="grid gap-4 lg:grid-cols-12">
-        {/* LEFT PANE: Problem Description + Debugging Prompts */}
-        <section
-          aria-label="Problem specification"
-          className={`min-w-0 space-y-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-5 ${mobileTab === "problem" ? "block" : "hidden lg:block"
-            }`}
-        >
-          <div className="space-y-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-              Problem Statement
-            </h2>
-            <div className="whitespace-pre-line text-sm leading-relaxed text-slate-800">
-              {problem.statement_md}
-            </div>
-          </div>
+        <ProblemStatementPane
+          problem={problem}
+          isDebugging={isDebugging}
+          debuggingPrompt={activeVariant?.debugging_prompt}
+          mobileTab={mobileTab}
+          predictionText={predictionText}
+          explanationText={explanationText}
+          onChangePrediction={setPredictionText}
+          onChangeExplanation={setExplanationText}
+        />
 
-          {problem.learning_objectives.length > 0 ? (
-            <div className="space-y-2 border-t border-slate-100 pt-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Learning Objectives
-              </h3>
-              <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
-                {problem.learning_objectives.map((obj) => (
-                  <li key={obj}>{obj}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-
-          {problem.examples.length > 0 ? (
-            <div className="space-y-3 border-t border-slate-100 pt-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Examples
-              </h3>
-              {problem.examples.map((ex, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"
-                >
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <div>
-                      <p className="font-semibold text-slate-600">Input</p>
-                      <pre className="mt-1 overflow-x-auto rounded bg-white p-2 font-mono text-slate-900">
-                        {ex.input}
-                      </pre>
-                    </div>
-                    <div>
-                      <p className="font-semibold text-slate-600">Output</p>
-                      <pre className="mt-1 overflow-x-auto rounded bg-white p-2 font-mono text-slate-900">
-                        {ex.output}
-                      </pre>
-                    </div>
-                  </div>
-                  {ex.explanation ? (
-                    <p className="mt-2 text-slate-600">{ex.explanation}</p>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-          ) : null}
-
-          <div className="border-t border-slate-100 pt-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Test Suite Coverage
-            </h3>
-            <p className="mt-1 text-xs text-slate-600">
-              <strong>{problem.public_test_cases.length}</strong> public tests
-              run on <em>Run Code</em>;{" "}
-              <strong>
-                {problem.public_test_cases.length + problem.hidden_test_count}
-              </strong>{" "}
-              total tests ({problem.hidden_test_count} hidden) run on{" "}
-              <em>Submit Code</em>.
-            </p>
-          </div>
-
-          {/* Debugging Mode Guided Reflection Inputs */}
-          {isDebugging ? (
-            <div className="space-y-4 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4">
-              <div>
-                <label
-                  htmlFor="workspace-output-prediction"
-                  className="block text-sm font-semibold text-indigo-950"
-                >
-                  Step 2 — Predict Output Before Running
-                </label>
-                {activeVariant?.debugging_prompt ? (
-                  <p className="mt-1 text-xs text-indigo-900">
-                    {activeVariant.debugging_prompt}
-                  </p>
-                ) : null}
-                <textarea
-                  id="workspace-output-prediction"
-                  name="predictionText"
-                  aria-label="Output prediction"
-                  rows={2}
-                  value={predictionText}
-                  onChange={(e) => setPredictionText(e.target.value)}
-                  placeholder="Write what you expect the buggy code to output and why..."
-                  className="mt-2 w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-600 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="workspace-bug-explanation"
-                  className="block text-sm font-semibold text-indigo-950"
-                >
-                  Step 5 — Explain the Root Cause
-                </label>
-                <textarea
-                  id="workspace-bug-explanation"
-                  name="explanationText"
-                  aria-label="Bug explanation"
-                  rows={3}
-                  value={explanationText}
-                  onChange={(e) => setExplanationText(e.target.value)}
-                  placeholder="After running and investigating the mismatch, explain why the bug happened and how your fix resolves it..."
-                  className="mt-2 w-full rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-600 focus:outline-none"
-                />
-              </div>
-
-              <p className="text-[11px] text-slate-600">
-                Your prediction, explanation, and Judge0 execution results are
-                saved as structured learning evidence for Phase 4 Socratic AI
-                mentoring.
-              </p>
-            </div>
-          ) : null}
-        </section>
-
-        {/* RIGHT PANE: Editor + Execution Results & History */}
         <div className="min-w-0 space-y-4 lg:col-span-7">
-          {/* Code Editor Card */}
           <section
             aria-label="Code editor workspace"
-            className={`overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm ${mobileTab === "editor" ? "block" : "hidden lg:block"
-              }`}
+            className={`overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm ${mobileTab === "editor" ? "block" : "hidden lg:block"}`}
           >
-            {/* Editor Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-900 px-4 py-2.5 text-white">
               <div className="flex items-center gap-2">
                 <label htmlFor="workspace-lang-select" className="sr-only">
@@ -1008,10 +664,7 @@ export function CodingWorkspace({
               </div>
 
               <div className="flex items-center gap-2">
-                <span
-                  aria-live="polite"
-                  className="text-[11px] text-slate-400"
-                >
+                <span aria-live="polite" className="text-[11px] text-slate-400">
                   {autosaveState === "saving"
                     ? "Saving..."
                     : autosaveState === "dirty"
@@ -1077,15 +730,15 @@ export function CodingWorkspace({
             />
           </section>
 
-          {/* Bottom Panel: Results / AI Mentor / Transfer Verify / Submissions / Revisions */}
           <section
             aria-label="Execution results, AI Mentor, and verification"
-            className={`rounded-xl border border-slate-200 bg-white shadow-sm ${mobileTab === "results" ||
+            className={`rounded-xl border border-slate-200 bg-white shadow-sm ${
+              mobileTab === "results" ||
               mobileTab === "mentor" ||
               mobileTab === "verify"
-              ? "block"
-              : "hidden lg:block"
-              }`}
+                ? "block"
+                : "hidden lg:block"
+            }`}
           >
             <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 px-3 pt-2 sm:px-4">
               {(
@@ -1107,10 +760,11 @@ export function CodingWorkspace({
                   key={tabKey}
                   type="button"
                   onClick={() => setBottomTab(tabKey)}
-                  className={`border-b-2 px-3 py-2 text-xs font-semibold transition ${bottomTab === tabKey
-                    ? "border-indigo-600 text-indigo-700"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
-                    }`}
+                  className={`border-b-2 px-3 py-2 text-xs font-semibold transition ${
+                    bottomTab === tabKey
+                      ? "border-indigo-600 text-indigo-700"
+                      : "border-transparent text-slate-500 hover:text-slate-800"
+                  }`}
                 >
                   {label}
                 </button>
@@ -1129,445 +783,47 @@ export function CodingWorkspace({
               ) : null}
 
               {bottomTab === "results" ? (
-                runningKind ? (
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50/60 p-5 text-sm text-slate-800"
-                  >
-                    <div className="flex items-center gap-3">
-                      <Loader2 className="h-5 w-5 shrink-0 animate-spin text-indigo-600" />
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <Badge
-                            variant={
-                              executionPhase === "running" ? "indigo" : "amber"
-                            }
-                          >
-                            {executionPhase === "running"
-                              ? "Running"
-                              : "Queued"}
-                          </Badge>
-                          <span className="font-semibold text-slate-900">
-                            {executionPhase === "running"
-                              ? isCloudExecutionActive
-                                ? "Running in OnlineCompiler Cloud sandbox"
-                                : "Running in isolated Judge0 sandbox"
-                              : isCloudExecutionActive
-                                ? "Queued for OnlineCompiler Cloud"
-                                : "Queued for local Judge0 runner"}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-xs text-slate-600">
-                          {executionPhase === "running"
-                            ? `Executing ${runningKind === "run" ? "public tests" : "public + hidden tests"} safely in ${isCloudExecutionActive ? "OnlineCompiler Cloud" : "Judge0"}...`
-                            : isCloudExecutionActive
-                              ? "Waiting for the cloud execution consumer to run your code..."
-                              : "Waiting for the authenticated local Judge0 runner to claim this job..."}
-                        </p>
-                      </div>
-                    </div>
-                    {activeSubmission?.status === "queued" ? (
-                      <button
-                        type="button"
-                        disabled={cancellingExecution}
-                        onClick={() => {
-                          void handleCancelActiveExecution();
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                      >
-                        <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>
-                          {cancellingExecution ? "Cancelling..." : "Cancel"}
-                        </span>
-                      </button>
-                    ) : null}
-                  </div>
-                ) : executionPhase === "unavailable" && !activeSubmission ? (
-                  <div
-                    role="status"
-                    className="rounded-lg border border-amber-200 bg-amber-50/70 p-5 text-sm text-amber-950"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <WifiOff
-                          className="h-4 w-4 text-amber-700"
-                          aria-hidden="true"
-                        />
-                        <Badge variant="amber">Execution Unavailable</Badge>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={refreshingRunnerStatus}
-                        onClick={() => {
-                          void refreshExecutionAvailability();
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100/60"
-                      >
-                        <RefreshCw
-                          className={`h-3.5 w-3.5 ${refreshingRunnerStatus ? "animate-spin" : ""}`}
-                          aria-hidden="true"
-                        />
-                        <span>Recheck Runner</span>
-                      </button>
-                    </div>
-                    <p className="mt-2 text-xs text-amber-900">
-                      {!executionStatus?.available && executionStatus?.message ? (
-                        <>
-                          {executionStatus.message} Your code draft can still be
-                          saved as a revision.
-                        </>
-                      ) : errorMessage ? (
-                        <>
-                          {errorMessage} Your code draft can still be saved as a
-                          revision.
-                        </>
-                      ) : (
-                        <>
-                          Code execution is currently unavailable. Retry shortly
-                          or start <strong>ThinkFirst Code Runner</strong> on
-                          the host PC and click <strong>Run Code</strong> again.
-                          Your code draft can still be saved as a revision.
-                        </>
-                      )}
-                    </p>
-                  </div>
-                ) : activeSubmission ? (
-                  <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <Badge
-                          variant={
-                            activeSubmission.status === "completed"
-                              ? "emerald"
-                              : activeSubmission.status === "queued"
-                                ? "amber"
-                                : activeSubmission.status === "running"
-                                  ? "indigo"
-                                  : "rose"
-                          }
-                        >
-                          {activeSubmission.status === "completed"
-                            ? "Completed"
-                            : activeSubmission.status === "queued"
-                              ? "Queued"
-                              : activeSubmission.status === "running"
-                                ? "Running"
-                                : executionPhase === "timed_out"
-                                  ? "Timed Out"
-                                  : executionPhase === "unavailable"
-                                    ? "Execution Unavailable"
-                                    : "Execution Failed"}
-                        </Badge>
-                        <VerdictBadge verdict={activeSubmission.verdict} />
-                        <span className="text-sm font-semibold text-slate-900">
-                          {activeSubmission.passed_tests} /{" "}
-                          {activeSubmission.total_tests} tests passed
-                        </span>
-                        <Badge variant="neutral">
-                          <span className="uppercase">
-                            {activeSubmission.submission_kind}
-                          </span>
-                        </Badge>
-                        {activeSubmission.execution_provider ? (
-                          <Badge
-                            variant={
-                              activeSubmission.execution_provider ===
-                              "onlinecompiler"
-                                ? "emerald"
-                                : activeSubmission.execution_provider ===
-                                    "piston"
-                                  ? "indigo"
-                                  : "neutral"
-                            }
-                          >
-                            {activeSubmission.execution_provider ===
-                            "onlinecompiler"
-                              ? "OnlineCompiler Cloud"
-                              : activeSubmission.execution_provider === "piston"
-                                ? "Piston Fallback"
-                                : "Judge0 CE"}
-                          </Badge>
-                        ) : null}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                        <span>
-                          {activeSubmission.runtime_ms != null
-                            ? `${activeSubmission.runtime_ms} ms`
-                            : "—"}
-                          {" · "}
-                          {activeSubmission.memory_kb != null
-                            ? `${activeSubmission.memory_kb} KB`
-                            : "—"}
-                        </span>
-                        {activeSubmission.status === "queued" ||
-                          activeSubmission.status === "running" ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              void handleInspectSubmission(activeSubmission.id);
-                            }}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                          >
-                            <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                            <span>Recheck Status</span>
-                          </button>
-                        ) : null}
-                        {activeSubmission.status === "completed" &&
-                          activeSubmission.verdict !== "accepted" ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setBottomTab("mentor");
-                              setMobileTab("mentor");
-                            }}
-                            className="rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-500"
-                          >
-                            Ask Socratic AI Mentor →
-                          </button>
-                        ) : activeSubmission.status === "completed" &&
-                          transferChallenge?.unlocked ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setBottomTab("verify");
-                              setMobileTab("verify");
-                            }}
-                            className="rounded-md bg-teal-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-800"
-                          >
-                            Open Transfer Check →
-                          </button>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    <div className="space-y-3">
-                      {activeSubmission.results.map((res) => (
-                        <div
-                          key={`${res.ordinal}-${res.name}`}
-                          className="rounded-lg border border-slate-200 p-3 text-xs"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 font-semibold text-slate-800">
-                              {res.is_hidden ? (
-                                <Lock
-                                  className="h-3.5 w-3.5 text-slate-400"
-                                  aria-hidden="true"
-                                />
-                              ) : null}
-                              <span>{res.name}</span>
-                            </div>
-                            <VerdictBadge verdict={res.verdict} />
-                          </div>
-
-                          {res.is_hidden ? (
-                            <p className="mt-2 text-slate-500">
-                              Hidden test input and expected output remain
-                              private.
-                            </p>
-                          ) : (
-                            <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
-                              <div>
-                                <p className="font-medium text-slate-500">
-                                  Input
-                                </p>
-                                <pre className="mt-1 overflow-x-auto rounded bg-slate-50 p-2 font-mono text-slate-900">
-                                  {res.input_data ?? ""}
-                                </pre>
-                              </div>
-                              <div>
-                                <p className="font-medium text-slate-500">
-                                  Expected
-                                </p>
-                                <pre className="mt-1 overflow-x-auto rounded bg-slate-50 p-2 font-mono text-slate-900">
-                                  {res.expected_output ?? ""}
-                                </pre>
-                              </div>
-                              <div>
-                                <p className="font-medium text-slate-500">
-                                  Actual Output
-                                </p>
-                                <pre className="mt-1 overflow-x-auto rounded bg-slate-50 p-2 font-mono text-slate-900">
-                                  {res.stdout ?? "(empty)"}
-                                </pre>
-                              </div>
-                            </div>
-                          )}
-
-                          {res.stderr ? (
-                            <div className="mt-2">
-                              <p className="font-medium text-rose-700">
-                                Runtime Error (stderr)
-                              </p>
-                              <pre className="mt-1 overflow-x-auto rounded bg-rose-50 p-2 font-mono text-rose-900">
-                                {res.stderr}
-                              </pre>
-                            </div>
-                          ) : null}
-
-                          {res.compile_output ? (
-                            <div className="mt-2">
-                              <p className="font-medium text-amber-800">
-                                Compiler Output
-                              </p>
-                              <pre className="mt-1 overflow-x-auto rounded bg-amber-50 p-2 font-mono text-amber-950">
-                                {res.compile_output}
-                              </pre>
-                            </div>
-                          ) : null}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600">
-                    Click <strong>Run Code</strong> to execute public tests or{" "}
-                    <strong>Submit Code</strong> to evaluate against all public
-                    and hidden tests.
-                  </div>
-                )
+                <ExecutionResultsTab
+                  runningKind={runningKind}
+                  executionPhase={executionPhase}
+                  isCloudExecutionActive={isCloudExecutionActive}
+                  activeSubmission={activeSubmission}
+                  cancellingExecution={cancellingExecution}
+                  executionStatus={executionStatus}
+                  refreshingRunnerStatus={refreshingRunnerStatus}
+                  errorMessage={errorMessage}
+                  transferChallenge={transferChallenge}
+                  onCancelExecution={() => {
+                    void handleCancelActiveExecution();
+                  }}
+                  onRefreshRunnerStatus={() => {
+                    void refreshExecutionAvailability();
+                  }}
+                  onInspectSubmission={(id) => {
+                    void handleInspectSubmission(id);
+                  }}
+                  onOpenMentor={() => {
+                    setBottomTab("mentor");
+                    setMobileTab("mentor");
+                  }}
+                  onOpenTransfer={() => {
+                    setBottomTab("verify");
+                    setMobileTab("verify");
+                  }}
+                />
               ) : bottomTab === "custom" ? (
-                <div className="space-y-4">
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="custom-stdin-input"
-                        className="block text-xs font-semibold text-slate-700"
-                      >
-                        Custom Input (stdin)
-                      </label>
-                      <textarea
-                        id="custom-stdin-input"
-                        name="custom_input"
-                        rows={4}
-                        value={customInputText}
-                        onChange={(e) => setCustomInputText(e.target.value)}
-                        placeholder="Enter custom test input..."
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="custom-expected-output"
-                        className="block text-xs font-semibold text-slate-700"
-                      >
-                        Expected Output (optional)
-                      </label>
-                      <textarea
-                        id="custom-expected-output"
-                        name="custom_expected_output"
-                        rows={4}
-                        value={customExpectedText}
-                        onChange={(e) => setCustomExpectedText(e.target.value)}
-                        placeholder="Optional expected stdout to compare..."
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs text-slate-500">
-                      Runs your current editor code against custom stdin without
-                      modifying problem grading submissions.
-                    </p>
-                    <button
-                      type="button"
-                      disabled={customRunning || !code.trim()}
-                      onClick={() => {
-                        void handleRunCustomInput();
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
-                    >
-                      {customRunning ? (
-                        <Loader2
-                          className="h-3.5 w-3.5 animate-spin"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
-                      <span>
-                        {customRunning ? "Running..." : "Run Custom Input"}
-                      </span>
-                    </button>
-                  </div>
-                  {customRunResult ? (
-                    <div
-                      data-testid="custom-run-output"
-                      className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <VerdictBadge verdict={customRunResult.verdict} />
-                          {customRunResult.execution_provider ? (
-                            <Badge
-                              variant={
-                                customRunResult.execution_provider ===
-                                "onlinecompiler"
-                                  ? "emerald"
-                                  : customRunResult.execution_provider ===
-                                      "piston"
-                                    ? "indigo"
-                                    : "neutral"
-                              }
-                            >
-                              {customRunResult.execution_provider ===
-                              "onlinecompiler"
-                                ? "OnlineCompiler Cloud"
-                                : customRunResult.execution_provider ===
-                                    "piston"
-                                  ? "Piston Fallback"
-                                  : "Judge0 CE"}
-                            </Badge>
-                          ) : null}
-                          {customRunResult.matched_expected != null ? (
-                            <Badge
-                              variant={
-                                customRunResult.matched_expected
-                                  ? "emerald"
-                                  : "rose"
-                              }
-                            >
-                              {customRunResult.matched_expected
-                                ? "Matches Expected Output"
-                                : "Output Mismatch"}
-                            </Badge>
-                          ) : null}
-                        </div>
-                        <span className="font-mono text-[11px] text-slate-600">
-                          {customRunResult.runtime_ms != null
-                            ? `${customRunResult.runtime_ms} ms`
-                            : "—"}
-                          {" · "}
-                          {customRunResult.memory_kb != null
-                            ? `${customRunResult.memory_kb} KB`
-                            : "—"}
-                        </span>
-                      </div>
-                      <div className="grid gap-2 md:grid-cols-2">
-                        <div>
-                          <p className="font-semibold text-slate-700">
-                            Actual Output (stdout)
-                          </p>
-                          <pre className="mt-1 overflow-x-auto rounded bg-white p-2 font-mono text-slate-900">
-                            {customRunResult.stdout || "(empty)"}
-                          </pre>
-                        </div>
-                        {customRunResult.stderr ||
-                        customRunResult.compile_output ? (
-                          <div>
-                            <p className="font-semibold text-rose-700">
-                              Error / Compiler Output
-                            </p>
-                            <pre className="mt-1 overflow-x-auto rounded bg-rose-50 p-2 font-mono text-rose-950">
-                              {customRunResult.compile_output ||
-                                customRunResult.stderr}
-                            </pre>
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
+                <CustomInputTab
+                  customInputText={customInputText}
+                  customExpectedText={customExpectedText}
+                  customRunning={customRunning}
+                  codeEmpty={!code.trim()}
+                  customRunResult={customRunResult}
+                  onChangeCustomInput={setCustomInputText}
+                  onChangeCustomExpected={setCustomExpectedText}
+                  onRunCustomInput={() => {
+                    void handleRunCustomInput();
+                  }}
+                />
               ) : bottomTab === "mentor" ? (
                 <MentorPanel
                   accessToken={accessToken}
@@ -1607,229 +863,24 @@ export function CodingWorkspace({
                   }}
                 />
               ) : bottomTab === "submissions" ? (
-                submissions.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-slate-500">
-                    No submissions yet for this problem.
-                  </p>
-                ) : (
-                  <div className="space-y-4">
-                    <div
-                      data-testid="error-evolution-strip"
-                      className="rounded-xl border border-slate-200 bg-[#f7f8fa] p-3"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-semibold text-slate-800">
-                          Attempt Evolution ({submissions.length} run
-                          {submissions.length === 1 ? "" : "s"})
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCompareRevisionId("__starter__");
-                            setBottomTab("revisions");
-                          }}
-                          className="text-xs font-semibold text-teal-700 hover:underline"
-                        >
-                          Compare current code vs starter →
-                        </button>
-                      </div>
-                      <ol className="mt-2 flex flex-wrap items-center gap-2">
-                        {[...submissions].reverse().map((sub, idx) => (
-                          <li key={sub.id} className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                void handleInspectSubmission(sub.id);
-                              }}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] hover:border-teal-400"
-                            >
-                              <span className="font-semibold text-slate-500 tabular-nums">
-                                #{idx + 1}
-                              </span>
-                              <VerdictBadge verdict={sub.verdict} />
-                              <span className="text-slate-600 tabular-nums">
-                                {sub.passed_tests}/{sub.total_tests}
-                              </span>
-                            </button>
-                            {idx < submissions.length - 1 ? (
-                              <span
-                                aria-hidden="true"
-                                className="text-xs text-slate-400"
-                              >
-                                →
-                              </span>
-                            ) : null}
-                          </li>
-                        ))}
-                      </ol>
-                    </div>
-
-                    <ul className="divide-y divide-slate-100">
-                      {submissions.map((sub) => (
-                        <li
-                          key={sub.id}
-                          className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
-                        >
-                          <div className="flex flex-wrap items-center gap-2">
-                            <VerdictBadge verdict={sub.verdict} />
-                            <span className="font-medium text-slate-800">
-                              {sub.passed_tests}/{sub.total_tests} passed
-                            </span>
-                            <Badge variant="neutral">
-                              <span className="uppercase">
-                                {sub.submission_kind}
-                              </span>
-                            </Badge>
-                            <span className="text-slate-400">
-                              {formatUtcDateTime(sub.created_at)}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={loadingSubId === sub.id}
-                            onClick={() => {
-                              void handleInspectSubmission(sub.id);
-                            }}
-                            className="font-medium text-indigo-700 hover:underline disabled:opacity-50"
-                          >
-                            {loadingSubId === sub.id
-                              ? "Loading..."
-                              : "Inspect results"}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )
+                <SubmissionsHistoryTab
+                  submissions={submissions}
+                  loadingSubId={loadingSubId}
+                  onInspectSubmission={(id) => {
+                    void handleInspectSubmission(id);
+                  }}
+                  onCompareStarter={() => {
+                    setCompareRevisionId("__starter__");
+                    setBottomTab("revisions");
+                  }}
+                />
               ) : (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-[#f7f8fa] px-3 py-2 text-xs">
-                    <span className="font-medium text-slate-700">
-                      Code Attempt Comparison (line-by-line diff vs current editor)
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setCompareRevisionId("__starter__")}
-                        className="rounded-md border border-teal-200 bg-white px-2.5 py-1 font-semibold text-teal-800 hover:bg-teal-50"
-                      >
-                        Diff vs Starter Code
-                      </button>
-                      {codeDiffPreview ? (
-                        <button
-                          type="button"
-                          onClick={() => setCompareRevisionId(null)}
-                          className="rounded-md border border-slate-200 bg-white px-2 py-1 font-medium text-slate-600 hover:bg-slate-100"
-                        >
-                          Close diff
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  {codeDiffPreview ? (
-                    <div
-                      data-testid="code-attempt-diff-viewer"
-                      aria-live="polite"
-                      className="space-y-2 rounded-xl border border-slate-200 bg-white p-3"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-slate-900">
-                          Comparing {codeDiffPreview.label} → Current Editor
-                        </span>
-                        <span className="font-mono text-[11px] tabular-nums">
-                          <span className="text-emerald-700">
-                            +{codeDiffPreview.diff.addedCount} added
-                          </span>{" "}
-                          ·{" "}
-                          <span className="text-rose-700">
-                            -{codeDiffPreview.diff.removedCount} removed
-                          </span>{" "}
-                          ·{" "}
-                          <span className="text-slate-500">
-                            {codeDiffPreview.diff.unchangedCount} unchanged
-                          </span>
-                        </span>
-                      </div>
-                      <pre className="max-h-64 overflow-auto rounded-lg border border-slate-200 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed">
-                        {codeDiffPreview.diff.lines.map((ln, idx) => (
-                          <div
-                            key={`${idx}-${ln.kind}`}
-                            className={
-                              ln.kind === "added"
-                                ? "bg-emerald-950/70 text-emerald-200"
-                                : ln.kind === "removed"
-                                  ? "bg-rose-950/70 text-rose-200"
-                                  : "text-slate-300"
-                            }
-                          >
-                            <span className="mr-2 inline-block w-3 select-none opacity-70">
-                              {ln.kind === "added"
-                                ? "+"
-                                : ln.kind === "removed"
-                                  ? "-"
-                                  : " "}
-                            </span>
-                            {ln.text}
-                          </div>
-                        ))}
-                      </pre>
-                    </div>
-                  ) : null}
-
-                  {revisions.length === 0 ? (
-                    <p className="py-4 text-center text-sm text-slate-500">
-                      Autosave and manual revisions will appear here as you edit.
-                    </p>
-                  ) : (
-                    <ul className="divide-y divide-slate-100">
-                      {revisions.map((rev) => (
-                        <li
-                          key={rev.id}
-                          className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
-                        >
-                          <div className="flex items-center gap-2">
-                            <History
-                              className="h-3.5 w-3.5 text-slate-400"
-                              aria-hidden="true"
-                            />
-                            <Badge variant="neutral">
-                              <span className="capitalize">
-                                {rev.revision_type}
-                              </span>
-                            </Badge>
-                            <span className="font-mono text-slate-600">
-                              {rev.language_slug}
-                            </span>
-                            <span className="text-slate-400 tabular-nums">
-                              {formatUtcDateTime(rev.created_at)}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <button
-                              type="button"
-                              onClick={() => setCompareRevisionId(rev.id)}
-                              className="font-medium text-teal-700 hover:underline"
-                            >
-                              Compare diff
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleRestoreRevision(rev)}
-                              className="inline-flex items-center gap-1 font-medium text-indigo-700 hover:underline"
-                            >
-                              <CheckCircle2
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                              <span>Restore snapshot</span>
-                            </button>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
+                <RevisionsHistoryTab
+                  revisions={revisions}
+                  codeDiffPreview={codeDiffPreview}
+                  onSelectCompareRevision={setCompareRevisionId}
+                  onRestoreRevision={handleRestoreRevision}
+                />
               )}
             </div>
           </section>
