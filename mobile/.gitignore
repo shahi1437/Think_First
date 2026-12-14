@@ -1,0 +1,7 @@
+node_modules/
+android/
+assets/
+.env
+*.keystore
+*.jks
+google-services.json

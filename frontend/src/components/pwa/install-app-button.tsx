@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { usePwa } from "@/components/pwa/pwa-provider";
+import { isCapacitorNative } from "@/lib/pwa/capacitor-bridge";
 import { getInstallInstructions } from "@/lib/pwa/platform";
 
 export type InstallButtonVariant = "hero" | "navbar" | "mobile" | "section";
@@ -58,6 +59,10 @@ export function InstallAppButton({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [modalOpen]);
+
+  if (isCapacitorNative()) {
+    return null;
+  }
 
   if (isInstalled) {
     if (!showInstalledBadge) {

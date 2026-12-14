@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { ColdStartBanner } from "@/components/cold-start-banner";
+import { CapacitorRuntimeBridge } from "@/components/pwa/capacitor-runtime-bridge";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ToastProvider } from "@/components/ui/toast";
@@ -39,6 +40,7 @@ export function Providers({ children }: { children: ReactNode }) {
           <ToastProvider>
             <QueryClientProvider client={queryClient}>
               <ColdStartBanner />
+              <CapacitorRuntimeBridge />
               <WebVitalsReporter />
               <PwaProvider>{children}</PwaProvider>
             </QueryClientProvider>
