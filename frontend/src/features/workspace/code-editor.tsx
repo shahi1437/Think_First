@@ -1,9 +1,22 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Loader2 } from "lucide-react";
+import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTheme } from "@/components/theme-provider";
+
+const MONACO_SELF_HOSTED_VS_PATH = "/monaco/vs";
+
+let monacoLoaderConfigured = false;
+
+async function loadSelfHostedMonacoEditor() {
+  const mod = await import("@monaco-editor/react");
+  if (!monacoLoaderConfigured && typeof window !== "undefined") {
+    mod.loader.config({ paths: { vs: MONACO_SELF_HOSTED_VS_PATH } });
+    monacoLoaderConfigured = true;
+  }
+  return mod;
+}
 
 const MONACO_OPTIONS = {
   minimap: { enabled: false },
@@ -16,12 +29,12 @@ const MONACO_OPTIONS = {
   accessibilitySupport: "on" as const,
 };
 
-const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
+const MonacoEditor = dynamic(loadSelfHostedMonacoEditor, {
   ssr: false,
   loading: () => (
     <div className="flex h-full min-h-[320px] items-center justify-center bg-slate-50 text-sm text-slate-700 dark:bg-[#1e1e1e] dark:text-slate-200">
       <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-      <span>Loading Monaco code editor...</span>
+      <span>Loading code editor...</span>
     </div>
   ),
 });
@@ -123,15 +136,41 @@ export function CodeEditor({
       className="relative h-[320px] w-full overflow-hidden bg-white sm:h-[380px] lg:h-[420px] dark:bg-[#1e1e1e]"
     >
       {fallbackToTextarea && !monacoMounted ? (
-        <textarea
-          id={`code-editor-fallback-${editorId}`}
-          name="sourceCode"
-          aria-label="Code editor"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          spellCheck={false}
-          className="monaco-editor absolute inset-0 z-10 h-full min-h-[340px] w-full resize-none bg-white p-4 font-mono text-sm leading-relaxed text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 dark:bg-[#0f172a] dark:text-slate-100"
-        />
+        <div className="absolute inset-0 z-10 flex h-full flex-col bg-white dark:bg-[#0f172a]">
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="monaco-fallback-notice"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/80 bg-amber-50 px-3 py-1.5 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-950/50 dark:text-amber-100"
+          >
+            <span className="flex items-center gap-1.5">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                Switched to fast lightweight editor.{" "}
+                <span className="font-bengali">
+                  দ্রুত হালকা এডিটর চালু করা হয়েছে।
+                </span>
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setFallbackToTextarea(false)}
+              className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-amber-950 hover:bg-white dark:border-amber-500/40 dark:bg-amber-900/40 dark:text-amber-100"
+            >
+              <RefreshCw className="h-3 w-3" aria-hidden="true" />
+              <span>Retry rich editor</span>
+            </button>
+          </div>
+          <textarea
+            id={`code-editor-fallback-${editorId}`}
+            name="sourceCode"
+            aria-label="Code editor"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            spellCheck={false}
+            className="monaco-editor flex-1 w-full resize-none bg-white p-4 font-mono text-sm leading-relaxed text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 dark:bg-[#0f172a] dark:text-slate-100"
+          />
+        </div>
       ) : (
         <MonacoEditor
           height="100%"

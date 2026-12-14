@@ -20,6 +20,18 @@ describe("Next.js Production CSP & Performance Configuration", () => {
     expect(source).toContain('optimizePackageImports: ["lucide-react"]');
     expect(source).toContain("compress: true");
     expect(source).toContain("upgrade-insecure-requests");
+    expect(source).not.toContain("cdn.jsdelivr.net");
+  });
+
+  it("self-hosts Monaco assets via build script and loader.config", () => {
+    const scriptPath = path.resolve(process.cwd(), "scripts/copy-monaco.mjs");
+    expect(fs.existsSync(scriptPath)).toBe(true);
+    const editorSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/features/workspace/code-editor.tsx"),
+      "utf-8",
+    );
+    expect(editorSrc).toContain('paths: { vs: MONACO_SELF_HOSTED_VS_PATH }');
+    expect(editorSrc).toContain('"/monaco/vs"');
   });
 
   it("self-hosts Noto_Sans_Bengali via next/font/google in layout.tsx", () => {

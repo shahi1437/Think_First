@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useLowData } from "@/lib/low-data";
 
 function HeroWorkspaceStaticFallback() {
   return (
@@ -52,5 +53,9 @@ const LazyHeroWorkspace3D = dynamic(
 );
 
 export function HeroWorkspace3DLoader() {
+  const { lowData } = useLowData();
+  if (lowData) {
+    return <HeroWorkspaceStaticFallback />;
+  }
   return <LazyHeroWorkspace3D />;
 }

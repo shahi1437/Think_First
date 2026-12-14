@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { ProfileSkeleton } from "@/components/ui/skeleton";
 import {
   getAccessTokenSubject,
   removePrivateProfileAvatar,
@@ -461,7 +462,7 @@ export function ProfileEditor({
     {error && <p role="alert" className="text-red-700 dark:text-red-300">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {!profile && (error ? <button onClick={() => { setError(""); setAttempt(attempt + 1); }}>Try again</button>
-      : <p role="status">Loading your profile…</p>)}
+      : <ProfileSkeleton label="Loading your profile…" />)}
     {profile && <form className="space-y-5 rounded-xl border border-slate-200 p-4 dark:border-slate-700"
       onChange={() => setDirty(true)} onSubmit={save}>
       <p className="text-sm text-slate-600 dark:text-slate-300">

@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { CardListSkeleton } from "@/components/ui/skeleton";
 import { fetchProblems, getAccessTokenSubject } from "@/lib/api-client";
 import type {
   Difficulty,
@@ -358,17 +359,7 @@ export function ProblemBankClient({
       </div>
 
       {isLoading ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-600"
-        >
-          <Loader2
-            className="h-5 w-5 animate-spin text-teal-700"
-            aria-hidden="true"
-          />
-          <span>Loading published problems...</span>
-        </div>
+        <CardListSkeleton count={4} label="Loading published problems..." />
       ) : isError && items.length === 0 ? (
         <div
           role="alert"

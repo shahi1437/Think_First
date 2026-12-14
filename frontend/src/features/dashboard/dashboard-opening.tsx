@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DashboardCardsSkeleton } from "@/components/ui/skeleton";
 import { DashboardSectionState } from "./dashboard-section-state";
 
 interface DashboardOpeningProps {
@@ -27,6 +28,7 @@ export function DashboardOpening({ title, label, links, failed }: DashboardOpeni
         ))}
       </div>
       <DashboardSectionState label={label} failed={failed} />
+      {!failed ? <DashboardCardsSkeleton label={`Loading ${label}...`} /> : null}
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { DevicePreferencesCard } from "@/components/device-preferences-card";
 import { OnboardingForm } from "@/features/onboarding/onboarding-form";
 import { requireAuthenticatedUser } from "@/lib/auth/server-guard";
 
@@ -21,6 +22,8 @@ export default async function StudentSettingsPage() {
           language whenever you need.
         </p>
       </div>
+
+      <DevicePreferencesCard />
 
       <OnboardingForm
         mode="settings"

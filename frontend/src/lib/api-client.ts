@@ -1,5 +1,10 @@
 import { z } from "zod";
+import {
+  clearRequestWaking,
+  reportRequestWaking,
+} from "@/lib/api/cold-start-store";
 import { isSupabaseConfigured, publicEnv } from "@/lib/env";
+import { clearSwrSnapshots } from "@/lib/swr-cache";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   userMeResponseSchema,
@@ -214,7 +219,21 @@ const DEFAULT_TIMEOUT_MS = 45_000;
 const HEALTH_TIMEOUT_MS = 25_000;
 const EXECUTION_TIMEOUT_MS = 60_000;
 const COLD_START_RETRY_DELAY_MS = 2_000;
+const SLOW_REQUEST_THRESHOLD_MS = 3_000;
+const SAFE_GET_MAX_ATTEMPTS = 6;
 const RETRYABLE_COLD_START_STATUSES = new Set([502, 503, 504]);
+
+let requestSequence = 0;
+
+function computeSafeGetBackoffMs(retryNumber: number): number {
+  const baseSchedule = [1_200, 2_200, 4_000, 6_000, 8_000];
+  const base =
+    baseSchedule[Math.min(Math.max(retryNumber - 1, 0), baseSchedule.length - 1)] ??
+    8_000;
+  const jitterCap = retryNumber === 1 ? 300 : 600;
+  const jitter = Math.floor(Math.random() * jitterCap);
+  return base + jitter;
+}
 
 function isIdempotentMethod(method?: string): boolean {
   const normalized = (method || "GET").trim().toUpperCase();
@@ -300,6 +319,7 @@ export function clearApiClientTokenCache(): void {
   browserGetInFlight.clear();
   privateProfileCache.clear();
   privateAvatarCache.clear();
+  clearSwrSnapshots();
 }
 
 function extractBearerToken(headers?: HeadersInit): string | null {
@@ -589,25 +609,67 @@ async function safeFetchInternal(
     effectiveInit?.method,
   );
   const isMentorPost = isMentorPostRequest(input, effectiveInit?.method);
-  const canRetryColdStart = canRetry || canRetryPortalVerification;
-  let response = await safeFetchOnce(input, effectiveInit, timeoutMs).catch(
-    (err) => {
+  const maxColdStartAttempts = canRetry
+    ? SAFE_GET_MAX_ATTEMPTS
+    : canRetryPortalVerification
+      ? 2
+      : 1;
+  const isBrowser = typeof window !== "undefined";
+  const wakingReqId = isBrowser ? `req-${++requestSequence}` : "";
+  let slowTimer: ReturnType<typeof setTimeout> | null = null;
+  if (isBrowser) {
+    slowTimer = setTimeout(() => {
+      reportRequestWaking(wakingReqId, 1, maxColdStartAttempts);
+    }, SLOW_REQUEST_THRESHOLD_MS);
+  }
+
+  let response: Response | null = null;
+  try {
+    for (let attempt = 1; attempt <= maxColdStartAttempts; attempt += 1) {
+      let attemptError: unknown = null;
+      response = await safeFetchOnce(input, effectiveInit, timeoutMs).catch(
+        (err: unknown) => {
+          attemptError = err;
+          if (
+            err instanceof BackendUnavailableError &&
+            attempt < maxColdStartAttempts &&
+            !effectiveInit?.signal?.aborted
+          ) {
+            return null;
+          }
+          throw err;
+        },
+      );
+
+      const isRetryableResponse =
+        !response || RETRYABLE_COLD_START_STATUSES.has(response.status);
       if (
-        err instanceof BackendUnavailableError &&
-        canRetryColdStart &&
-        !effectiveInit?.signal?.aborted
+        !isRetryableResponse ||
+        attempt >= maxColdStartAttempts ||
+        effectiveInit?.signal?.aborted
       ) {
-        return null;
+        if (!response && attemptError) {
+          throw attemptError;
+        }
+        break;
       }
-      throw err;
-    },
-  );
-  if (
-    canRetryColdStart &&
-    (!response || RETRYABLE_COLD_START_STATUSES.has(response.status))
-  ) {
-    await sleepWithAbort(COLD_START_RETRY_DELAY_MS, effectiveInit?.signal);
-    response = await safeFetchOnce(input, effectiveInit, timeoutMs);
+
+      const nextAttempt = attempt + 1;
+      if (isBrowser) {
+        reportRequestWaking(wakingReqId, nextAttempt, maxColdStartAttempts);
+      }
+      const delayMs = canRetry
+        ? computeSafeGetBackoffMs(attempt)
+        : COLD_START_RETRY_DELAY_MS;
+      await sleepWithAbort(delayMs, effectiveInit?.signal);
+    }
+  } finally {
+    if (slowTimer !== null) {
+      clearTimeout(slowTimer);
+    }
+    if (isBrowser) {
+      clearRequestWaking(wakingReqId);
+    }
   }
   if (!response) throw new BackendUnavailableError();
 

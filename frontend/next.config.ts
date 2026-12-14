@@ -28,12 +28,10 @@ const scriptSrc = [
   "'self'",
   "'unsafe-inline'",
   ...(isProduction ? [] : ["'unsafe-eval'"]),
-  "https://cdn.jsdelivr.net",
 ].join(" ");
 
 const connectSrcParts = [
   "'self'",
-  "https://cdn.jsdelivr.net",
   apiOrigin ?? "https://*.onrender.com",
   supabaseOrigin ?? "https://*.supabase.co",
   supabaseWsOrigin ?? "wss://*.supabase.co",
@@ -57,10 +55,10 @@ const imgSrcParts = [
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src ${scriptSrc}`,
-  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
-  "font-src 'self' data: https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
   `img-src ${Array.from(new Set(imgSrcParts)).join(" ")}`,
-  "worker-src 'self' blob: https://cdn.jsdelivr.net",
+  "worker-src 'self' blob:",
   `connect-src ${Array.from(new Set(connectSrcParts)).join(" ")}`,
   "frame-ancestors 'none'",
   "object-src 'none'",

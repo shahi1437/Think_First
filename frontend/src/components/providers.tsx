@@ -2,10 +2,12 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import { ColdStartBanner } from "@/components/cold-start-banner";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { WebVitalsReporter } from "@/components/web-vitals-reporter";
 import { ApiClientError } from "@/lib/api-client";
+import { LowDataProvider } from "@/lib/low-data";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
@@ -19,9 +21,10 @@ export function Providers({ children }: { children: ReactNode }) {
               }
               return failureCount < 1;
             },
-            staleTime: 30_000,
-            gcTime: 5 * 60_000,
+            staleTime: 60_000,
+            gcTime: 10 * 60_000,
             refetchOnWindowFocus: false,
+            placeholderData: (previousData: unknown) => previousData,
           },
         },
       }),
@@ -29,10 +32,13 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <WebVitalsReporter />
-        <PwaProvider>{children}</PwaProvider>
-      </QueryClientProvider>
+      <LowDataProvider>
+        <QueryClientProvider client={queryClient}>
+          <ColdStartBanner />
+          <WebVitalsReporter />
+          <PwaProvider>{children}</PwaProvider>
+        </QueryClientProvider>
+      </LowDataProvider>
     </ThemeProvider>
   );
 }

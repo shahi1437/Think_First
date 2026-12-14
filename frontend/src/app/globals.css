@@ -734,3 +734,15 @@ html.dark .tf-skeleton {
     transform: none !important;
   }
 }
+
+/* Low-data mode: calm heavy animations for low-end devices and metered networks */
+html[data-low-data="true"] .tf-layer-float-front,
+html[data-low-data="true"] .tf-layer-float-mid,
+html[data-low-data="true"] .tf-celebrate-pop {
+  animation: none !important;
+}
+
+html[data-low-data="true"] .tf-stage-3d {
+  transform: none !important;
+  transition: none !important;
+}
