@@ -29,14 +29,38 @@ const notoSansBengali = Noto_Sans_Bengali({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL || "https://thinkfirst.app",
+  ),
   title: {
-    default: "Think_First (CodeMentor AI) — Think First. Code Better.",
-    template: "%s · Think_First",
+    default: "Think First — Write code, find your mistake, learn by thinking",
+    template: "%s · Think First",
   },
   description:
-    "Multi-language programming and debugging learning platform (Python, JavaScript, C, C++, Java) powered by isolated code execution, ML error diagnosis, Socratic AI mentoring, and verified independent mastery.",
-  applicationName: "Think_First · CodeMentor AI",
+    "Free bilingual (Bangla & English) coding platform for Python, JavaScript, C, C++, and Java with visual lessons, sandbox tests, and Socratic AI hints.",
+  applicationName: "Think First",
   manifest: "/manifest.webmanifest",
+  openGraph: {
+    title: "Think First — Write code, find your mistake, learn by thinking",
+    description:
+      "Free bilingual coding platform with animated visual lessons, sandboxed tests, and Socratic AI hints.",
+    type: "website",
+    images: [
+      {
+        url: "/illustrations/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "Think First bilingual coding platform preview",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Think First — Learn Coding by Thinking",
+    description:
+      "Visual step-by-step lessons, real sandbox tests, and bilingual Socratic hints. 100% free.",
+    images: ["/illustrations/og-image.png"],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

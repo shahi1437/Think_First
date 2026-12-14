@@ -136,6 +136,34 @@ export function OnboardingForm({
       className="space-y-6 rounded-3xl border border-slate-200 bg-white p-7 shadow-sm sm:p-10"
     >
       <div className="border-b border-slate-100 pb-5">
+        {mode === "onboarding" && (
+          <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">
+                3 Quick Steps · ৩টি সহজ ধাপ
+              </p>
+              <ol className="flex flex-wrap gap-2 text-xs font-semibold text-slate-700">
+                <li className="rounded-lg bg-white px-2.5 py-1 shadow-xs">
+                  1. Language · ভাষা
+                </li>
+                <li className="rounded-lg bg-white px-2.5 py-1 shadow-xs">
+                  2. Track · পথ
+                </li>
+                <li className="rounded-lg bg-white px-2.5 py-1 shadow-xs">
+                  3. Daily goal · দৈনিক লক্ষ্য
+                </li>
+              </ol>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/illustrations/onboarding-steps.svg"
+              alt="Three quick onboarding steps illustration"
+              width={160}
+              height={52}
+              className="h-auto w-40 shrink-0 rounded-xl"
+            />
+          </div>
+        )}
         <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">
           {mode === "onboarding"
             ? "Personalize Your Study Plan"

@@ -166,6 +166,10 @@ class Settings(BaseSettings):
     fcm_service_account_json: SecretStr | None = Field(default=None, repr=False)
     reminder_cron_secret: SecretStr | None = Field(default=None, repr=False)
     push_daily_max_per_user: int = Field(default=3, ge=1, le=10)
+
+    # V2 Phase 8 Public Demo Sandbox Guardrails (protect free OnlineCompiler quota)
+    demo_ip_rate_limit_per_10m: int = Field(default=5, ge=1, le=30)
+    demo_global_daily_cap: int = Field(default=150, ge=10, le=2000)
     onlinecompiler_max_retries: int = 1
     onlinecompiler_monthly_hard_quota_limit: int = Field(default=90000, ge=1, le=1000000)
     onlinecompiler_max_concurrent_requests: int = Field(default=4, ge=1, le=16)
