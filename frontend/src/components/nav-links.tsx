@@ -28,6 +28,7 @@ import { useState } from "react";
 import type { MessageKey } from "@/i18n";
 import { useT } from "@/i18n/provider";
 import { PORTAL_LABELS, PORTAL_PATHS } from "@/lib/auth/roles";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 import type { RoleName } from "@/types/identity";
 
 const HREF_TO_I18N_KEY: Record<string, MessageKey> = {
@@ -254,7 +255,11 @@ export function NavLinks({
           </div>
         </div>
 
-        {/* Mobile Compact Bar & Collapsible Drawer */}
+        {/* Mobile Compact Bar & Collapsible Drawer (replaced by MobileBottomNav on student/teacher when FF_BOTTOM_NAV is on) */}
+        {!(
+          isFeatureEnabled("FF_BOTTOM_NAV") &&
+          (activeRole === "student" || activeRole === "teacher")
+        ) ? (
         <div className="relative border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-[#0b1221] md:hidden">
           {pendingHref ? (
             <div
@@ -370,6 +375,7 @@ export function NavLinks({
             </nav>
           ) : null}
         </div>
+        ) : null}
       </>
     );
   }

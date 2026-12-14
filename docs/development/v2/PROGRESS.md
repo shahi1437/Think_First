@@ -1,22 +1,26 @@
 # V2 Progress
-Current phase: 4   Last commit: pending-phase-3-commit
+Current phase: 5   Last commit: pending-phase-4-commit
 
 ## Done
 - [Step 0] Saved verbatim `docs/development/v2/V2_MASTER_PLAN.md` in `Think_First_Hardening`.
 - [Phase 0] Created `v2/integration` from `develop` (`bf996e9`); baseline, inventory, bugs register, 32 before screenshots, Lighthouse (`95/100/100/100`), `feature-flags.ts` (`28659f0`).
 - [Phase 1] Cold-start waking banner + 6-attempt GET backoff with jitter, free pinger docs, skeletons + SWR cache, self-hosted Monaco + 8s fallback + CSP tightened, Low-data mode, idle prefetch (`ac3c605`).
 - [Phase 2] Safe zero-behavior-change splits: `api-client.ts` (`7b4b503`), `learning-dashboard-client.tsx` (`3390e91`), `coding-workspace.tsx` (`aece54b`), `problem-studio.tsx` (`8e8e281`).
-- [Phase 3] Design system primitives (`Card`, `Input`, `Select`, `Tabs`, `BottomSheet`/`Dialog`, `Toast`, `EmptyState`, `ProgressRing`, `IconButton`), Bangla typography tokens in `globals.css`, `docs/i18n/GLOSSARY_BN.md`, 205-key `en.json` & `bn.json`, `I18nProvider` + `useT()` + `getServerLocale()` + `tf_lang` cookie + dynamic `<html lang>` + English hints & Bangla digits toggles, visible `<LanguageSwitch />` in public navbar/auth shell/app shell/settings, localized nav-links/verdicts/footer/dashboard sync, `scripts/i18n-audit.mjs`, and `tests/i18n.test.tsx`. Verified: 197/197 tests, `lint`/`typecheck`/`build`/`i18n-audit` all green.
+- [Phase 3] Design system primitives, `GLOSSARY_BN.md`, 205-key `en.json`/`bn.json`, `I18nProvider` + `useT()` + `tf_lang` cookie + dynamic `<html lang>` + English hints/Bangla digits, visible `<LanguageSwitch />`, `i18n-audit.mjs` (`9e43a8e`).
+- [Phase 4] `MobileBottomNav` + More `BottomSheet` behind `FF_BOTTOM_NAV` (Student & Teacher tabs, >=48px targets, safe-area insets, keyboard auto-hide, desktop sidebar unchanged), cursor-inserting `MobileCodeToolbar` for Monaco + textarea fallback, editor font-size control, `PullToRefresh` on dashboard/lessons/problem bank, unit tests (`tests/phase4-mobile.test.tsx`), and mobile Playwright E2E spec (`v2-mobile-and-bilingual.spec.ts`). Verified: 38 files / 200 tests, `lint`/`typecheck`/`build` all green.
 
 ## In progress
-- [Phase 4] Mobile app feel:
-  1. Bottom tab bar + "More" bottom sheet for phones (<768px) behind `FF_BOTTOM_NAV` (Student & Teacher tabs, safe-area insets, >=48px targets, keyboard-open auto-hide, desktop sidebar unchanged).
-  2. Mobile coding workspace enhancements: cursor-inserting scrollable symbol bar (`{ } ( ) [ ] ; : = " ' < > Tab`) working in BOTH Monaco and textarea fallback, sticky bottom Run/Submit bar, font-size control.
-  3. Pull-to-refresh component for dashboard, lessons, and problem list (reduced-motion safe, no editor conflict).
-  4. Unit + Playwright tests at `390x844` and `360x640` + screenshots in `docs/screenshots/v2/phase-4/`.
+- [Phase 5] Animated lesson experience (presentation layer behind `FF_LESSON_PLAYER`, zero content edits, skill-state machine unchanged):
+  - 5.1 Step-card Lesson Player with deterministic markdown heading parser (fallback to old viewer if <2 steps or flag off), progress dots/bar, keyboard arrows, swipe, remaining read time, opening objectives card, reading completion on final step.
+  - 5.2 Typed, data-driven visual explainers library (`VariableBoxes`, `LoopStepper`, `ConditionFlow`, `FunctionMachine`, `ListIndexStrip`, `CallStack`, `StringSlicer`, `DataTypeCards`, `ErrorAnatomy`) with play/pause/step/speed controls, bilingual captions, "Illustration / চিত্র" badge, reduced-motion static step-through, keyed by real `skill_slug`s.
+  - 5.3 Predict the Output (using existing `interactive_examples` + normalized whitespace comparison before Run).
+  - 5.4 Check yourself (up to 3 gentle non-penalizing checks built from existing objectives/examples).
+  - 5.5 Completion summary + single clear primary button ("Take the test / পরীক্ষা দিন") leading to guided exercise / verified next step.
+  - 5.6 Mission Map on `/student/lessons` reflecting real `prerequisites_met` and `progress_status`.
+  - 5.7 Offline player support (IndexedDB lessons + queued sync events).
+  - 5.8 Comprehensive tests (parser, visuals, reduced-motion, flag-off fallback, offline, EN/BN, a11y).
 
 ## Next
-- [Phase 5] Animated lesson experience.
 - [Phase 6] Engagement and Fun Pack (server-verified).
 - [Phase 7] Free push notifications.
 - [Phase 8] Landing page rewrite, illustrations, public demo (`FF_DEMO_TRY`), SEO, onboarding polish.
@@ -25,11 +29,11 @@ Current phase: 4   Last commit: pending-phase-3-commit
 - [Phase 11] Final polish, verification, and deliverables.
 
 ## Decisions
-- 2026-12-14: Kept `RootLayout` statically prerenderable by restoring `tf_lang` in the pre-hydration inline script + `I18nProvider` while dynamic server routes can use `getServerLocale()`, preserving static prerendering for `/` and `/offline`.
-- 2026-12-14: Kept `activeRole === "admin"` mobile navigation using the existing mobile drawer while enabling the native Bottom Tab Bar behind `FF_BOTTOM_NAV` for Student and Teacher portals (matching the Phase 4 tab spec and preserving existing admin console navigation tests).
+- 2026-12-14: Kept `MobileCodeToolbar` mobile Run/Submit labels concise (`Run`/`Submit`, `চালান`/`জমা দিন`) so they fit cleanly on 360px screens and stay distinct from desktop `Run Code`/`Submit Code` buttons.
+- 2026-12-14: Used `useContext(AppRouterContext)` in `PullToRefresh` so it works seamlessly inside Next.js App Router and degrades safely in isolated unit tests.
 
 ## Deferred (with reason)
 - None yet.
 
 ## Not verified (and why)
-- [Phase 0] Live Supabase/PostgreSQL E2E tests (`pytest -m live`, authenticated portal Playwright tests, and `/student` Lighthouse) require a local Supabase Auth stack; never run against production.
+- [Phase 0] Live Supabase/PostgreSQL E2E tests require a local Supabase Auth stack; never run against production.

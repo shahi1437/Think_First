@@ -2,6 +2,7 @@
 
 import { Suspense, use, useMemo, useState } from "react";
 import { LanguageSelector } from "@/components/language-selector";
+import { PullToRefresh } from "@/components/pull-to-refresh";
 import { useI18n } from "@/i18n/provider";
 import { DashboardSectionState } from "@/features/dashboard/dashboard-section-state";
 import { DebuggingTimelinePanel } from "@/features/growth/debugging-timeline-panel";
@@ -187,6 +188,7 @@ export function LearningDashboardClient({
   }
 
   return (
+    <PullToRefresh>
     <div className="space-y-6" lang={lang}>
       <DashboardHero
         studentName={studentName}
@@ -261,5 +263,6 @@ export function LearningDashboardClient({
         classroomSummary={classroomSummary}
       />
     </div>
+    </PullToRefresh>
   );
 }

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { PullToRefresh } from "@/components/pull-to-refresh";
 import { Badge } from "@/components/ui/badge";
 import { CardListSkeleton } from "@/components/ui/skeleton";
 import { fetchProblems, getAccessTokenSubject } from "@/lib/api-client";
@@ -185,6 +186,7 @@ export function ProblemBankClient({
   }
 
   return (
+    <PullToRefresh onRefresh={async () => { await refetch(); }}>
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6">
         <div>
@@ -538,5 +540,6 @@ export function ProblemBankClient({
         </div>
       ) : null}
     </div>
+    </PullToRefresh>
   );
 }

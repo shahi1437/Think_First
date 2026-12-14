@@ -2,6 +2,7 @@ import { ArrowRight, BookOpen, CheckCircle2, Clock } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LanguageSelector } from "@/components/language-selector";
+import { PullToRefresh } from "@/components/pull-to-refresh";
 import { Badge } from "@/components/ui/badge";
 import {
   LessonOfflineButton,
@@ -40,6 +41,7 @@ export default async function StudentLessonsPage() {
     user.preferences?.preferred_explanation_language ?? "en";
 
   return (
+    <PullToRefresh>
     <div className="space-y-6">
       <LanguageSelector
         key={languageOverview.active_language_slug}
@@ -164,5 +166,6 @@ export default async function StudentLessonsPage() {
         ))}
       </div>
     </div>
+    </PullToRefresh>
   );
 }

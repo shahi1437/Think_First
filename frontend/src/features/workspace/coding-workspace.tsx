@@ -20,7 +20,11 @@ import {
 } from "react";
 import { MentorPanel } from "@/features/mentor/mentor-panel";
 import { TransferVerificationPanel } from "@/features/verification/transfer-verification-panel";
-import { CodeEditor } from "@/features/workspace/code-editor";
+import {
+  CodeEditor,
+  type CodeEditorHandle,
+} from "@/features/workspace/code-editor";
+import { MobileCodeToolbar } from "@/features/workspace/mobile-code-toolbar";
 import {
   CustomInputTab,
   ExecutionResultsTab,
@@ -124,6 +128,8 @@ export function CodingWorkspace({
   const [bottomTab, setBottomTab] = useState<BottomTab>(
     initialBottomTab ?? "results",
   );
+  const [editorFontSize, setEditorFontSize] = useState(14);
+  const editorRef = useRef<CodeEditorHandle | null>(null);
 
   const [submissions, setSubmissions] =
     useState<SubmissionSummaryItem[]>(initialSubmissions);
@@ -661,6 +667,39 @@ export function CodingWorkspace({
                   <Save className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Save</span>
                 </button>
+
+                <div
+                  role="group"
+                  aria-label="Editor font size"
+                  className="inline-flex items-center rounded-md border border-slate-700 bg-slate-800 text-[11px]"
+                >
+                  <button
+                    type="button"
+                    aria-label="Decrease font size"
+                    onClick={() =>
+                      setEditorFontSize((s) => Math.max(12, s - 2))
+                    }
+                    className="px-2 py-1 text-slate-300 hover:text-white"
+                  >
+                    A-
+                  </button>
+                  <span
+                    data-testid="editor-font-size"
+                    className="border-x border-slate-700 px-1.5 py-1 font-mono text-slate-200 tabular-nums"
+                  >
+                    {editorFontSize}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Increase font size"
+                    onClick={() =>
+                      setEditorFontSize((s) => Math.min(22, s + 2))
+                    }
+                    className="px-2 py-1 text-slate-300 hover:text-white"
+                  >
+                    A+
+                  </button>
+                </div>
               </div>
 
               <div className="flex items-center gap-2">
@@ -723,10 +762,24 @@ export function CodingWorkspace({
             </div>
 
             <CodeEditor
+              ref={editorRef}
               language={activeVariant?.monaco_language ?? "python"}
               value={code}
               onChange={setCode}
               usePlainTextarea={usePlainEditor}
+              fontSize={editorFontSize}
+            />
+
+            <MobileCodeToolbar
+              onInsertSymbol={(sym) => editorRef.current?.insertText(sym)}
+              onRun={() => {
+                void handleExecute("run");
+              }}
+              onSubmit={() => {
+                void handleExecute("submit");
+              }}
+              runningKind={runningKind}
+              disabled={runningKind !== null || !code.trim()}
             />
           </section>
 
