@@ -1,23 +1,25 @@
 # V2 Progress
-Current phase: 2   Last commit: pending-phase-1-commit
+Current phase: 3   Last commit: pending-phase-2-final-commit
 
 ## Done
 - [Step 0] Saved verbatim `docs/development/v2/V2_MASTER_PLAN.md` in `Think_First_Hardening`.
-- [Phase 0] Created local branch `v2/integration` from `develop` (`bf996e9`); recorded baseline (`BASELINE.md`), full inventory (`INVENTORY.md`), bug register (`BUGS.md`), 32 "before" screenshots, Lighthouse baseline (`Perf 95 / A11y 100 / BP 100 / SEO 100`), and `frontend/src/lib/feature-flags.ts` (`28659f0`).
-- [Phase 1] Implemented cold-start waking banner (`cold-start-store.ts` + `ColdStartBanner`) and 6-attempt exponential backoff with jitter for safe `GET`/`HEAD` requests while keeping `POST`/`PUT`/`DELETE` retry rules unchanged.
-- [Phase 1] Documented zero-cost external pinger (`/health/live` every 10 min via UptimeRobot / cron-job.org) in `DEPLOYMENT_GUIDE.md`.
-- [Phase 1] Added reusable skeleton loaders (`ui/skeleton.tsx`, route `loading.tsx` files, dashboard/problem-bank/profile skeletons) and account-scoped sessionStorage SWR helper (`swr-cache.ts`, cleared on logout/token cache clear).
-- [Phase 1] Self-hosted Monaco (`scripts/copy-monaco.mjs` in `postinstall`/`prebuild`, `/monaco/vs` loader config, git-ignored `public/monaco/`, ESLint ignore, 8s bilingual fallback notice with retry button), removed `https://cdn.jsdelivr.net` from CSP in `next.config.ts`.
-- [Phase 1] Added Low-data mode (`low-data.tsx` `useLowData()`, `DevicePreferencesCard` on `/student/settings`, 3D hero & auth stage low-data fallback, CSS animation suppression) and `IdleRoutePrefetcher` on `/student`.
-- [Phase 1] Verified: `npm run lint` (0 errors/warnings), `npm run typecheck` (0 errors), `npm test` (36 files / 194 tests passed), `npm run build` (clean, gzip JS 653.8 KB vs 644.4 KB baseline = +9.4 KB).
+- [Phase 0] Created `v2/integration` from `develop` (`bf996e9`); recorded baseline (`BASELINE.md`), inventory (`INVENTORY.md`), `BUGS.md`, 32 "before" screenshots, Lighthouse baseline (`95/100/100/100`), and `feature-flags.ts` (`28659f0`).
+- [Phase 1] Cold-start waking banner + 6-attempt GET backoff with jitter, free pinger docs in `DEPLOYMENT_GUIDE.md`, reusable skeleton loaders + account-scoped SWR cache, self-hosted Monaco (`/monaco/vs`, 8s bilingual fallback, CSP tightened removing `cdn.jsdelivr.net`), Low-data mode (`useLowData()`), and idle route prefetching (`ac3c605`).
+- [Phase 2] Safe zero-behavior-change splits (one commit per split, verified with `lint`, `typecheck`, 194/194 unit tests, `build`):
+  - `api-client.ts` -> 12 domain modules under `src/lib/api/` + compatibility barrel (`7b4b503`).
+  - `learning-dashboard-client.tsx` -> 4 focused dashboard sections (`3390e91`).
+  - `coding-workspace.tsx` -> 5 focused workspace modules (`aece54b`).
+  - `problem-studio.tsx` -> 4 focused admin problem-studio modules.
 
 ## In progress
-- [Phase 2] Safe refactor (zero behavior change):
-  1. Split `frontend/src/lib/api-client.ts` into domain modules under `frontend/src/lib/api/` with barrel re-export.
-  2. Split `coding-workspace.tsx`, `problem-studio.tsx`, and `learning-dashboard-client.tsx` into focused components/hooks (one commit per split).
+- [Phase 3] Design system and bilingual foundation:
+  1. Design tokens in `globals.css` + shared UI primitives (`frontend/src/components/ui/`).
+  2. i18n layer (`tf_lang` cookie, typed `messages/en.json` + `messages/bn.json`, `useT()`, server helper, dynamic `<html lang>`, English hints toggle).
+  3. Visible "বাংলা | English" language switch in public navbar, auth pages, app shell, and Settings.
+  4. Translate public navbar/footer, auth + errors, shell + navigation, student dashboard, lessons UI, problem bank, workspace labels/verdicts, diagnostics, retention, notifications, settings, profile, classroom, teacher/admin nav/headings/buttons.
+  5. `docs/i18n/GLOSSARY_BN.md`, `frontend/scripts/i18n-audit.mjs`, key-parity & toggle-persistence tests.
 
 ## Next
-- [Phase 3] Design system and bilingual foundation (`tf_lang`, `messages/en.json` + `messages/bn.json`, English hints, `GLOSSARY_BN.md`, `i18n-audit`).
 - [Phase 4] Mobile app feel (bottom nav behind `FF_BOTTOM_NAV`, mobile workspace symbol bar, pull-to-refresh, transitions).
 - [Phase 5] Animated lesson experience (step cards, visual explainers library, Predict the Output, Check yourself, mission map, offline support).
 - [Phase 6] Engagement and Fun Pack (server-verified XP/streaks/badges/levels, Thinky mascot, Bug of the Day, shareable card, WebAudio).
@@ -28,9 +30,9 @@ Current phase: 2   Last commit: pending-phase-1-commit
 - [Phase 11] Final polish, consistency sweep, full re-verification, README refresh, deliverables, `v2-candidate` tag.
 
 ## Decisions
-- 2026-12-14: Branched `v2/integration` from `develop` (`bf996e9`) in `Think_First_Hardening` instead of `Think_First`, because `Think_First` was checked out on older PR #26 branch `fix/pc-independent-execution` (38 commits behind `develop`, missing `sw.js`, icons, profiles, and PRs #25–#35) with 111 pre-existing staged files; both worktrees share the exact same `.git` repository.
-- 2026-12-14: Installed `scikit-learn==1.9.1` in `Think_First_Hardening/backend/.venv` because `ml/artifacts/error_classifier_v1.joblib` was serialized with `1.9.1` and `1.10.0` triggers `InconsistentVersionWarning` under pytest's `filterwarnings = ["error"]`.
-- 2026-12-14: Git-ignored `frontend/public/monaco/` and generated it via `postinstall` and `prebuild` (`scripts/copy-monaco.mjs`) so Vercel/Docker/local builds always serve self-hosted Monaco without committing ~10 MB of vendor assets to Git; also added `public/monaco/**` to ESLint `globalIgnores`.
+- 2026-12-14: Branched `v2/integration` from `develop` (`bf996e9`) in `Think_First_Hardening` instead of `Think_First` (older PR #26 branch with 111 pre-existing staged files).
+- 2026-12-14: Installed `scikit-learn==1.9.1` in `Think_First_Hardening/backend/.venv` to match `error_classifier_v1.joblib`.
+- 2026-12-14: Git-ignored `frontend/public/monaco/` and generated it via `postinstall` + `prebuild` (`scripts/copy-monaco.mjs`), plus ignored it in ESLint.
 
 ## Deferred (with reason)
 - None yet.
