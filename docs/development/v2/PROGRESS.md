@@ -1,5 +1,5 @@
 # V2 Progress
-Current phase: 11   Last commit: 1af9581
+Current phase: COMPLETE (Phases 0–11 done)   Last commit: v2-candidate
 
 ## Done
 - [Step 0] Saved verbatim `docs/development/v2/V2_MASTER_PLAN.md` in `Think_First_Hardening`.
@@ -13,13 +13,14 @@ Current phase: 11   Last commit: 1af9581
 - [Phase 7] Free Push Notifications: migration `20261214000026`, VAPID + FCM v1 `PushNotificationService`, `generate_vapid_keys.py`, constant-time reminder endpoint + `.github/workflows/reminders.yml`, SW `push`/`notificationclick` handlers, bilingual `PushNotificationCard` (`99017df`).
 - [Phase 8] Bilingual Landing Page, 11 original SVGs + 14 KB `og-image.png`, Public Demo (`FF_DEMO_TRY`), SEO (`sitemap.ts`/`robots.ts`/JSON-LD), 3-step onboarding banner (`3f670b4`).
 - [Phase 9] Android APK with Capacitor (`mobile/`), `.well-known/assetlinks.json`, web bridge, `.github/workflows/android-release.yml`, EN/BN APK guides (`1af9581`).
-- [Phase 10] Privacy-First Weekly Leaderboard & Study Groups (`FF_SOCIAL`): additive migration `20261214000028_v2_social_leaderboard_and_groups.sql` (opt-in `show_on_leaderboard` default `false`, DB triggers enforcing 5-group/owner & member limits, `SECURITY DEFINER` scoped leaderboard function with `search_path` and zero email exposure, `ENABLE + FORCE RLS`), `SocialService` (EN+BN profanity filter, SHA-256 hashed invite codes + rate limits, milestones-only group view, report/block/teacher-admin moderation with `AuditLog`), `/student/community` bilingual mobile-first UI + desktop sidebar link behind `FF_SOCIAL`, backend & frontend tests.
+- [Phase 10] Privacy-First Weekly Leaderboard & Study Groups (`FF_SOCIAL`): migration `20261214000028`, `SocialService` (opt-in default `false`, EN+BN profanity filter, hashed invite codes + rate limits, report/block/moderation + `AuditLog`), `/student/community` (`8d0fb95`).
+- [Phase 11] Updated `README.md`, `.env.example`, `render.yaml`; fixed WCAG AA contrast bug (`BUG-006`) and `I18nProvider` hydration bug (`BUG-007`); verified all suites green (Backend 240 passed, ML 16 passed, Frontend 44 files / 215 tests, `npm audit` 0 vulns, `i18n-audit` 205/205 parity, Playwright 8/8 passed, 30 after screenshots with 0 overflows and 0 console/page errors, Lighthouse `/` A11y 100 / BP 100 / SEO 100 / FCP 1.1s / LCP 1.1s / CLS 0 / Perf 77); authored `V2_FINAL_REPORT.md`, `DEPLOY_CHECKLIST_V2.md`, `USER_TODO_V2.md`, and created local annotated tag `v2-candidate`.
 
 ## In progress
-- [Phase 11] Final polish, full verification across all suites, Playwright E2E + after screenshots, Lighthouse, `npm audit`, docs/README/`.env.example`/`render.yaml`, Section 9 deliverables, and local annotated tag `v2-candidate`.
+- None.
 
 ## Next
-- Complete Section 9 deliverables and final plain summary.
+- Owner review, manual credential setup (`docs/release/USER_TODO_V2.md`), and deployment (`docs/release/DEPLOY_CHECKLIST_V2.md`).
 - [Phase 8] Landing page rewrite, illustrations, public demo (`FF_DEMO_TRY`), SEO, onboarding polish.
 - [Phase 9] Android APK with Capacitor (`mobile/`).
 - [Phase 10] Leaderboard and study groups (`FF_SOCIAL`).
@@ -28,6 +29,7 @@ Current phase: 11   Last commit: 1af9581
 ## Decisions
 - 2026-12-14: Kept `MobileCodeToolbar` mobile Run/Submit labels concise (`Run`/`Submit`, `চালান`/`জমা দিন`) so they fit cleanly on 360px screens and stay distinct from desktop `Run Code`/`Submit Code` buttons.
 - 2026-12-14: Used `useContext(AppRouterContext)` in `PullToRefresh` so it works seamlessly inside Next.js App Router and degrades safely in isolated unit tests.
+- 2026-12-14: Updated `tests/e2e/pwa-universal-offline.spec.ts` for two intentional V2 requirement changes: (1) Phase 8 replaced the landing page `<h1>` with `"Write code, find your mistake, learn by thinking"`, and (2) Phase 3 added a global `"বাংলা | English"` switch in `PublicNavbar` alongside the offline lesson reader's language switch, so the offline E2E click is scoped to `group "Offline lesson language"`.
 
 ## Deferred (with reason)
 - None yet.

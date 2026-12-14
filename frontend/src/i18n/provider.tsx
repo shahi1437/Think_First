@@ -110,19 +110,29 @@ export function I18nProvider({
   initialLocale?: Locale;
   children: ReactNode;
 }) {
-  const [locale, setLocaleState] = useState<Locale>(() => {
-    if (typeof window === "undefined") return initialLocale;
-    const fromCookie = readLocaleCookie();
-    if (fromCookie) return fromCookie;
-    return initialLocale === "bn" ? "bn" : detectBrowserLocale();
-  });
+  const [locale, setLocaleState] = useState<Locale>(initialLocale);
+  const [englishHints, setEnglishHintsState] = useState<boolean>(true);
+  const [banglaDigits, setBanglaDigitsState] = useState<boolean>(false);
 
-  const [englishHints, setEnglishHintsState] = useState<boolean>(() =>
-    readStoredBool(TF_EN_HINTS_STORAGE_KEY, true),
-  );
-  const [banglaDigits, setBanglaDigitsState] = useState<boolean>(() =>
-    readStoredBool(TF_BN_DIGITS_STORAGE_KEY, false),
-  );
+  // Hydrate persisted cookie/browser locale & localStorage preferences after mount
+  // so static prerendered HTML never hits React hydration mismatch (#418).
+  useEffect(() => {
+    const fromCookie = readLocaleCookie();
+    const detected =
+      fromCookie ?? (initialLocale === "bn" ? "bn" : detectBrowserLocale());
+    const storedHints = readStoredBool(TF_EN_HINTS_STORAGE_KEY, true);
+    const storedDigits = readStoredBool(TF_BN_DIGITS_STORAGE_KEY, false);
+    const id = window.setTimeout(() => {
+      setLocaleState((prev) => (prev === detected ? prev : detected));
+      setEnglishHintsState((prev) =>
+        prev === storedHints ? prev : storedHints,
+      );
+      setBanglaDigitsState((prev) =>
+        prev === storedDigits ? prev : storedDigits,
+      );
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [initialLocale]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;

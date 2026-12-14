@@ -23,7 +23,7 @@ interface InstallAppButtonProps {
 }
 
 const VARIANT_CLASSES: Record<InstallButtonVariant, string> = {
-  hero: "tf-btn-press inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-teal-400/40 bg-teal-500/15 px-5 py-2.5 text-sm font-semibold text-teal-100 transition-colors hover:border-teal-300/70 hover:bg-teal-500/25 sm:text-base",
+  hero: "tf-btn-press inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-teal-600/40 bg-teal-50 px-5 py-2.5 text-sm font-semibold text-teal-900 transition-colors hover:border-teal-600 hover:bg-teal-100 dark:border-teal-400/40 dark:bg-teal-500/15 dark:text-teal-100 dark:hover:border-teal-300/70 dark:hover:bg-teal-500/25 sm:text-base",
   navbar:
     "tf-btn-press inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-teal-400/35 bg-teal-500/10 px-3 py-1.5 text-sm font-medium text-teal-200 transition-colors hover:border-teal-300/60 hover:bg-teal-500/20 hover:text-white",
   mobile:

@@ -40,7 +40,8 @@
 - **🌐 Five Programming Languages:** Sandboxed compilation and execution for **Python 3, JavaScript (Node.js), C, C++, and Java** via a 3-tier execution router.
 - **📈 Skill Graph & Progress:** Prerequisite-aware Skill Graph distinguishing reading (`introduced`), guided execution (`guided`), independent transfer (`verified_independent`), and delayed recall (`retained`).
 - **🏫 Teacher & Admin Dashboards:** Classrooms with hashed invite codes, version-pinned assignments, auditable grading, misconception analytics, curriculum/RAG governance, and immutable audit logs.
-- **📱 PWA & Offline Learning:** Installable cross-platform Universal PWA with IndexedDB offline lesson storage, offline sync queue, and strict public-only Service Worker caching.
+- **📱 PWA, Android APK & Offline Learning:** Installable cross-platform Universal PWA + Capacitor Android APK wrapper (`mobile/`), mobile bottom navigation, code symbol bar, Low-data mode, IndexedDB offline lesson player, free opt-in Web Push / FCM reminders, and strict public-only Service Worker caching.
+- **✨ V2 Bilingual & Visual Learning:** Full one-click Bangla/English (`বাংলা | English`) switch with English programming hints, animated step-card Lesson Player with 9 authored visual explainers, Predict-the-Output checks, server-verified XP/streaks/weekly freeze/badges, Thinky mascot, Bug of the Day, public no-account demo, and opt-in privacy-first weekly leaderboard & study groups (each toggleable via `NEXT_PUBLIC_FF_*`).
 
 ## How It Works
 
@@ -97,7 +98,8 @@ Think_First/
 ├── frontend/               # Next.js 16 App Router, Monaco workspace, PWA (public/sw.js), Vitest & Playwright E2E
 ├── backend/                # FastAPI API v1, domain services, repositories, integrations, worker, scripts & pytest
 ├── ml/                     # Python ML training/eval, multilang candidate pipelines, RAG evaluators & tests
-├── supabase/               # Authoritative sequential SQL migrations (0001–0022) & dev seeds
+├── supabase/               # Authoritative sequential SQL migrations (0001–0028) & dev seeds
+├── mobile/                 # Capacitor Android APK wrapper sharing the single SSR web codebase
 ├── infrastructure/         # Backend, Frontend & Judge0 cgroup-v2 Dockerfiles + optional Piston config
 ├── docs/                   # ADRs (001–009), AI/ML/RAG reports, capstone deck/scripts, screenshots & runbooks
 ├── .github/workflows/      # CI verification & 30-min synthetic production health monitor
@@ -155,7 +157,7 @@ cd frontend && npm run lint && npm run typecheck && npm test && npm run build &&
 | :--- | :--- | :--- |
 | **Frontend** | Vercel | Deployed from `develop` (`frontend/` root), Node `22.x`, strict CSP in [`frontend/next.config.ts`](frontend/next.config.ts). |
 | **Backend** | Render | Docker Web Service via [`render.yaml`](render.yaml), `/health/ready` probe, GZip & `Server-Timing`. |
-| **Database & Auth** | Supabase Cloud | PostgreSQL 17 + `pgvector`, JWKS Auth, private Storage bucket, 22 sequential SQL migrations. |
+| **Database & Auth** | Supabase Cloud | PostgreSQL 17 + `pgvector`, JWKS Auth, private Storage bucket, 28 sequential SQL migrations. |
 | **Code Execution** | OnlineCompiler / Judge0 | OnlineCompiler.io Cloud primary; optional Judge0 CE (`worker_queue` or VPS) and isolated Piston fallback. |
 
 ## Security and Access Control
@@ -182,6 +184,7 @@ cd frontend && npm run lint && npm run typecheck && npm test && npm run build &&
 | **Architecture & DB** | [ADRs 001–009](docs/architecture/ADR-001-modular-monolith.md) · [Auth & RLS](docs/architecture/ADR-003-auth-jwks-and-rls.md) · [Execution](docs/architecture/ADR-004-judge0-and-problem-governance.md) · [ER Diagrams](docs/capstone/ARCHITECTURE_AND_ER_DIAGRAMS.md) · OpenAPI `/docs` |
 | **Deployment & Ops** | [Deployment Guide](DEPLOYMENT_GUIDE.md) · [Monitoring & Release Runbook](docs/production-monitoring-and-release-runbook.md) · [Prod Verification Report](docs/release/PRODUCTION_VERIFICATION_REPORT.md) · [Backup & Recovery](docs/operations/BACKUP_AND_RECOVERY.md) |
 | **AI / ML & Security** | [Python ML Eval](docs/ai/ml-evaluation-report.md) · [Multi-Lang ML Eval](docs/ai/multilang-ml-evaluation-report.md) · [RAG Eval](docs/ai/rag-evaluation-report.md) · [Security Audit](docs/release/PHASE10_SECURITY_AUDIT.md) |
+| **V2 Release & Mobile** | [V2 Final Report](docs/release/V2_FINAL_REPORT.md) · [V2 Deploy Checklist](docs/release/DEPLOY_CHECKLIST_V2.md) · [Owner TODO](docs/release/USER_TODO_V2.md) · [Android APK Guide (EN)](docs/mobile/ANDROID_APK.md) · [APK Guide (BN)](docs/mobile/ANDROID_APK_BN.md) |
 | **Capstone & Viva** | [10-Slide Presentation](docs/capstone/Think_First_Capstone_Presentation.pptx) · [5–7 Min Demo Script](docs/capstone/LIVE_DEMO_SCRIPT_5_TO_7_MIN.md) · [Viva Q&A & Limitations](docs/capstone/VIVA_QA_AND_LIMITATIONS.md) |
 
 ## Contributing

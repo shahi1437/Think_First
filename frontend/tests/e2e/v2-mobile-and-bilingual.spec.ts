@@ -24,9 +24,10 @@ test.describe("V2 Mobile Responsive (390x844 & 360x640) and Bilingual Switch", (
 
       // Switch to Bangla via visible one-click switch
       const bnBtn = page
-        .getByTestId("language-switch")
-        .first()
-        .getByRole("button", { name: "বাংলা" });
+        .locator('[data-testid="language-switch"]:visible button', {
+          hasText: "বাংলা",
+        })
+        .first();
       await bnBtn.click();
       await expect(page.locator("html")).toHaveAttribute("lang", "bn");
 
