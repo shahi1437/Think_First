@@ -68,8 +68,8 @@ export const viewport: Viewport = {
   ],
 };
 
-// Synchronously restores stored (or system-preferred) theme before hydration to prevent light/dark flash
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("tf-theme");var isDark=t==="dark"||(t===null&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(isDark){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}else{document.documentElement.classList.remove("dark");document.documentElement.style.colorScheme="light";}}catch(e){}})();`;
+// Synchronously restores stored (or system-preferred) theme and tf_lang before hydration to prevent flash
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("tf-theme");var isDark=t==="dark"||(t===null&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(isDark){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}else{document.documentElement.classList.remove("dark");document.documentElement.style.colorScheme="light";}var m=document.cookie.match(/(?:^|; )tf_lang=(bn|en)/);if(m){document.documentElement.lang=m[1];}else if(navigator.language&&navigator.language.toLowerCase().indexOf("bn")===0){document.documentElement.lang="bn";}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -79,6 +79,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      dir="ltr"
       suppressHydrationWarning
       className={`${plusJakarta.variable} ${jetbrainsMono.variable} ${notoSansBengali.variable}`}
     >

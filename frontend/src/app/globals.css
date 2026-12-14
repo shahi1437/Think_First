@@ -746,3 +746,24 @@ html[data-low-data="true"] .tf-stage-3d {
   transform: none !important;
   transition: none !important;
 }
+
+/* V2 Design tokens & Bangla typography harmony */
+:root {
+  --tf-radius-card: 1rem;
+  --tf-radius-control: 0.75rem;
+  --tf-space-unit: 0.5rem;
+}
+
+.font-bengali,
+html[lang="bn"] body {
+  font-family: var(--font-bengali), var(--font-sans), system-ui, sans-serif;
+  line-height: 1.7;
+}
+
+html[lang="bn"] code,
+html[lang="bn"] pre,
+html[lang="bn"] .font-mono {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  line-height: 1.55;
+}
+

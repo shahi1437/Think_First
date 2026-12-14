@@ -1,6 +1,7 @@
 import { CheckCircle2, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LanguageSwitch } from "@/components/language-switch";
 import { PublicFooter } from "@/components/public-footer";
 import { PublicNavbar } from "@/components/public-navbar";
 import { AuthStage3DLoader } from "@/components/three-d/auth-stage-3d-loader";
@@ -129,9 +130,12 @@ export function AuthPortalShell({
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{badge}</span>
                   </span>
-                  <span className="font-mono text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    Think_First · CodeMentor AI
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <LanguageSwitch variant="compact" />
+                    <span className="hidden font-mono text-[11px] font-medium text-slate-500 dark:text-slate-400 sm:inline">
+                      Think_First · CodeMentor AI
+                    </span>
+                  </div>
                 </div>
 
                 <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-3xl">

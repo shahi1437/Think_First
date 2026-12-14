@@ -1,6 +1,11 @@
+"use client";
+
 import Link from "next/link";
+import { useT } from "@/i18n/provider";
 
 export function PublicFooter() {
+  const { t, isBn } = useT();
+
   return (
     <footer className="border-t border-slate-800 bg-[#070d1a] text-slate-300">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
@@ -17,18 +22,20 @@ export function PublicFooter() {
             Think First. Code Better.
           </p>
           <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-400">
-            A multi-language programming and debugging learning platform
-            supporting Python, JavaScript, C, C++, and Java with isolated code
-            execution, error diagnosis, and guided academic classrooms.
+            {isBn
+              ? "Python, JavaScript, C, C++ ও Java শেখার জন্য একটি সম্পূর্ণ ফ্রি বাংলা-ইংরেজি প্রোগ্রামিং ও ডিবাগিং প্ল্যাটফর্ম।"
+              : "A multi-language programming and debugging learning platform supporting Python, JavaScript, C, C++, and Java with isolated code execution, error diagnosis, and guided academic classrooms."}
           </p>
         </div>
 
         <div>
-          <h2 className="text-xs font-semibold text-slate-200">Platform</h2>
+          <h2 className="text-xs font-semibold text-slate-200">
+            {isBn ? "প্ল্যাটফর্ম" : "Platform"}
+          </h2>
           <ul className="mt-3 space-y-2 text-sm">
             <li>
               <Link href="/" className="transition-colors hover:text-white">
-                Home
+                {t("nav.home")}
               </Link>
             </li>
             <li>
@@ -36,7 +43,7 @@ export function PublicFooter() {
                 href="/#features"
                 className="transition-colors hover:text-white"
               >
-                Features
+                {t("nav.features")}
               </Link>
             </li>
             <li>
@@ -44,7 +51,7 @@ export function PublicFooter() {
                 href="/#how-it-works"
                 className="transition-colors hover:text-white"
               >
-                How It Works
+                {t("nav.howItWorks")}
               </Link>
             </li>
             <li>
@@ -52,7 +59,7 @@ export function PublicFooter() {
                 href="/#about"
                 className="transition-colors hover:text-white"
               >
-                About
+                {t("nav.about")}
               </Link>
             </li>
           </ul>
@@ -60,7 +67,7 @@ export function PublicFooter() {
 
         <div>
           <h2 className="text-xs font-semibold text-slate-200">
-            Authorized Portals
+            {t("nav.authorizedPortals")}
           </h2>
           <ul className="mt-3 space-y-2 text-sm">
             <li>
@@ -69,7 +76,7 @@ export function PublicFooter() {
                 prefetch={false}
                 className="transition-colors hover:text-indigo-300"
               >
-                Student Login
+                {t("auth.studentLogin")}
               </Link>
             </li>
             <li>
@@ -78,7 +85,7 @@ export function PublicFooter() {
                 prefetch={false}
                 className="transition-colors hover:text-indigo-300"
               >
-                Teacher Login
+                {t("auth.teacherLogin")}
               </Link>
             </li>
             <li>
@@ -87,7 +94,7 @@ export function PublicFooter() {
                 prefetch={false}
                 className="transition-colors hover:text-indigo-300"
               >
-                Admin Login
+                {t("auth.adminLogin")}
               </Link>
             </li>
             <li>
@@ -96,7 +103,7 @@ export function PublicFooter() {
                 prefetch={false}
                 className="transition-colors hover:text-indigo-300"
               >
-                Create Student Account
+                {t("auth.createStudentAccount")}
               </Link>
             </li>
           </ul>

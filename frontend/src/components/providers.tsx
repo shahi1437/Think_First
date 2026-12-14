@@ -5,7 +5,9 @@ import { useState, type ReactNode } from "react";
 import { ColdStartBanner } from "@/components/cold-start-banner";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ToastProvider } from "@/components/ui/toast";
 import { WebVitalsReporter } from "@/components/web-vitals-reporter";
+import { I18nProvider } from "@/i18n/provider";
 import { ApiClientError } from "@/lib/api-client";
 import { LowDataProvider } from "@/lib/low-data";
 
@@ -33,11 +35,15 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider>
       <LowDataProvider>
-        <QueryClientProvider client={queryClient}>
-          <ColdStartBanner />
-          <WebVitalsReporter />
-          <PwaProvider>{children}</PwaProvider>
-        </QueryClientProvider>
+        <I18nProvider>
+          <ToastProvider>
+            <QueryClientProvider client={queryClient}>
+              <ColdStartBanner />
+              <WebVitalsReporter />
+              <PwaProvider>{children}</PwaProvider>
+            </QueryClientProvider>
+          </ToastProvider>
+        </I18nProvider>
       </LowDataProvider>
     </ThemeProvider>
   );

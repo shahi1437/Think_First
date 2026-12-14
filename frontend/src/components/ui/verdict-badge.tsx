@@ -1,3 +1,5 @@
+"use client";
+
 import {
   AlertTriangle,
   CheckCircle2,
@@ -6,26 +8,30 @@ import {
   XCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import type { MessageKey } from "@/i18n";
+import { useT } from "@/i18n/provider";
 import type { Verdict } from "@/types/problems";
 
 const verdictConfig: Record<
   Verdict,
   {
     label: string;
+    labelKey: MessageKey;
     variant: "emerald" | "rose" | "amber" | "neutral";
   }
 > = {
-  accepted: { label: "Accepted", variant: "emerald" },
-  wrong_answer: { label: "Wrong Answer", variant: "rose" },
-  compilation_error: { label: "Compilation Error", variant: "amber" },
-  runtime_error: { label: "Runtime Error", variant: "rose" },
-  time_limit_exceeded: { label: "Time Limit Exceeded", variant: "amber" },
-  memory_limit_exceeded: { label: "Memory Limit Exceeded", variant: "amber" },
-  internal_error: { label: "Engine Error", variant: "neutral" },
-  pending: { label: "Pending", variant: "neutral" },
+  accepted: { label: "Accepted", labelKey: "verdicts.accepted", variant: "emerald" },
+  wrong_answer: { label: "Wrong Answer", labelKey: "verdicts.wrong_answer", variant: "rose" },
+  compilation_error: { label: "Compilation Error", labelKey: "verdicts.compile_error", variant: "amber" },
+  runtime_error: { label: "Runtime Error", labelKey: "verdicts.runtime_error", variant: "rose" },
+  time_limit_exceeded: { label: "Time Limit Exceeded", labelKey: "verdicts.time_limit_exceeded", variant: "amber" },
+  memory_limit_exceeded: { label: "Memory Limit Exceeded", labelKey: "verdicts.memory_limit_exceeded", variant: "amber" },
+  internal_error: { label: "Engine Error", labelKey: "verdicts.internal_error", variant: "neutral" },
+  pending: { label: "Pending", labelKey: "verdicts.pending", variant: "neutral" },
 };
 
 export function VerdictBadge({ verdict }: { verdict: Verdict }) {
+  const { isBn, t } = useT();
   const cfg = verdictConfig[verdict];
   const Icon =
     verdict === "accepted"
@@ -41,7 +47,7 @@ export function VerdictBadge({ verdict }: { verdict: Verdict }) {
   return (
     <Badge variant={cfg.variant}>
       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-      <span>{cfg.label}</span>
+      <span>{isBn ? t(cfg.labelKey) : cfg.label}</span>
     </Badge>
   );
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AuthSessionSync } from "@/components/auth-session-sync";
+import { LanguageSwitch } from "@/components/language-switch";
 import { LogoutButton } from "@/components/logout-button";
 import { NavLinks } from "@/components/nav-links";
 import { NotificationCenter } from "@/components/notification-center";
@@ -64,6 +65,7 @@ export function AppShell({
             >
               {PORTAL_LABELS[activeRole]} Portal
             </span>
+            <LanguageSwitch variant="surface" className="hidden sm:inline-flex" />
             <ThemeToggle variant="surface" />
             <NotificationCenter
               accessToken={accessToken}

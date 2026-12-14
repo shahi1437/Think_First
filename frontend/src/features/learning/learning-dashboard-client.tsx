@@ -2,6 +2,7 @@
 
 import { Suspense, use, useMemo, useState } from "react";
 import { LanguageSelector } from "@/components/language-selector";
+import { useI18n } from "@/i18n/provider";
 import { DashboardSectionState } from "@/features/dashboard/dashboard-section-state";
 import { DebuggingTimelinePanel } from "@/features/growth/debugging-timeline-panel";
 import { VerifiedProgressPanel } from "@/features/growth/verified-progress-panel";
@@ -109,7 +110,15 @@ export function LearningDashboardClient({
   retentionSummary,
   classroomSummary,
 }: LearningDashboardClientProps) {
-  const [lang, setLang] = useState<"en" | "bn">(initialLanguage);
+  const { locale: globalLocale, setLocale: setGlobalLocale } = useI18n();
+  const [localLangOverride, setLocalLangOverride] = useState<"en" | "bn" | null>(
+    initialLanguage === "bn" ? "bn" : null,
+  );
+  const lang = localLangOverride ?? globalLocale;
+  const setLang = (next: "en" | "bn") => {
+    setLocalLangOverride(next);
+    setGlobalLocale(next);
+  };
   const [trackStatus, setTrackStatus] = useState<StudentTrackStatus>(
     initialDashboard.track_status,
   );
