@@ -1,11 +1,13 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "com.thinkfirst.app",
       "sha256_cert_fingerprints": [
-        "TODO_REPLACE_WITH_RELEASE_KEYSTORE_SHA256_FINGERPRINT"
+        "4D:70:63:1C:0D:DF:75:62:12:56:0D:EC:F3:3B:65:B3:F5:AA:94:3B:B9:B1:F3:22:C8:D4:43:13:C8:6C:C1:09"
       ]
     }
   }
