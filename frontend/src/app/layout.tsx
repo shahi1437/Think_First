@@ -30,7 +30,7 @@ const notoSansBengali = Noto_Sans_Bengali({
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_URL || "https://thinkfirst.app",
+    process.env.NEXT_PUBLIC_APP_URL || "https://think-first-pi.vercel.app",
   ),
   title: {
     default: "Think First — Write code, find your mistake, learn by thinking",

@@ -391,7 +391,7 @@ class LearningDnaService:
                     f"({zero_hint_transfers_count}টি শূন্য হিন্টে); {transferred_nodes}টি দক্ষতা একা ব্যবহার করতে পারো।"
                 ),
                 uncertainty_note=(
-                    "Transfer is never inferred from guided solves — pass an unlocked Phase 4 Transfer Challenge with 0 hints."
+                    "Guided work does not count here. Pass a Solo Challenge without hints."
                     if verified_transfers_count == 0
                     else "Proven by solving new problems without hints."
                 ),

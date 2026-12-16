@@ -333,3 +333,17 @@ export async function updateUserPreferences(
   if (!response.ok) throw await parseErrorResponse(response);
   return userMeResponseSchema.parse(await response.json());
 }
+
+/** Permanently deletes the signed-in student's account. The server checks the password. */
+export async function deleteMyAccount(
+  accessToken: string,
+  password: string,
+  baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+): Promise<void> {
+  const res = await safeFetch(`${baseUrl}/api/v1/users/me/delete`, {
+    method: "POST",
+    headers: authHeaders(accessToken, true),
+    body: JSON.stringify({ password }),
+  });
+  if (!res.ok) throw await parseErrorResponse(res);
+}

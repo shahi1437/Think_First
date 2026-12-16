@@ -57,7 +57,7 @@ const STATE_BADGE: Record<
     border: "border-emerald-300 bg-emerald-50/60",
   },
   retained: {
-    labelEn: "Retained",
+    labelEn: "Remembered",
     labelBn: "দীর্ঘমেয়াদী",
     variant: "emerald",
     border: "border-emerald-400 bg-emerald-50",

@@ -115,20 +115,20 @@ def _summarize_domain_evidence(
         if attempts == 0:
             ev_status = "insufficient_evidence"
             note_en = "Not yet observed in this session."
-            note_bn = "এই সেশনে এখনো পর্যবেক্ষিত হয়নি।"
+            note_bn = "এই সেশনে এখনো শুরু হয়নি।"
         elif exec_verified and correct == attempts:
             ev_status = "demonstrated_strong"
             domains_demonstrated += 1
             domains_strong_exec += 1
-            note_en = f"Passed all {attempts} checks including real Judge0 execution."
-            note_bn = f"আসল Judge0 কোড এক্সিকিউশনসহ {attempts}টি যাচাইয়ের সবকটি পাস করেছে।"
+            note_en = f"Passed all {attempts} checks, including code that really ran."
+            note_bn = f"আসল কোড চালানোসহ {attempts}টি যাচাইয়ের সবকটি পাস করেছে।"
         elif correct == attempts:
             ev_status = "demonstrated_basic"
             domains_demonstrated += 1
-            note_en = f"Answered {correct}/{attempts} diagnostic checks correctly (execution transfer not yet verified)."
-            note_bn = (
-                f"{attempts}টির মধ্যে {correct}টি সঠিক উত্তর দিয়েছে (স্বাধীন কোড ট্রান্সফার এখনো যাচাই হয়নি)।"
+            note_en = (
+                f"Answered {correct}/{attempts} checks correctly. Solving alone is not tested yet."
             )
+            note_bn = f"{attempts}টির মধ্যে {correct}টি সঠিক উত্তর দিয়েছে (একা চেষ্টা এখনো বাকি)।"
         elif correct > 0 and not missed_foundation:
             ev_status = "guided_needed"
             note_en = f"Mixed evidence ({correct}/{attempts} correct); targeted guided practice recommended."
@@ -265,7 +265,7 @@ class DiagnosticAssessmentService:
                     target_slug="lessons",
                     href="/student/lessons",
                     cta_label_en=f"Start {lang_label} Guided Lessons →",
-                    cta_label_bn=f"{lang_label} গাইডেড লেসন শুরু করো →",
+                    cta_label_bn=f"{lang_label} লেসন শুরু করো →",
                     title_en=f"Recommended {lang_label} Guided Lessons",
                     title_bn=f"প্রস্তাবিত {lang_label} গাইডেড লেসনসমূহ",
                     reason_en="Start with prerequisite-ready lessons targeted to your diagnostic findings.",
@@ -611,7 +611,7 @@ class DiagnosticAssessmentService:
                     queue.append(str(cand.id))
                     followups_added += 1
                     adaptive_action = (
-                        f"Added adaptive Judge0 execution check in '{question.domain_slug}' "
+                        f"Added a code check in '{question.domain_slug}' "
                         "to verify practical coding readiness beyond MCQ recognition."
                     )
 

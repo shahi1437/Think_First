@@ -48,6 +48,11 @@ interface TransferVerificationPanelProps {
   ) => Promise<VerificationAttemptView>;
 }
 
+// Problems already in the database carry the old name in their title.
+function soloTitle(title: string): string {
+  return title.replace(/^Transfer Challenge:\s*/i, "");
+}
+
 export function TransferVerificationPanel({
   accessToken,
   challenge,
@@ -146,7 +151,7 @@ export function TransferVerificationPanel({
         </p>
         <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
           <p className="font-semibold text-slate-900">
-            Upcoming Skill Check: {challenge.transfer_problem_title}
+            Next up: {soloTitle(challenge.transfer_problem_title)}
           </p>
           <p className="mt-1.5 text-slate-600">
             Skill focus: <code>{challenge.skill_focus}</code> · Max AI hints
@@ -223,12 +228,12 @@ export function TransferVerificationPanel({
         <div className="flex flex-wrap items-center gap-2">
           <Unlock className="h-4 w-4 text-teal-700" aria-hidden="true" />
           <h3 className="text-base font-bold text-teal-950">
-            {challenge.transfer_problem_title}
+            {soloTitle(challenge.transfer_problem_title)}
           </h3>
           <Badge variant="teal">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
-              Zero-Hint Independent Check ({challenge.max_hints_allowed} hints)
+              No-hint check ({challenge.max_hints_allowed} hints)
             </span>
           </Badge>
         </div>

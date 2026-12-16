@@ -118,6 +118,20 @@ export function PublicFooter() {
           </p>
         </div>
       </div>
+      <nav
+        aria-label={isBn ? "নিয়ম ও গোপনীয়তা" : "Policies"}
+        className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-1 px-4 pb-6 text-sm text-slate-300 sm:px-6"
+      >
+        <Link href="/privacy" className="inline-flex min-h-11 items-center hover:text-white">
+          {isBn ? "গোপনীয়তা" : "Privacy"}
+        </Link>
+        <Link href="/terms" className="inline-flex min-h-11 items-center hover:text-white">
+          {isBn ? "ব্যবহারের নিয়ম" : "Terms"}
+        </Link>
+        <Link href="/delete-account" className="inline-flex min-h-11 items-center hover:text-white">
+          {isBn ? "অ্যাকাউন্ট মুছে ফেলা" : "Delete account"}
+        </Link>
+      </nav>
     </footer>
   );
 }

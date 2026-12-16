@@ -1,9 +1,9 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 const rawServerUrl =
-  process.env.CAPACITOR_SERVER_URL?.trim() || "https://thinkfirst.app";
+  process.env.CAPACITOR_SERVER_URL?.trim() || "https://think-first-pi.vercel.app";
 
-let serverHost = "thinkfirst.app";
+let serverHost = "think-first-pi.vercel.app";
 try {
   serverHost = new URL(rawServerUrl).hostname;
 } catch {

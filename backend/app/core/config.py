@@ -162,7 +162,7 @@ class Settings(BaseSettings):
     # V2 Phase 7 Free Push Notifications (Web Push VAPID + FCM v1 + Cron Reminders)
     vapid_public_key: str | None = None
     vapid_private_key: SecretStr | None = Field(default=None, repr=False)
-    vapid_subject: str = "mailto:support@thinkfirst.app"
+    vapid_subject: str = "https://think-first-pi.vercel.app"
     fcm_service_account_json: SecretStr | None = Field(default=None, repr=False)
     reminder_cron_secret: SecretStr | None = Field(default=None, repr=False)
     push_daily_max_per_user: int = Field(default=3, ge=1, le=10)

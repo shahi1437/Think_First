@@ -181,14 +181,17 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
       .click();
     await page.waitForURL("**/student/lessons");
     await expect(
-      page.getByText(/Introduction to Programming & Python Execution/i),
+      page
+        .getByTestId("lesson-mission-map")
+        .getByText(/Introduction to Programming & Python Execution/i),
     ).toBeVisible();
 
     const firstLessonCard = page
-      .locator("article")
+      .getByTestId("lesson-mission-map")
+      .getByRole("listitem")
       .filter({ hasText: "Introduction to Programming & Python Execution" });
     await firstLessonCard
-      .getByRole("link", { name: /Open Lesson & Practice/i })
+      .getByText(/Open Lesson & Practice/i)
       .click();
     await page.waitForURL("**/student/lessons/intro-to-programming");
 

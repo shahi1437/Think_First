@@ -37,7 +37,7 @@ const STATUS_BADGE: Record<
 > = {
   due: { label: "Due Now (>=24h)", variant: "teal" },
   scheduled: { label: "Scheduled (Waiting 24h)", variant: "indigo" },
-  passed_retained: { label: "Retained Verified", variant: "teal" },
+  passed_retained: { label: "Remembered", variant: "teal" },
   needs_review: { label: "Needs Review", variant: "amber" },
 };
 
@@ -179,7 +179,7 @@ export function RetentionClient({
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
             <p className="text-[11px] font-semibold uppercase text-slate-500">
-              {isBn ? "Retained দক্ষতা" : "Retained Skills"}
+              {isBn ? "মনে আছে এমন দক্ষতা" : "Skills you remember"}
             </p>
             <p className="mt-1 text-lg font-bold text-indigo-700">
               {overview.retained_skills_count}
@@ -256,10 +256,10 @@ export function RetentionClient({
                     {sched.is_due_now
                       ? isBn
                         ? "২৪ ঘণ্টা পূর্ণ — এখনই যাচাই করা যাবে"
-                        : "Eligible now for Retained verification"
+                        : "Ready to check now"
                       : isBn
-                        ? `Retained উন্মুক্ত হতে বাকি: ~${sched.hours_until_eligible.toFixed(1)} ঘণ্টা`
-                        : `Unlocks Retained in ~${sched.hours_until_eligible.toFixed(1)}h`}
+                        ? `খুলতে বাকি: ~${sched.hours_until_eligible.toFixed(1)} ঘণ্টা`
+                        : `Opens in ~${sched.hours_until_eligible.toFixed(1)}h`}
                   </p>
                 </button>
               );

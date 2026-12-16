@@ -166,10 +166,10 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
     await transferTab.click();
 
     await expect(
-      page.getByText(/Solo Challenge: Inclusive Step Range Sum/i),
+      page.getByText("Inclusive Step Range Sum", { exact: true }).first(),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-      page.getByText(/Zero-Hint Independent Check \(0 hints\)/i),
+      page.getByText(/No-hint check \(0 hints\)/i),
     ).toBeVisible();
 
     // Wait for Transfer Monaco Editor model (2nd model mounted)
