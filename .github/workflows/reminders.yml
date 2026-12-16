@@ -22,7 +22,7 @@ jobs:
             echo "REMINDER_ENDPOINT_URL or REMINDER_CRON_SECRET is not configured yet. Skipping safely."
             exit 0
           fi
-          curl --fail --silent --show-error --max-time 30 \
+          curl --fail --silent --show-error --max-time 120 \
             -X POST "$REMINDER_ENDPOINT_URL" \
             -H "X-Reminder-Secret: $REMINDER_CRON_SECRET" \
             -H "Content-Type: application/json"
