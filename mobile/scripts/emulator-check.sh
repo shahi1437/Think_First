@@ -21,7 +21,7 @@ wait_for() {
     if words | grep -qE "$1"; then echo "Found: $1"; return 0; fi
     sleep 3
   done
-  echo "Never appeared: $1"; words | grep -oE 'text="[^"]+"' | head -40; return 1
+  echo "Never appeared: $1"; words | grep -oE 'text="[^"]+"' || true; return 1
 }
 
 command -v convert > /dev/null || sudo apt-get install -y -qq imagemagick > /dev/null
@@ -36,16 +36,21 @@ wait_for "Write code|কোড লিখুন" || { shot home-missing; exit 1; 
 alive "home"
 shot home
 
-adb shell am start -W -a android.intent.action.VIEW -d "https://think-first-pi.vercel.app/login/student" -n "$APP/.MainActivity" > /dev/null
-sleep 3
-alive "after a link"
+page() {
+  adb forward tcp:9222 "localabstract:webview_devtools_remote_$(adb shell pidof "$APP" | tr -d '\r')" > /dev/null
+  node mobile/scripts/webview-eval.mjs "$1"
+}
+echo "BRIDGE $(page '(async()=>({native:Capacitor.isNativePlatform(),plugins:Object.keys(Capacitor.Plugins),bar:await Capacitor.Plugins.StatusBar?.getInfo().catch(String),dark:document.documentElement.classList.contains("dark")}))()')"
 
-# Back on the home page leaves the app, and opening it again must work.
+# A link inside the app, then the phone's Back button.
+page 'document.querySelector("a[href=\"/register\"]").click()' > /dev/null
+wait_for "Full name|পুরো নাম"
+alive "register page"
+shot register
 adb shell input keyevent KEYCODE_BACK
-sleep 2
-adb shell am start -W -n "$APP/.MainActivity" > /dev/null
 wait_for "Write code|কোড লিখুন"
-alive "reopened"
+alive "after Back"
+echo "PAGE $(page 'location.pathname')"
 
 # No internet: the app has to show its own page instead of an Android error.
 adb shell am force-stop "$APP"
@@ -56,7 +61,8 @@ adb shell am start -W -n "$APP/.MainActivity" > /dev/null
 sleep 12
 alive "offline"
 shot offline
-words | grep -oE 'text="[^"]+"' | head -12
+words > offline.xml
+grep -qE "Write code|কোড লিখুন|offline|Offline|অফলাইন" offline.xml || { echo "The offline screen is empty."; exit 1; }
 adb shell svc wifi enable
 adb shell svc data enable
 echo "ANDROID CHECK PASSED"
