@@ -51,9 +51,20 @@ jobs:
             echo "Missing required Android signing secrets. See docs/mobile/ANDROID_APK.md."
             exit 1
           fi
+          # A pasted secret often ends with a line break that is not part of the password.
+          ANDROID_KEYSTORE_PASSWORD="$(printf '%s' "$ANDROID_KEYSTORE_PASSWORD" | tr -d '\r\n')"
+          ANDROID_KEY_PASSWORD="$(printf '%s' "$ANDROID_KEY_PASSWORD" | tr -d '\r\n')"
+          echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
+          echo "::add-mask::$ANDROID_KEY_PASSWORD"
           # Find a wrong password or a cut-off file here, not after ten minutes of building.
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/key.jks"
-          keytool -list -v -keystore "$RUNNER_TEMP/key.jks" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" | grep "SHA256:"
+          keytool -list -v -keystore "$RUNNER_TEMP/key.jks" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" > "$RUNNER_TEMP/key.txt" || {
+            grep -i "error" "$RUNNER_TEMP/key.txt"
+            echo "::error::The key file and ANDROID_KEYSTORE_PASSWORD do not belong together."
+            rm -f "$RUNNER_TEMP/key.jks"
+            exit 1
+          }
+          grep "SHA256:" "$RUNNER_TEMP/key.txt"
           rm -f "$RUNNER_TEMP/key.jks"
 
       - name: Install mobile dependencies and add Android platform
@@ -91,6 +102,11 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'thinkfirst' }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
+          # A pasted secret often ends with a line break that is not part of the password.
+          ANDROID_KEYSTORE_PASSWORD="$(printf '%s' "$ANDROID_KEYSTORE_PASSWORD" | tr -d '\r\n')"
+          ANDROID_KEY_PASSWORD="$(printf '%s' "$ANDROID_KEY_PASSWORD" | tr -d '\r\n')"
+          echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
+          echo "::add-mask::$ANDROID_KEY_PASSWORD"
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > release-keystore.jks
           ./gradlew assembleRelease \
             -Pandroid.injected.signing.store.file="$PWD/release-keystore.jks" \
