@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import {
   AlertCircle,
   ArrowRight,
@@ -62,6 +63,7 @@ export function TransferVerificationPanel({
   onRefreshChallenge,
   onSubmitAttempt,
 }: TransferVerificationPanelProps) {
+  const tx = useTx();
   const [transferProblem, setTransferProblem] =
     useState<StudentProblemDetail | null>(null);
   const [loadedProblemId, setLoadedProblemId] = useState<string | null>(null);
@@ -123,14 +125,12 @@ export function TransferVerificationPanel({
   if (!challenge) {
     return (
       <div className="space-y-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
-        <p className="text-sm font-medium text-slate-700">
-          No unseen transfer verification challenge is linked to this problem yet.
-        </p>
+        <p className="text-sm font-medium text-slate-700">{tx("No unseen transfer verification challenge is linked to this problem yet.")}</p>
         <Link
           href="/student"
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-700 hover:underline"
         >
-          <span>Return to Continue Learning</span>
+          <span>{tx("Return to Continue Learning")}</span>
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>
@@ -142,20 +142,15 @@ export function TransferVerificationPanel({
       <div className="space-y-3.5 rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-6">
         <div className="flex items-center gap-2 text-slate-800">
           <Lock className="h-5 w-5 text-slate-500" aria-hidden="true" />
-          <h3 className="text-base font-bold">
-            Solo Challenge (Locked)
-          </h3>
+          <h3 className="text-base font-bold">{tx("Solo Challenge (Locked)")}</h3>
         </div>
         <p className="text-sm leading-relaxed text-slate-700">
           {challenge.unlock_reason}
         </p>
         <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
-          <p className="font-semibold text-slate-900">
-            Next up: {soloTitle(challenge.transfer_problem_title)}
+          <p className="font-semibold text-slate-900">{tx("Next up:")}{" "}{soloTitle(challenge.transfer_problem_title)}
           </p>
-          <p className="mt-1.5 text-slate-600">
-            Skill focus: <code>{challenge.skill_focus}</code> · Max AI hints
-            allowed: <strong>{challenge.max_hints_allowed}</strong>
+          <p className="mt-1.5 text-slate-600">{tx("Skill focus:")}{" "}<code>{challenge.skill_focus}</code>{" "}{tx("· Max AI hints allowed:")}{" "}<strong>{challenge.max_hints_allowed}</strong>
           </p>
         </div>
       </div>
@@ -232,9 +227,7 @@ export function TransferVerificationPanel({
           </h3>
           <Badge variant="teal">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
-              No-hint check ({challenge.max_hints_allowed} hints)
-            </span>
+            <span>{tx("No-hint check (")}{challenge.max_hints_allowed}{" "}{tx("hints)")}</span>
           </Badge>
         </div>
         <Badge variant="neutral">
@@ -253,16 +246,10 @@ export function TransferVerificationPanel({
           className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-          <span>
-            This new Solo Challenge does not yet include a{" "}
-            <strong>{getLanguageDisplayName(activeLanguageSlug)}</strong>{" "}
-            variant. You can complete it in{" "}
-            <strong>{effectiveLangLabel}</strong> below, or return to{" "}
-            <Link href="/student/problems" className="font-semibold underline">
-              Practice
-            </Link>{" "}
-            for additional practice.
-          </span>
+          <span>{tx("This new Solo Challenge does not yet include a")}{" "}
+            <strong>{getLanguageDisplayName(activeLanguageSlug)}</strong>{" "}{tx("variant. You can complete it in")}{" "}
+            <strong>{effectiveLangLabel}</strong>{" "}{tx("below, or return to")}{" "}
+            <Link href="/student/problems" className="font-semibold underline">{tx("Practice")}</Link>{" "}{tx("for additional practice.")}</span>
         </div>
       ) : null}
 
@@ -291,16 +278,14 @@ export function TransferVerificationPanel({
               )}
               <span>
                 {latestAttempt.outcome === "verified_independent"
-                  ? "You solved it on your own"
-                  : "Attempted — Not Yet Verified"}
+                  ? tx("You solved it on your own")
+                  : tx("Attempted — Not Yet Verified")}
               </span>
             </div>
             <div className="flex items-center gap-2">
               <VerdictBadge verdict={latestAttempt.verdict} />
               <span className="font-semibold">
-                {latestAttempt.passed_tests} / {latestAttempt.total_tests}{" "}
-                tests passed
-              </span>
+                {latestAttempt.passed_tests} / {latestAttempt.total_tests}{" "}{tx("tests passed")}</span>
             </div>
           </div>
           <p className="mt-2 leading-relaxed">{latestAttempt.summary_message}</p>
@@ -310,7 +295,7 @@ export function TransferVerificationPanel({
                 href="/student"
                 className="tf-btn-press inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600"
               >
-                <span>Continue Next Learning Step</span>
+                <span>{tx("Continue Next Learning Step")}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
@@ -336,9 +321,7 @@ export function TransferVerificationPanel({
                 setRetryCount((c) => c + 1);
               }}
               className="rounded-lg border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-800 hover:bg-rose-100"
-            >
-              Retry
-            </button>
+            >{tx("Retry")}</button>
           ) : null}
         </div>
       ) : null}
@@ -346,7 +329,7 @@ export function TransferVerificationPanel({
       {loadingProblem ? (
         <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
           <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-          <span>Loading Solo Challenge...</span>
+          <span>{tx("Loading Solo Challenge...")}</span>
         </div>
       ) : transferProblem ? (
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm">
@@ -360,15 +343,11 @@ export function TransferVerificationPanel({
                   key={i}
                   className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm"
                 >
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Example {i + 1} Input
-                  </p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{tx("Example")}{" "}{i + 1}{" "}{tx("Input")}</p>
                   <pre className="mt-1 overflow-x-auto rounded-lg bg-white p-2 font-mono text-sm text-slate-900">
                     {ex.input}
                   </pre>
-                  <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Output
-                  </p>
+                  <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{tx("Output")}</p>
                   <pre className="mt-1 overflow-x-auto rounded-lg bg-white p-2 font-mono text-sm text-slate-900">
                     {ex.output}
                   </pre>
@@ -385,19 +364,17 @@ export function TransferVerificationPanel({
       >
         <div className="overflow-hidden rounded-xl border border-slate-200">
           <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 px-3.5 py-2.5 text-sm text-slate-200">
-            <span className="font-semibold">
-              Solo Challenge editor ({effectiveLangLabel} · No Hints)
-            </span>
+            <span className="font-semibold">{tx("Solo Challenge editor (")}{effectiveLangLabel}{" "}{tx("· No Hints)")}</span>
             {availableVariants.length > 1 ? (
               <label
                 htmlFor="transfer-challenge-language"
                 className="inline-flex items-center gap-2 text-xs text-slate-300"
               >
-                <span>Language:</span>
+                <span>{tx("Language:")}</span>
                 <select
                   id="transfer-challenge-language"
                   name="transferLanguage"
-                  aria-label="Solo Challenge language"
+                  aria-label={tx("Solo Challenge language")}
                   value={transferLang}
                   onChange={(e) => handleTransferLangChange(e.target.value)}
                   className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-semibold text-white focus:border-teal-400 focus:outline-none"
@@ -428,15 +405,13 @@ export function TransferVerificationPanel({
           <label
             htmlFor="transfer-explanation"
             className="block text-sm font-semibold text-slate-800"
-          >
-            Explain your independent solution (required, min 10 chars)
-          </label>
+          >{tx("Explain your independent solution (required, min 10 chars)")}</label>
           <textarea
             id="transfer-explanation"
             rows={2}
             value={explanation}
             onChange={(e) => setExplanation(e.target.value)}
-            placeholder="Explain why your boundary/initialization logic handles all edge cases..."
+            placeholder={tx("Explain why your boundary/initialization logic handles all edge cases...")}
             className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-teal-600 focus:outline-none"
           />
         </div>
@@ -453,8 +428,8 @@ export function TransferVerificationPanel({
           )}
           <span>
             {submitting
-              ? "Checking..."
-              : "Check my answer"}
+              ? tx("Checking...")
+              : tx("Check my answer")}
           </span>
         </button>
       </form>

@@ -11,7 +11,7 @@
 > | :--- | :--- |
 > | Full stack E2E on GitHub (real Supabase, Judge0, backend, production build) | 27 of 27 passed |
 > | Backend tests without live services | 267 passed, 18 live tests not run in this set |
-> | Frontend unit tests | 221 passed |
+> | Frontend unit tests | 222 passed |
 > | Phone speed, 4x slower CPU and slow 4G, `/` | LCP 0.7 s, blocking time 175 ms, layout shift 0 (stand-in fonts) |
 >
 > **Found and fixed**
@@ -23,7 +23,7 @@
 >
 > **Added:** account deletion, data download, privacy and terms pages, encrypted nightly backup, optional Sentry reports, simple feature names and the firefly design.
 >
-> **Not done:** Bangla on every page (some teacher, admin and lesson screens are English only), real phone tests, the signed Android app, and live push delivery. Those need the owner or keys that only the owner has.
+> **Not done:** Bangla on every page (the student and sign-in screens have it; most teacher and admin screens, and some server messages, are English only), real phone tests, the signed Android app, and live push delivery. Those need the owner or keys that only the owner has.
 
 ---
 

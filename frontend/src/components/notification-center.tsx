@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -89,6 +90,7 @@ export function NotificationCenter({
   accessToken,
   activeRole,
 }: NotificationCenterProps) {
+  const tx = useTx();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItemView[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -349,18 +351,16 @@ export function NotificationCenter({
       {open ? (
         <section
           role="dialog"
-          aria-label="Notification Center"
+          aria-label={tx("Notification Center")}
           data-testid="notification-center-panel"
           className="fixed inset-x-3 top-16 z-50 max-h-[80vh] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900 sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-[24rem]"
         >
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
             <div>
-              <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-100">
-                Notifications
-              </h2>
+              <h2 className="text-sm font-semibold text-slate-950 dark:text-slate-100">{tx("Notifications")}</h2>
               <p className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
                 {unreadCount === 0
-                  ? "All caught up"
+                  ? tx("All caught up")
                   : `${unreadCount} unread update${unreadCount === 1 ? "" : "s"}`}
               </p>
             </div>
@@ -373,14 +373,12 @@ export function NotificationCenter({
                   data-testid="notification-mark-all-read"
                   className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white"
                 >
-                  <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  Mark all read
-                </button>
+                  <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />{tx("Mark all read")}</button>
               ) : null}
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="Close notifications"
+                aria-label={tx("Close notifications")}
                 className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -397,9 +395,7 @@ export function NotificationCenter({
                   ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white"
                   : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
               }`}
-            >
-              All
-            </button>
+            >{tx("All")}</button>
             <button
               type="button"
               onClick={() => void handleFilterChange("unread")}
@@ -408,9 +404,7 @@ export function NotificationCenter({
                   ? "bg-slate-900 text-white dark:bg-indigo-600 dark:text-white"
                   : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
               }`}
-            >
-              Unread
-            </button>
+            >{tx("Unread")}</button>
           </div>
 
           {error && items.length > 0 ? (
@@ -424,9 +418,7 @@ export function NotificationCenter({
 
           <div className="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
             {loading && items.length === 0 ? (
-              <div className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-                Loading notifications…
-              </div>
+              <div className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">{tx("Loading notifications…")}</div>
             ) : error && items.length === 0 ? (
               <div
                 role="alert"
@@ -438,13 +430,10 @@ export function NotificationCenter({
               <div className="px-4 py-8 text-center">
                 <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
                   {filter === "unread"
-                    ? "No unread notifications"
-                    : "No notifications yet"}
+                    ? tx("No unread notifications")
+                    : tx("No notifications yet")}
                 </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Assignments, grades, class announcements, and review
-                  reminders will appear here.
-                </p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{tx("Assignments, grades, class announcements, and review reminders will appear here.")}</p>
               </div>
             ) : (
               items.map((item) => {
@@ -472,7 +461,7 @@ export function NotificationCenter({
                         {!item.is_read ? (
                           <span
                             className="h-1.5 w-1.5 rounded-full bg-teal-600 dark:bg-teal-400"
-                            aria-label="Unread"
+                            aria-label={tx("Unread")}
                           />
                         ) : null}
                       </div>
@@ -499,9 +488,7 @@ export function NotificationCenter({
                               setOpen(false);
                             }}
                             className="text-xs font-medium text-teal-700 hover:text-teal-900 hover:underline dark:text-teal-300 dark:hover:text-teal-200"
-                          >
-                            Open →
-                          </Link>
+                          >{tx("Open →")}</Link>
                         ) : (
                           <span />
                         );
@@ -513,12 +500,10 @@ export function NotificationCenter({
                           onClick={() => void handleMarkRead(item)}
                           className="text-[11px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50 dark:text-slate-300 dark:hover:text-white"
                         >
-                          {isItemBusy ? "Updating…" : "Mark read"}
+                          {isItemBusy ? tx("Updating…") : tx("Mark read")}
                         </button>
                       ) : (
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                          Read
-                        </span>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">{tx("Read")}</span>
                       )}
                     </div>
                   </div>

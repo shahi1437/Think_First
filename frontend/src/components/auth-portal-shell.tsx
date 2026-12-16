@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { LanguageSwitch } from "@/components/language-switch";
 import { PublicFooter } from "@/components/public-footer";
+import { Tx } from "@/i18n/phrases";
 import { PublicNavbar } from "@/components/public-navbar";
 import { AuthStage3DLoader } from "@/components/three-d/auth-stage-3d-loader";
 
@@ -27,32 +28,32 @@ const ACCENT_MAP = {
 
 const PANEL_HEADINGS: Record<"teal" | "indigo" | "slate", { kicker: string; heading: string }> = {
   teal: {
-    kicker: "Student Learning Environment",
-    heading: "Practice real code with guided reasoning",
+    kicker: "For students",
+    heading: "Write code, find your mistake, learn by thinking",
   },
   indigo: {
-    kicker: "Academic Portal Access",
-    heading: "Built for structured coursework and mastery",
+    kicker: "For teachers",
+    heading: "Your classes, assignments and grades",
   },
   slate: {
-    kicker: "Platform Operations & Governance",
-    heading: "Verified access with full audit visibility",
+    kicker: "For admins",
+    heading: "Run the platform safely",
   },
 };
 
 const DEFAULT_HIGHLIGHTS: Record<"teal" | "indigo" | "slate", string[]> = {
   teal: [
     "Learn Python, JavaScript, C, C++, and Java with real code tests",
-    "Diagnose mistakes with ML classification and guiding questions in Bangla and English",
+    "Find your mistakes with hints in Bangla and English",
     "See My Skills, Today’s Tasks and Quick Reviews in one place",
   ],
   indigo: [
-    "Manage classes, enrollment codes, and pinned coding assignments",
-    "See code attempts, revision requests, and rubrics",
-    "Monitor class misconceptions and student progress with strict isolation",
+    "Manage classes, class codes and assignments",
+    "See every attempt, ask for changes and give marks",
+    "See where your class is stuck",
   ],
   slate: [
-    "Manage platform users, Teacher invitations, and RBAC authorizations",
+    "Manage people, teacher invitations and permissions",
     "Create and check problems, lessons, tests and AI sources",
     "Watch the database, code runner, AI and activity log",
   ],
@@ -78,8 +79,9 @@ export function AuthPortalShell({
       <main className="flex flex-1 items-center justify-center px-4 py-8 sm:px-6 sm:py-12">
         <div className="w-full max-w-5xl space-y-6">
           <div className="grid overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-12">
+            {/* On a phone the form comes first, so this panel is for wide screens only. */}
             {/* Left Architectural & 3D Brand Panel (distinct copy — zero duplication) */}
-            <aside className="flex flex-col justify-between bg-[#070d1a] p-7 text-white sm:p-9 lg:col-span-5">
+            <aside className="hidden flex-col justify-between bg-[#070d1a] p-7 text-white sm:p-9 lg:col-span-5 lg:flex">
               <div>
                 <div className="flex items-center gap-3">
                   <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-400/30 bg-indigo-500/15 text-indigo-300">
@@ -87,7 +89,7 @@ export function AuthPortalShell({
                   </div>
                   <div>
                     <p className="font-mono text-[11px] font-medium text-indigo-300">
-                      {panelCopy.kicker}
+                      <Tx text={panelCopy.kicker} />
                     </p>
                     <p className="text-xs text-slate-400">
                       Think First. Code Better.
@@ -96,7 +98,7 @@ export function AuthPortalShell({
                 </div>
 
                 <h2 className="mt-5 text-xl font-semibold tracking-tight text-white sm:text-2xl">
-                  {panelCopy.heading}
+                  <Tx text={panelCopy.heading} />
                 </h2>
 
                 <AuthStage3DLoader accent={accent} />
@@ -108,15 +110,14 @@ export function AuthPortalShell({
                         className="mt-0.5 h-4 w-4 shrink-0 text-indigo-400"
                         aria-hidden="true"
                       />
-                      <span>{item}</span>
+                      <span><Tx text={item} /></span>
                     </li>
                   ))}
                 </ul>
               </div>
 
               <div className="mt-7 border-t border-slate-800/90 pt-4 text-xs text-slate-400">
-                Protected by Supabase session verification, strict RBAC, and
-                PostgreSQL row-level security.
+                <Tx text="Your account and work stay private." />
               </div>
             </aside>
 
@@ -128,7 +129,7 @@ export function AuthPortalShell({
                     className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold ${ACCENT_MAP[accent]}`}
                   >
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{badge}</span>
+                    <span><Tx text={badge} /></span>
                   </span>
                   <div className="flex items-center gap-2">
                     <LanguageSwitch variant="compact" />
@@ -139,10 +140,10 @@ export function AuthPortalShell({
                 </div>
 
                 <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-3xl">
-                  {title}
+                  <Tx text={title} />
                 </h1>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
-                  {subtitle}
+                  <Tx text={subtitle} />
                 </p>
               </div>
 
@@ -158,7 +159,7 @@ export function AuthPortalShell({
                   href={item.href}
                   className="font-medium text-slate-700 transition-colors hover:text-indigo-600 hover:underline dark:text-slate-300 dark:hover:text-indigo-300"
                 >
-                  {item.label}
+                  <Tx text={item.label} />
                 </Link>
               ))}
             </div>

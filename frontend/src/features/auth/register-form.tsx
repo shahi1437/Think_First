@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
@@ -50,6 +51,7 @@ interface RegistrationResult {
 }
 
 export function RegisterForm() {
+  const tx = useTx();
   const [serverError, setServerError] = useState<string | null>(null);
   const [result, setResult] = useState<RegistrationResult | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -158,39 +160,26 @@ export function RegisterForm() {
               <MailCheck className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-teal-800">
-                Verification Required
-              </p>
-              <h2 className="mt-0.5 text-lg font-bold text-slate-900">
-                Verify your email before signing in
-              </h2>
+              <p className="text-xs font-semibold uppercase tracking-wider text-teal-800">{tx("Verification Required")}</p>
+              <h2 className="mt-0.5 text-lg font-bold text-slate-900">{tx("Verify your email before signing in")}</h2>
             </div>
           </div>
 
-          <p className="text-sm leading-relaxed text-slate-700">
-            We created a pending Student registration for{" "}
-            <span className="font-semibold text-slate-950">{result.email}</span>
-            . Your account is not active until you confirm your email address.
-          </p>
+          <p className="text-sm leading-relaxed text-slate-700">{tx("We created a pending Student registration for")}{" "}
+            <span className="font-semibold text-slate-950">{result.email}</span>{tx(". Your account is not active until you confirm your email address.")}</p>
 
           <ol className="space-y-2 rounded-xl border border-teal-200 bg-white p-4 text-xs leading-relaxed text-slate-700">
             <li>
-              <strong>1. Open your email inbox</strong> (and check your spam or
-              promotions folder if you do not see it within a minute).
-            </li>
+              <strong>{tx("1. Open your email inbox")}</strong>{" "}{tx("(and check your spam or promotions folder if you do not see it within a minute).")}</li>
             <li>
-              <strong>2. Click the verification link</strong> inside the email
-              from Think_First / CodeMentor AI.
-            </li>
+              <strong>{tx("2. Click the verification link")}</strong>{" "}{tx("inside the email from Think_First / CodeMentor AI.")}</li>
             <li>
-              <strong>3. Return to Student Login</strong> to sign in and start
-              your personalized Python onboarding.
-            </li>
+              <strong>{tx("3. Return to Student Login")}</strong>{" "}{tx("to sign in and start your personalized Python onboarding.")}</li>
           </ol>
 
           {resendMessage ? (
             <p className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
-              {resendMessage}
+              {tx(resendMessage)}
             </p>
           ) : null}
 
@@ -199,7 +188,7 @@ export function RegisterForm() {
               href="/login/student"
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0b1221] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
             >
-              <span>Go to Student Login</span>
+              <span>{tx("Go to Student Login")}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <button
@@ -214,7 +203,7 @@ export function RegisterForm() {
                 className={`h-3.5 w-3.5 ${resending ? "animate-spin" : ""}`}
                 aria-hidden="true"
               />
-              {resending ? "Sending..." : "Resend email"}
+              {resending ? tx("Sending...") : tx("Resend email")}
             </button>
           </div>
         </div>
@@ -228,36 +217,26 @@ export function RegisterForm() {
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
-              Registration Complete
-            </p>
-            <h2 className="mt-0.5 text-lg font-bold text-slate-900">
-              Student account ready
-            </h2>
+            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">{tx("Registration Complete")}</p>
+            <h2 className="mt-0.5 text-lg font-bold text-slate-900">{tx("Student account ready")}</h2>
           </div>
         </div>
 
-        <p className="text-sm leading-relaxed text-slate-700">
-          Your Student account for{" "}
-          <span className="font-semibold text-slate-950">{result.email}</span>{" "}
-          has been created and confirmed. You can continue straight into
-          onboarding or sign in from the Student Login portal.
-        </p>
+        <p className="text-sm leading-relaxed text-slate-700">{tx("Your Student account for")}{" "}
+          <span className="font-semibold text-slate-950">{result.email}</span>{" "}{tx("has been created and confirmed. You can continue straight into onboarding or sign in from the Student Login portal.")}</p>
 
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href="/student/onboarding"
             className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800"
           >
-            <span>Continue to Onboarding</span>
+            <span>{tx("Continue to Onboarding")}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
           <Link
             href="/login/student"
             className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            Student Login
-          </Link>
+          >{tx("Student Login")}</Link>
         </div>
       </div>
     );
@@ -280,7 +259,7 @@ export function RegisterForm() {
             className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
             aria-hidden="true"
           />
-          <span>{serverError}</span>
+          <span>{tx(serverError)}</span>
         </div>
       ) : null}
 
@@ -288,9 +267,7 @@ export function RegisterForm() {
         <label
           htmlFor="reg-name"
           className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-        >
-          Full name
-        </label>
+        >{tx("Full name")}</label>
         <input
           id="reg-name"
           type="text"
@@ -301,7 +278,7 @@ export function RegisterForm() {
         />
         {errors.full_name ? (
           <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-            {errors.full_name.message}
+            {tx(errors.full_name.message ?? "")}
           </p>
         ) : null}
       </div>
@@ -310,9 +287,7 @@ export function RegisterForm() {
         <label
           htmlFor="reg-email"
           className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-        >
-          Email address
-        </label>
+        >{tx("Email address")}</label>
         <input
           id="reg-email"
           type="email"
@@ -323,7 +298,7 @@ export function RegisterForm() {
         />
         {errors.email ? (
           <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-            {errors.email.message}
+            {tx(errors.email.message ?? "")}
           </p>
         ) : null}
       </div>
@@ -332,9 +307,7 @@ export function RegisterForm() {
         <label
           htmlFor="reg-password"
           className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-        >
-          Password
-        </label>
+        >{tx("Password")}</label>
         <div className="relative mt-1.5">
           <input
             id="reg-password"
@@ -342,14 +315,14 @@ export function RegisterForm() {
             autoComplete="new-password"
             {...register("password")}
             className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-11 text-base text-slate-900 placeholder:text-slate-400 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 dark:focus:ring-blue-400/20 sm:text-sm"
-            placeholder="At least 8 characters with letters & numbers"
+            placeholder={tx("At least 8 characters with letters & numbers")}
           />
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            aria-label="Toggle visibility"
+            aria-label={tx("Toggle visibility")}
             aria-pressed={showPassword}
-            title={showPassword ? "Hide password" : "Show password"}
+            title={showPassword ? tx("Hide password") : tx("Show password")}
             className="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           >
             {showPassword ? (
@@ -361,7 +334,7 @@ export function RegisterForm() {
         </div>
         {errors.password ? (
           <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-            {errors.password.message}
+            {tx(errors.password.message ?? "")}
           </p>
         ) : null}
 
@@ -376,7 +349,7 @@ export function RegisterForm() {
               }`}
             >
               <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{rule.label}</span>
+              <span>{tx(rule.label)}</span>
             </li>
           ))}
         </ul>
@@ -386,9 +359,7 @@ export function RegisterForm() {
         <label
           htmlFor="reg-confirm"
           className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-        >
-          Confirm password
-        </label>
+        >{tx("Confirm password")}</label>
         <div className="relative mt-1.5">
           <input
             id="reg-confirm"
@@ -396,17 +367,17 @@ export function RegisterForm() {
             autoComplete="new-password"
             {...register("confirm_password")}
             className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-11 text-base text-slate-900 placeholder:text-slate-400 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 dark:focus:ring-blue-400/20 sm:text-sm"
-            placeholder="Repeat your password"
+            placeholder={tx("Repeat your password")}
           />
           <button
             type="button"
             onClick={() => setShowConfirmPassword((prev) => !prev)}
-            aria-label="Toggle confirm field visibility"
+            aria-label={tx("Toggle confirm field visibility")}
             aria-pressed={showConfirmPassword}
             title={
               showConfirmPassword
-                ? "Hide confirm password"
-                : "Show confirm password"
+                ? tx("Hide confirm password")
+                : tx("Show confirm password")
             }
             className="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           >
@@ -419,16 +390,12 @@ export function RegisterForm() {
         </div>
         {errors.confirm_password ? (
           <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-            {errors.confirm_password.message}
+            {tx(errors.confirm_password.message ?? "")}
           </p>
         ) : null}
       </div>
 
-      <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
-        Self-registration creates a <strong className="text-slate-900 dark:text-slate-200">Student</strong> account only.
-        Teacher and Admin roles are provisioned exclusively by authorized
-        administrators.
-      </p>
+      <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">{tx("Self-registration creates a")}{" "}<strong className="text-slate-900 dark:text-slate-200">{tx("Student")}</strong>{" "}{tx("account only. Teacher and Admin roles are provisioned exclusively by authorized administrators.")}</p>
 
       <button
         type="submit"
@@ -437,22 +404,17 @@ export function RegisterForm() {
       >
         {isSubmitting ? (
           <>
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Creating student account...
-          </>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{tx("Creating student account...")}</>
         ) : (
-          "Create Student Account"
+          tx("Create Student Account")
         )}
       </button>
 
-      <p className="text-center text-sm text-slate-600 dark:text-slate-400">
-        Already have a Student account?{" "}
+      <p className="text-center text-sm text-slate-600 dark:text-slate-400">{tx("Already have a Student account?")}{" "}
         <Link
           href="/login/student"
           className="font-semibold text-blue-700 hover:underline dark:text-blue-400"
-        >
-          Sign in
-        </Link>
+        >{tx("Sign in")}</Link>
       </p>
     </form>
   );

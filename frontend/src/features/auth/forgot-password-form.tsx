@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
@@ -39,6 +40,7 @@ function sanitizeOtpInput(raw: string): string {
 }
 
 export function ForgotPasswordForm({ portal }: ForgotPasswordFormProps) {
+  const tx = useTx();
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
@@ -195,13 +197,9 @@ export function ForgotPasswordForm({ portal }: ForgotPasswordFormProps) {
               className="h-5 w-5 shrink-0 text-teal-700 dark:text-teal-400"
               aria-hidden="true"
             />
-            <span>Verification code sent</span>
+            <span>{tx("Verification code sent")}</span>
           </div>
-          <p className="leading-relaxed">
-            If an account exists with this email address, a 6-digit verification
-            code has been sent. Check your inbox (and spam or promotions folder)
-            and enter the code below.
-          </p>
+          <p className="leading-relaxed">{tx("If an account exists with this email address, a 6-digit verification code has been sent. Check your inbox (and spam or promotions folder) and enter the code below.")}</p>
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-200/80 bg-white/80 px-3 py-2 text-xs text-slate-700 dark:border-teal-500/20 dark:bg-slate-950/50 dark:text-slate-300">
             <span className="truncate font-medium">{submittedEmail}</span>
             <button
@@ -210,9 +208,7 @@ export function ForgotPasswordForm({ portal }: ForgotPasswordFormProps) {
               disabled={verifying || resending}
               className="inline-flex shrink-0 items-center gap-1 font-semibold text-blue-700 hover:underline disabled:cursor-not-allowed disabled:opacity-60 dark:text-blue-400"
             >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Change email
-            </button>
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />{tx("Change email")}</button>
           </div>
         </div>
 
@@ -232,7 +228,7 @@ export function ForgotPasswordForm({ portal }: ForgotPasswordFormProps) {
                 className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
                 aria-hidden="true"
               />
-              <span>{serverError}</span>
+              <span>{tx(serverError)}</span>
             </div>
           ) : null}
 
@@ -250,12 +246,9 @@ export function ForgotPasswordForm({ portal }: ForgotPasswordFormProps) {
               <label
                 htmlFor="recovery-otp"
                 className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-              >
-                6-digit verification code
-              </label>
+              >{tx("6-digit verification code")}</label>
               <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                {otpCode.length}/{OTP_LENGTH} digits
-              </span>
+                {otpCode.length}/{OTP_LENGTH}{" "}{tx("digits")}</span>
             </div>
             <input
               id="recovery-otp"
@@ -292,10 +285,7 @@ export function ForgotPasswordForm({ portal }: ForgotPasswordFormProps) {
                 {otpValidationError}
               </p>
             ) : (
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Enter the 6-digit code sent to your email. Codes expire shortly
-                and can only be used once.
-              </p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{tx("Enter the 6-digit code sent to your email. Codes expire shortly and can only be used once.")}</p>
             )}
           </div>
 
@@ -306,11 +296,9 @@ export function ForgotPasswordForm({ portal }: ForgotPasswordFormProps) {
           >
             {verifying ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                Verifying code...
-              </>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{tx("Verifying code...")}</>
             ) : (
-              "Verify code"
+              tx("Verify code")
             )}
           </button>
         </form>
@@ -329,18 +317,16 @@ export function ForgotPasswordForm({ portal }: ForgotPasswordFormProps) {
               aria-hidden="true"
             />
             {resending
-              ? "Sending..."
+              ? tx("Sending...")
               : resendCooldown > 0
                 ? `Resend in ${resendCooldown}s`
-                : "Resend code"}
+                : tx("Resend code")}
           </button>
 
           <Link
             href={backLoginPath}
             className="text-sm font-semibold text-blue-700 hover:underline dark:text-blue-400"
-          >
-            Back to sign in
-          </Link>
+          >{tx("Back to sign in")}</Link>
         </div>
       </div>
     );
@@ -363,7 +349,7 @@ export function ForgotPasswordForm({ portal }: ForgotPasswordFormProps) {
             className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
             aria-hidden="true"
           />
-          <span>{serverError}</span>
+          <span>{tx(serverError)}</span>
         </div>
       ) : null}
 
@@ -371,9 +357,7 @@ export function ForgotPasswordForm({ portal }: ForgotPasswordFormProps) {
         <label
           htmlFor="reset-email"
           className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-        >
-          Account email
-        </label>
+        >{tx("Account email")}</label>
         <input
           id="reset-email"
           type="email"
@@ -384,7 +368,7 @@ export function ForgotPasswordForm({ portal }: ForgotPasswordFormProps) {
         />
         {errors.email ? (
           <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-            {errors.email.message}
+            {tx(errors.email.message ?? "")}
           </p>
         ) : null}
       </div>
@@ -396,22 +380,17 @@ export function ForgotPasswordForm({ portal }: ForgotPasswordFormProps) {
       >
         {isSubmitting ? (
           <>
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Sending verification code...
-          </>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{tx("Sending verification code...")}</>
         ) : (
-          "Send verification code"
+          tx("Send verification code")
         )}
       </button>
 
-      <p className="text-center text-sm text-slate-600 dark:text-slate-400">
-        Remembered your password?{" "}
+      <p className="text-center text-sm text-slate-600 dark:text-slate-400">{tx("Remembered your password?")}{" "}
         <Link
           href={backLoginPath}
           className="font-semibold text-blue-700 hover:underline dark:text-blue-400"
-        >
-          Back to sign in
-        </Link>
+        >{tx("Back to sign in")}</Link>
       </p>
     </form>
   );

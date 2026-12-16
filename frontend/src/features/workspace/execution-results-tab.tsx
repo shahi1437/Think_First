@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import { Loader2, Lock, Play, RefreshCw, WifiOff, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { VerdictBadge } from "@/components/ui/verdict-badge";
@@ -44,6 +45,7 @@ export function ExecutionResultsTab({
   onOpenMentor,
   onOpenTransfer,
 }: ExecutionResultsTabProps) {
+  const tx = useTx();
   if (runningKind) {
     return (
       <div
@@ -58,24 +60,24 @@ export function ExecutionResultsTab({
               <Badge
                 variant={executionPhase === "running" ? "indigo" : "amber"}
               >
-                {executionPhase === "running" ? "Running" : "Queued"}
+                {executionPhase === "running" ? tx("Running") : tx("Queued")}
               </Badge>
               <span className="font-semibold text-slate-900">
                 {executionPhase === "running"
                   ? isCloudExecutionActive
-                    ? "Running your code safely"
-                    : "Running your code safely"
+                    ? tx("Running your code safely")
+                    : tx("Running your code safely")
                   : isCloudExecutionActive
-                    ? "Queued for OnlineCompiler Cloud"
-                    : "Waiting for the code runner"}
+                    ? tx("Queued for OnlineCompiler Cloud")
+                    : tx("Waiting for the code runner")}
               </span>
             </div>
             <p className="mt-1 text-xs text-slate-600">
               {executionPhase === "running"
                 ? `Executing ${runningKind === "run" ? "public tests" : "public + hidden tests"} safely...`
                 : isCloudExecutionActive
-                  ? "Waiting for the cloud execution consumer to run your code..."
-                  : "Waiting for the code runner..."}
+                  ? tx("Waiting for the cloud execution consumer to run your code...")
+                  : tx("Waiting for the code runner...")}
             </p>
           </div>
         </div>
@@ -87,7 +89,7 @@ export function ExecutionResultsTab({
             className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{cancellingExecution ? "Cancelling..." : "Cancel"}</span>
+            <span>{cancellingExecution ? tx("Cancelling...") : tx("Cancel")}</span>
           </button>
         ) : null}
       </div>
@@ -103,7 +105,7 @@ export function ExecutionResultsTab({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <WifiOff className="h-4 w-4 text-amber-700" aria-hidden="true" />
-            <Badge variant="amber">Execution Unavailable</Badge>
+            <Badge variant="amber">{tx("Execution Unavailable")}</Badge>
           </div>
           <button
             type="button"
@@ -115,26 +117,20 @@ export function ExecutionResultsTab({
               className={`h-3.5 w-3.5 ${refreshingRunnerStatus ? "animate-spin" : ""}`}
               aria-hidden="true"
             />
-            <span>Recheck Runner</span>
+            <span>{tx("Recheck Runner")}</span>
           </button>
         </div>
         <p className="mt-2 text-xs text-amber-900">
           {!executionStatus?.available && executionStatus?.message ? (
             <>
-              {executionStatus.message} Your code draft can still be saved as a
-              revision.
-            </>
+              {executionStatus.message}{" "}{tx("Your code draft can still be saved as a revision.")}</>
           ) : errorMessage ? (
             <>
-              {errorMessage} Your code draft can still be saved as a revision.
-            </>
+              {errorMessage}{" "}{tx("Your code draft can still be saved as a revision.")}</>
           ) : (
-            <>
-              Code execution is currently unavailable. Retry shortly or start{" "}
-              <strong>ThinkFirst Code Runner</strong> on the host PC and click{" "}
-              <strong>Run Code</strong> again. Your code draft can still be
-              saved as a revision.
-            </>
+            <>{tx("Code execution is currently unavailable. Retry shortly or start")}{" "}
+              <strong>ThinkFirst Code Runner</strong>{" "}{tx("on the host PC and click")}{" "}
+              <strong>{tx("Run Code")}</strong>{" "}{tx("again. Your code draft can still be saved as a revision.")}</>
           )}
         </p>
       </div>
@@ -143,11 +139,8 @@ export function ExecutionResultsTab({
 
   if (!activeSubmission) {
     return (
-      <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600">
-        Click <strong>Run Code</strong> to execute public tests or{" "}
-        <strong>Submit Code</strong> to evaluate against all public and hidden
-        tests.
-      </div>
+      <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600">{tx("Click")}{" "}<strong>{tx("Run Code")}</strong>{" "}{tx("to execute public tests or")}{" "}
+        <strong>{tx("Submit Code")}</strong>{" "}{tx("to evaluate against all public and hidden tests.")}</div>
     );
   }
 
@@ -167,22 +160,20 @@ export function ExecutionResultsTab({
             }
           >
             {activeSubmission.status === "completed"
-              ? "Completed"
+              ? tx("Completed")
               : activeSubmission.status === "queued"
-                ? "Queued"
+                ? tx("Queued")
                 : activeSubmission.status === "running"
-                  ? "Running"
+                  ? tx("Running")
                   : executionPhase === "timed_out"
-                    ? "Timed Out"
+                    ? tx("Timed Out")
                     : executionPhase === "unavailable"
-                      ? "Execution Unavailable"
-                      : "Execution Failed"}
+                      ? tx("Execution Unavailable")
+                      : tx("Execution Failed")}
           </Badge>
           <VerdictBadge verdict={activeSubmission.verdict} />
           <span className="text-sm font-semibold text-slate-900">
-            {activeSubmission.passed_tests} / {activeSubmission.total_tests}{" "}
-            tests passed
-          </span>
+            {activeSubmission.passed_tests} / {activeSubmission.total_tests}{" "}{tx("tests passed")}</span>
           <Badge variant="neutral">
             <span className="uppercase">{activeSubmission.submission_kind}</span>
           </Badge>
@@ -222,7 +213,7 @@ export function ExecutionResultsTab({
               className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               <RefreshCw className="h-3 w-3" aria-hidden="true" />
-              <span>Recheck Status</span>
+              <span>{tx("Recheck Status")}</span>
             </button>
           ) : null}
           {activeSubmission.status === "completed" &&
@@ -231,18 +222,14 @@ export function ExecutionResultsTab({
               type="button"
               onClick={onOpenMentor}
               className="rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-500"
-            >
-              Ask AI Helper →
-            </button>
+            >{tx("Ask AI Helper →")}</button>
           ) : activeSubmission.status === "completed" &&
             transferChallenge?.unlocked ? (
             <button
               type="button"
               onClick={onOpenTransfer}
               className="rounded-md bg-teal-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-800"
-            >
-              Open Solo Challenge →
-            </button>
+            >{tx("Open Solo Challenge →")}</button>
           ) : null}
         </div>
       </div>
@@ -264,27 +251,25 @@ export function ExecutionResultsTab({
             </div>
 
             {res.is_hidden ? (
-              <p className="mt-2 text-slate-500">
-                Hidden test input and expected output remain private.
-              </p>
+              <p className="mt-2 text-slate-500">{tx("Hidden test input and expected output remain private.")}</p>
             ) : (
               <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
                 <div>
-                  <p className="font-medium text-slate-500">Input</p>
+                  <p className="font-medium text-slate-500">{tx("Input")}</p>
                   <pre className="mt-1 overflow-x-auto rounded bg-slate-50 p-2 font-mono text-slate-900">
                     {res.input_data ?? ""}
                   </pre>
                 </div>
                 <div>
-                  <p className="font-medium text-slate-500">Expected</p>
+                  <p className="font-medium text-slate-500">{tx("Expected")}</p>
                   <pre className="mt-1 overflow-x-auto rounded bg-slate-50 p-2 font-mono text-slate-900">
                     {res.expected_output ?? ""}
                   </pre>
                 </div>
                 <div>
-                  <p className="font-medium text-slate-500">Actual Output</p>
+                  <p className="font-medium text-slate-500">{tx("Actual Output")}</p>
                   <pre className="mt-1 overflow-x-auto rounded bg-slate-50 p-2 font-mono text-slate-900">
-                    {res.stdout ?? "(empty)"}
+                    {res.stdout ?? tx("(empty)")}
                   </pre>
                 </div>
               </div>
@@ -292,9 +277,7 @@ export function ExecutionResultsTab({
 
             {res.stderr ? (
               <div className="mt-2">
-                <p className="font-medium text-rose-700">
-                  Runtime Error (stderr)
-                </p>
+                <p className="font-medium text-rose-700">{tx("Runtime Error (stderr)")}</p>
                 <pre className="mt-1 overflow-x-auto rounded bg-rose-50 p-2 font-mono text-rose-900">
                   {res.stderr}
                 </pre>
@@ -303,7 +286,7 @@ export function ExecutionResultsTab({
 
             {res.compile_output ? (
               <div className="mt-2">
-                <p className="font-medium text-amber-800">Compiler Output</p>
+                <p className="font-medium text-amber-800">{tx("Compiler Output")}</p>
                 <pre className="mt-1 overflow-x-auto rounded bg-amber-50 p-2 font-mono text-amber-950">
                   {res.compile_output}
                 </pre>
@@ -337,6 +320,7 @@ export function CustomInputTab({
   onChangeCustomExpected,
   onRunCustomInput,
 }: CustomInputTabProps) {
+  const tx = useTx();
   return (
     <div className="space-y-4">
       <div className="grid gap-3 md:grid-cols-2">
@@ -344,16 +328,14 @@ export function CustomInputTab({
           <label
             htmlFor="custom-stdin-input"
             className="block text-xs font-semibold text-slate-700"
-          >
-            Custom Input (stdin)
-          </label>
+          >{tx("Custom Input (stdin)")}</label>
           <textarea
             id="custom-stdin-input"
             name="custom_input"
             rows={4}
             value={customInputText}
             onChange={(e) => onChangeCustomInput(e.target.value)}
-            placeholder="Enter custom test input..."
+            placeholder={tx("Enter custom test input...")}
             className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
           />
         </div>
@@ -361,25 +343,20 @@ export function CustomInputTab({
           <label
             htmlFor="custom-expected-output"
             className="block text-xs font-semibold text-slate-700"
-          >
-            Expected Output (optional)
-          </label>
+          >{tx("Expected Output (optional)")}</label>
           <textarea
             id="custom-expected-output"
             name="custom_expected_output"
             rows={4}
             value={customExpectedText}
             onChange={(e) => onChangeCustomExpected(e.target.value)}
-            placeholder="Optional expected stdout to compare..."
+            placeholder={tx("Optional expected stdout to compare...")}
             className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
           />
         </div>
       </div>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-slate-500">
-          Runs your current editor code against custom stdin without modifying
-          problem grading submissions.
-        </p>
+        <p className="text-xs text-slate-500">{tx("Runs your current editor code against custom stdin without modifying problem grading submissions.")}</p>
         <button
           type="button"
           disabled={customRunning || codeEmpty}
@@ -391,7 +368,7 @@ export function CustomInputTab({
           ) : (
             <Play className="h-3.5 w-3.5" aria-hidden="true" />
           )}
-          <span>{customRunning ? "Running..." : "Run Custom Input"}</span>
+          <span>{customRunning ? tx("Running...") : tx("Run Custom Input")}</span>
         </button>
       </div>
       {customRunResult ? (
@@ -426,8 +403,8 @@ export function CustomInputTab({
                   }
                 >
                   {customRunResult.matched_expected
-                    ? "Matches Expected Output"
-                    : "Output Mismatch"}
+                    ? tx("Matches Expected Output")
+                    : tx("Output Mismatch")}
                 </Badge>
               ) : null}
             </div>
@@ -443,18 +420,14 @@ export function CustomInputTab({
           </div>
           <div className="grid gap-2 md:grid-cols-2">
             <div>
-              <p className="font-semibold text-slate-700">
-                Actual Output (stdout)
-              </p>
+              <p className="font-semibold text-slate-700">{tx("Actual Output (stdout)")}</p>
               <pre className="mt-1 overflow-x-auto rounded bg-white p-2 font-mono text-slate-900">
-                {customRunResult.stdout || "(empty)"}
+                {customRunResult.stdout || tx("(empty)")}
               </pre>
             </div>
             {customRunResult.stderr || customRunResult.compile_output ? (
               <div>
-                <p className="font-semibold text-rose-700">
-                  Error / Compiler Output
-                </p>
+                <p className="font-semibold text-rose-700">{tx("Error / Compiler Output")}</p>
                 <pre className="mt-1 overflow-x-auto rounded bg-rose-50 p-2 font-mono text-rose-950">
                   {customRunResult.compile_output || customRunResult.stderr}
                 </pre>

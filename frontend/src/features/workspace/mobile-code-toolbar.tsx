@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import { Loader2, Play, Send } from "lucide-react";
 import { useT } from "@/i18n/provider";
 
@@ -35,6 +36,7 @@ export function MobileCodeToolbar({
   runningKind,
   disabled,
 }: MobileCodeToolbarProps) {
+  const tx = useTx();
   const { t } = useT();
 
   return (
@@ -45,7 +47,7 @@ export function MobileCodeToolbar({
       {/* Horizontally scrollable symbol bar */}
       <div
         role="toolbar"
-        aria-label="Code symbols"
+        aria-label={tx("Code symbols")}
         className="flex items-center gap-1.5 overflow-x-auto px-2.5 py-2"
       >
         {CODE_SYMBOLS.map((sym) => (

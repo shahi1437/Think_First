@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import {
   AlertCircle,
   ArrowRight,
@@ -36,6 +37,7 @@ export function StudentAssignmentsClient({
   accessToken,
   initialAssignments,
 }: StudentAssignmentsClientProps) {
+  const tx = useTx();
   const [assignments, setAssignments] =
     useState<StudentAssignmentListItemView[]>(initialAssignments);
   const [filter, setFilter] = useState<StudentAssignmentFilter>("all");
@@ -75,27 +77,20 @@ export function StudentAssignmentsClient({
           <div>
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-700">
               <ClipboardList className="h-3.5 w-3.5" />
-              <span>Class Assignments</span>
+              <span>{tx("Class Assignments")}</span>
             </p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">
-              My Assignments
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Solve assigned problems in the Monaco Editor, run real
-              tests, and review instructor grades and feedback.
-            </p>
+            <h1 className="mt-1 text-2xl font-bold text-slate-900">{tx("My Assignments")}</h1>
+            <p className="mt-1 text-sm text-slate-600">{tx("Solve assigned problems in the Monaco Editor, run real tests, and review instructor grades and feedback.")}</p>
           </div>
           <Link
             href="/student/classes"
             className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            My Classes
-          </Link>
+          >{tx("My Classes")}</Link>
         </div>
 
         <div
           role="group"
-          aria-label="Filter assignments"
+          aria-label={tx("Filter assignments")}
           className="mt-5 flex flex-wrap gap-1.5"
         >
           {FILTERS.map((f) => (
@@ -128,12 +123,9 @@ export function StudentAssignmentsClient({
         </div>
       ) : null}
 
-      <section aria-label="Student assignments list" className="space-y-3">
+      <section aria-label={tx("Student assignments list")} className="space-y-3">
         {assignments.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500">
-            No assignments match this filter. Join a class in My Classes or
-            switch filters above.
-          </div>
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500">{tx("No assignments match this filter. Join a class in My Classes or switch filters above.")}</div>
         ) : (
           assignments.map((a) => (
             <article
@@ -158,19 +150,17 @@ export function StudentAssignmentsClient({
                   >
                     {a.workflow_status.replaceAll("_", " ")}
                   </Badge>
-                  <Badge variant="neutral">
-                    Attempts: {a.attempts_used} / {a.max_attempts}
+                  <Badge variant="neutral">{tx("Attempts:")}{" "}{a.attempts_used} / {a.max_attempts}
                   </Badge>
                   {a.released_marks !== null &&
                     a.released_marks !== undefined ? (
                     <Badge variant="teal">
                       <CheckCircle2 className="h-3 w-3" />
-                      <span>
-                        Grade: {a.released_marks} / {a.max_marks}
+                      <span>{tx("Grade:")}{" "}{a.released_marks} / {a.max_marks}
                       </span>
                     </Badge>
                   ) : (
-                    <Badge variant="neutral">Max Marks: {a.max_marks}</Badge>
+                    <Badge variant="neutral">{tx("Max Marks:")}{" "}{a.max_marks}</Badge>
                   )}
                 </div>
 
@@ -179,15 +169,14 @@ export function StudentAssignmentsClient({
                 </h2>
                 <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-slate-500">
                   <Calendar className="h-3.5 w-3.5" />
-                  <span>
-                    Due:{" "}
+                  <span>{tx("Due:")}{" "}
                     {a.due_at
                       ? formatUtcDateTime(a.due_at)
-                      : "No deadline"}{" "}
-                    · {a.problem_count} problem(s) ·{" "}
+                      : tx("No deadline")}{" "}
+                    · {a.problem_count}{" "}{tx("problem(s) ·")}{" "}
                     {a.allow_ai_hints
                       ? `Up to ${a.hint_limit} AI hint(s)`
-                      : "AI hints disabled"}
+                      : tx("AI hints disabled")}
                   </span>
                 </p>
               </div>
@@ -196,7 +185,7 @@ export function StudentAssignmentsClient({
                 href={`/student/assignments/${a.assignment_id}`}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
               >
-                <span>Open Assignment Workspace</span>
+                <span>{tx("Open Assignment Workspace")}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </article>

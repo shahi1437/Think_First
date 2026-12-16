@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import {
   ArrowLeft,
   Bug,
@@ -50,6 +51,7 @@ export function WorkspaceHeader({
   onSelectMobileTab,
   onOpenTransferVerify,
 }: WorkspaceHeaderProps) {
+  const tx = useTx();
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
@@ -59,7 +61,7 @@ export function WorkspaceHeader({
             className="tf-btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Problems</span>
+            <span>{tx("Problems")}</span>
           </Link>
 
           <h1 className="text-lg font-bold text-slate-900 sm:text-xl">
@@ -72,7 +74,7 @@ export function WorkspaceHeader({
             ) : (
               <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            <span className="capitalize">{problem.mode} Mode</span>
+            <span className="capitalize">{problem.mode}{" "}{tx("Mode")}</span>
           </Badge>
           <Badge variant="neutral">
             <span className="capitalize">{problem.difficulty}</span>
@@ -93,9 +95,9 @@ export function WorkspaceHeader({
                 <span>
                   {executionStatus.available
                     ? executionStatus.pc_independent
-                      ? "Cloud Runner Online"
-                      : "Runner Online"
-                    : "Execution Unavailable"}
+                      ? tx("Cloud Runner Online")
+                      : tx("Runner Online")
+                    : tx("Execution Unavailable")}
                 </span>
               </Badge>
               {!executionStatus.available ? (
@@ -104,21 +106,20 @@ export function WorkspaceHeader({
                   disabled={refreshingRunnerStatus}
                   onClick={onRefreshRunnerStatus}
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                  title="Recheck code execution availability"
+                  title={tx("Recheck code execution availability")}
                 >
                   <RefreshCw
                     className={`h-3 w-3 ${refreshingRunnerStatus ? "animate-spin" : ""}`}
                     aria-hidden="true"
                   />
-                  <span>Recheck</span>
+                  <span>{tx("Recheck")}</span>
                 </button>
               ) : null}
             </div>
           ) : null}
           <div className="flex items-center gap-1.5">
             <Clock className="h-4 w-4" aria-hidden="true" />
-            <span>
-              Limit: {problem.time_limit_ms / 1000}s ·{" "}
+            <span>{tx("Limit:")}{" "}{problem.time_limit_ms / 1000}s ·{" "}
               {Math.round(problem.memory_limit_kb / 1024)} MB
             </span>
           </div>
@@ -136,15 +137,13 @@ export function WorkspaceHeader({
               aria-hidden="true"
             />
             <div>
-              <p className="font-bold">
-                Accepted! Your solution works.
-              </p>
+              <p className="font-bold">{tx("Accepted! Your solution works.")}</p>
               <p className="text-emerald-900">
                 {transferChallenge?.unlocked &&
                 transferChallenge.latest_attempt?.outcome !==
                   "verified_independent"
-                  ? "Your Solo Challenge is now unlocked — solve it with zero hints to show you can do it alone."
-                  : "Your progress and Skill Map have been updated. Ready for your next learning step?"}
+                  ? tx("Your Solo Challenge is now unlocked — solve it with zero hints to show you can do it alone.")
+                  : tx("Your progress and Skill Map have been updated. Ready for your next learning step?")}
               </p>
             </div>
           </div>
@@ -157,14 +156,14 @@ export function WorkspaceHeader({
                 onClick={onOpenTransferVerify}
                 className="tf-btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-600"
               >
-                <span>Open Solo Challenge →</span>
+                <span>{tx("Open Solo Challenge →")}</span>
               </button>
             ) : null}
             <Link
               href="/student"
               className="tf-btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
             >
-              <span>Continue Learning →</span>
+              <span>{tx("Continue Learning →")}</span>
             </Link>
           </div>
         </div>
@@ -172,7 +171,7 @@ export function WorkspaceHeader({
 
       {isDebugging ? (
         <nav
-          aria-label="Debugging workflow steps"
+          aria-label={tx("Debugging workflow steps")}
           className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/60 px-4 py-2.5"
         >
           {debuggingSteps.map((step, idx) => (
@@ -207,7 +206,7 @@ export function WorkspaceHeader({
 
       <div
         role="tablist"
-        aria-label="Workspace panels"
+        aria-label={tx("Workspace panels")}
         className="grid grid-cols-5 gap-1 rounded-xl border border-slate-200 bg-white p-1 lg:hidden"
       >
         {(

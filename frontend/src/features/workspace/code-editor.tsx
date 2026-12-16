@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import dynamic from "next/dynamic";
 import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
 import {
@@ -81,6 +82,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
     { language, value, onChange, usePlainTextarea = false, fontSize = 14 },
     ref,
   ) {
+  const tx = useTx();
     const editorId = useId();
     const { theme } = useTheme();
     const isDark = theme === "dark";
@@ -199,7 +201,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           ref={textareaRef}
           id={`code-editor-${editorId}`}
           name="sourceCode"
-          aria-label="Code editor"
+          aria-label={tx("Code editor")}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           spellCheck={false}
@@ -227,8 +229,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
                   className="h-3.5 w-3.5 shrink-0"
                   aria-hidden="true"
                 />
-                <span>
-                  Switched to fast lightweight editor.{" "}
+                <span>{tx("Switched to fast lightweight editor.")}{" "}
                   <span className="font-bengali">
                     দ্রুত হালকা এডিটর চালু করা হয়েছে।
                   </span>
@@ -240,14 +241,14 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
                 className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-amber-950 hover:bg-white dark:border-amber-500/40 dark:bg-amber-900/40 dark:text-amber-100"
               >
                 <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                <span>Retry rich editor</span>
+                <span>{tx("Retry rich editor")}</span>
               </button>
             </div>
             <textarea
               ref={textareaRef}
               id={`code-editor-fallback-${editorId}`}
               name="sourceCode"
-              aria-label="Code editor"
+              aria-label={tx("Code editor")}
               value={value}
               onChange={(e) => onChange(e.target.value)}
               spellCheck={false}

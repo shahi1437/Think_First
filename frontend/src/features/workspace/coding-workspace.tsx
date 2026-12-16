@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import {
   AlertCircle,
   Loader2,
@@ -83,6 +84,7 @@ export function CodingWorkspace({
   onCancelSubmission,
   onSaveRevision,
 }: CodingWorkspaceProps) {
+  const tx = useTx();
   const queryClient = useContext(QueryClientContext);
   const defaultVariant =
     problem.variants.find((v) => v.language_slug === preferredLanguageSlug) ??
@@ -626,14 +628,12 @@ export function CodingWorkspace({
 
         <div className="min-w-0 space-y-4 lg:col-span-7">
           <section
-            aria-label="Code editor workspace"
+            aria-label={tx("Code editor workspace")}
             className={`overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm ${mobileTab === "editor" ? "block" : "hidden lg:block"}`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-900 px-4 py-2.5 text-white">
               <div className="flex items-center gap-2">
-                <label htmlFor="workspace-lang-select" className="sr-only">
-                  Programming language
-                </label>
+                <label htmlFor="workspace-lang-select" className="sr-only">{tx("Programming language")}</label>
                 <select
                   id="workspace-lang-select"
                   value={selectedLang}
@@ -651,10 +651,10 @@ export function CodingWorkspace({
                   type="button"
                   onClick={handleResetStarter}
                   className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800 hover:text-white"
-                  title="Reset editor to starter code"
+                  title={tx("Reset editor to starter code")}
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Reset</span>
+                  <span>{tx("Reset")}</span>
                 </button>
 
                 <button
@@ -665,17 +665,17 @@ export function CodingWorkspace({
                   className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800 hover:text-white"
                 >
                   <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Save</span>
+                  <span>{tx("Save")}</span>
                 </button>
 
                 <div
                   role="group"
-                  aria-label="Editor font size"
+                  aria-label={tx("Editor font size")}
                   className="inline-flex items-center rounded-md border border-slate-700 bg-slate-800 text-[11px]"
                 >
                   <button
                     type="button"
-                    aria-label="Decrease font size"
+                    aria-label={tx("Decrease font size")}
                     onClick={() =>
                       setEditorFontSize((s) => Math.max(12, s - 2))
                     }
@@ -691,7 +691,7 @@ export function CodingWorkspace({
                   </span>
                   <button
                     type="button"
-                    aria-label="Increase font size"
+                    aria-label={tx("Increase font size")}
                     onClick={() =>
                       setEditorFontSize((s) => Math.min(22, s + 2))
                     }
@@ -705,14 +705,14 @@ export function CodingWorkspace({
               <div className="flex items-center gap-2">
                 <span aria-live="polite" className="text-[11px] text-slate-400">
                   {autosaveState === "saving"
-                    ? "Saving..."
+                    ? tx("Saving...")
                     : autosaveState === "dirty"
-                      ? "Unsaved edits"
+                      ? tx("Unsaved edits")
                       : autosaveState === "error"
-                        ? "Autosave failed"
+                        ? tx("Autosave failed")
                         : lastSavedAt
-                          ? "Saved"
-                          : "Ready"}
+                          ? tx("Saved")
+                          : tx("Ready")}
                 </span>
 
                 <button
@@ -731,9 +731,9 @@ export function CodingWorkspace({
                   <span>
                     {runningKind === "run"
                       ? executionPhase === "queued"
-                        ? "Queued..."
-                        : "Running..."
-                      : "Run Code"}
+                        ? tx("Queued...")
+                        : tx("Running...")
+                      : tx("Run Code")}
                   </span>
                 </button>
 
@@ -753,9 +753,9 @@ export function CodingWorkspace({
                   <span>
                     {runningKind === "submit"
                       ? executionPhase === "queued"
-                        ? "Queued..."
-                        : "Running..."
-                      : "Submit Code"}
+                        ? tx("Queued...")
+                        : tx("Running...")
+                      : tx("Submit Code")}
                   </span>
                 </button>
               </div>
@@ -784,7 +784,7 @@ export function CodingWorkspace({
           </section>
 
           <section
-            aria-label="Execution results, AI Helper, and verification"
+            aria-label={tx("Execution results, AI Helper, and verification")}
             className={`rounded-xl border border-slate-200 bg-white shadow-sm ${
               mobileTab === "results" ||
               mobileTab === "mentor" ||
