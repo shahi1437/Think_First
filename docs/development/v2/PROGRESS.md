@@ -7,13 +7,13 @@ Current stage: Stage 0 complete -> starting Stage 1 (Hardening & Verification Pa
 ## Verification & Production-Hardening Pass (Stages 0–9)
 
 ### Done
-- [Stage 0] Verified clean working tree on `v2/integration`, inspected diff vs `develop` (15 commits, 254 files, `+23,080/-6,363`), created and verified off-OneDrive git bundle backup at `C:\Users\hafij\think_first_backups\think_first_v2_2026-12-16.bundle` (`19.5 MB`, 80 refs, `git bundle verify` OK), and wrote honest code-checked inventory in `docs/development/v2/STAGE0_AUDIT.md`.
+- [Stage 0] Verified clean working tree on `v2/integration`, inspected diff vs `develop` (15 commits, 254 files, `+23,080/-6,363`), created and verified off-OneDrive git bundle backup at `C:\Users\hafij\think_first_backups\think_first_v2_2026-12-16.bundle` (`19.5 MB`, 80 refs, `git bundle verify` OK), and wrote honest code-checked inventory in `docs/development/v2/STAGE0_AUDIT.md` (`4d9351b`).
+- [Stage 1] Pinned `scikit-learn==1.9.1` in `backend/pyproject.toml`, added `"sklearn_version": "1.9.1"` to `ml/artifacts/manifest.json` + `backend/tests/test_ml_artifact_version.py`, generated locked `backend/requirements.lock.txt` & `backend/requirements-dev.lock.txt`, wired both `infrastructure/docker/backend.Dockerfile` and `.github/workflows/ci.yml` to install locked deps, proved in a brand-new venv (`pip check` clean, `ruff` 181 files, `mypy` 132 files, `pytest -m "not live"` 241 passed, `ml/tests` 16 passed), and fixed `minimatch` via `npm audit fix` (`0 vulnerabilities`).
 
 ### In progress
-- [Stage 1] Pin `scikit-learn==1.9.1`, record training version in `ml/artifacts/manifest.json` + test, create locked backend requirements used by Dockerfile & CI, prove in a brand-new venv, and check/fix `npm audit` (`minimatch`).
+- [Stage 2] Run migrations 0001–0028 on real local Postgres/Supabase (fresh + upgrade), extend CI RLS checks, real JWT & concurrency tests, live backend tests, and `develop` backward-compatibility test.
 
 ### Next
-- [Stage 2] Run migrations 0001–0028 on real local Postgres/Supabase (fresh + upgrade), extend CI RLS checks, real JWT & concurrency tests, live backend tests, and `develop` backward-compatibility test.
 - [Stage 3] Full authenticated Playwright suite + new V2 authenticated E2E specs + mobile/desktop screenshots & visual fixes + feature flag kill-switch verification.
 - [Stage 4] Speed, 5× Lighthouse median, bundle analyzer, lazy loading, TBT/JS optimization.
 - [Stage 5] Mobile app shell, unified Home feed, progress stories, reactions, notifications, profile privacy, search, and 1,000-user / 50,000-event `EXPLAIN ANALYZE` benchmark.
