@@ -26,3 +26,14 @@ additional_redirect_urls = ["http://localhost:3000/auth/callback", "http://local
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
 enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+otp_length = 6
+
+# The app asks for a 6-digit code, so the email must show {{ .Token }}.
+# Hosted projects need the same template: docs/release/SUPABASE_EMAIL_TEMPLATES.md
+[auth.email.template.recovery]
+subject = "Your Think First password reset code"
+content_path = "./supabase/templates/recovery.html"
