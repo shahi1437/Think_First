@@ -246,7 +246,7 @@ test.describe("Phase 11 Product Redesign & Special Learning Features E2E", () =>
     await adminPage.getByRole("button", { name: /Sign in/i }).click();
     await adminPage.waitForURL("**/admin", { timeout: 25_000 });
     await expect(
-      adminPage.getByText(/Curriculum & Assessment Control Center/i),
+      adminPage.getByRole("heading", { name: /Curriculum & Assessment Control Center/i }),
     ).toBeVisible();
     await expect(adminPage.getByTestId("notification-bell-button")).toBeVisible();
     if (SCREENSHOT_DIR) {
