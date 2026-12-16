@@ -10,9 +10,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - run: |
-          python3 - <<'PY'
-          import json, urllib.request
-          code = "n = int(input())\nprint(sum(range(1, n + 1)))\n"
-          r = urllib.request.Request("https://codementor-ai-backend-6sbr.onrender.com/api/v1/demo/run", data=json.dumps({"source_code": code}).encode(), headers={"Content-Type": "application/json", "Origin": "https://think-first-pi.vercel.app"})
-          with urllib.request.urlopen(r, timeout=100) as x: print("DEMO", x.status, x.read().decode()[:400])
-          PY
+          B=https://codementor-ai-backend-6sbr.onrender.com; F=https://think-first-pi.vercel.app
+          for u in $B/health/ready $B/api/v1/notifications/push-config $F/ $F/login $F/login/teacher $F/privacy $F/admin/reports $F/.well-known/assetlinks.json; do
+            c=$(curl -sS -o /tmp/o -w '%{http_code}' --max-time 90 "$u" || true); echo "CHECK $c $u $(case $u in $B*) head -c 120 /tmp/o;; esac)"; done
+          J=$(curl -sS "$F/login" | grep -oE '/_next/static/chunks/[^"]+\.js' | sort -u)
+          n=0; for j in $J; do curl -sS "$F$j" > /tmp/j; grep -q "canGoBack" /tmp/j && n=1 && grep -oE 'canGoBack.{0,90}' /tmp/j | head -1; done; echo "CHECK back-code=$n"
