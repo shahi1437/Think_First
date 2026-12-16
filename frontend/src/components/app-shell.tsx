@@ -67,7 +67,9 @@ export function AppShell({
             >
               {PORTAL_LABELS[activeRole]} Portal
             </span>
-            <LanguageSwitch variant="surface" className="hidden sm:inline-flex" />
+            <div className="hidden sm:inline-flex">
+              <LanguageSwitch variant="surface" />
+            </div>
             <ThemeToggle variant="surface" />
             <NotificationCenter
               accessToken={accessToken}

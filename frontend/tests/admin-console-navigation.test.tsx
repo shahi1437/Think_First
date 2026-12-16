@@ -15,6 +15,7 @@ const { getSession, fetchCurrentUser, redirect } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   redirect,
   usePathname: () => "/admin/operations",
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({

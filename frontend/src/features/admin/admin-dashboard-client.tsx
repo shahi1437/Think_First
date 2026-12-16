@@ -169,10 +169,13 @@ export function AdminDashboardClient({
             {operationsHealth.checks.map((chk) => (
               <div
                 key={chk.name}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs"
+                className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs"
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-semibold text-slate-800">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span
+                    className="min-w-0 truncate font-mono font-semibold text-slate-800"
+                    title={chk.name}
+                  >
                     {chk.name}
                   </span>
                   <Badge

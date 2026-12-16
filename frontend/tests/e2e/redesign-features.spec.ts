@@ -80,7 +80,7 @@ test.describe("Phase 11 Product Redesign & Special Learning Features E2E", () =>
     await pubPage.goto("/");
     await expect(
       pubPage.getByRole("heading", {
-        name: /Learn programming through real execution, error diagnosis, and Socratic reasoning/i,
+        name: /Write code, find your mistake, learn by thinking/i,
       }),
     ).toBeVisible();
     if (SCREENSHOT_DIR) {

@@ -193,11 +193,21 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
     await page.waitForURL("**/student/lessons/intro-to-programming");
 
     // Verify Bangla toggle works smoothly
-    await page.getByRole("button", { name: "বাংলা" }).click();
+    const lessonLangGroup = page.getByRole("group", { name: "Lesson language" });
+    await lessonLangGroup.getByRole("button", { name: "বাংলা" }).click();
     await expect(page.getByText(/প্রোগ্রামিং পরিচিতি/i)).toBeVisible();
-    await page.getByRole("button", { name: "English" }).click();
+    await lessonLangGroup.getByRole("button", { name: "English" }).click();
 
-    // Mark reading complete -> then solve guided exercise on REAL Judge0!
+    // Advance V2 LessonPlayer steps if active, then mark reading complete -> solve guided exercise on REAL Judge0!
+    const nextStepBtn = page.getByRole("button", { name: /^Next$/i });
+    for (let step = 0; step < 12; step++) {
+      if (await page.getByRole("button", { name: /Mark Reading Complete/i }).isVisible()) break;
+      if (await nextStepBtn.isVisible()) {
+        await nextStepBtn.click();
+      } else {
+        break;
+      }
+    }
     await page
       .getByRole("button", { name: /Mark Reading Complete/i })
       .click();

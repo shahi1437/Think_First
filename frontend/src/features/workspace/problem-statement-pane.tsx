@@ -115,7 +115,6 @@ export function ProblemStatementPane({
             <textarea
               id="workspace-output-prediction"
               name="predictionText"
-              aria-label="Output prediction"
               rows={2}
               value={predictionText}
               onChange={(e) => onChangePrediction(e.target.value)}
@@ -134,7 +133,6 @@ export function ProblemStatementPane({
             <textarea
               id="workspace-bug-explanation"
               name="explanationText"
-              aria-label="Bug explanation"
               rows={3}
               value={explanationText}
               onChange={(e) => onChangeExplanation(e.target.value)}

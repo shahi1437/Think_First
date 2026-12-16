@@ -106,6 +106,15 @@ test.describe("Phase 4 Adaptive Learning Journey, Smart Onboarding, Readiness Ch
       timeout: 20_000,
     });
     await expect(page.getByText(/Understand Concept/i)).toBeVisible();
+    const nextStepBtn = page.getByRole("button", { name: /^Next$/i });
+    for (let step = 0; step < 12; step++) {
+      if (await page.getByRole("button", { name: /Mark Reading Complete/i }).isVisible()) break;
+      if (await nextStepBtn.isVisible()) {
+        await nextStepBtn.click();
+      } else {
+        break;
+      }
+    }
     await page.getByRole("button", { name: /Mark Reading Complete/i }).click();
     await expect(
       page.getByRole("button", { name: /Reading Completed/i }),

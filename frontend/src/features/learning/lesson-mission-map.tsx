@@ -172,7 +172,7 @@ export function LessonMissionMap({
                       </Badge>
                       <Badge variant="teal">{lesson.skill_slug}</Badge>
                     </div>
-                    <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
                       <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                       {lesson.estimated_minutes} min
                     </span>
@@ -225,7 +225,7 @@ export function LessonMissionMap({
             >
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                     Lesson {lesson.display_order}
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5">

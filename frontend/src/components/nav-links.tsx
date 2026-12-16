@@ -25,6 +25,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { LogoutButton } from "@/components/logout-button";
 import type { MessageKey } from "@/i18n";
 import { useT } from "@/i18n/provider";
 import { PORTAL_LABELS, PORTAL_PATHS } from "@/lib/auth/roles";
@@ -252,6 +253,9 @@ export function NavLinks({
                 );
               })}
             </nav>
+            <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
+              <LogoutButton />
+            </div>
           </div>
         </div>
 

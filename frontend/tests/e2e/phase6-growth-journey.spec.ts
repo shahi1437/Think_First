@@ -55,6 +55,15 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
 
     // 3. Complete Lesson 1 (`intro-to-programming`) with real Judge0 execution to generate real evidence
     await page.goto("/student/lessons/intro-to-programming");
+    const nextStepBtn = page.getByRole("button", { name: /^Next$/i });
+    for (let step = 0; step < 12; step++) {
+      if (await page.getByRole("button", { name: /Mark Reading Complete/i }).isVisible()) break;
+      if (await nextStepBtn.isVisible()) {
+        await nextStepBtn.click();
+      } else {
+        break;
+      }
+    }
     await page.getByRole("button", { name: /Mark Reading Complete/i }).click();
     await expect(page.getByText(/Reading Completed/i)).toBeVisible({
       timeout: 15_000,
@@ -107,11 +116,17 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
       page.getByRole("heading", { name: /Long-Term Retention/i }),
     ).toBeVisible();
 
-    await page.getByRole("button", { name: "বাংলা" }).click();
+    await page
+      .getByRole("group", { name: "Learning DNA language" })
+      .getByRole("button", { name: "বাংলা" })
+      .click();
     await expect(
       page.getByRole("heading", { name: /কোড ট্রেসিং ও পূর্বাভাস/i }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "English" }).click();
+    await page
+      .getByRole("group", { name: "Learning DNA language" })
+      .getByRole("button", { name: "English" })
+      .click();
 
     // 5. Open Adaptive Daily Plan -> complete first task -> regenerate v2 with 30m budget
     await page.getByRole("link", { name: /^Daily Plan$/i }).first().click();

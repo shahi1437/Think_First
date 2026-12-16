@@ -202,7 +202,7 @@ export function EngagementFunSection({
                       ? `লেভেল ${engagement.level.level} · ${engagement.level.title_bn}`
                       : `Level ${engagement.level.level} · ${engagement.level.title_en}`}
                   </span>
-                  <span className="text-slate-400">·</span>
+                  <span aria-hidden="true" className="text-slate-600 dark:text-slate-400">·</span>
                   <span>
                     <CountUpNumber value={engagement.total_xp} suffix=" XP" />
                   </span>
@@ -275,7 +275,7 @@ export function EngagementFunSection({
                   <Bug className="h-3.5 w-3.5" aria-hidden="true" />
                   {isBn ? "আজকের বাগ · Bug of the Day" : "Bug of the Day"}
                 </span>
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
                   {bugOfDay.date_key}
                 </span>
               </div>
@@ -292,7 +292,7 @@ export function EngagementFunSection({
               </span>
               <Link
                 href={bugOfDay.href}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-800 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-900 dark:bg-amber-400 dark:text-slate-950 dark:hover:bg-amber-300"
               >
                 <span>
                   {bugOfDay.already_solved

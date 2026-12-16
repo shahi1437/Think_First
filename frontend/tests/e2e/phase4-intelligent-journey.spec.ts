@@ -102,7 +102,10 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
     await expect(page.getByText(/Progressive Hints \(1 \/ 3 used\)/i)).toBeVisible();
 
     // 7. Switch to Bangla and send a student reasoning turn -> verify real Bangla Gemini reply
-    await page.getByRole("button", { name: "বাংলা" }).click();
+    await page
+      .getByRole("group", { name: "Explanation language" })
+      .getByRole("button", { name: "বাংলা" })
+      .click();
     await expect(page.getByText(/তোমার ধারণা বা ট্রেস/i)).toBeVisible();
     await page
       .locator("#mentor-student-reply")

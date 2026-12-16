@@ -22,16 +22,16 @@ export function PublicNavbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-[#070d1a]/95 text-white backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-2.5">
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 font-mono text-xs font-semibold tracking-tight text-white ring-1 ring-inset ring-white/15">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-6">
+        <Link href="/" className="flex min-w-0 shrink-0 items-center gap-2">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-600 font-mono text-xs font-semibold tracking-tight text-white ring-1 ring-inset ring-white/15">
             TF
           </span>
           <div className="leading-tight">
             <span className="block text-sm font-semibold tracking-tight text-white sm:text-base">
               Think_First
             </span>
-            <span className="block text-[11px] font-medium text-indigo-300">
+            <span className="hidden text-[11px] font-medium text-indigo-300 sm:block">
               CodeMentor AI
             </span>
           </div>
@@ -74,22 +74,22 @@ export function PublicNavbar() {
           </Link>
         </div>
 
-        <div className="flex items-center gap-2 md:hidden">
-          <LanguageSwitch variant="dark-bar" />
+        <div className="flex shrink-0 items-center gap-1.5 md:hidden">
+          <LanguageSwitch variant="dark-bar" className="text-[11px]" />
           <ThemeToggle variant="dark-bar" />
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? t("nav.closeMenu") : t("nav.openMenu")}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500"
+            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 sm:px-3"
           >
             {mobileOpen ? (
               <X className="h-4 w-4" aria-hidden="true" />
             ) : (
               <Menu className="h-4 w-4" aria-hidden="true" />
             )}
-            <span>{t("nav.menu")}</span>
+            <span className="hidden sm:inline">{t("nav.menu")}</span>
           </button>
         </div>
       </div>
