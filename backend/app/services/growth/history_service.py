@@ -311,8 +311,8 @@ class LearningHistoryService:
                 LearningHistoryItemView(
                     id=f"daily_plan:{t.id}",
                     category="daily_plan",
-                    title_en=f"Today’s Task done: {t.title_en}",
-                    title_bn=f"দৈনিক পরিকল্পনা সম্পন্ন: {t.title_bn}",
+                    title_en=f"Task done: {t.title_en}",
+                    title_bn=f"আজকের কাজ শেষ: {t.title_bn}",
                     summary_en=t.reason_en,
                     summary_bn=t.reason_bn,
                     verdict_or_status="completed",

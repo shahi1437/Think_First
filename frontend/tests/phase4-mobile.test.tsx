@@ -69,7 +69,7 @@ describe("Phase 4 mobile bottom navigation & coding workspace toolbar", () => {
     expect(screen.getByRole("link", { name: /Today’s Tasks/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Level Test/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /My Skills/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Retention/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Quick Review/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Settings/i })).toBeInTheDocument();
     expect(screen.getByTestId("language-switch")).toBeInTheDocument();
   });
