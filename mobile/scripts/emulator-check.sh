@@ -13,7 +13,17 @@ shot() {
     echo "SHOT-$1-END"
   fi
 }
-alive() { adb shell pidof "$APP" > /dev/null || { echo "The app is not running at: $1"; adb logcat -d -b crash | tail -40; exit 1; }; }
+alive() {
+  for _ in 1 2 3; do
+    adb shell pidof "$APP" > /dev/null && return 0
+    sleep 2
+  done
+  echo "The app is not running at: $1"
+  adb logcat -d -b crash | tail -40
+  adb logcat -d -b events | grep "$APP" | tail -20
+  adb logcat -d | grep -E "lowmemorykiller|lmkd|Killing|Force (stopping|removing)|libc.*Fatal" | tail -15
+  exit 1
+}
 # Reads the words that the phone's own accessibility layer sees on the screen.
 words() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml 2> /dev/null | tr -d '\r' || true; }
 wait_for() {
@@ -23,7 +33,7 @@ wait_for() {
     alive "waiting for $1"
     if ! adb shell dumpsys activity activities | grep -E "(top|m)ResumedActivity" | grep -q "$APP"; then
       echo "Another screen was in front: $(adb shell dumpsys activity activities | grep -m1 -E "(top|m)ResumedActivity" | tr -d '\r')"
-      adb logcat -d | grep -E "ActivityTaskManager|am_crash|FATAL|AndroidRuntime|$APP.*(died|crash|finish)" | tail -25
+      adb logcat -d -b events | grep -E "$APP" | tail -12
       adb shell am start -W -n "$APP/.MainActivity" > /dev/null
     fi
     sleep 3
@@ -50,7 +60,16 @@ page() {
 echo "BRIDGE $(page '(async()=>({native:Capacitor.isNativePlatform(),plugins:Object.keys(Capacitor.Plugins),bar:await Capacitor.Plugins.StatusBar?.getInfo().catch(String),dark:document.documentElement.classList.contains("dark")}))()')"
 
 # A link inside the app, then the phone's Back button.
-page 'document.querySelector("a[href=\"/register\"]").click()' > /dev/null
+tap() { # A real touch: Android ignores Back for pages that no touch has opened.
+  local box
+  box="$(words | grep -oE "text=\"($1)\"[^>]*bounds=\"[^\"]+\"" | tail -1 | grep -oE '[0-9]+,[0-9]+' | tr ',\n' '  ')"
+  [ -n "$box" ] || { echo "Nothing to tap: $1"; return 1; }
+  read -r x1 y1 x2 y2 <<< "$box"
+  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+}
+page 'document.querySelector("main a[href=\"/register\"]").scrollIntoView({block:"center"})' > /dev/null
+sleep 2
+tap "Create Student Account|ছাত্র অ্যাকাউন্ট খোলো"
 wait_for "Full name|পুরো নাম"
 alive "register page"
 shot register
