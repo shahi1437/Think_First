@@ -91,10 +91,10 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
     await page.waitForURL("**/student");
 
     await expect(
-      page.getByText(/Student Learning Workspace|Adaptive Learning Dashboard/i),
+      page.getByTestId("continue-learning-card"),
     ).toBeVisible();
     await expect(
-      page.getByText(/Skill Map/i),
+      page.getByRole("heading", { name: "Skill Map" }),
     ).toBeVisible();
     await expect(page.getByText(/Four Learning Paths/i)).toBeVisible();
 

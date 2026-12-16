@@ -89,7 +89,7 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
     const mentorMode =
       process.env.E2E_EXPECT_LIVE_LLM === "true"
         ? /Live LLM/i
-        : /Built-in hints (AI is offline)/i;
+        : /Built-in hints \(AI is offline\)/i;
     await expect(page.getByText(mentorMode).first()).toBeVisible();
     await expect(
       page.getByText(/Verified Knowledge Citations/i),

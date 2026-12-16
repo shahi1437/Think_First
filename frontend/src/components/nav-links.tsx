@@ -7,7 +7,7 @@ import {
   ClipboardList,
   Code2,
   Database,
-  Dna,
+  ChartNoAxesColumn,
   FileCheck2,
   History,
   Layers,
@@ -84,7 +84,7 @@ function getNavIcon(href: string): LucideIcon {
   if (href.includes("/lessons") || href.includes("/curriculum")) return BookOpen;
   if (href.includes("/diagnostic")) return ClipboardCheck;
   if (href.includes("/problems")) return Code2;
-  if (href.includes("/dna")) return Dna;
+  if (href.includes("/dna")) return ChartNoAxesColumn;
   if (href.includes("/retention")) return RotateCcw;
   if (href.includes("/history")) return History;
   if (href.includes("/settings")) return Settings;

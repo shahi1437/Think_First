@@ -2,20 +2,15 @@
 
 import {
   ArrowRight,
-  Bug,
   CheckCircle2,
-  Flame,
   Gift,
-  ShieldCheck,
-  Sparkles,
-  Trophy,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Firefly } from "@/components/firefly/firefly";
 import { ThinkyMascot } from "@/components/mascot/thinky";
 import { ConfettiBurst } from "@/components/ui/confetti-burst";
 import { CountUpNumber } from "@/components/ui/count-up";
-import { ProgressRing } from "@/components/ui/empty-state";
 import {
   PredictOutputCard,
   type LessonInteractiveExample,
@@ -140,125 +135,128 @@ export function EngagementFunSection({
       ? `আপনার টানা ${engagement.current_streak} দিনের ধারা চলছে! আজ একটি ধাপ সম্পন্ন করুন।`
       : "আজকের কাজ শুরু করে যাচাইকৃত পয়েন্ট অর্জন করুন ও আপনার ধারা চালু করুন।";
 
+  const tile =
+    "tf-btn-press flex min-h-[128px] flex-col justify-between rounded-2xl p-3";
+
   return (
     <section
       data-testid="engagement-fun-section"
       aria-label={isBn ? "আজকের লক্ষ্য ও অনুশীলন" : "Today's goal and practice"}
       className="space-y-4"
     >
-      {/* Today's Goal Hero Card */}
       {engagement && (
-        <div className="relative overflow-hidden rounded-2xl border border-indigo-200/80 bg-white p-5 shadow-sm dark:border-indigo-900/70 dark:bg-slate-900">
+        <div className="relative space-y-2.5">
           <ConfettiBurst active={engagement.daily_goal_completed} />
-
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-4">
-              <ProgressRing value={dailyPct} size={74} strokeWidth={7} />
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200">
-                    <Sparkles className="h-3 w-3" aria-hidden="true" />
-                    {isBn ? "আজকের লক্ষ্য" : "Today's Goal"}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
-                    <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-                    <CountUpNumber value={engagement.current_streak} />{" "}
-                    {isBn ? "দিন টানা" : "days in a row"}
-                  </span>
-                  {engagement.freeze_available_this_week && (
-                    <span
-                      title={
-                        isBn
-                          ? "এ সপ্তাহে ১ দিন ছুটি নেওয়া যাবে"
-                          : "1 day off ready this week"
-                      }
-                      className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
-                    >
-                      <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                      {isBn ? "ফ্রিজ প্রস্তুত" : "Freeze ready"}
-                    </span>
-                  )}
-                </div>
-
-                <p className="mt-2 text-lg font-bold text-slate-950 dark:text-white">
+          <div className="grid grid-cols-3 gap-2">
+            <Link
+              href="/student/daily-plan"
+              onClick={() => playMicroSound("tap")}
+              className={`${tile} bg-[#e6e5ff] text-[#37309c]`}
+            >
+              <span className="relative inline-flex h-12 w-12 items-center justify-center">
+                <svg aria-hidden="true" width="48" height="48" viewBox="0 0 50 50">
+                  <circle cx="25" cy="25" r="20" fill="none" stroke="#ffffff" strokeWidth="7" />
+                  <circle
+                    cx="25"
+                    cy="25"
+                    r="20"
+                    fill="none"
+                    stroke="#4f46e5"
+                    strokeWidth="7"
+                    strokeLinecap="round"
+                    pathLength={100}
+                    strokeDasharray={`${dailyPct} 100`}
+                    opacity={dailyPct > 0 ? 1 : 0}
+                    transform="rotate(-90 25 25)"
+                  />
+                </svg>
+                {engagement.daily_goal_completed ? (
+                  <CheckCircle2 className="absolute h-5 w-5" aria-hidden="true" />
+                ) : null}
+              </span>
+              <span>
+                <span className="block text-base font-bold leading-tight tabular-nums min-[380px]:text-lg">
                   <CountUpNumber value={engagement.today_xp} /> /{" "}
-                  {engagement.daily_xp_target} points
-                  {engagement.daily_goal_completed && (
-                    <CheckCircle2
-                      className="ml-1.5 inline h-5 w-5 text-emerald-600"
-                      aria-hidden="true"
-                    />
-                  )}
-                </p>
+                  {engagement.daily_xp_target}
+                  <span className="sr-only"> points</span>
+                </span>
+                <span className="block text-sm">
+                  {isBn ? "আজকের লক্ষ্য" : "Today's Goal"}
+                </span>
+              </span>
+            </Link>
 
-                {/* Level Progress Bar */}
-                <div className="mt-1.5 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                  <Trophy
-                    className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400"
-                    aria-hidden="true"
-                  />
-                  <span className="font-semibold">
-                    {isBn
-                      ? `লেভেল ${engagement.level.level} · ${engagement.level.title_bn}`
-                      : `Level ${engagement.level.level} · ${engagement.level.title_en}`}
-                  </span>
-                  <span aria-hidden="true" className="text-slate-600 dark:text-slate-400">·</span>
-                  <span>
-                    <CountUpNumber value={engagement.total_xp} suffix=" points" />
-                  </span>
-                </div>
-                <div className="mt-1.5 h-2 w-56 max-w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                  <div
-                    className="h-full rounded-full bg-indigo-600 transition-all duration-500"
-                    style={{ width: `${engagement.level.progress_pct}%` }}
-                  />
-                </div>
-              </div>
+            <div className={`${tile} bg-[#fff1bf] text-[#6b4100]`}>
+              <svg aria-hidden="true" width="44" height="48" viewBox="0 0 46 50">
+                <path
+                  d="M24 2c2 11 17 15 17 29a18 18 0 0 1-36 0c0-8 5-12 8-17 1 5 3 7 6 8 2-6 1-13 5-20z"
+                  fill={engagement.current_streak > 0 ? "#ff8a3d" : "#d9c98f"}
+                />
+                <path
+                  d="M23 24c1 5 8 8 8 14a8 8 0 0 1-16 0c0-5 5-7 8-14z"
+                  fill={engagement.current_streak > 0 ? "#ffd84d" : "#fff1bf"}
+                />
+              </svg>
+              <span>
+                <span className="block text-base font-bold leading-tight tabular-nums min-[380px]:text-lg">
+                  <CountUpNumber value={engagement.current_streak} />{" "}
+                  {isBn ? "দিন" : "days"}
+                </span>
+                <span className="block text-sm">{isBn ? "টানা শিখছ" : "in a row"}</span>
+              </span>
             </div>
 
-            {/* Weekly Chest + Primary CTA */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-950">
-                <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
-                  <Gift
-                    className="h-4 w-4 text-amber-600 dark:text-amber-400"
-                    aria-hidden="true"
-                  />
-                  <span>{isBn ? "সাপ্তাহিক লক্ষ্য বক্স" : "Weekly Goal Chest"}</span>
-                </div>
-                <p className="mt-0.5 text-slate-600 dark:text-slate-400">
+            <div className={`${tile} bg-[#d8f5e8] text-[#0b5d47]`}>
+              <Gift className="h-11 w-11" strokeWidth={1.6} aria-hidden="true" />
+              <span>
+                <span className="block text-base font-bold leading-tight tabular-nums min-[380px]:text-lg">
                   {engagement.weekly_chest.weekly_xp_earned} /{" "}
-                  {engagement.weekly_chest.weekly_xp_target} points ·{" "}
-                  {engagement.weekly_chest.unlocked
-                    ? isBn
-                      ? engagement.weekly_chest.reward_title_bn
-                      : engagement.weekly_chest.reward_title_en
-                    : isBn
-                      ? `${unlockedBadgesCount}টি ব্যাজ অর্জিত`
-                      : `${unlockedBadgesCount} badges unlocked`}
-                </p>
-              </div>
-
-              <Link
-                href="/student/daily-plan"
-                onClick={() => playMicroSound("tap")}
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
-              >
-                <span>{isBn ? "আজকের কাজ" : "Open Today’s Tasks"}</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
+                  {engagement.weekly_chest.weekly_xp_target}
+                </span>
+                <span className="block text-sm">{isBn ? "এ সপ্তাহে" : "this week"}</span>
+              </span>
             </div>
           </div>
 
-          <div className="mt-4">
-            <ThinkyMascot
-              mood={mascotMood}
-              lang={lang}
-              messageEn={mascotMsgEn}
-              messageBn={mascotMsgBn}
-              compact
-            />
+          <div className="rounded-2xl bg-white px-4 py-3 dark:bg-slate-900">
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span className="font-semibold text-slate-900 dark:text-white">
+                {isBn
+                  ? `লেভেল ${engagement.level.level} · ${engagement.level.title_bn}`
+                  : `Level ${engagement.level.level} · ${engagement.level.title_en}`}
+              </span>
+              <span className="text-slate-600 dark:text-slate-300">
+                <CountUpNumber
+                  value={engagement.total_xp}
+                  suffix={isBn ? " পয়েন্ট" : " points"}
+                />
+                {isBn
+                  ? `, ${unlockedBadgesCount}টি ব্যাজ`
+                  : `, ${unlockedBadgesCount} badges`}
+              </span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+              <div
+                className="h-full rounded-full bg-indigo-600 transition-all duration-500 dark:bg-indigo-400"
+                style={{ width: `${engagement.level.progress_pct}%` }}
+              />
+            </div>
+            {engagement.freeze_available_this_week ? (
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                {isBn
+                  ? "এ সপ্তাহে ১ দিন ছুটি নিলেও টানা দিন ভাঙবে না।"
+                  : "You can skip 1 day this week and keep your days in a row."}
+              </p>
+            ) : null}
           </div>
+
+          <ThinkyMascot
+            mood={mascotMood}
+            lang={lang}
+            messageEn={mascotMsgEn}
+            messageBn={mascotMsgBn}
+            compact
+          />
         </div>
       )}
 
@@ -267,53 +265,50 @@ export function EngagementFunSection({
         {bugOfDay && (
           <div
             data-testid="bug-of-the-day-card"
-            className="flex flex-col justify-between rounded-2xl border border-amber-200/80 bg-amber-50/40 p-5 dark:border-amber-900/60 dark:bg-amber-950/20"
+            className="flex flex-col justify-between rounded-3xl bg-[#ffd84d] p-5 text-[#17153b]"
           >
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-900/60 dark:text-amber-200">
-                  <Bug className="h-3.5 w-3.5" aria-hidden="true" />
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-xl font-bold">
                   {isBn ? "আজকের ধাঁধা" : "Today’s Puzzle"}
-                </span>
-                <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  {bugOfDay.date_key}
-                </span>
+                </h3>
+                <p className="mt-1 text-base font-semibold">{bugOfDay.title}</p>
+                <p className="mt-1 line-clamp-3 text-sm leading-relaxed">
+                  {bugOfDay.prompt_excerpt}
+                </p>
               </div>
-              <h3 className="mt-2.5 text-base font-bold text-slate-950 dark:text-white">
-                {bugOfDay.title}
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                {bugOfDay.prompt_excerpt}
-              </p>
+              {isFeatureEnabled("FF_MASCOT") ? (
+                <Firefly mood={bugOfDay.already_solved ? "cheer" : "think"} size={64} />
+              ) : null}
             </div>
             <div className="mt-4 flex items-center justify-between gap-3">
-              <span className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700">
+              <span className="text-sm font-medium capitalize">
                 {bugOfDay.difficulty} · {bugOfDay.language_slug}
               </span>
               <Link
                 href={bugOfDay.href}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-800 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-900 dark:bg-amber-400 dark:text-slate-950 dark:hover:bg-amber-300"
+                className="tf-btn-press inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl bg-[#17153b] px-5 py-2 text-sm font-bold text-white hover:bg-[#272363]"
               >
                 <span>
                   {bugOfDay.already_solved
                     ? isBn
-                      ? "সমাধান করা হয়েছে · দেখুন"
+                      ? "পেরেছ · আবার দেখো"
                       : "Solved · Review"
                     : isBn
-                      ? "বাগটি ঠিক করুন"
+                      ? "ধাঁধাটা ধরো"
                       : "Solve Today’s Puzzle"}
                 </span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
           </div>
         )}
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-3xl bg-white p-4 dark:bg-slate-900">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
               {isBn
-                ? "দ্রুত আউটপুট অনুমান · Quick Round"
+                ? "আউটপুট বলো"
                 : "Guess the Output · Quick Round"}
             </h3>
             <button

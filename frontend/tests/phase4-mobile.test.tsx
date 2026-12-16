@@ -60,12 +60,13 @@ describe("Phase 4 mobile bottom navigation & coding workspace toolbar", () => {
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/student");
     expect(screen.getByRole("link", { name: "Learn" })).toHaveAttribute("href", "/student/lessons");
     expect(screen.getByRole("link", { name: "Practice" })).toHaveAttribute("href", "/student/problems");
-    expect(screen.getByRole("link", { name: "My Classes" })).toHaveAttribute("href", "/student/classes");
-    expect(screen.getByRole("link", { name: "Me" })).toHaveAttribute("href", "/student/profile");
+    expect(screen.getByRole("link", { name: "Groups" })).toHaveAttribute("href", "/student/community");
 
     fireEvent.click(screen.getByTestId("mobile-more-button"));
     const sheet = screen.getByTestId("mobile-more-sheet");
     expect(sheet).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "My Classes" })).toHaveAttribute("href", "/student/classes");
+    expect(screen.getByRole("link", { name: "Me" })).toHaveAttribute("href", "/student/profile");
     expect(screen.getByRole("link", { name: /Today’s Tasks/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Level Test/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /My Skills/i })).toBeInTheDocument();

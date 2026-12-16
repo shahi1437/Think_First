@@ -708,6 +708,31 @@ html.dark .tf-skeleton {
   background-size: 200% 100%;
 }
 
+@keyframes tf-firefly-bob {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes tf-glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.tf-firefly-bob {
+  animation: tf-firefly-bob 3.2s ease-in-out infinite;
+}
+
+.tf-glow {
+  animation: tf-glow 2.6s ease-in-out infinite;
+}
+
+html[data-low-data="true"] .tf-firefly-bob,
+html[data-low-data="true"] .tf-glow {
+  animation: none;
+}
+
 /* Strictly honor prefers-reduced-motion for accessibility (WCAG 2.2 AA) */
 @media (prefers-reduced-motion: reduce) {
   html {

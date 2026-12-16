@@ -113,7 +113,7 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
       page.getByRole("heading", { name: /Python Implementation/i }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: /Long-Term Retention/i }),
+      page.getByRole("heading", { name: /Remembering/i }),
     ).toBeVisible();
 
     await page
@@ -150,7 +150,7 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
     await expect(page.getByText(/v2 · 0\//i)).toBeVisible({ timeout: 15_000 });
 
     // 6. Open Persistent Learning History -> verify persisted Lesson & Daily Plan events + search
-    await page.getByRole("link", { name: /^History$/i }).first().click();
+    await page.getByRole("link", { name: /^Past Work$/i }).first().click();
     await page.waitForURL("**/student/history");
     await expect(
       page.getByText(/Your Complete Learning Timeline/i).first(),
@@ -168,7 +168,7 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
     // 7. Open Retention Verification -> verify honest CR-26 invariant:
     //    guided lesson alone does not prematurely schedule a 24h retention check until
     //    independent verification (zero-hint Problem Bank solve or Transfer Challenge).
-    await page.getByRole("link", { name: /^Retention$/i }).first().click();
+    await page.getByRole("link", { name: /^Quick Review$/i }).first().click();
     await page.waitForURL("**/student/retention");
     await expect(
       page.getByRole("heading", {
@@ -182,7 +182,7 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
       page.getByRole("heading", { name: /Upcoming reviews/i }),
     ).toHaveCount(0);
     await expect(
-      page.getByText(/at least 24 hours after initial verification/i),
+      page.getByText(/at least 24 hours after you first proved it/i),
     ).toBeVisible();
 
     // 8. Responsive overflow check across Desktop (1280px), Tablet (768px), Mobile (390px)

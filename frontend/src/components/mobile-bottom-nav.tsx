@@ -6,10 +6,11 @@ import {
   ClipboardCheck,
   ClipboardList,
   Code2,
-  Dna,
+  ChartNoAxesColumn,
+  GraduationCap,
   History,
   Home,
-  MoreHorizontal,
+  Menu,
   RotateCcw,
   Settings,
   User,
@@ -35,12 +36,17 @@ interface TabDef {
   icon: LucideIcon;
 }
 
+const CLASSES_LINK: TabDef = {
+  href: "/student/classes",
+  labelKey: "nav.classes",
+  icon: GraduationCap,
+};
+
 const STUDENT_TABS: readonly TabDef[] = [
   { href: "/student", labelKey: "nav.home", icon: Home },
   { href: "/student/lessons", labelKey: "nav.learn", icon: BookOpen },
   { href: "/student/problems", labelKey: "nav.practice", icon: Code2 },
-  { href: "/student/classes", labelKey: "nav.classes", icon: Users },
-  { href: "/student/profile", labelKey: "nav.me", icon: User },
+  { href: "/student/community", labelKey: "nav.community", icon: Users },
 ];
 
 const TEACHER_TABS: readonly TabDef[] = [
@@ -61,7 +67,7 @@ const STUDENT_MORE_LINKS: readonly TabDef[] = [
     labelKey: "nav.diagnostic",
     icon: ClipboardCheck,
   },
-  { href: "/student/dna", labelKey: "nav.learningDna", icon: Dna },
+  { href: "/student/dna", labelKey: "nav.learningDna", icon: ChartNoAxesColumn },
   { href: "/student/retention", labelKey: "nav.retention", icon: RotateCcw },
   { href: "/student/history", labelKey: "nav.history", icon: History },
   {
@@ -69,7 +75,8 @@ const STUDENT_MORE_LINKS: readonly TabDef[] = [
     labelKey: "nav.assignments",
     icon: ClipboardList,
   },
-  { href: "/student/community", labelKey: "nav.community", icon: Users },
+  CLASSES_LINK,
+  { href: "/student/profile", labelKey: "nav.me", icon: User },
   { href: "/student/settings", labelKey: "nav.settings", icon: Settings },
 ];
 
@@ -121,12 +128,22 @@ export function MobileBottomNav({
     return null;
   }
 
-  const tabs = activeRole === "teacher" ? TEACHER_TABS : STUDENT_TABS;
-  const gridColsClass =
-    activeRole === "teacher" ? "grid-cols-5" : "grid-cols-6";
+  // With groups turned off, My Classes takes the fourth tab and leaves the menu.
+  const social = isFeatureEnabled("FF_SOCIAL");
+  const tabs =
+    activeRole === "teacher"
+      ? TEACHER_TABS
+      : social
+        ? STUDENT_TABS
+        : STUDENT_TABS.map((tab) =>
+            tab.href === "/student/community" ? CLASSES_LINK : tab,
+          );
+  const menuLinks = social
+    ? STUDENT_MORE_LINKS
+    : STUDENT_MORE_LINKS.filter((item) => item.href !== CLASSES_LINK.href);
   const moreIsActive =
     activeRole === "student" &&
-    STUDENT_MORE_LINKS.some((item) => isNavLinkActive(pathname, item.href));
+    menuLinks.some((item) => isNavLinkActive(pathname, item.href));
 
   return (
     <>
@@ -135,7 +152,7 @@ export function MobileBottomNav({
         data-testid="mobile-bottom-nav"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md dark:border-slate-800 dark:bg-[#0b1221]/95 md:hidden"
       >
-        <div className={`mx-auto grid max-w-lg ${gridColsClass}`}>
+        <div className={`mx-auto grid max-w-lg grid-cols-5`}>
           {tabs.map((tab) => {
             const active = isNavLinkActive(pathname, tab.href);
             const Icon = tab.icon;
@@ -144,7 +161,7 @@ export function MobileBottomNav({
                 key={tab.href}
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
-                className={`tf-btn-press relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 ${
+                className={`tf-btn-press relative flex min-h-[60px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 ${
                   active
                     ? "text-indigo-700 dark:text-indigo-300"
                     : "text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white"
@@ -152,7 +169,7 @@ export function MobileBottomNav({
               >
                 <span
                   aria-hidden="true"
-                  className={`absolute top-0 h-0.5 rounded-full bg-indigo-600 transition-all duration-200 dark:bg-indigo-400 ${
+                  className={`absolute top-0 h-1 rounded-full bg-indigo-600 transition-all duration-200 dark:bg-indigo-400 ${
                     active ? "w-8 opacity-100" : "w-0 opacity-0"
                   }`}
                 />
@@ -168,9 +185,9 @@ export function MobileBottomNav({
             type="button"
             onClick={() => setMoreOpen(true)}
             aria-expanded={moreOpen}
-            aria-label={t("nav.more")}
+            aria-label={t("nav.menu")}
             data-testid="mobile-more-button"
-            className={`tf-btn-press relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 ${
+            className={`tf-btn-press relative flex min-h-[60px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 ${
               moreIsActive || moreOpen
                 ? "text-indigo-700 dark:text-indigo-300"
                 : "text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white"
@@ -178,13 +195,13 @@ export function MobileBottomNav({
           >
             <span
               aria-hidden="true"
-              className={`absolute top-0 h-0.5 rounded-full bg-indigo-600 transition-all duration-200 dark:bg-indigo-400 ${
+              className={`absolute top-0 h-1 rounded-full bg-indigo-600 transition-all duration-200 dark:bg-indigo-400 ${
                 moreIsActive || moreOpen ? "w-8 opacity-100" : "w-0 opacity-0"
               }`}
             />
-            <MoreHorizontal className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <Menu className="h-5 w-5 shrink-0" aria-hidden="true" />
             <span className="max-w-full truncate leading-tight">
-              {t("nav.more")}
+              {t("nav.menu")}
             </span>
           </button>
         </div>
@@ -193,14 +210,14 @@ export function MobileBottomNav({
       <BottomSheet
         open={moreOpen}
         onClose={() => setMoreOpen(false)}
-        title={t("nav.more")}
+        title={t("nav.menu")}
         closeLabel={t("common.close")}
         testId="mobile-more-sheet"
       >
         <div className="space-y-4">
           {activeRole === "student" ? (
             <div className="grid grid-cols-2 gap-2">
-              {STUDENT_MORE_LINKS.map((item) => {
+              {menuLinks.map((item) => {
                 const Icon = item.icon;
                 const active = isNavLinkActive(pathname, item.href);
                 const { primary, hint } = tHint(item.labelKey);

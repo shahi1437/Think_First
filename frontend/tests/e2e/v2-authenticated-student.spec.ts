@@ -289,7 +289,7 @@ test.describe("Stage 3 Authenticated V2 Student E2E Flows", () => {
         const bottomNav = page.getByTestId("mobile-bottom-nav");
         await expect(bottomNav).toBeVisible({ timeout: 15_000 });
 
-        // Tap More -> verify bottom sheet opens with Community, Daily Plan, Settings, and Language Switch
+        // Tap More -> verify bottom sheet opens with My Classes, Today’s Tasks, Settings, and Language Switch
         await page.getByTestId("mobile-more-button").tap();
         const moreSheet = page.getByRole("dialog");
         await expect(moreSheet).toBeVisible({ timeout: 10_000 });
@@ -297,7 +297,7 @@ test.describe("Stage 3 Authenticated V2 Student E2E Flows", () => {
           moreSheet.getByRole("link", { name: /Today’s Tasks/i }),
         ).toBeVisible();
         await expect(
-          moreSheet.getByRole("link", { name: /Groups & Leaderboard|Community/i }),
+          moreSheet.getByRole("link", { name: /My Classes/i }),
         ).toBeVisible();
         await expect(
           moreSheet.getByRole("link", { name: /Settings/i }),

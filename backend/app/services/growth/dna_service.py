@@ -372,7 +372,7 @@ class LearningDnaService:
             ),
             LearningDnaDimensionView(
                 dimension="transfer",
-                label_en="Independent Transfer",
+                label_en="Solving Alone",
                 label_bn="একা চেষ্টা",
                 evidence_band=transfer_band,
                 evidence_count=transfer_ev,

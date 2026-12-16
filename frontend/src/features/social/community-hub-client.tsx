@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { FireflyJar } from "@/components/firefly/firefly";
 import { useI18n } from "@/i18n/provider";
 import {
   blockSocialUser,
@@ -30,6 +31,87 @@ interface CommunityHubClientProps {
   accessToken: string;
   initialLeaderboard?: WeeklyLeaderboardView | null;
   initialGroups?: StudyGroupView[] | null;
+}
+
+const PODIUM_STEPS = [
+  { order: "order-2", height: "h-24", color: "#ffd84d" },
+  { order: "order-1", height: "h-16", color: "#c9c5ff" },
+  { order: "order-3", height: "h-12", color: "#ffb199" },
+] as const;
+
+/** Picture of the first three. The full list below carries the names and points. */
+function Podium({ entries }: { entries: WeeklyLeaderboardView["entries"] }) {
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="top-learners-podium"
+      className="flex items-end justify-center gap-2 overflow-hidden rounded-3xl bg-[#17153b] px-4 pt-5"
+    >
+      {entries.map((entry, index) => {
+        const step = PODIUM_STEPS[index];
+        return (
+          <div
+            key={entry.user_id}
+            className={`flex max-w-32 flex-1 flex-col items-center ${step.order}`}
+          >
+            <span
+              className="flex h-14 w-14 items-center justify-center rounded-full border-4 bg-[#4f46e5] text-base font-bold text-white"
+              style={{ borderColor: step.color }}
+            >
+              {entry.avatar_initials}
+            </span>
+            <span
+              className={`mt-2 flex w-full justify-center rounded-t-2xl pt-1 text-2xl font-bold text-[#17153b] ${step.height}`}
+              style={{ backgroundColor: step.color }}
+            >
+              {entry.rank}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const POINTS_PER_FIREFLY = 10;
+const JAR_CAPACITY = 30;
+
+function GroupJarHeader({
+  group,
+  isBn,
+}: {
+  group: StudyGroupView;
+  isBn: boolean;
+}) {
+  const points = group.members.reduce((sum, m) => sum + m.weekly_xp, 0);
+  const lit = Math.min(JAR_CAPACITY, Math.floor(points / POINTS_PER_FIREFLY));
+  return (
+    <div className="flex items-center gap-4 rounded-3xl bg-[#17153b] p-4 text-white">
+      <FireflyJar
+        lit={lit}
+        capacity={JAR_CAPACITY}
+        label={
+          isBn
+            ? `জারে ${JAR_CAPACITY}টির মধ্যে ${lit}টি জোনাকি`
+            : `${lit} of ${JAR_CAPACITY} fireflies in the jar`
+        }
+      />
+      <div className="min-w-0">
+        <h3 className="text-xl font-bold leading-snug text-white">{group.name}</h3>
+        {group.description ? (
+          <p className="line-clamp-2 text-sm text-[#e4e2ff]">{group.description}</p>
+        ) : null}
+        <p className="mt-2 text-lg font-bold text-[#ffd84d]">
+          {isBn ? `এ সপ্তাহে ${points} পয়েন্ট` : `${points} team points this week`}
+        </p>
+        <p className="text-sm text-[#e4e2ff]">
+          {isBn
+            ? `প্রতি ${POINTS_PER_FIREFLY} পয়েন্টে একটি জোনাকি`
+            : `One firefly for every ${POINTS_PER_FIREFLY} points`}
+        </p>
+      </div>
+    </div>
+  );
 }
 
 export function CommunityHubClient({
@@ -84,7 +166,7 @@ export function CommunityHubClient({
         <p className="text-sm text-slate-600 dark:text-slate-300">
           {isBn
             ? "সেরা তালিকা ও পড়ার দল বর্তমানে নিষ্ক্রিয় আছে।"
-            : "Leaderboard and study groups are currently turned off."}
+            : "Top Learners and study groups are currently turned off."}
         </p>
       </section>
     );
@@ -104,7 +186,7 @@ export function CommunityHubClient({
       setNotice(
         updated.show_on_leaderboard
           ? isBn
-            ? "আপনি সেরা তালিকাে যুক্ত হয়েছেন (শুধু নাম ও পয়েন্ট দেখাবে)।"
+            ? "আপনি সেরা তালিকায় যুক্ত হয়েছেন (শুধু নাম ও পয়েন্ট দেখাবে)।"
             : "You opted into the weekly Top Learners list (display name & weekly points only)."
           : isBn
             ? "আপনাকে সেরা তালিকা থেকে লুকানো হয়েছে।"
@@ -310,8 +392,8 @@ export function CommunityHubClient({
               <div>
                 <p className="text-sm font-bold text-slate-950 dark:text-white">
                   {isBn
-                    ? "সেরা তালিকাে আমার নাম দেখান (Opt-in)"
-                    : "Show me on the weekly leaderboard (Opt-in)"}
+                    ? "তালিকায় আমাকে দেখাও"
+                    : "Show my name in this list"}
                 </p>
                 <p className="text-xs text-slate-600 dark:text-slate-400">
                   {isBn
@@ -327,7 +409,7 @@ export function CommunityHubClient({
               aria-label="Toggle leaderboard visibility"
               disabled={busy || !leaderboard}
               onClick={handleToggleOptIn}
-              className={`inline-flex min-h-[44px] shrink-0 items-center rounded-xl border px-4 py-2 text-xs font-bold transition ${
+              className={`inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border px-6 py-2 text-xs font-bold transition ${
                 leaderboard?.show_on_leaderboard
                   ? "border-indigo-500 bg-indigo-600 text-white"
                   : "border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
@@ -335,13 +417,17 @@ export function CommunityHubClient({
             >
               {leaderboard?.show_on_leaderboard
                 ? isBn
-                  ? "চালু · On"
+                  ? "চালু"
                   : "On"
                 : isBn
-                  ? "বন্ধ · Off"
+                  ? "বন্ধ"
                   : "Off"}
             </button>
           </div>
+
+          {leaderboard && leaderboard.entries.length >= 3 ? (
+            <Podium entries={leaderboard.entries.slice(0, 3)} />
+          ) : null}
 
           {leaderboard && leaderboard.entries.length > 0 ? (
             <ol className="space-y-2">
@@ -401,8 +487,8 @@ export function CommunityHubClient({
           ) : (
             <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
               {isBn
-                ? "এখনো কেউ অপ্ট-ইন করেননি। উপরের সুইচ চালু করে অথবা পড়ার দলে যুক্ত হয়ে শুরু করুন।"
-                : "No opted-in classmates or study-group peers yet. Turn on the switch above or join a study group to begin."}
+                ? "তালিকায় এখনো কেউ নেই। উপরের সুইচ চালু করে অথবা পড়ার দলে যুক্ত হয়ে শুরু করুন।"
+                : "Nobody is in the list yet. Turn on the switch above or join a study group to begin."}
             </p>
           )}
         </section>
@@ -489,7 +575,7 @@ export function CommunityHubClient({
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {isBn
                   ? "গ্রুপে শুধু সদস্যদের টানা দিন ও ব্যাজ সংখ্যা দেখা যায় — কোড কখনো দেখানো হয় না।"
-                  : "Groups show member milestones only (streaks, badges, weekly points) — never source code."}
+                  : "Groups show member milestones only (days in a row, badges, weekly points) — never source code."}
               </p>
             </form>
           </div>
@@ -499,19 +585,10 @@ export function CommunityHubClient({
             {groups.map((grp) => (
               <article
                 key={grp.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+                className="overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-base font-bold text-slate-950 dark:text-white">
-                      {grp.name}
-                    </h3>
-                    {grp.description && (
-                      <p className="text-xs text-slate-600 dark:text-slate-400">
-                        {grp.description}
-                      </p>
-                    )}
-                  </div>
+                <GroupJarHeader group={grp} isBn={isBn} />
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                       {grp.member_count}/{grp.max_members}
@@ -520,7 +597,7 @@ export function CommunityHubClient({
                       type="button"
                       onClick={() => handleLeaveGroup(grp.id, grp.name)}
                       aria-label={`Leave group ${grp.name}`}
-                      className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                     >
                       <span>{isBn ? "ছেড়ে দিন" : "Leave"}</span>
                     </button>
@@ -528,7 +605,7 @@ export function CommunityHubClient({
                       type="button"
                       onClick={() => handleReport({ groupId: grp.id })}
                       aria-label={`Report group ${grp.name}`}
-                      className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                     >
                       <Flag className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{isBn ? "রিপোর্ট" : "Report"}</span>

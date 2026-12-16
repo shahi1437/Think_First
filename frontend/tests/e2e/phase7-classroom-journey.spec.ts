@@ -124,7 +124,7 @@ test.describe("Phase 7 Complete Teacher Classroom, Assignment, Judge0 & Grading 
       .click();
     await studentPage.waitForURL("**/student");
 
-    await studentPage.getByRole("link", { name: /^Classes$/i }).first().click();
+    await studentPage.getByRole("link", { name: /^My Classes$/i }).first().click();
     await studentPage.waitForURL("**/student/classes");
     await studentPage
       .getByLabel(/Class invitation code/i)
