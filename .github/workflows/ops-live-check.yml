@@ -10,8 +10,10 @@ jobs:
     timeout-minutes: 12
     steps:
       - run: |
-          B=https://codementor-ai-backend-6sbr.onrender.com; F=https://think-first-pi.vercel.app
-          for u in $B/health/ready $B/api/v1/notifications/push-config $F/ $F/login $F/login/teacher $F/privacy $F/admin/reports $F/.well-known/assetlinks.json; do
-            c=$(curl -sS -o /tmp/o -w '%{http_code}' --max-time 90 "$u" || true); echo "CHECK $c $u $(case $u in $B*) head -c 120 /tmp/o;; esac)"; done
-          J=$(curl -sS "$F/login" | grep -oE '/_next/static/chunks/[^"]+\.js' | sort -u)
-          n=0; for j in $J; do curl -sS "$F$j" > /tmp/j; grep -q "canGoBack" /tmp/j && n=1 && grep -oE 'canGoBack.{0,90}' /tmp/j | head -1; done; echo "CHECK back-code=$n"
+          B=https://codementor-ai-backend-6sbr.onrender.com
+          for n in 1 2 3 4 5 6 7 8; do
+            R=$(curl -sS --max-time 100 $B/api/v1/notifications/push-config || true); echo "CHECK $n $R"
+            echo "$R" | grep -q '"web_push_enabled":true' && break; sleep 30
+          done
+          echo "CHECK health $(curl -sS --max-time 90 $B/health/ready)"
+          echo "CHECK reminders-without-secret $(curl -sS -o /tmp/o -w '%{http_code}' -X POST $B/api/v1/notifications/internal/send-reminders) $(head -c 200 /tmp/o)"
