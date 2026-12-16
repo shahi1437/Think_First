@@ -20,6 +20,9 @@ from app.integrations.judge0.client import Judge0Client
 demo_router = APIRouter(prefix="/demo", tags=["public-demo"])
 
 PYTHON_JUDGE0_LANG_ID = 71
+DEMO_CPU_SECONDS = 2.0
+# The cloud runner in production accepts exactly 512 MiB and refuses any other limit.
+DEMO_MEMORY_LIMIT_KB = 524288
 
 _DEMO_IP_LIMITER = InMemorySlidingWindowRateLimiter(window_seconds=600.0, max_keys=4096)
 
@@ -215,8 +218,8 @@ async def run_public_demo_code(
             judge0_language_id=PYTHON_JUDGE0_LANG_ID,
             stdin=tc.input_data,
             expected_output=tc.expected_output,
-            cpu_time_limit_seconds=2.0,
-            memory_limit_kb=262144,
+            cpu_time_limit_seconds=DEMO_CPU_SECONDS,
+            memory_limit_kb=DEMO_MEMORY_LIMIT_KB,
         )
         actual = (result.stdout or "").strip()
         expected = tc.expected_output.strip()

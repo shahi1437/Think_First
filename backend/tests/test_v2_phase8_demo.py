@@ -11,6 +11,7 @@ from app.api.v1 import demo as demo_module
 from app.api.v1.deps import get_judge0_client
 from app.core.config import Settings
 from app.integrations.judge0.client import Judge0ExecutionOutcome
+from app.integrations.onlinecompiler.client import can_onlinecompiler_enforce_limits
 from app.main import create_app
 
 
@@ -93,6 +94,13 @@ async def test_public_demo_problem_and_run_enforces_ip_and_daily_caps() -> None:
             json={"source_code": prob["starter_code"]},
         )
         assert r3.status_code == 429
+
+
+def test_demo_limits_are_accepted_by_the_production_runner() -> None:
+    assert can_onlinecompiler_enforce_limits(
+        cpu_time_limit_seconds=demo_module.DEMO_CPU_SECONDS,
+        memory_limit_kb=demo_module.DEMO_MEMORY_LIMIT_KB,
+    )
 
 
 def test_phase8_demo_migration_enforces_rls_force_and_no_hidden_tests() -> None:
