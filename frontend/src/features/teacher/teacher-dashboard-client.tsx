@@ -351,7 +351,7 @@ export function TeacherDashboardClient({
           <div className="mt-3 space-y-1.5 text-xs">
             {analytics.skill_gaps.length === 0 ? (
               <p className="text-slate-500">
-                No Skill Graph observations recorded for enrolled students yet.
+                No Skill Map observations recorded for enrolled students yet.
               </p>
             ) : (
               analytics.skill_gaps.slice(0, 5).map((g) => (

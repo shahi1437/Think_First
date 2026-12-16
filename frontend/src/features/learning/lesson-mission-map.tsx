@@ -84,7 +84,7 @@ export function LessonMissionMap({
             }`}
           >
             <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isBn ? "মিশন ম্যাপ" : "Mission Map"}</span>
+            <span>{isBn ? "লেসনের ম্যাপ" : "Lesson Map"}</span>
           </button>
           <button
             type="button"

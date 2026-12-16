@@ -201,7 +201,7 @@ export function LessonViewer({
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : "Guided exercise execution failed on sandbox.",
+          : "The exercise could not run. Please try again.",
       );
     } finally {
       setRunning(false);
@@ -451,8 +451,8 @@ export function LessonViewer({
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
             <p className="text-[11px] text-slate-500">
               {isBn
-                ? "পড়া শেষ করলে Skill Graph-এ 'Introduced' হিসেবে সংরক্ষিত হবে; সম্পূর্ণ করতে ডানপাশের Judge0 অনুশীলন পাস করো।"
-                : "Marking reading complete records 'Introduced' only—pass the Judge0 guided exercise to complete this lesson."}
+                ? "পড়া শেষ করলে দক্ষতার ম্যাপে 'শুরু হয়েছে' হিসেবে সংরক্ষিত হবে; সম্পূর্ণ করতে ডানপাশের অনুশীলন পাস করো।"
+                : "Reading is only the first half. Pass the practice exercise to finish this lesson."}
             </p>
             <button
               type="button"
@@ -480,7 +480,7 @@ export function LessonViewer({
         {/* Right: Guided Practice Exercise + Real Judge0 Execution */}
         <section
           ref={guidedExerciseRef}
-          aria-label="Guided Judge0 practice"
+          aria-label="Guided practice"
           className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-6"
         >
           <div className="space-y-1.5">
@@ -488,7 +488,7 @@ export function LessonViewer({
               <h2 className="text-sm font-bold text-slate-900">
                 {isBn
                   ? "নির্দেশিত প্র্যাকটিস (বিচ্ছিন্ন স্যান্ডবক্স এক্সিকিউশন)"
-                  : "Guided Exercise (Isolated Sandbox Execution)"}
+                  : "Guided Exercise (your code really runs)"}
               </h2>
               <Badge variant="teal">Skill: {lesson.skill_slug}</Badge>
             </div>
@@ -526,7 +526,7 @@ export function LessonViewer({
                   ) : (
                     <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  <span>{running ? "Running Sandbox..." : "Run Guided Exercise"}</span>
+                  <span>{running ? "Running..." : "Run Guided Exercise"}</span>
                 </button>
               </div>
             </div>
@@ -690,7 +690,7 @@ export function LessonViewer({
                       href="/student"
                       className="tf-btn-press inline-flex min-h-[40px] items-center rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
                     >
-                      View Updated Skill Graph &amp; Next Recommendation →
+                      View Updated Skill Map &amp; Next Recommendation →
                     </Link>
                   </div>
                 </div>

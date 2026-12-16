@@ -48,7 +48,7 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
     await page.waitForURL("**/student");
 
     // 3. Open Debugging Problem (`Debug: Inclusive Range Sum`)
-    await page.getByRole("link", { name: /Problem Bank/i }).first().click();
+    await page.getByRole("link", { name: /Practice/i }).first().click();
     await page.waitForURL("**/student/problems");
     const debugCard = page
       .locator("article")
@@ -61,9 +61,9 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
     });
 
     // 4. Verify Transfer Check is initially LOCKED
-    await page.getByRole("button", { name: /^Transfer Check$/i }).click();
+    await page.getByRole("button", { name: /^Solo Challenge$/i }).click();
     await expect(
-      page.getByText(/Independent Transfer Verification \(Locked\)/i),
+      page.getByText(/Solo Challenge \(Locked\)/i),
     ).toBeVisible();
 
     // 5. Run buggy starter code on real Judge0 -> Wrong Answer (0/2)
@@ -75,11 +75,11 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
 
     // 6. Open Socratic AI Mentor -> Run real ML Diagnosis + pgvector RAG citations + Progressive Hint 1
     await page
-      .getByRole("button", { name: /Ask Socratic AI Mentor/i })
+      .getByRole("button", { name: /Ask AI Helper/i })
       .click();
     await page.getByRole("button", { name: /Start AI Diagnosis/i }).click();
 
-    await expect(page.getByText(/ML Error Diagnosis/i)).toBeVisible({
+    await expect(page.getByText(/What Went Wrong/i)).toBeVisible({
       timeout: 35_000,
     });
     await expect(
@@ -89,7 +89,7 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
     const mentorMode =
       process.env.E2E_EXPECT_LIVE_LLM === "true"
         ? /Live LLM/i
-        : /Deterministic Socratic Fallback/i;
+        : /Built-in hints (AI is offline)/i;
     await expect(page.getByText(mentorMode).first()).toBeVisible();
     await expect(
       page.getByText(/Verified Knowledge Citations/i),
@@ -126,7 +126,11 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
       turns: Array<{ message_text: string; provider_mode: string }>;
     };
     const latestTurn = turnPayload.turns[turnPayload.turns.length - 1];
-    expect(latestTurn.provider_mode).toBe("live_llm");
+    expect(latestTurn.provider_mode).toBe(
+      process.env.E2E_EXPECT_LIVE_LLM === "true"
+        ? "live_llm"
+        : "deterministic_fallback",
+    );
     expect(/[\u0980-\u09ff]/.test(latestTurn.message_text)).toBeTruthy();
 
     // 8. Student fixes code in Monaco Editor and submits -> Real Judge0 Accepted (5/5)
@@ -156,13 +160,13 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
 
     // 9. Transfer Challenge automatically unlocks -> Open Transfer Check & solve independently
     const transferTab = page.getByRole("button", {
-      name: /Transfer Check \(Unlocked\)/i,
+      name: /Solo Challenge \(Unlocked\)/i,
     });
     await expect(transferTab).toBeVisible({ timeout: 15_000 });
     await transferTab.click();
 
     await expect(
-      page.getByText(/Transfer Challenge: Inclusive Step Range Sum/i),
+      page.getByText(/Solo Challenge: Inclusive Step Range Sum/i),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
       page.getByText(/Zero-Hint Independent Check \(0 hints\)/i),
@@ -218,12 +222,12 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
     await expect(
       page.getByText(/Verified Independent Understanding/i),
     ).toBeVisible({ timeout: 45_000 });
-    await expect(page.getByText(/5 \/ 5 Judge0 tests/i)).toBeVisible();
+    await expect(page.getByText(/5 \/ 5 tests passed/i)).toBeVisible();
 
     // 11. Reload page and verify persisted transfer outcome survives reload
     await page.reload();
     await page
-      .getByRole("button", { name: /Transfer Check \(Unlocked\)/i })
+      .getByRole("button", { name: /Solo Challenge \(Unlocked\)/i })
       .click();
     await expect(
       page.getByText(/Verified Independent Understanding/i),

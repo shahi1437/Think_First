@@ -10,7 +10,7 @@ interface AuthStage3DProps {
 
 const STAGE_CONTENT = {
   teal: {
-    tag: "Student Sandbox",
+    tag: "Student Practice",
     file: "verify_mastery.py",
     lines: [
       "predict_output(code)   # think first",

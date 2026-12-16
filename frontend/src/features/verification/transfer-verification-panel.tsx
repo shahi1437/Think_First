@@ -106,7 +106,7 @@ export function TransferVerificationPanel({
         if (!cancelled) {
           setLoadedProblemId(challenge.transfer_problem_id);
           setErrorMessage(
-            "Could not load the transfer challenge details right now.",
+            "Could not load the Solo Challenge right now.",
           );
         }
       });
@@ -138,7 +138,7 @@ export function TransferVerificationPanel({
         <div className="flex items-center gap-2 text-slate-800">
           <Lock className="h-5 w-5 text-slate-500" aria-hidden="true" />
           <h3 className="text-base font-bold">
-            Independent Transfer Verification (Locked)
+            Solo Challenge (Locked)
           </h3>
         </div>
         <p className="text-sm leading-relaxed text-slate-700">
@@ -209,7 +209,7 @@ export function TransferVerificationPanel({
       setErrorMessage(
         err instanceof Error
           ? err.message
-          : "Transfer verification submission failed.",
+          : "Solo Challenge submission failed.",
       );
     } finally {
       setSubmitting(false);
@@ -249,12 +249,12 @@ export function TransferVerificationPanel({
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
           <span>
-            This unseen transfer challenge does not yet include a{" "}
+            This new Solo Challenge does not yet include a{" "}
             <strong>{getLanguageDisplayName(activeLanguageSlug)}</strong>{" "}
             variant. You can complete it in{" "}
             <strong>{effectiveLangLabel}</strong> below, or return to{" "}
             <Link href="/student/problems" className="font-semibold underline">
-              Problem Bank
+              Practice
             </Link>{" "}
             for additional practice.
           </span>
@@ -294,7 +294,7 @@ export function TransferVerificationPanel({
               <VerdictBadge verdict={latestAttempt.verdict} />
               <span className="font-semibold">
                 {latestAttempt.passed_tests} / {latestAttempt.total_tests}{" "}
-                Judge0 tests
+                tests passed
               </span>
             </div>
           </div>
@@ -341,7 +341,7 @@ export function TransferVerificationPanel({
       {loadingProblem ? (
         <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
           <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-          <span>Loading unseen transfer challenge...</span>
+          <span>Loading Solo Challenge...</span>
         </div>
       ) : transferProblem ? (
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm">
@@ -381,7 +381,7 @@ export function TransferVerificationPanel({
         <div className="overflow-hidden rounded-xl border border-slate-200">
           <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 px-3.5 py-2.5 text-sm text-slate-200">
             <span className="font-semibold">
-              Transfer Challenge Editor ({effectiveLangLabel} · No Hints)
+              Solo Challenge editor ({effectiveLangLabel} · No Hints)
             </span>
             {availableVariants.length > 1 ? (
               <label
@@ -392,7 +392,7 @@ export function TransferVerificationPanel({
                 <select
                   id="transfer-challenge-language"
                   name="transferLanguage"
-                  aria-label="Transfer challenge language"
+                  aria-label="Solo Challenge language"
                   value={transferLang}
                   onChange={(e) => handleTransferLangChange(e.target.value)}
                   className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-semibold text-white focus:border-teal-400 focus:outline-none"
@@ -448,7 +448,7 @@ export function TransferVerificationPanel({
           )}
           <span>
             {submitting
-              ? "Verifying in Sandbox..."
+              ? "Checking..."
               : "Submit Independent Verification"}
           </span>
         </button>

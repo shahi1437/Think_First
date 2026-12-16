@@ -67,7 +67,7 @@ test.describe("Phase 3 Live Student Journey & Responsive UI", () => {
     await page.waitForURL("**/student");
 
     // 5. Navigate to Problem Bank & open Debugging challenge
-    await page.getByRole("link", { name: /Problem Bank/i }).first().click();
+    await page.getByRole("link", { name: /Practice/i }).first().click();
     await page.waitForURL("**/student/problems");
     await expect(page.getByText("Debug: Inclusive Range Sum")).toBeVisible();
 

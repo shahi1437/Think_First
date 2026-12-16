@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 const learningLinks = [
   { href: "/student/lessons", label: "Open lessons" },
-  { href: "/student/problems", label: "Open Problem Bank" },
+  { href: "/student/problems", label: "Open Practice" },
 ];
 
 async function StudentProgress({

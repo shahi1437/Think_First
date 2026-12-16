@@ -53,11 +53,11 @@ describe("Admin console navigation", () => {
     fetchCurrentUser.mockResolvedValue({ roles: ["admin"] });
     render(await AdminLayout({ children: <p>Admin content</p> }));
 
-    expect(screen.getByRole("link", { name: "Security & Sessions" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Security & Logins" })).toHaveAttribute(
       "href",
       "/admin/security",
     );
-    expect(screen.getByRole("link", { name: "System Operations" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "System Status" })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -67,11 +67,11 @@ describe("Admin console navigation", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Open navigation menu" }));
     const mobile = within(screen.getByRole("navigation", { name: "Mobile navigation" }));
-    expect(mobile.getByRole("link", { name: "Security & Sessions" })).toHaveAttribute(
+    expect(mobile.getByRole("link", { name: "Security & Logins" })).toHaveAttribute(
       "href",
       "/admin/security",
     );
-    expect(mobile.getByRole("link", { name: "System Operations" })).toHaveAttribute(
+    expect(mobile.getByRole("link", { name: "System Status" })).toHaveAttribute(
       "href",
       "/admin/operations",
     );

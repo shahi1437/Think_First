@@ -326,7 +326,7 @@ export function StudentAssignmentDetailClient({
             </p>
             <p className="mt-0.5">
               {detail.assignment.allow_ai_hints
-                ? `AI Mentor Hints Allowed (Limit: ${detail.assignment.hint_limit})`
+                ? `AI Helper Hints Allowed (Limit: ${detail.assignment.hint_limit})`
                 : "Independent Mode (0 AI Hints)"}
             </p>
           </div>
@@ -509,7 +509,7 @@ export function StudentAssignmentDetailClient({
                     ) : (
                       <Send className="h-3.5 w-3.5" />
                     )}
-                    <span>Submit Assignment to Judge0</span>
+                    <span>Submit Assignment</span>
                   </button>
                 </div>
               </div>
@@ -553,7 +553,7 @@ export function StudentAssignmentDetailClient({
                   <CheckCircle2 className="h-4 w-4 text-teal-700" />
                   <span>
                     Assignment Attempt #{lastAttempt.attempt_number} Recorded —
-                    Judge0 Verdict: {lastAttempt.verdict} (
+                    Result: {lastAttempt.verdict} (
                     {lastAttempt.passed_tests}/{lastAttempt.total_tests} tests
                     passed)
                   </span>

@@ -21,7 +21,9 @@ Verify that:
 
 ## 2. Back Up Production Database & Apply Additive Migrations in Order
 
-Before applying migrations, take a manual backup / snapshot in your Supabase Dashboard (**Database → Backups**).
+**Order matters.** Render and Vercel deploy from `develop`. Apply the migrations BEFORE merging, or the new code will run on the old database. The current live version was tested against a database that already has 0025-0028 and keeps working.
+
+The Supabase free plan has no automatic backups. Take one yourself with `pg_dump` and check that it restores before you touch the database.
 
 Apply the 4 new additive migrations in exact lexical order (via Supabase SQL Editor or `npx supabase db push` after linking):
 
@@ -47,7 +49,7 @@ Apply the 4 new additive migrations in exact lexical order (via Supabase SQL Edi
 
 ### Frontend (Vercel)
 - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (same public key as backend `VAPID_PUBLIC_KEY`)
-- Feature kill-switches (all default ON if omitted — set any to `"false"` for instant rollback without redeploying code):
+- Feature kill-switches (all default ON if omitted — set any to `"false"` to turn a feature off. Next.js fixes these values at build time, so redeploy in Vercel after changing one. Flags only hide screens; they do not protect the backend from a missing migration):
   - `NEXT_PUBLIC_FF_BOTTOM_NAV=true`
   - `NEXT_PUBLIC_FF_LESSON_PLAYER=true`
   - `NEXT_PUBLIC_FF_FUN_PACK=true`

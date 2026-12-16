@@ -442,7 +442,7 @@ export function NotificationCenter({
                     : "No notifications yet"}
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Assignments, grades, class announcements, and retention
+                  Assignments, grades, class announcements, and review
                   reminders will appear here.
                 </p>
               </div>

@@ -181,7 +181,7 @@ test.describe("Phase 4 Adaptive Learning Journey, Smart Onboarding, Readiness Ch
 
     for (let step = 0; step < 8; step++) {
       const done = await page
-        .getByText(/Diagnostic Completed — Evidence-Based Track Placement/i)
+        .getByText(/Level Test completed — Evidence-Based Track Placement/i)
         .isVisible();
       if (done) break;
 
@@ -210,9 +210,9 @@ test.describe("Phase 4 Adaptive Learning Journey, Smart Onboarding, Readiness Ch
     }
 
     await expect(
-      page.getByText(/Diagnostic Completed — Evidence-Based Track Placement/i),
+      page.getByText(/Level Test completed — Evidence-Based Track Placement/i),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/Short Foundation Readiness Check/i)).toBeVisible();
+    await expect(page.getByText(/Quick Check/i)).toBeVisible();
 
     // 7. Return to Dashboard, reload, confirm 2/24 lessons + 1 diagnostic persisted & no dead end
     await page.goto("/student");
@@ -313,7 +313,7 @@ test.describe("Phase 4 Adaptive Learning Journey, Smart Onboarding, Readiness Ch
 
     // Start the JS full diagnostic and verify first JS question renders
     await page.getByTestId("start-full-diagnostic-btn").click();
-    await expect(page.getByText(/8-Domain Diagnostic/i)).toBeVisible({
+    await expect(page.getByText(/Level Test/i)).toBeVisible({
       timeout: 20_000,
     });
     await expect(page.locator("h2").first()).toBeVisible();

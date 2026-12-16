@@ -130,15 +130,15 @@ export function EngagementFunSection({
       : "think";
 
   const mascotMsgEn = engagement?.daily_goal_completed
-    ? `Daily goal reached (${engagement.today_xp} XP)! Keep your ${engagement.current_streak}-day streak shining.`
+    ? `Daily goal reached (${engagement.today_xp} points)! Keep your ${engagement.current_streak}-day run going.`
     : engagement && engagement.current_streak > 0
-      ? `You're on a ${engagement.current_streak}-day streak! Complete one verified step today.`
-      : "Start today's daily plan to earn verified XP and ignite your streak.";
+      ? `${engagement.current_streak} days in a row! Complete one verified step today.`
+      : "Start today’s tasks to earn verified points and start your run of days.";
   const mascotMsgBn = engagement?.daily_goal_completed
-    ? `আজকের লক্ষ্য সম্পন্ন (${engagement.today_xp} XP)! আপনার ${engagement.current_streak} দিনের ধারা দারুণ চলছে।`
+    ? `আজকের লক্ষ্য সম্পন্ন (${engagement.today_xp} পয়েন্ট)! আপনার ${engagement.current_streak} দিনের ধারা দারুণ চলছে।`
     : engagement && engagement.current_streak > 0
       ? `আপনার টানা ${engagement.current_streak} দিনের ধারা চলছে! আজ একটি ধাপ সম্পন্ন করুন।`
-      : "আজকের পরিকল্পনা শুরু করে যাচাইকৃত XP অর্জন করুন ও আপনার ধারা চালু করুন।";
+      : "আজকের কাজ শুরু করে যাচাইকৃত পয়েন্ট অর্জন করুন ও আপনার ধারা চালু করুন।";
 
   return (
     <section
@@ -163,14 +163,14 @@ export function EngagementFunSection({
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
                     <Flame className="h-3.5 w-3.5" aria-hidden="true" />
                     <CountUpNumber value={engagement.current_streak} />{" "}
-                    {isBn ? "দিন টানা" : "day streak"}
+                    {isBn ? "দিন টানা" : "days in a row"}
                   </span>
                   {engagement.freeze_available_this_week && (
                     <span
                       title={
                         isBn
-                          ? "সপ্তাহে ১টি স্ট্রিক ফ্রিজ সুরক্ষা সক্রিয়"
-                          : "1 weekly streak freeze ready"
+                          ? "এ সপ্তাহে ১ দিন ছুটি নেওয়া যাবে"
+                          : "1 day off ready this week"
                       }
                       className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
                     >
@@ -182,7 +182,7 @@ export function EngagementFunSection({
 
                 <p className="mt-2 text-lg font-bold text-slate-950 dark:text-white">
                   <CountUpNumber value={engagement.today_xp} /> /{" "}
-                  {engagement.daily_xp_target} XP
+                  {engagement.daily_xp_target} points
                   {engagement.daily_goal_completed && (
                     <CheckCircle2
                       className="ml-1.5 inline h-5 w-5 text-emerald-600"
@@ -204,7 +204,7 @@ export function EngagementFunSection({
                   </span>
                   <span aria-hidden="true" className="text-slate-600 dark:text-slate-400">·</span>
                   <span>
-                    <CountUpNumber value={engagement.total_xp} suffix=" XP" />
+                    <CountUpNumber value={engagement.total_xp} suffix=" points" />
                   </span>
                 </div>
                 <div className="mt-1.5 h-2 w-56 max-w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
@@ -228,7 +228,7 @@ export function EngagementFunSection({
                 </div>
                 <p className="mt-0.5 text-slate-600 dark:text-slate-400">
                   {engagement.weekly_chest.weekly_xp_earned} /{" "}
-                  {engagement.weekly_chest.weekly_xp_target} XP ·{" "}
+                  {engagement.weekly_chest.weekly_xp_target} points ·{" "}
                   {engagement.weekly_chest.unlocked
                     ? isBn
                       ? engagement.weekly_chest.reward_title_bn
@@ -244,7 +244,7 @@ export function EngagementFunSection({
                 onClick={() => playMicroSound("tap")}
                 className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
               >
-                <span>{isBn ? "আজকের পরিকল্পনা" : "Open Daily Plan"}</span>
+                <span>{isBn ? "আজকের কাজ" : "Open Today’s Tasks"}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
@@ -273,7 +273,7 @@ export function EngagementFunSection({
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-900/60 dark:text-amber-200">
                   <Bug className="h-3.5 w-3.5" aria-hidden="true" />
-                  {isBn ? "আজকের বাগ · Bug of the Day" : "Bug of the Day"}
+                  {isBn ? "আজকের ধাঁধা" : "Today’s Puzzle"}
                 </span>
                 <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
                   {bugOfDay.date_key}
@@ -301,7 +301,7 @@ export function EngagementFunSection({
                       : "Solved · Review"
                     : isBn
                       ? "বাগটি ঠিক করুন"
-                      : "Fix Today's Bug"}
+                      : "Solve Today’s Puzzle"}
                 </span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
@@ -314,7 +314,7 @@ export function EngagementFunSection({
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
               {isBn
                 ? "দ্রুত আউটপুট অনুমান · Quick Round"
-                : "Predict the Output · Quick Round"}
+                : "Guess the Output · Quick Round"}
             </h3>
             <button
               type="button"

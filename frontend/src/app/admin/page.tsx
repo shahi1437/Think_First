@@ -27,8 +27,8 @@ export default async function AdminDashboardPage() {
             title={user.full_name || user.email}
             label="admin overview"
             links={[
-              { href: "/admin/problems", label: "Problem Studio" },
-              { href: "/admin/audit", label: "Users & Audit" },
+              { href: "/admin/problems", label: "Create Problems" },
+              { href: "/admin/audit", label: "Users & Activity Log" },
             ]}
           />
         }

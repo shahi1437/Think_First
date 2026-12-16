@@ -46,7 +46,7 @@ export function PredictOutputCard({
         <span className="inline-flex items-center gap-1.5 font-semibold text-indigo-700 dark:text-indigo-300">
           <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
           <span>
-            {isBn ? "আউটপুট অনুমান করুন · Predict the Output" : "Predict the Output"}
+            {isBn ? "আউটপুট বলো" : "Guess the Output"}
           </span>
         </span>
         <span className="font-semibold text-slate-900 dark:text-white">

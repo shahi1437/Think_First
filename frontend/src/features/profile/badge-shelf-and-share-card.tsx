@@ -66,12 +66,12 @@ function buildProgressCardPng(
     // Stat boxes
     const stats = [
       {
-        label: isBn ? "টানা দিন (Streak)" : "Current Streak",
+        label: isBn ? "টানা দিন" : "Days in a row",
         val: `${engagement.current_streak}d`,
       },
       {
-        label: isBn ? "মোট XP" : "Verified XP",
-        val: `${engagement.total_xp} XP`,
+        label: isBn ? "মোট পয়েন্ট" : "Verified পয়েন্ট",
+        val: `${engagement.total_xp} points`,
       },
       {
         label: isBn ? "লেভেল" : "Level",

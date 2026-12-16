@@ -37,17 +37,17 @@ export default async function StudentLayout({
       activeRole="student"
       navLinks={[
         { href: "/student", label: "Dashboard" },
-        { href: "/student/classes", label: "Classes" },
+        { href: "/student/classes", label: "My Classes" },
         { href: "/student/assignments", label: "Assignments" },
-        { href: "/student/daily-plan", label: "Daily Plan" },
+        { href: "/student/daily-plan", label: "Today’s Tasks" },
         { href: "/student/lessons", label: "Lessons" },
-        { href: "/student/diagnostic", label: "Diagnostic" },
-        { href: "/student/problems", label: "Problem Bank" },
-        { href: "/student/dna", label: "Learning DNA" },
-        { href: "/student/retention", label: "Retention" },
-        { href: "/student/history", label: "History" },
+        { href: "/student/diagnostic", label: "Level Test" },
+        { href: "/student/problems", label: "Practice" },
+        { href: "/student/dna", label: "My Skills" },
+        { href: "/student/retention", label: "Quick Review" },
+        { href: "/student/history", label: "Past Work" },
         ...(isFeatureEnabled("FF_SOCIAL")
-          ? [{ href: "/student/community", label: "Community" }]
+          ? [{ href: "/student/community", label: "Groups" }]
           : []),
         { href: "/student/settings", label: "Settings" },
       ]}

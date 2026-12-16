@@ -137,14 +137,14 @@ export function WorkspaceHeader({
             />
             <div>
               <p className="font-bold">
-                Accepted Solution Verified in Isolated Sandbox!
+                Accepted! Your solution works.
               </p>
               <p className="text-emerald-900">
                 {transferChallenge?.unlocked &&
                 transferChallenge.latest_attempt?.outcome !==
                   "verified_independent"
-                  ? "Your Independent Transfer Verification challenge is now unlocked — solve it with zero hints to earn Transferred."
-                  : "Your progress and Skill Graph have been updated. Ready for your next learning step?"}
+                  ? "Your Solo Challenge is now unlocked — solve it with zero hints to show you can do it alone."
+                  : "Your progress and Skill Map have been updated. Ready for your next learning step?"}
               </p>
             </div>
           </div>
@@ -157,7 +157,7 @@ export function WorkspaceHeader({
                 onClick={onOpenTransferVerify}
                 className="tf-btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-600"
               >
-                <span>Open Independent Transfer Check →</span>
+                <span>Open Solo Challenge →</span>
               </button>
             ) : null}
             <Link
@@ -216,7 +216,7 @@ export function WorkspaceHeader({
             ["editor", "Editor"],
             ["results", "Results"],
             ["mentor", "Mentor"],
-            ["verify", "Transfer"],
+            ["verify", "Solo"],
           ] as const
         ).map(([tabKey, label]) => (
           <button

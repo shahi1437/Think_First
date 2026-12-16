@@ -100,11 +100,11 @@ def build_localized_reminder(kind: ReminderKind, locale: str) -> dict[str, str]:
         )
     if kind == "retention_due":
         return sanitize_push_payload(
-            title="স্মরণ পরীক্ষা প্রস্তুত" if is_bn else "Retention check is ready",
+            title="ঝালাই প্রস্তুত" if is_bn else "Quick Review is ready",
             body=(
-                "আগের শেখা ধারণাটি মনে আছে কিনা যাচাই করতে ২ মিনিটের স্মরণ পরীক্ষা দিন।"
+                "আগের শেখা ধারণাটি মনে আছে কিনা যাচাই করতে ২ মিনিটের ঝালাই দিন।"
                 if is_bn
-                else "A quick 2-minute retention check is ready to lock in what you learned."
+                else "A quick 2-minute review is ready to lock in what you learned."
             ),
             href="/student/retention",
             category="retention_reminder",

@@ -112,7 +112,7 @@ export function VerifiedProgressPanel({
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
               {isBn
                 ? "যাচাইকৃত অর্জন (স্যান্ডবক্স ও প্রকাশিত গ্রেড)"
-                : "Verified Achievements (Sandbox & Published Grades)"}
+                : "Verified Achievements (code runs & published grades)"}
             </span>
             {acceptanceRate !== null ? (
               <span className="text-xs text-slate-500 tabular-nums">
@@ -154,7 +154,7 @@ export function VerifiedProgressPanel({
 
             <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
               <p className="text-xs font-medium text-slate-600">
-                Transfer &amp; Retention
+                Solo Challenge &amp; Quick Review
               </p>
               <p className="mt-1 text-2xl font-bold text-slate-950 tabular-nums">
                 {progress.transfer_verifications_passed +
@@ -287,7 +287,7 @@ export function VerifiedProgressPanel({
             </p>
             {progress.concepts_mastered_verified.length === 0 ? (
               <p className="mt-1 text-xs text-slate-500">
-                Pass independent coding problems or transfer checks without
+                Pass independent coding problems or Solo Challenges without
                 hints to verify concepts here.
               </p>
             ) : (
@@ -327,7 +327,7 @@ export function VerifiedProgressPanel({
                 </span>
               </div>
               <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2.5">
-                <span className="text-slate-600">Diagnostics Completed</span>
+                <span className="text-slate-600">Level Tests done</span>
                 <span className="font-semibold text-slate-950 tabular-nums">
                   {progress.estimated_diagnostic_sessions}
                 </span>

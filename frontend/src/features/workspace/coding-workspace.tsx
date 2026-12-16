@@ -463,7 +463,7 @@ export function CodingWorkspace({
           setErrorMessage(
             executionStatus?.pc_independent
               ? "Timed out waiting for cloud code execution to finish. Please retry or click 'Recheck' to verify runner status."
-              : "Timed out waiting for the local Judge0 runner to finish. Check that ThinkFirst Code Runner is running, or click 'Recheck' below.",
+              : "The code runner is taking too long. Your code is saved. Click 'Recheck' below in a moment.",
           );
           void refreshExecutionAvailability();
           return;
@@ -784,7 +784,7 @@ export function CodingWorkspace({
           </section>
 
           <section
-            aria-label="Execution results, AI Mentor, and verification"
+            aria-label="Execution results, AI Helper, and verification"
             className={`rounded-xl border border-slate-200 bg-white shadow-sm ${
               mobileTab === "results" ||
               mobileTab === "mentor" ||
@@ -798,12 +798,12 @@ export function CodingWorkspace({
                 [
                   ["results", "Execution Results"],
                   ["custom", "Custom Input"],
-                  ["mentor", "AI Mentor"],
+                  ["mentor", "AI Helper"],
                   [
                     "verify",
                     transferChallenge?.unlocked
-                      ? "Transfer Check (Unlocked)"
-                      : "Transfer Check",
+                      ? "Solo Challenge (Unlocked)"
+                      : "Solo Challenge",
                   ],
                   ["submissions", `Submissions (${submissions.length})`],
                   ["revisions", `Revisions (${revisions.length})`],

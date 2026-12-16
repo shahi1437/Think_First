@@ -63,7 +63,7 @@ test.describe("Phase 3 Multi-Language Learning & Progress Isolation E2E", () => 
       "aria-selected",
       "true",
     );
-    await expect(page.getByTestId("lang-tab-python")).toContainText(/\b0\/\d+/);
+    await expect(page.getByTestId("lang-tab-python")).toContainText(/(?<!\d)0\/\d+/);
     await expect(page.getByTestId("lang-tab-javascript")).toContainText(/0\/10/);
 
     // 4. Switch to JavaScript and verify dashboard updates to JS curriculum (0 / 10)
@@ -117,7 +117,7 @@ test.describe("Phase 3 Multi-Language Learning & Progress Isolation E2E", () => 
       "true",
     );
     await expect(page.getByTestId("lang-tab-javascript")).toContainText(/1\/10/);
-    await expect(page.getByTestId("lang-tab-python")).toContainText(/\b0\/\d+/);
+    await expect(page.getByTestId("lang-tab-python")).toContainText(/(?<!\d)0\/\d+/);
 
     // 8. Reload page and confirm active language + isolated progress persist
     await page.reload();
@@ -126,7 +126,7 @@ test.describe("Phase 3 Multi-Language Learning & Progress Isolation E2E", () => 
       "true",
     );
     await expect(page.getByTestId("lang-tab-javascript")).toContainText(/1\/10/);
-    await expect(page.getByTestId("lang-tab-python")).toContainText(/\b0\/\d+/);
+    await expect(page.getByTestId("lang-tab-python")).toContainText(/(?<!\d)0\/\d+/);
 
     // 9. Switch to C, verify C lessons load (0 / 10), then verify Problem Bank language filter
     await page.getByTestId("lang-tab-c").click();

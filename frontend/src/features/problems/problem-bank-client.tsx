@@ -191,14 +191,14 @@ export function ProblemBankClient({
       <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6">
         <div>
           <p className="text-xs font-semibold text-teal-700">
-            Smart Adaptive Problem Bank
+            Practice
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">
             Practice &amp; Debugging Challenges
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Every challenge runs in an isolated sandbox with verified public and
-            hidden tests, ranked using your real Skill Graph and execution
+            Every problem runs your real code against public and
+            hidden tests, ranked using your real Skill Map and execution
             history.
           </p>
         </div>

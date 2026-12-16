@@ -63,19 +63,19 @@ export function ExecutionResultsTab({
               <span className="font-semibold text-slate-900">
                 {executionPhase === "running"
                   ? isCloudExecutionActive
-                    ? "Running in OnlineCompiler Cloud sandbox"
-                    : "Running in isolated Judge0 sandbox"
+                    ? "Running your code safely"
+                    : "Running your code safely"
                   : isCloudExecutionActive
                     ? "Queued for OnlineCompiler Cloud"
-                    : "Queued for local Judge0 runner"}
+                    : "Waiting for the code runner"}
               </span>
             </div>
             <p className="mt-1 text-xs text-slate-600">
               {executionPhase === "running"
-                ? `Executing ${runningKind === "run" ? "public tests" : "public + hidden tests"} safely in ${isCloudExecutionActive ? "OnlineCompiler Cloud" : "Judge0"}...`
+                ? `Executing ${runningKind === "run" ? "public tests" : "public + hidden tests"} safely...`
                 : isCloudExecutionActive
                   ? "Waiting for the cloud execution consumer to run your code..."
-                  : "Waiting for the authenticated local Judge0 runner to claim this job..."}
+                  : "Waiting for the code runner..."}
             </p>
           </div>
         </div>
@@ -232,7 +232,7 @@ export function ExecutionResultsTab({
               onClick={onOpenMentor}
               className="rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-500"
             >
-              Ask Socratic AI Mentor →
+              Ask AI Helper →
             </button>
           ) : activeSubmission.status === "completed" &&
             transferChallenge?.unlocked ? (
@@ -241,7 +241,7 @@ export function ExecutionResultsTab({
               onClick={onOpenTransfer}
               className="rounded-md bg-teal-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-800"
             >
-              Open Transfer Check →
+              Open Solo Challenge →
             </button>
           ) : null}
         </div>

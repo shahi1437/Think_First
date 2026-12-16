@@ -9,9 +9,9 @@ import { playMicroSound, useFunPreferences } from "@/lib/fun-preferences";
 import { useLowData } from "@/lib/low-data";
 
 const DAILY_GOAL_PRESETS = [
-  { xp: 30, labelEn: "Casual (30 XP)", labelBn: "সহজ (30 XP)" },
-  { xp: 50, labelEn: "Steady (50 XP)", labelBn: "নিয়মিত (50 XP)" },
-  { xp: 100, labelEn: "Focused (100 XP)", labelBn: "দৃঢ় (100 XP)" },
+  { xp: 30, labelEn: "Casual (30 পয়েন্ট)", labelBn: "সহজ (30 পয়েন্ট)" },
+  { xp: 50, labelEn: "Steady (50 পয়েন্ট)", labelBn: "নিয়মিত (50 পয়েন্ট)" },
+  { xp: 100, labelEn: "Focused (100 পয়েন্ট)", labelBn: "দৃঢ় (100 পয়েন্ট)" },
 ] as const;
 
 export function DevicePreferencesCard({
@@ -49,8 +49,8 @@ export function DevicePreferencesCard({
       });
       setGoalSavedNote(
         isBn
-          ? `দৈনিক লক্ষ্য ${xp} XP সংরক্ষিত হয়েছে।`
-          : `Daily goal saved (${xp} XP).`,
+          ? `দৈনিক লক্ষ্য ${xp} পয়েন্ট সংরক্ষিত হয়েছে।`
+          : `Daily goal saved (${xp} points).`,
       );
     } catch {
       setGoalSavedNote(
@@ -157,7 +157,7 @@ export function DevicePreferencesCard({
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               {t("common.lowDataMode")}{" "}
               <span className="font-bengali text-sm font-medium text-slate-500 dark:text-slate-400">
-                {isBn ? "· Low-data mode" : "· লো-ডেটা মোড"}
+                {isBn ? "· Data saver" : "· ডেটা বাঁচাও"}
               </span>
             </h3>
           </div>
@@ -170,7 +170,7 @@ export function DevicePreferencesCard({
           type="button"
           role="switch"
           aria-checked={lowData}
-          aria-label="Toggle Low-data mode"
+          aria-label="Toggle Data saver"
           onClick={() => setLowData(!lowData)}
           className={`inline-flex min-h-[48px] shrink-0 items-center gap-3 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 ${
             lowData
@@ -194,7 +194,7 @@ export function DevicePreferencesCard({
               </p>
               <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
                 {isBn
-                  ? "ড্যাশবোর্ডে স্ট্রিক, ব্যাজ ও থিংকি মাসকট দেখান।"
+                  ? "ড্যাশবোর্ডে টানা দিন, ব্যাজ ও থিংকি মাসকট দেখান।"
                   : "Show streaks, badges, celebrations, and mascot Thinky."}
               </p>
             </div>
@@ -248,12 +248,12 @@ export function DevicePreferencesCard({
             <div>
               <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
                 <Target className="h-4 w-4 text-indigo-500" aria-hidden="true" />
-                {isBn ? "দৈনিক লক্ষ্য (XP)" : "Daily XP goal size"}
+                {isBn ? "দৈনিক লক্ষ্য (পয়েন্ট)" : "Daily পয়েন্ট goal size"}
               </p>
               <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
                 {isBn
                   ? "প্রতিদিন কতটা অনুশীলন করতে চান বেছে নিন।"
-                  : "Pick a comfortable daily verified XP target."}
+                  : "Pick a comfortable daily verified points target."}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">

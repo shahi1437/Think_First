@@ -282,8 +282,8 @@ export function LessonPlayer({
           <div className="space-y-3">
             <h2 className="text-base font-bold text-slate-950 dark:text-white">
               {isBn
-                ? "আউটপুট অনুমান করুন (Predict the Output)"
-                : "Predict the Output Before Running"}
+                ? "আউটপুট বলো"
+                : "Guess the Output Before Running"}
             </h2>
             {interactiveExamples.map((ex, idx) => (
               <PredictOutputCard key={idx} example={ex} lang={lang} index={idx} />

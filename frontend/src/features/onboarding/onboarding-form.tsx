@@ -435,7 +435,7 @@ export function OnboardingForm({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-semibold text-teal-950">
               {willRouteToDiagnostic
-                ? "Adaptive Entry Path: Direct to 8-Domain Diagnostic"
+                ? "Adaptive Entry Path: Direct to Level Test"
                 : "Gentle Beginner Entry Path: Guided Foundation Lessons First"}
             </p>
             <span className="rounded-md border border-teal-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-teal-800">
@@ -458,10 +458,10 @@ export function OnboardingForm({
             </li>
             <li className="rounded-lg border border-slate-200 bg-white p-2.5">
               <span className="font-semibold text-teal-800">
-                2. Map Skill Graph
+                2. Map Skill Map
               </span>
               <p className="mt-0.5 text-slate-600">
-                Seeds Learning DNA &amp; Daily Plan ({selectedMinutes || 30}{" "}
+                Seeds My Skills &amp; Today’s Tasks ({selectedMinutes || 30}{" "}
                 min/day)
               </p>
             </li>
@@ -471,7 +471,7 @@ export function OnboardingForm({
               </span>
               <p className="mt-0.5 text-slate-600">
                 Goal: {String(selectedGoal || "coursework").replaceAll("_", " ")}{" "}
-                with sandbox verification
+                checked by running your code
               </p>
             </li>
           </ol>

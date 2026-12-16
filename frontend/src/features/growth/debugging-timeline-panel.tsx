@@ -84,7 +84,7 @@ const OUTCOME_BADGE: Record<
   { label: string; className: string }
 > = {
   verified_transfer: {
-    label: "Verified Transfer",
+    label: "Solo Challenge passed",
     className: "border-emerald-200 bg-emerald-50 text-emerald-800",
   },
   solved: {
@@ -154,7 +154,7 @@ export function DebuggingTimelinePanel({
 
   return (
     <section
-      aria-label="AI Debugging Timeline"
+      aria-label="How You Fixed It"
       data-testid="ai-debugging-timeline"
       className="rounded-2xl border border-slate-200 bg-white p-6"
     >
@@ -163,7 +163,7 @@ export function DebuggingTimelinePanel({
           <p className="text-xs font-semibold text-teal-700">
             {isBn
               ? "AI ডিবাগিং যাত্রা ও রিপ্লে"
-              : "AI Debugging Timeline & Chronological Replay"}
+              : "How You Fixed It"}
           </p>
           <h2 className="mt-1 text-lg font-bold tracking-tight text-slate-950">
             {isBn
@@ -173,7 +173,7 @@ export function DebuggingTimelinePanel({
           <p className="mt-1 text-xs text-slate-600">
             {isBn
               ? "আসল স্যান্ডবক্স রান, ML ত্রুটি বিশ্লেষণ, AI হিন্ট এবং কোড সংশোধন থেকে তৈরি।"
-              : "Reconstructed strictly from persisted sandbox runs, ML error diagnoses, progressive AI hints, code revisions, and transfer checks."}
+              : "Built from your real code runs, the mistakes found, the hints you used and the changes you made."}
           </p>
         </div>
 
@@ -212,14 +212,14 @@ export function DebuggingTimelinePanel({
               : "No debugging journeys recorded yet"}
           </p>
           <p className="mt-1 text-xs text-slate-600">
-            Run or submit code in the Problem Bank to capture your real
+            Run or submit code in the Practice to capture your real
             attempt → diagnosis → AI hint → fix timeline.
           </p>
           <Link
             href="/student/problems"
             className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#0b1221] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
           >
-            Open Problem Bank
+            Open Practice
           </Link>
         </div>
       ) : (

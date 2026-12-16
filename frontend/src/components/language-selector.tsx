@@ -164,7 +164,7 @@ export function LanguageSelector({
                   </span>
                   {lang.diagnostic_sessions_completed > 0 ? (
                     <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200">
-                      {isBn ? "ডায়াগনস্টিক ✓" : "Diag ✓"}
+                      {isBn ? "লেভেল টেস্ট ✓" : "Diag ✓"}
                     </span>
                   ) : null}
                 </div>

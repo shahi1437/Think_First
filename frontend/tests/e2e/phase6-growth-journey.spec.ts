@@ -48,9 +48,9 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
     await page.waitForURL("**/student");
 
     // Verify Phase 6 Growth Hub cards are integrated directly into Student Dashboard
-    await expect(page.getByText(/Adaptive Daily Plan/i).first()).toBeVisible();
-    await expect(page.getByText(/Learning DNA/i).first()).toBeVisible();
-    await expect(page.getByText(/Retention Verification/i).first()).toBeVisible();
+    await expect(page.getByText(/Today’s Tasks/i).first()).toBeVisible();
+    await expect(page.getByText(/My Skills/i).first()).toBeVisible();
+    await expect(page.getByText(/Quick Review/i).first()).toBeVisible();
     await expect(page.getByText(/Persistent History/i).first()).toBeVisible();
 
     // 3. Complete Lesson 1 (`intro-to-programming`) with real Judge0 execution to generate real evidence
@@ -104,7 +104,7 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
     });
 
     // 4. Open Learning DNA -> verify 6 dimensions & Bangla toggle
-    await page.getByRole("link", { name: /^Learning DNA$/i }).first().click();
+    await page.getByRole("link", { name: /^My Skills$/i }).first().click();
     await page.waitForURL("**/student/dna");
     await expect(
       page.getByRole("heading", { name: /Code Tracing & Prediction/i }),
@@ -117,19 +117,19 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
     ).toBeVisible();
 
     await page
-      .getByRole("group", { name: "Learning DNA language" })
+      .getByRole("group", { name: "My Skills language" })
       .getByRole("button", { name: "বাংলা" })
       .click();
     await expect(
       page.getByRole("heading", { name: /কোড ট্রেসিং ও পূর্বাভাস/i }),
     ).toBeVisible();
     await page
-      .getByRole("group", { name: "Learning DNA language" })
+      .getByRole("group", { name: "My Skills language" })
       .getByRole("button", { name: "English" })
       .click();
 
     // 5. Open Adaptive Daily Plan -> complete first task -> regenerate v2 with 30m budget
-    await page.getByRole("link", { name: /^Daily Plan$/i }).first().click();
+    await page.getByRole("link", { name: /^Today’s Tasks$/i }).first().click();
     await page.waitForURL("**/student/daily-plan");
     await expect(page.getByText(/v1 · 0\//i)).toBeVisible();
 
@@ -172,14 +172,14 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
     await page.waitForURL("**/student/retention");
     await expect(
       page.getByRole("heading", {
-        name: /Prove Long-Term Retention with Delayed Judge0 Checks/i,
+        name: /See what you still remember/i,
       }),
     ).toBeVisible();
     await expect(
-      page.getByText(/No retention checks scheduled yet/i),
+      page.getByText(/No reviews scheduled yet/i),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: /Scheduled Retention Checks/i }),
+      page.getByRole("heading", { name: /Upcoming reviews/i }),
     ).toHaveCount(0);
     await expect(
       page.getByText(/at least 24 hours after initial verification/i),

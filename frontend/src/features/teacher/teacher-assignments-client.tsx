@@ -307,7 +307,7 @@ export function TeacherAssignmentsClient({
                   checked={allowHints}
                   onChange={(e) => setAllowHints(e.target.checked)}
                 />
-                <span>Allow Socratic AI hints</span>
+                <span>Allow AI hints</span>
               </label>
               <label
                 htmlFor="asg-allow-late"

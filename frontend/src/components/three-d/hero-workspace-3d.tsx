@@ -230,7 +230,7 @@ export function HeroWorkspace3D() {
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       className="tf-scene-3d relative mx-auto w-full max-w-xl select-none"
-      aria-label="Interactive multi-language workspace and Socratic AI Mentor preview"
+      aria-label="Interactive multi-language workspace and AI Helper preview"
     >
       <div
         className="tf-stage-3d relative min-h-[456px] rounded-2xl border border-slate-700/80 bg-[#0d1629] p-4 shadow-2xl sm:p-5"
@@ -381,7 +381,7 @@ export function HeroWorkspace3D() {
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-300">
               <MessageSquareText className="h-3.5 w-3.5" aria-hidden="true" />
-              Socratic AI Mentor (EN / বাংলা)
+              AI Helper (EN / বাংলা)
             </span>
             <button
               type="button"

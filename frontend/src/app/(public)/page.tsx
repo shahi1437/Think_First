@@ -6,7 +6,7 @@ const EDUCATIONAL_ORG_JSON_LD = {
   name: "Think First",
   alternateName: "CodeMentor AI",
   description:
-    "Free bilingual (Bangla & English) adaptive coding platform with visual lessons, sandboxed code execution, and Socratic AI debugging hints.",
+    "Free bilingual (Bangla & English) adaptive coding platform with visual lessons, real code runs, and AI debugging hints.",
   availableLanguage: ["Bengali", "English"],
   isAccessibleForFree: true,
 };

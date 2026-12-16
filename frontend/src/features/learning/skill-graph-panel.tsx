@@ -51,8 +51,8 @@ const STATE_BADGE: Record<
     border: "border-teal-200 bg-teal-50/40",
   },
   transferred: {
-    labelEn: "Transferred",
-    labelBn: "ট্রান্সফার প্রমাণিত",
+    labelEn: "Can do alone",
+    labelBn: "একা পেরেছ",
     variant: "emerald",
     border: "border-emerald-300 bg-emerald-50/60",
   },
@@ -97,7 +97,7 @@ export function SkillGraphPanel({
 
   return (
     <section
-      aria-label="Prerequisite-aware Skill Graph"
+      aria-label="Skill Map"
       className="tf-animate-enter space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
       lang={language}
     >
@@ -107,14 +107,14 @@ export function SkillGraphPanel({
             <GitBranch className="h-5 w-5 text-indigo-600" aria-hidden="true" />
             <h2 className="text-xl font-bold text-slate-900">
               {isBn
-                ? "দক্ষতা গ্রাফ (Prerequisite Skill Graph)"
-                : "Prerequisite-Aware Skill Graph"}
+                ? "দক্ষতার ম্যাপ"
+                : "Skill Map"}
             </h2>
           </div>
           <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
             {isBn
-              ? "প্রতিটি ধাপ কেবল আসল Judge0 এক্সিকিউশন, ডায়াগনস্টিক ও ট্রান্সফার প্রমাণের ভিত্তিতে আপডেট হয়—কোনো বানানো শতাংশ নয়।"
-              : "Every state reflects direct diagnostic, Judge0 execution, or transfer evidence—Introduced is not mastery, and Retained requires later re-verification."}
+              ? "প্রতিটি ধাপ কেবল তোমার চালানো কোড, লেভেল টেস্ট ও একা চেষ্টা প্রমাণের ভিত্তিতে আপডেট হয়—কোনো বানানো শতাংশ নয়।"
+              : "Each skill moves up only when your own code proves it. Reading a lesson is a start, and remembering it later is the final step."}
           </p>
         </div>
 

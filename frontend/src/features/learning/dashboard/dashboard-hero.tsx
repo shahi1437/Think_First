@@ -80,8 +80,8 @@ export function DashboardHero({
             </h1>
             <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-[15px]">
               {isBn
-                ? "তোমার ডায়াগনস্টিক ফলাফল, লেসন অগ্রগতি, বাস্তব কোড অনুশীলন এবং Skill Graph অনুযায়ী পরবর্তী সেরা ধাপ নির্ধারিত হয়েছে।"
-                : "Your next step is computed directly from real code execution, lesson progress, class deadlines, and your Skill Graph."}
+                ? "তোমার লেভেল টেস্ট ফলাফল, লেসন অগ্রগতি, বাস্তব কোড অনুশীলন এবং দক্ষতার ম্যাপ অনুযায়ী পরবর্তী সেরা ধাপ নির্ধারিত হয়েছে।"
+                : "Your next step is computed directly from real code execution, lesson progress, class deadlines, and your Skill Map."}
             </p>
           </div>
 
@@ -128,11 +128,11 @@ export function DashboardHero({
               <span>
                 {trackStatus.diagnostic_completed
                   ? isBn
-                    ? "নতুন ডায়াগনস্টিক"
-                    : "Retake Diagnostic"
+                    ? "নতুন লেভেল টেস্ট"
+                    : "Retake Level Test"
                   : isBn
-                    ? "৮-ডোমেইন ডায়াগনস্টিক শুরু করো"
-                    : "Start 8-Domain Diagnostic"}
+                    ? "৮-ডোমেইন লেভেল টেস্ট শুরু করো"
+                    : "Start Level Test"}
               </span>
             </Link>
           </div>
@@ -252,7 +252,7 @@ export function DashboardHero({
                 <span>
                   {isBn
                     ? `নতুনদের ফাউন্ডেশন ধাপ: ${journey.foundation_lessons_completed}/${journey.foundation_lessons_target} প্রাথমিক লেসন → সংক্ষিপ্ত প্রস্তুতি যাচাই`
-                    : `Beginner Foundation Path: ${journey.foundation_lessons_completed}/${journey.foundation_lessons_target} intro lessons → Short Readiness Check`}
+                    : `Beginner Foundation Path: ${journey.foundation_lessons_completed}/${journey.foundation_lessons_target} intro lessons → Quick Check`}
                 </span>
                 <span
                   className={
@@ -264,7 +264,7 @@ export function DashboardHero({
                   {journey.readiness_check_unlocked
                     ? isBn
                       ? "প্রস্তুতি যাচাই আনলকড ✓"
-                      : "Readiness Check Unlocked ✓"
+                      : "Quick Check Unlocked ✓"
                     : isBn
                       ? "ধাপে ধাপে এগোও"
                       : "Step-by-step gentle start"}
@@ -345,7 +345,7 @@ export function DashboardHero({
         {/* Factual Evidence Counters (Zero Fabricated Percentages) */}
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-[#f7f8fa] p-4">
-            <p className="text-xs font-medium text-slate-500">Active Track</p>
+            <p className="text-xs font-medium text-slate-500">Learning Path</p>
             <p className="mt-1 text-base font-bold capitalize text-teal-800">
               {trackStatus.selected_track_slug.replaceAll("_", " ")}
             </p>
@@ -374,7 +374,7 @@ export function DashboardHero({
           </div>
           <div className="rounded-xl border border-slate-200 bg-[#f7f8fa] p-4">
             <p className="text-xs font-medium text-slate-500">
-              Diagnostics Completed
+              Level Tests done
             </p>
             <p className="mt-1 text-2xl font-bold text-slate-950 tabular-nums">
               {dashboard.diagnostic_sessions_completed}

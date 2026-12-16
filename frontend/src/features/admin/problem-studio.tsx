@@ -414,7 +414,7 @@ export function AdminProblemStudio({
       const updated = await submitAdminProblemForReview(
         accessToken,
         selectedId,
-        "Submitted from Admin Problem Studio for curriculum review.",
+        "Submitted from Admin Create Problems for curriculum review.",
       );
       applyDetailToForm(updated);
       await refreshList();
@@ -436,7 +436,7 @@ export function AdminProblemStudio({
       const updated = await approveAdminProblem(
         accessToken,
         selectedId,
-        "Approved in Admin Problem Studio.",
+        "Approved in Admin Create Problems.",
       );
       applyDetailToForm(updated);
       await refreshList();
@@ -483,12 +483,12 @@ export function AdminProblemStudio({
       const updated = await publishAdminProblem(
         accessToken,
         selectedId,
-        "Published to Student Problem Bank.",
+        "Published to student Practice page.",
       );
       applyDetailToForm(updated);
       await refreshList();
       setFeedback(
-        `Version v${updated.version_number} published live to the Student Problem Bank.`,
+        `Version v${updated.version_number} published live to the student Practice page.`,
       );
     } catch (err) {
       setErrorMsg(
@@ -505,7 +505,7 @@ export function AdminProblemStudio({
     const confirmed = window.confirm(
       assigned > 0
         ? `Archive '${selectedDetail.slug}'? Historical versions will remain intact for ${assigned} assigned course(s), while removing it from new discovery.`
-        : `Archive '${selectedDetail.slug}' from the Student Problem Bank?`,
+        : `Archive '${selectedDetail.slug}' from the student Practice page?`,
     );
     if (!confirmed) return;
 
@@ -515,7 +515,7 @@ export function AdminProblemStudio({
       const res = await archiveAdminProblem(
         accessToken,
         selectedId,
-        "Archived in Admin Problem Studio.",
+        "Archived in Admin Create Problems.",
       );
       const reloaded = await fetchAdminProblemDetail(accessToken, selectedId);
       applyDetailToForm(reloaded);
@@ -572,7 +572,7 @@ export function AdminProblemStudio({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
-            Admin Problem Studio
+            Admin Create Problems
           </p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">
             Author, Validate, Review &amp; Publish Problems
@@ -852,7 +852,7 @@ export function AdminProblemStudio({
                 htmlFor="problem-skills"
                 className="block text-xs font-medium text-slate-700"
               >
-                Skill Graph Nodes &amp; Prerequisites
+                Skill Map Nodes &amp; Prerequisites
               </label>
               <input
                 id="problem-skills"

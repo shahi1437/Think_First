@@ -496,7 +496,7 @@ export function ProfileEditor({
           ["Distinct problems solved", summary.student.distinct_problems_solved],
           ["Accepted submissions", summary.student.accepted_submissions],
           ["Completed lessons", summary.student.completed_lessons],
-          ["Learning streak", `${summary.student.learning_streak_days} days`],
+          ["Days in a row", `${summary.student.learning_streak_days} days`],
           ["Joined classrooms", summary.student.joined_classrooms],
           ["Submission success rate", summary.student.submission_success_rate === null
             ? "No gradeable submissions" : `${summary.student.submission_success_rate}%`],
@@ -549,7 +549,7 @@ export function ProfileEditor({
     {portal !== "admin" && <nav aria-label="Profile resources" className="flex flex-wrap gap-4 text-sm underline">
       {portal === "student" && <>
         <Link href="/student/settings">Learning preferences</Link>
-        <Link href="/student/dna">Learning DNA</Link>
+        <Link href="/student/dna">My Skills</Link>
         <Link href="/student/history">Learning history</Link>
       </>}
       {portal === "teacher" && <Link href="/teacher/classes">My classrooms</Link>}

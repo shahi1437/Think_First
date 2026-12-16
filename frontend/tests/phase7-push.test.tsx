@@ -43,7 +43,7 @@ describe("Phase 7 Push Notification Card", () => {
     await waitFor(() => {
       expect(screen.getByText(/Quiet hours: 22:00/i)).toBeInTheDocument();
     });
-    expect(screen.getByText("Streak reminders")).toBeInTheDocument();
+    expect(screen.getByText("Days-in-a-row reminders")).toBeInTheDocument();
     expect(requestPermissionSpy).not.toHaveBeenCalled();
   });
 });

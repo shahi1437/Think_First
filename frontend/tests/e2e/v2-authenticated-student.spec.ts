@@ -146,8 +146,8 @@ test.describe("Stage 3 Authenticated V2 Student E2E Flows", () => {
       await pageA.goto("/student", { waitUntil: "networkidle" });
       const heroCard = pageA.getByTestId("engagement-fun-section");
       await expect(heroCard).toBeVisible({ timeout: 15_000 });
-      await expect(heroCard).toContainText(/XP/i);
-      await expect(heroCard).not.toContainText(/\b0 XP\b/);
+      await expect(heroCard).toContainText(/points/i);
+      await expect(heroCard).not.toContainText(/\b0 points\b/);
 
       await pageA.goto("/student/profile", { waitUntil: "networkidle" });
       await expect(pageA.getByTestId("badge-shelf-section")).toBeVisible({
@@ -294,7 +294,7 @@ test.describe("Stage 3 Authenticated V2 Student E2E Flows", () => {
         const moreSheet = page.getByRole("dialog");
         await expect(moreSheet).toBeVisible({ timeout: 10_000 });
         await expect(
-          moreSheet.getByRole("link", { name: /Daily Plan/i }),
+          moreSheet.getByRole("link", { name: /Today’s Tasks/i }),
         ).toBeVisible();
         await expect(
           moreSheet.getByRole("link", { name: /Groups & Leaderboard|Community/i }),

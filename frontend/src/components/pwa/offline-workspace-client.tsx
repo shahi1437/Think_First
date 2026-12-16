@@ -129,7 +129,7 @@ export function OfflineWorkspaceClient() {
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to Offline Library
+              Back to Saved Lessons
             </button>
             <h1 className="text-xl font-bold text-slate-950 dark:text-white sm:text-2xl">
               {isBn ? selectedLesson.title_bn : selectedLesson.title_en}
@@ -199,8 +199,7 @@ export function OfflineWorkspaceClient() {
                   : selectedLesson.guided_exercise_prompt_en}
               </p>
               <p className="mt-2 text-[11px] opacity-90">
-                Reconnect to execute and verify this exercise in the isolated
-                Think_First sandbox.
+                Reconnect to execute and verify this exercise here.
               </p>
             </div>
           </div>
@@ -255,8 +254,7 @@ export function OfflineWorkspaceClient() {
                 : selectedLesson.guided_exercise_prompt_en}
             </p>
             <p className="mt-2 text-[11px] opacity-90">
-              Reconnect to execute and verify this exercise in the isolated
-              Think_First sandbox.
+              Reconnect to execute and verify this exercise here.
             </p>
           </div>
 
@@ -307,13 +305,13 @@ export function OfflineWorkspaceClient() {
             </span>
             <h1 className="text-2xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-3xl">
               {isOnline
-                ? "Think_First Offline Library & Sync"
+                ? "Think_First Saved Lessons & Sync"
                 : "You Are Offline — Think_First"}
             </h1>
             <p className="max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               {isOnline
                 ? "You are back online. Any queued offline reading activity can be synced safely below, or return directly to your portal."
-                : "Protected portals, sandbox code execution, AI Mentor, and live grading require an internet connection. Your downloaded lessons below remain readable offline."}
+                : "Protected portals, code running, AI Helper, and live grading require an internet connection. Your downloaded lessons below remain readable offline."}
             </p>
           </div>
 
@@ -369,7 +367,7 @@ export function OfflineWorkspaceClient() {
           </h2>
           <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
             <li>• Isolated code execution (Python, JavaScript, C, C++, Java)</li>
-            <li>• AI Mentor Socratic guidance, RAG lookup, and ML error diagnosis</li>
+            <li>• AI Helper and mistake finder</li>
             <li>• Login, registration, private profiles, classrooms, and live grading</li>
           </ul>
         </section>

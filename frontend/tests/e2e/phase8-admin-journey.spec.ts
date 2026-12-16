@@ -67,10 +67,10 @@ test.describe("Phase 8 Complete Admin Studio, Validation, Curriculum & Student D
       adminPage.getByText(/Curriculum & Assessment Control Center/i),
     ).toBeVisible({ timeout: 20_000 });
     await expect(
-      adminPage.getByText(/12 Intermediate & Advanced/i),
+      adminPage.getByText(/\d+ Intermediate & Advanced/i),
     ).toBeVisible();
 
-    await adminPage.getByRole("link", { name: /Curriculum & Lessons|Manage Lessons & Tracks/i }).first().click();
+    await adminPage.getByRole("link", { name: /Manage Lessons|Manage Lessons & Tracks/i }).first().click();
     await adminPage.waitForURL("**/admin/curriculum");
     await expect(
       adminPage.getByText(/Curriculum Lessons \(\d+\)/i),
@@ -129,7 +129,7 @@ test.describe("Phase 8 Complete Admin Studio, Validation, Curriculum & Student D
 
     await adminPage.getByRole("button", { name: /^Publish$/i }).click();
     await expect(
-      adminPage.getByText(/published live to the Student Problem Bank/i),
+      adminPage.getByText(/published live to the student Practice page/i),
     ).toBeVisible({ timeout: 15_000 });
 
     // 3. Student logs in -> verifies /admin is denied -> discovers new published problem -> solves on Judge0

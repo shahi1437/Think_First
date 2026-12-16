@@ -27,12 +27,12 @@ from app.services.execution.service import ExecutionService
 def _attempt_to_view(attempt: VerificationAttempt) -> VerificationAttemptView:
     if attempt.outcome == "verified_independent":
         summary = (
-            f"Independent transfer verified: passed {attempt.passed_tests}/{attempt.total_tests} "
-            f"Judge0 tests with {attempt.hints_used} hints."
+            f"Solo Challenge passed: {attempt.passed_tests}/{attempt.total_tests} "
+            f"tests with {attempt.hints_used} hints."
         )
     else:
         summary = (
-            f"Not yet verified: Judge0 verdict '{attempt.verdict}' "
+            f"Not yet passed: result '{attempt.verdict}' "
             f"({attempt.passed_tests}/{attempt.total_tests} tests passed). "
             "Review your logic and try another independent attempt."
         )
@@ -82,10 +82,10 @@ class VerificationService:
         )
         unlocked = accepted is not None
         reason = (
-            "Unlocked: your debugging fix passed all Judge0 tests. Complete this unseen "
-            "transfer challenge without AI hints to prove independent understanding."
+            "Unlocked: your debugging fix passed all tests. Solve this new "
+            "problem without AI hints to show you can do it alone."
             if unlocked
-            else "Locked until your fix for this problem passes Submit Code (all public + hidden Judge0 tests)."
+            else "Locked until your fix for this problem passes Submit Code (all public and hidden tests)."
         )
 
         return TransferChallengeSummary(
@@ -113,7 +113,7 @@ class VerificationService:
         if link_tuple is None:
             raise AppError(
                 code="VERIFICATION_LINK_NOT_FOUND",
-                message="Transfer verification challenge not found.",
+                message="Solo Challenge not found.",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
         link, transfer_problem, transfer_version = link_tuple
@@ -125,7 +125,7 @@ class VerificationService:
         if source_accepted is None:
             raise AppError(
                 code="TRANSFER_LOCKED",
-                message="Complete and pass the debugging problem on Judge0 before submitting its transfer challenge.",
+                message="Complete and pass the debugging problem before submitting its Solo Challenge.",
                 status_code=status.HTTP_409_CONFLICT,
             )
 

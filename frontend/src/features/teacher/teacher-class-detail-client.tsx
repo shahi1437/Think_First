@@ -626,7 +626,7 @@ export function TeacherClassDetailClient({
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
                   <p className="text-[11px] text-slate-500">
-                    Verified Independent Transfers
+                    Solo Challenges passed
                   </p>
                   <p className="mt-0.5 font-bold text-emerald-700">
                     {selectedStudentPerf.verified_transfers_count}

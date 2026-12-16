@@ -198,7 +198,7 @@ describe("Phase 12 Remaining Features Completion", () => {
     expect(screen.getByTestId("q-weak")).toHaveTextContent("Loop Boundaries");
     expect(screen.getByTestId("q-problem")).toHaveTextContent("Sum of Range 1..N");
     expect(screen.getByTestId("q-progress")).toHaveTextContent("3 solved · 1 verified skill(s)");
-    expect(screen.getByTestId("q-repeat")).toHaveTextContent("1 spaced retention check(s) due");
+    expect(screen.getByTestId("q-repeat")).toHaveTextContent("1 review(s) due");
 
     rerender(
       <PersonalizedLearningHub

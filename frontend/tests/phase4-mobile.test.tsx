@@ -60,15 +60,15 @@ describe("Phase 4 mobile bottom navigation & coding workspace toolbar", () => {
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/student");
     expect(screen.getByRole("link", { name: "Learn" })).toHaveAttribute("href", "/student/lessons");
     expect(screen.getByRole("link", { name: "Practice" })).toHaveAttribute("href", "/student/problems");
-    expect(screen.getByRole("link", { name: "Classes" })).toHaveAttribute("href", "/student/classes");
+    expect(screen.getByRole("link", { name: "My Classes" })).toHaveAttribute("href", "/student/classes");
     expect(screen.getByRole("link", { name: "Me" })).toHaveAttribute("href", "/student/profile");
 
     fireEvent.click(screen.getByTestId("mobile-more-button"));
     const sheet = screen.getByTestId("mobile-more-sheet");
     expect(sheet).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Daily Plan/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Diagnostic/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Learning DNA/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Today’s Tasks/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Level Test/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /My Skills/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Retention/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Settings/i })).toBeInTheDocument();
     expect(screen.getByTestId("language-switch")).toBeInTheDocument();
@@ -84,7 +84,7 @@ describe("Phase 4 mobile bottom navigation & coding workspace toolbar", () => {
     );
 
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/teacher");
-    expect(screen.getByRole("link", { name: "Classes" })).toHaveAttribute("href", "/teacher/classes");
+    expect(screen.getByRole("link", { name: "My Classes" })).toHaveAttribute("href", "/teacher/classes");
     expect(screen.getByRole("link", { name: "Assignments" })).toHaveAttribute("href", "/teacher/assignments");
     expect(screen.getByRole("link", { name: "Me" })).toHaveAttribute("href", "/teacher/profile");
 

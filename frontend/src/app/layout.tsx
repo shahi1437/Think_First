@@ -37,13 +37,13 @@ export const metadata: Metadata = {
     template: "%s · Think First",
   },
   description:
-    "Free bilingual (Bangla & English) coding platform for Python, JavaScript, C, C++, and Java with visual lessons, sandbox tests, and Socratic AI hints.",
+    "Free bilingual (Bangla & English) coding platform for Python, JavaScript, C, C++, and Java with visual lessons, sandbox tests, and AI hints.",
   applicationName: "Think First",
   manifest: "/manifest.webmanifest",
   openGraph: {
     title: "Think First — Write code, find your mistake, learn by thinking",
     description:
-      "Free bilingual coding platform with animated visual lessons, sandboxed tests, and Socratic AI hints.",
+      "Free bilingual coding platform with animated visual lessons, real tests, and AI hints.",
     type: "website",
     images: [
       {
@@ -58,7 +58,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Think First — Learn Coding by Thinking",
     description:
-      "Visual step-by-step lessons, real sandbox tests, and bilingual Socratic hints. 100% free.",
+      "Visual step-by-step lessons, real code tests, and bilingual guiding hints. 100% free.",
     images: ["/illustrations/og-image.png"],
   },
   appleWebApp: {

@@ -142,8 +142,8 @@ export function ProblemStatementPane({
           </div>
 
           <p className="text-[11px] text-slate-600">
-            Your prediction, explanation, and Judge0 execution results are saved
-            as structured learning evidence for Phase 4 Socratic AI mentoring.
+            Your prediction, explanation, and test results are saved
+            as structured learning evidence for Phase 4 AI guidance.
           </p>
         </div>
       ) : null}

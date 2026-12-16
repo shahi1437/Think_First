@@ -83,7 +83,7 @@ export function CommunityHubClient({
       >
         <p className="text-sm text-slate-600 dark:text-slate-300">
           {isBn
-            ? "লিডারবোর্ড ও স্টাডি গ্রুপ বর্তমানে নিষ্ক্রিয় আছে।"
+            ? "সেরা তালিকা ও পড়ার দল বর্তমানে নিষ্ক্রিয় আছে।"
             : "Leaderboard and study groups are currently turned off."}
         </p>
       </section>
@@ -104,10 +104,10 @@ export function CommunityHubClient({
       setNotice(
         updated.show_on_leaderboard
           ? isBn
-            ? "আপনি সাপ্তাহিক লিডারবোর্ডে যুক্ত হয়েছেন (শুধু নাম ও XP দেখাবে)।"
-            : "You opted into the scoped weekly leaderboard (display name & weekly XP only)."
+            ? "আপনি সেরা তালিকাে যুক্ত হয়েছেন (শুধু নাম ও পয়েন্ট দেখাবে)।"
+            : "You opted into the weekly Top Learners list (display name & weekly points only)."
           : isBn
-            ? "আপনাকে লিডারবোর্ড থেকে লুকানো হয়েছে।"
+            ? "আপনাকে সেরা তালিকা থেকে লুকানো হয়েছে।"
             : "You opted out — your name is hidden from the leaderboard.",
       );
     } catch (err) {
@@ -135,7 +135,7 @@ export function CommunityHubClient({
       setNewInviteCode(created.invite_code_plain ?? null);
       setNotice(
         isBn
-          ? `স্টাডি গ্রুপ "${created.name}" তৈরি হয়েছে!`
+          ? `পড়ার দল "${created.name}" তৈরি হয়েছে!`
           : `Study group "${created.name}" created!`,
       );
     } catch (err) {
@@ -220,7 +220,7 @@ export function CommunityHubClient({
       setGroups((prev) => prev.filter((g) => g.id !== groupId));
       setNotice(
         isBn
-          ? `"${name}" স্টাডি গ্রুপ ছেড়ে এসেছেন।`
+          ? `"${name}" পড়ার দল ছেড়ে এসেছেন।`
           : `Left study group "${name}".`,
       );
     } catch {
@@ -232,16 +232,16 @@ export function CommunityHubClient({
     <div data-testid="community-hub" className="mx-auto max-w-5xl space-y-6">
       <div>
         <p className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-          {isBn ? "কমিউনিটি · Privacy-First" : "Community · Privacy-First"}
+          {isBn ? "দল · শুরুতে গোপন" : "Groups · Private by default"}
         </p>
         <h1 className="mt-1 text-2xl font-bold text-slate-950 dark:text-white sm:text-3xl">
           {isBn
-            ? "লিডারবোর্ড ও স্টাডি গ্রুপ"
-            : "Weekly Leaderboard & Study Groups"}
+            ? "সেরা তালিকা ও পড়ার দল"
+            : "Top Learners & Study Groups"}
         </h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
           {isBn
-            ? "শুধুমাত্র আপনার ক্লাস ও স্টাডি গ্রুপের বন্ধুদের সাথে শেখার ধারাবাহিকতা দেখুন। ইমেইল বা কোড কখনো শেয়ার হয় না।"
+            ? "শুধুমাত্র আপনার ক্লাস ও পড়ার দলের বন্ধুদের সাথে শেখার ধারাবাহিকতা দেখুন। ইমেইল বা কোড কখনো শেয়ার হয় না।"
             : "Compare weekly progress only with your class and study group peers. Emails, code, and test results are never shared."}
         </p>
       </div>
@@ -249,7 +249,7 @@ export function CommunityHubClient({
       {/* Tabs */}
       <div
         role="tablist"
-        aria-label="Community sections"
+        aria-label="Group sections"
         className="flex gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-slate-900"
       >
         <button
@@ -264,7 +264,7 @@ export function CommunityHubClient({
           }`}
         >
           <Trophy className="h-4 w-4" aria-hidden="true" />
-          <span>{isBn ? "লিডারবোর্ড" : "Weekly Leaderboard"}</span>
+          <span>{isBn ? "সেরা তালিকা" : "Top Learners"}</span>
         </button>
         <button
           type="button"
@@ -278,7 +278,7 @@ export function CommunityHubClient({
           }`}
         >
           <Users className="h-4 w-4" aria-hidden="true" />
-          <span>{isBn ? "স্টাডি গ্রুপ" : "Study Groups"}</span>
+          <span>{isBn ? "পড়ার দল" : "Study Groups"}</span>
         </button>
       </div>
 
@@ -310,13 +310,13 @@ export function CommunityHubClient({
               <div>
                 <p className="text-sm font-bold text-slate-950 dark:text-white">
                   {isBn
-                    ? "সাপ্তাহিক লিডারবোর্ডে আমার নাম দেখান (Opt-in)"
+                    ? "সেরা তালিকাে আমার নাম দেখান (Opt-in)"
                     : "Show me on the weekly leaderboard (Opt-in)"}
                 </p>
                 <p className="text-xs text-slate-600 dark:text-slate-400">
                   {isBn
-                    ? "ডিফল্টভাবে বন্ধ থাকে। চালু করলে শুধু আপনার নাম ও এই সপ্তাহের XP দেখা যাবে।"
-                    : "Off by default. Only your display name and weekly verified XP are shown."}
+                    ? "ডিফল্টভাবে বন্ধ থাকে। চালু করলে শুধু আপনার নাম ও এই সপ্তাহের পয়েন্ট দেখা যাবে।"
+                    : "Off by default. Only your display name and weekly verified points are shown."}
                 </p>
               </div>
             </div>
@@ -372,7 +372,7 @@ export function CommunityHubClient({
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-indigo-700 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-indigo-300 dark:ring-slate-700">
-                      {entry.weekly_xp} XP
+                      {entry.weekly_xp} points
                     </span>
                     {!entry.is_current_user && (
                       <>
@@ -401,7 +401,7 @@ export function CommunityHubClient({
           ) : (
             <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
               {isBn
-                ? "এখনো কেউ অপ্ট-ইন করেননি। উপরের সুইচ চালু করে অথবা স্টাডি গ্রুপে যুক্ত হয়ে শুরু করুন।"
+                ? "এখনো কেউ অপ্ট-ইন করেননি। উপরের সুইচ চালু করে অথবা পড়ার দলে যুক্ত হয়ে শুরু করুন।"
                 : "No opted-in classmates or study-group peers yet. Turn on the switch above or join a study group to begin."}
             </p>
           )}
@@ -418,7 +418,7 @@ export function CommunityHubClient({
             >
               <h2 className="flex items-center gap-2 text-base font-bold text-slate-950 dark:text-white">
                 <Plus className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-                {isBn ? "নতুন স্টাডি গ্রুপ তৈরি করুন" : "Create a Study Group"}
+                {isBn ? "নতুন পড়ার দল তৈরি করুন" : "Create a Study Group"}
               </h2>
               <input
                 type="text"
@@ -488,8 +488,8 @@ export function CommunityHubClient({
               </button>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {isBn
-                  ? "গ্রুপে শুধু সদস্যদের স্ট্রিক ও ব্যাজ সংখ্যা দেখা যায় — কোড কখনো দেখানো হয় না।"
-                  : "Groups show member milestones only (streaks, badges, weekly XP) — never source code."}
+                  ? "গ্রুপে শুধু সদস্যদের টানা দিন ও ব্যাজ সংখ্যা দেখা যায় — কোড কখনো দেখানো হয় না।"
+                  : "Groups show member milestones only (streaks, badges, weekly points) — never source code."}
               </p>
             </form>
           </div>
@@ -560,7 +560,7 @@ export function CommunityHubClient({
                           {m.badges_unlocked}
                         </span>
                         <span className="font-bold text-indigo-700 dark:text-indigo-300">
-                          {m.weekly_xp} XP
+                          {m.weekly_xp} points
                         </span>
                       </div>
                     </div>

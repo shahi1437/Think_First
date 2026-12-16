@@ -40,7 +40,7 @@ const HOW_IT_WORKS = [
     titleEn: "Write code & find your mistake",
     titleBn: "কোড লিখুন ও ভুল ধরুন",
     descEn:
-      "Run real Python, JavaScript, C, C++, or Java code and get bilingual Socratic hints — never spoon-fed answers.",
+      "Run real Python, JavaScript, C, C++, or Java code and get bilingual guiding hints — never spoon-fed answers.",
     descBn:
       "আসল পাইথন, জাভাস্ক্রিপ্ট, C, C++ বা Java কোড চালিয়ে বাংলা ও ইংরেজিতে গাইডেড ইঙ্গিত পান।",
     altEn: "Code debugging with helpful error highlight illustration",
@@ -52,7 +52,7 @@ const HOW_IT_WORKS = [
     titleEn: "Prove you truly learned it",
     titleBn: "পরীক্ষায় নিজের দক্ষতা প্রমাণ করুন",
     descEn:
-      "Fresh transfer problems and 24-hour retention checks verify real understanding, not memorization.",
+      "Fresh transfer problems and 24-hour reviews verify real understanding, not memorization.",
     descBn:
       "নতুন সমস্যায় পরীক্ষা ও ২৪ ঘণ্টা পরের স্মরণ পরীক্ষার মাধ্যমে আসল শেখা যাচাই করুন।",
     altEn: "Verified green checkmark completion card illustration",
@@ -64,20 +64,20 @@ const FAQ_ITEMS = [
   {
     qEn: "Is Think First really free?",
     qBn: "Think First কি সত্যিই সম্পূর্ণ ফ্রি?",
-    aEn: "Yes. Lessons, practice problems, code runner, AI Socratic hints, and classroom tools are 100% free for students and teachers.",
+    aEn: "Yes. Lessons, practice problems, code runner, AI hints, and classroom tools are 100% free for students and teachers.",
     aBn: "হ্যাঁ। পাঠ, অনুশীলন সমস্যা, কোড রানার, এআই ইঙ্গিত এবং ক্লাসরুম সুবিধা সবকিছুই শিক্ষার্থী ও শিক্ষকদের জন্য সম্পূর্ণ বিনামূল্যে।",
   },
   {
     qEn: "Which programming languages are supported?",
     qBn: "কোন কোন প্রোগ্রামিং ভাষা শেখা যাবে?",
-    aEn: "Python 3, JavaScript, C, C++, and Java — each with real sandbox test verification.",
+    aEn: "Python 3, JavaScript, C, C++, and Java — each with real tests.",
     aBn: "Python 3, JavaScript, C, C++ এবং Java — প্রতিটির জন্যই রয়েছে রিয়েল স্যান্ডবক্স টেস্ট যাচাইকরণ।",
   },
   {
     qEn: "Does it work well on a budget Android phone?",
     qBn: "সাধারণ অ্যান্ড্রয়েড ফোনে কি ভালো চলবে?",
-    aEn: "Yes. It is designed mobile-first with bottom navigation, a code symbol bar, Low-data mode, and an installable app experience.",
-    aBn: "হ্যাঁ। এটি মোবাইল-ফার্স্ট ডিজাইনে তৈরি — বটম নেভিগেশন, কোড সিম্বল বার, লো-ডেটা মোড ও ইনস্টলযোগ্য অ্যাপ সুবিধাসহ।",
+    aEn: "Yes. It is designed mobile-first with bottom navigation, a code symbol bar, Data saver, and an installable app experience.",
+    aBn: "হ্যাঁ। এটি মোবাইল-ফার্স্ট ডিজাইনে তৈরি — বটম নেভিগেশন, কোড সিম্বল বার, ডেটা বাঁচাও ও ইনস্টলযোগ্য অ্যাপ সুবিধাসহ।",
   },
   {
     qEn: "Can I study offline without internet?",
@@ -108,8 +108,8 @@ const HERO_FRAMES = [
     badgeEn: "3. Verified!",
     badgeBn: "৩. যাচাইকৃত সঠিক!",
     line: "Output: 15  ✓  All tests passed",
-    statusEn: "Skill verified · +30 XP earned",
-    statusBn: "দক্ষতা যাচাইকৃত · +30 XP অর্জিত",
+    statusEn: "Skill verified · +30 points earned",
+    statusBn: "দক্ষতা যাচাইকৃত · +30 পয়েন্ট অর্জিত",
     tone: "emerald" as const,
   },
 ] as const;
@@ -161,7 +161,7 @@ export function LandingContent() {
             <p className="max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
               {isBn
                 ? "মুখস্থ নয় — ভিজ্যুয়াল ধাপে ধাপে পাঠ, আসল কোড রানার এবং বাংলা-ইংরেজি এআই ইঙ্গিতের মাধ্যমে নিজেই সমস্যা সমাধান করতে শিখুন।"
-                : "Learn programming the honest way: animated visual lessons, real sandbox tests in 5 languages, and bilingual Socratic hints that help you debug without giving away the answer."}
+                : "Learn programming the honest way: animated visual lessons, real code tests in 5 languages, and bilingual guiding hints that help you debug without giving away the answer."}
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -315,7 +315,7 @@ export function LandingContent() {
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                   {isBn
-                    ? "ভিজ্যুয়াল পাঠ, সমস্যা ভান্ডার, এআই মেন্টর, স্ট্রিক ও ক্লাস অ্যাসাইনমেন্ট।"
+                    ? "ভিজ্যুয়াল পাঠ, অনুশীলন, AI সহকারী, টানা দিন ও ক্লাস অ্যাসাইনমেন্ট।"
                     : "Visual lessons, problem bank, AI hints, streaks, and classroom assignments."}
                 </p>
               </div>
@@ -420,8 +420,8 @@ export function LandingContent() {
               </p>
               <p>
                 {isBn
-                  ? "• সক্রিয় দক্ষতা যাচাই (Learning DNA), নতুন সমস্যায় পরীক্ষা (Transfer Check) এবং ২৪ ঘণ্টা পরের স্মরণ পরীক্ষা (Retention Check) রোল-ভিত্তিক RLS নিরাপত্তা ও অডিট লগ দ্বারা সুরক্ষিত।"
-                  : "• Mastery verification uses adaptive diagnostics, independent transfer tasks, and 24-hour spaced retention checks backed by PostgreSQL Row-Level Security and immutable audit logs."}
+                  ? "• আমার দক্ষতা, একা চেষ্টা এবং ২৪ ঘণ্টা পরের ঝালাই রোল-ভিত্তিক RLS নিরাপত্তা ও অডিট লগ দ্বারা সুরক্ষিত।"
+                  : "• Mastery verification uses adaptive diagnostics, independent transfer tasks, and 24-hour reviews backed by PostgreSQL Row-Level Security and immutable audit logs."}
               </p>
             </div>
           </details>

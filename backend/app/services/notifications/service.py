@@ -267,11 +267,11 @@ class NotificationService:
                             "actor_user_id": None,
                             "recipient_role": "student",
                             "category": "ai_reminder",
-                            "title": f"Spaced retention check due: {sched.skill_slug}",
+                            "title": f"Quick Review ready: {sched.skill_slug}",
                             "body": (
                                 "24-hour spaced verification is ready for skill "
                                 f"'{sched.skill_slug}' ({sched.language_slug}). "
-                                "Pass without hints to verify retention."
+                                "Pass without hints to show you still remember."
                             ),
                             "href": "/student/retention",
                             "source_key": (

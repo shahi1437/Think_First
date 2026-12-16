@@ -148,7 +148,7 @@ describe("Phase 4 MentorPanel & TransferVerificationPanel", () => {
     expect(matches.length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Low-confidence prediction/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/Deterministic Socratic Fallback/i),
+      screen.getByText(/Built-in hints \(AI is offline\)/i),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Loops & Off-By-One Boundary Reasoning/i),
@@ -181,7 +181,7 @@ describe("Phase 4 MentorPanel & TransferVerificationPanel", () => {
       verification_link_id: "99999999-9999-4999-8999-999999999999",
       source_problem_id: "22222222-2222-4222-8222-222222222222",
       transfer_problem_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-      transfer_problem_title: "Transfer Challenge: Inclusive Step Range Sum",
+      transfer_problem_title: "Solo Challenge: Inclusive Step Range Sum",
       transfer_problem_slug: "transfer-step-range-sum",
       skill_focus: "loops:inclusive_boundary",
       max_hints_allowed: 0,
@@ -201,7 +201,7 @@ describe("Phase 4 MentorPanel & TransferVerificationPanel", () => {
       />,
     );
     expect(
-      screen.getByText(/Independent Transfer Verification \(Locked\)/i),
+      screen.getByText(/Solo Challenge \(Locked\)/i),
     ).toBeInTheDocument();
 
     const verifiedAttempt: VerificationAttemptView = {
@@ -216,7 +216,7 @@ describe("Phase 4 MentorPanel & TransferVerificationPanel", () => {
       passed_tests: 4,
       total_tests: 4,
       summary_message:
-        "Independent transfer verified: passed 4/4 Judge0 tests with 0 hints.",
+        "Independent transfer verified: passed 4/4 tests passed with 0 hints.",
       created_at: "2026-11-20T00:05:00Z",
     };
 
@@ -239,6 +239,6 @@ describe("Phase 4 MentorPanel & TransferVerificationPanel", () => {
     expect(
       screen.getByText(/Verified Independent Understanding/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/4 \/ 4 Judge0 tests/i)).toBeInTheDocument();
+    expect(screen.getByText(/4 \/ 4 tests passed/i)).toBeInTheDocument();
   });
 });

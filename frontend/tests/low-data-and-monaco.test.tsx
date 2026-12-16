@@ -72,7 +72,7 @@ describe("Phase 1 Low-data mode, idle prefetch, SWR cache, and Monaco fallback",
       </LowDataProvider>,
     );
 
-    const toggle = screen.getByRole("switch", { name: /Toggle Low-data mode/i });
+    const toggle = screen.getByRole("switch", { name: /Toggle Data saver/i });
     expect(toggle).toHaveAttribute("aria-checked", "false");
     expect(document.documentElement.getAttribute("data-low-data")).toBeNull();
 

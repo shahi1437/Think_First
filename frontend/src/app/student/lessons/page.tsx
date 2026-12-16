@@ -60,7 +60,7 @@ export default async function StudentLessonsPage() {
               <p className="mt-2 max-w-2xl text-base leading-relaxed text-slate-600">
                 Learn {activeLanguageLabel} step-by-step in English or Bangla
                 with interactive visuals, predict-the-output challenges, and
-                real sandbox-executed guided exercises.
+                practice exercises that really run your code.
               </p>
             </div>
             <Badge variant="indigo">

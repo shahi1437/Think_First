@@ -30,7 +30,7 @@ export function LearningTracksSection({
           <h2 className="text-base font-bold text-slate-900">
             {isBn
               ? "চারটি লার্নিং ট্র্যাক (Four Learning Levels)"
-              : "Four Learning Tracks"}
+              : "Four Learning Paths"}
           </h2>
         </div>
         {trackStatus.recommended_track_slug ? (
@@ -43,7 +43,7 @@ export function LearningTracksSection({
           </Badge>
         ) : (
           <Badge variant="amber">
-            <span>Diagnostic Recommended for Verified Placement</span>
+            <span>Level Test recommended for Verified Placement</span>
           </Badge>
         )}
       </div>
@@ -106,7 +106,7 @@ export function LearningTracksSection({
                     {isActive
                       ? isBn
                         ? "সক্রিয় ট্র্যাক"
-                        : "Active Track"
+                        : "Learning Path"
                       : isBn
                         ? "এই ট্র্যাক নির্বাচন করো"
                         : "Select Track"}

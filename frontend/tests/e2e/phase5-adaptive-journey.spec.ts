@@ -94,24 +94,24 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
       page.getByText(/Student Learning Workspace|Adaptive Learning Dashboard/i),
     ).toBeVisible();
     await expect(
-      page.getByText(/Prerequisite-Aware Skill Graph/i),
+      page.getByText(/Skill Map/i),
     ).toBeVisible();
-    await expect(page.getByText(/Four Learning Tracks/i)).toBeVisible();
+    await expect(page.getByText(/Four Learning Paths/i)).toBeVisible();
 
     // 3. Open 8-Domain Adaptive Diagnostic from Dashboard Recommendation
     await page
-      .getByRole("link", { name: /Start 8-Domain Diagnostic/i })
+      .getByRole("link", { name: /Start Level Test/i })
       .click();
     await page.waitForURL("**/student/diagnostic");
 
     await page
-      .getByRole("button", { name: /Start Adaptive Diagnostic/i })
+      .getByRole("button", { name: /Start Level Test/i })
       .click();
 
     // Answer every adaptive question (MCQs + real Judge0 stretch execution checks) until completed
     for (let step = 0; step < 15; step++) {
       const doneVisible = await page
-        .getByText(/Diagnostic Completed — Evidence-Based Track Placement/i)
+        .getByText(/Level Test completed — Evidence-Based Track Placement/i)
         .isVisible();
       if (doneVisible) break;
 
@@ -120,7 +120,7 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
       const promptText = (await heading.textContent()) || "";
 
       const isCodeExec = await page
-        .getByText("Real Judge0 Execution Check", { exact: true })
+        .getByText("Real code check", { exact: true })
         .isVisible();
 
       if (isCodeExec) {
@@ -169,7 +169,7 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
 
     // 4. Verify Evidence-Based Track Placement & 8-Domain Summary
     await expect(
-      page.getByText(/Diagnostic Completed — Evidence-Based Track Placement/i),
+      page.getByText(/Level Test completed — Evidence-Based Track Placement/i),
     ).toBeVisible({ timeout: 45_000 });
     await expect(page.getByText(/Recommended Track:/i)).toBeVisible();
 
@@ -244,7 +244,7 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
     // 6. Return to Dashboard -> Verify Updated Skill Graph, Completed Lesson & Next Recommendation
     await page
       .getByRole("link", {
-        name: /View Updated Skill Graph & Next Recommendation/i,
+        name: /View Updated Skill Map & Next Recommendation/i,
       })
       .click();
     await page.waitForURL("**/student");

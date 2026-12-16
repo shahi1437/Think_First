@@ -82,12 +82,12 @@ class LearningHistoryService:
                     title_bn=f"লেসন: {ver.title_bn}",
                     summary_en=(
                         f"Status: {prog.status} · Reading: {'done' if prog.reading_completed else 'pending'} "
-                        f"· Judge0 Exercise: {'passed' if prog.exercise_passed else 'not passed'} "
+                        f"· Exercise: {'passed' if prog.exercise_passed else 'not passed'} "
                         f"({prog.exercise_attempts} run(s))"
                     ),
                     summary_bn=(
                         f"অবস্থা: {prog.status} · পড়া: {'সম্পন্ন' if prog.reading_completed else 'বাকি'} "
-                        f"· Judge0 অনুশীলন: {'পাস' if prog.exercise_passed else 'বাকি'} "
+                        f"· অনুশীলন: {'পাস' if prog.exercise_passed else 'বাকি'} "
                         f"({prog.exercise_attempts} বার চেষ্টা)"
                     ),
                     verdict_or_status=prog.status,
@@ -113,8 +113,8 @@ class LearningHistoryService:
                 LearningHistoryItemView(
                     id=f"diagnostic:{ds.id}",
                     category="diagnostic",
-                    title_en="8-Domain Adaptive Diagnostic Assessment",
-                    title_bn="৮-ডোমেইন অ্যাডাপ্টিভ ডায়াগনস্টিক অ্যাসেসমেন্ট",
+                    title_en="Level Test",
+                    title_bn="৮-ডোমেইন অ্যাডাপ্টিভ লেভেল টেস্ট অ্যাসেসমেন্ট",
                     summary_en=(
                         f"Status: {ds.status} · Recommended Track: {rec_track} "
                         f"· Adaptive follow-ups: {ds.adaptive_followups_added}"
@@ -141,7 +141,7 @@ class LearningHistoryService:
         provider_labels = {
             "onlinecompiler": ("OnlineCompiler Cloud", "OnlineCompiler ক্লাউড"),
             "piston": ("Piston Sandbox", "Piston স্যান্ডবক্স"),
-            "judge0": ("Judge0", "Judge0"),
+            "judge0": ("Code runner", "কোড রানার"),
         }
         for sub, prob, prob_ver in subs:
             raw_provider = str(getattr(sub, "execution_provider", None) or "judge0")
@@ -205,15 +205,13 @@ class LearningHistoryService:
         turns = await self._growth_repo.list_student_mentor_turns(student_id=user.id, limit=60)
         for turn, sess in turns:
             preview = turn.message_text.replace("\n", " ")[:150]
-            mode_label = (
-                "Live Gemini LLM" if turn.provider_mode == "live_llm" else "Socratic Fallback"
-            )
+            mode_label = "Live AI" if turn.provider_mode == "live_llm" else "Built-in hints"
             events.append(
                 LearningHistoryItemView(
                     id=f"mentor:{turn.id}",
                     category="mentor",
-                    title_en=f"Socratic AI Mentor ({mode_label})",
-                    title_bn=f"Socratic AI Mentor ({mode_label})",
+                    title_en=f"AI Helper ({mode_label})",
+                    title_bn=f"AI Helper ({mode_label})",
                     summary_en=f"[{turn.state_after}] {preview}",
                     summary_bn=f"[{turn.state_after}] {preview}",
                     verdict_or_status=turn.provider_mode,
@@ -257,13 +255,13 @@ class LearningHistoryService:
                     id=f"transfer:{att.id}",
                     category="transfer",
                     title_en="Independent Transfer Verification",
-                    title_bn="স্বাধীন ট্রান্সফার যাচাই",
+                    title_bn="একা চেষ্টা",
                     summary_en=(
-                        f"Outcome: {att.outcome} · Judge0: {att.verdict} "
+                        f"Outcome: {att.outcome} · {att.verdict} "
                         f"({att.passed_tests}/{att.total_tests}) · Hints used: {att.hints_used}"
                     ),
                     summary_bn=(
-                        f"ফলাফল: {att.outcome} · Judge0: {att.verdict} "
+                        f"ফলাফল: {att.outcome} · {att.verdict} "
                         f"({att.passed_tests}/{att.total_tests}) · হিন্ট: {att.hints_used}"
                     ),
                     verdict_or_status=att.outcome,
@@ -288,8 +286,8 @@ class LearningHistoryService:
                 LearningHistoryItemView(
                     id=f"skill:{tr.id}",
                     category="skill",
-                    title_en=f"Skill Graph: {tr.skill_slug} ({tr.from_state} -> {tr.to_state})",
-                    title_bn=f"Skill Graph: {tr.skill_slug} ({tr.from_state} -> {tr.to_state})",
+                    title_en=f"Skill Map: {tr.skill_slug} ({tr.from_state} -> {tr.to_state})",
+                    title_bn=f"দক্ষতার ম্যাপ: {tr.skill_slug} ({tr.from_state} -> {tr.to_state})",
                     summary_en=tr.reason,
                     summary_bn=tr.reason,
                     verdict_or_status=tr.to_state,
@@ -313,7 +311,7 @@ class LearningHistoryService:
                 LearningHistoryItemView(
                     id=f"daily_plan:{t.id}",
                     category="daily_plan",
-                    title_en=f"Daily Plan Completed: {t.title_en}",
+                    title_en=f"Today’s Task done: {t.title_en}",
                     title_bn=f"দৈনিক পরিকল্পনা সম্পন্ন: {t.title_bn}",
                     summary_en=t.reason_en,
                     summary_bn=t.reason_bn,
@@ -334,8 +332,8 @@ class LearningHistoryService:
                 LearningHistoryItemView(
                     id=f"retention:{ra.id}",
                     category="retention",
-                    title_en=f"Retention Check ({ra.skill_slug}): {ra.outcome}",
-                    title_bn=f"রিটেনশন যাচাই ({ra.skill_slug}): {ra.outcome}",
+                    title_en=f"Quick Review ({ra.skill_slug}): {ra.outcome}",
+                    title_bn=f"ঝালাই ({ra.skill_slug}): {ra.outcome}",
                     summary_en=ra.summary_message,
                     summary_bn=ra.summary_message,
                     verdict_or_status=ra.outcome,

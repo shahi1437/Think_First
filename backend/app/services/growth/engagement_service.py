@@ -83,21 +83,21 @@ BADGE_DEFINITIONS: tuple[BadgeDefinition, ...] = (
     ),
     BadgeDefinition(
         "streak_3",
-        "3-Day Streak",
+        "3-Day Run",
         "৩ দিনের ধারা",
         "Practiced for 3 consecutive days.",
         "টানা ৩ দিন অনুশীলন করেছেন।",
     ),
     BadgeDefinition(
         "streak_7",
-        "7-Day Streak",
+        "7-Day Run",
         "৭ দিনের ধারা",  # noqa: RUF001
         "Practiced for 7 consecutive days.",
         "টানা ৭ দিন অনুশীলন করেছেন।",  # noqa: RUF001
     ),
     BadgeDefinition(
         "streak_30",
-        "30-Day Streak",
+        "30-Day Run",
         "৩০ দিনের ধারা",
         "Practiced for 30 consecutive days.",
         "টানা ৩০ দিন অনুশীলন করেছেন।",
@@ -113,15 +113,15 @@ BADGE_DEFINITIONS: tuple[BadgeDefinition, ...] = (
         "transfer_master",
         "Transfer Master",
         "নতুন সমস্যায় দক্ষ",
-        "Passed a transfer check on a fresh problem.",
+        "Passed a Solo Challenge on a new problem.",
         "নতুন সমস্যায় পরীক্ষা সফলভাবে উত্তীর্ণ হয়েছেন।",
     ),
     BadgeDefinition(
         "retention_keeper",
-        "Retention Keeper",
-        "স্মরণ রক্ষক",
-        "Passed a 24h+ retention verification check.",
-        "২৪ ঘণ্টা পরের স্মরণ পরীক্ষা উত্তীর্ণ হয়েছেন।",
+        "Memory Keeper",
+        "মনে রাখার ওস্তাদ",
+        "Passed a Quick Review after 24 hours.",
+        "২৪ ঘণ্টা পরের ঝালাই উত্তীর্ণ হয়েছেন।",
     ),
     BadgeDefinition(
         "bug_hunter",

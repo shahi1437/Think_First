@@ -42,19 +42,19 @@ const PANEL_HEADINGS: Record<"teal" | "indigo" | "slate", { kicker: string; head
 
 const DEFAULT_HIGHLIGHTS: Record<"teal" | "indigo" | "slate", string[]> = {
   teal: [
-    "Learn Python, JavaScript, C, C++, and Java with isolated sandbox tests",
-    "Diagnose mistakes with ML classification and Socratic EN/BN guidance",
-    "Track Learning DNA, adaptive daily plans, and 24-hour spaced retention",
+    "Learn Python, JavaScript, C, C++, and Java with real code tests",
+    "Diagnose mistakes with ML classification and guiding questions in Bangla and English",
+    "See My Skills, Today’s Tasks and Quick Reviews in one place",
   ],
   indigo: [
     "Manage classes, enrollment codes, and pinned coding assignments",
-    "Inspect Judge0 execution attempts, revision requests, and rubrics",
+    "See code attempts, revision requests, and rubrics",
     "Monitor class misconceptions and student progress with strict isolation",
   ],
   slate: [
     "Manage platform users, Teacher invitations, and RBAC authorizations",
-    "Author and Judge0-validate problems, lessons, diagnostics, and RAG docs",
-    "Monitor live PostgreSQL, sandbox execution, ML, and audit telemetry",
+    "Create and check problems, lessons, tests and AI sources",
+    "Watch the database, code runner, AI and activity log",
   ],
 };
 

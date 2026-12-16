@@ -76,7 +76,7 @@ export function GrowthAndClassroomLinks({
               </Badge>
             </div>
             <h3 className="mt-2.5 text-sm font-bold text-slate-900">
-              {isBn ? "অ্যাডাপ্টিভ দৈনিক পরিকল্পনা" : "Adaptive Daily Plan"}
+              {isBn ? "আজকের কাজ" : "Today’s Tasks"}
             </h3>
             <p className="mt-1 text-xs text-slate-600">
               {dailyPlanSummary
@@ -106,12 +106,12 @@ export function GrowthAndClassroomLinks({
               </Badge>
             </div>
             <h3 className="mt-2.5 text-sm font-bold text-slate-900">
-              {isBn ? "লার্নিং ডিএনএ" : "Learning DNA"}
+              {isBn ? "আমার দক্ষতা" : "My Skills"}
             </h3>
             <p className="mt-1 text-xs text-slate-600">
               {isBn
-                ? "ট্রেসিং, কোডিং, ডিবাগিং, টেস্টিং, ট্রান্সফার ও রিটেনশন"
-                : "Tracing, coding, debugging, testing, transfer & retention"}
+                ? "ট্রেসিং, কোডিং, ডিবাগিং, টেস্টিং, একা চেষ্টা ও ঝালাই"
+                : "Tracing, coding, debugging, testing, solo work & memory"}
             </p>
           </div>
           <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-indigo-700">
@@ -135,21 +135,21 @@ export function GrowthAndClassroomLinks({
                 }
               >
                 {retentionSummary
-                  ? `${retentionSummary.dueCount} due · ${retentionSummary.retainedSkillsCount} retained`
+                  ? `${retentionSummary.dueCount} due · ${retentionSummary.retainedSkillsCount} remembered`
                   : "24h Spaced"}
               </Badge>
             </div>
             <h3 className="mt-2.5 text-sm font-bold text-slate-900">
-              {isBn ? "রিটেনশন যাচাই" : "Retention Verification"}
+              {isBn ? "ঝালাই" : "Quick Review"}
             </h3>
             <p className="mt-1 text-xs text-slate-600">
               {isBn
-                ? "২৪ ঘণ্টা পর আসল Judge0 যাচাই"
-                : "Delayed Judge0 checks (>=24h) before Retained"}
+                ? "২৪ ঘণ্টা পর আবার দেখো মনে আছে কি না"
+                : "Check again after 24 hours to show you still remember"}
             </p>
           </div>
           <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-indigo-700">
-            {isBn ? "যাচাই করুন" : "Check Retention"}
+            {isBn ? "যাচাই করুন" : "Start review"}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
         </Link>
@@ -168,8 +168,8 @@ export function GrowthAndClassroomLinks({
             </h3>
             <p className="mt-1 text-xs text-slate-600">
               {isBn
-                ? "লেসন, Judge0, মেন্টর, হিন্ট ও ট্রান্সফার অনুসন্ধান"
-                : "Searchable log of lessons, Judge0, mentor & skills"}
+                ? "লেসন, কোড, AI সহকারী, হিন্ট ও একা চেষ্টা অনুসন্ধান"
+                : "Search your lessons, code runs and AI help"}
             </p>
           </div>
           <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-indigo-700">
@@ -193,7 +193,7 @@ export function GrowthAndClassroomLinks({
                   : `${activeLanguageLabel} Guided Lessons (${lessonsTotal} Topics)`}
               </h3>
               <p className="text-xs text-slate-600">
-                Bilingual concepts, interactive examples &amp; real Judge0
+                Bilingual concepts, interactive examples &amp; real code runs
                 exercises
               </p>
             </div>
@@ -213,11 +213,11 @@ export function GrowthAndClassroomLinks({
             <div>
               <h3 className="text-sm font-bold text-slate-900">
                 {isBn
-                  ? "প্রবলেম ব্যাংক ও Socratic AI ডিবাগার"
-                  : "Problem Bank & Socratic AI Debugger"}
+                  ? "অনুশীলন ও AI সহকারী"
+                  : "Practice & AI Helper"}
               </h3>
               <p className="text-xs text-slate-600">
-                Real code execution, error diagnosis &amp; transfer checks
+                Real code execution, error diagnosis &amp; Solo Challenges
               </p>
             </div>
           </div>

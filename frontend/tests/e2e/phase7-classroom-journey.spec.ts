@@ -189,7 +189,7 @@ test.describe("Phase 7 Complete Teacher Classroom, Assignment, Judge0 & Grading 
       .getByLabel(/Notes \/ Explanation for Teacher/i)
       .fill("Fixed range(a, b + 1) to include upper bound b.");
     await studentPage
-      .getByRole("button", { name: /Submit Assignment to Judge0/i })
+      .getByRole("button", { name: /Submit Assignment/i })
       .click();
 
     await expect(
@@ -232,7 +232,7 @@ test.describe("Phase 7 Complete Teacher Classroom, Assignment, Judge0 & Grading 
       .getByLabel(/Notes \/ Explanation for Teacher/i)
       .fill("Resubmitted after revision request.");
     await studentPage
-      .getByRole("button", { name: /Submit Assignment to Judge0/i })
+      .getByRole("button", { name: /Submit Assignment/i })
       .click();
     await expect(
       studentPage.getByText(/Assignment Attempt #2 Recorded/i),

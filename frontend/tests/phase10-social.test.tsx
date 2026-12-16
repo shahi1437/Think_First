@@ -83,7 +83,7 @@ describe("Phase 10 Privacy-First Leaderboard & Study Groups", () => {
     });
     expect(optInSwitch).toHaveAttribute("aria-checked", "false");
     expect(screen.getByText("Tariq Hasan")).toBeInTheDocument();
-    expect(screen.getByText("90 XP")).toBeInTheDocument();
+    expect(screen.getByText("90 points")).toBeInTheDocument();
 
     // Switch to Study Groups tab
     fireEvent.click(screen.getByRole("tab", { name: /Study Groups/i }));

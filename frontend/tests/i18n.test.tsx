@@ -81,7 +81,7 @@ describe("Phase 3 bilingual i18n foundation", () => {
   it("maps backend error codes and supports optional Bangla digits and English hints", () => {
     expect(translateErrorCode("en", "RATE_LIMITED")).toMatch(/Too many requests/i);
     expect(translateErrorCode("bn", "RATE_LIMITED")).toContain("অনেক অনুরোধ");
-    expect(translateErrorCode("bn", "TRANSFER_LOCKED")).toContain("নতুন সমস্যায় পরীক্ষা");
+    expect(translateErrorCode("bn", "TRANSFER_LOCKED")).toContain("একা চেষ্টা");
 
     expect(translateWithHint("bn", "nav.practice", true)).toEqual({
       primary: "অনুশীলন",

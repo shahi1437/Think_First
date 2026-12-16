@@ -77,7 +77,7 @@ describe("Design System, Theme Switching & Lightweight 3D Showcases", () => {
       "aria-expanded",
       "false",
     );
-    expect(screen.getByText(/Socratic AI Mentor/i)).toBeInTheDocument();
+    expect(screen.getByText(/AI Helper/i)).toBeInTheDocument();
   });
 
   it("supports WAI-ARIA keyboard tab navigation and linked tabpanel in HeroWorkspace3D", () => {

@@ -47,13 +47,13 @@ interface MentorPanelProps {
 const STATE_LABELS: Record<string, string> = {
   awaiting_submission: "Run Code First",
   diagnosing: "Diagnosing",
-  asking_question: "Socratic Question",
+  asking_question: "Guiding question",
   awaiting_student_response: "Your Reasoning",
   giving_hint: "Hint Provided",
   awaiting_revision: "Revise & Re-Run",
-  verifying: "Ready for Transfer Check",
+  verifying: "Ready for Solo Challenge",
   completed: "Completed",
-  fallback: "Guided Fallback",
+  fallback: "Built-in hints",
 };
 
 export function MentorPanel({
@@ -197,7 +197,7 @@ export function MentorPanel({
         <div className="flex flex-wrap items-center gap-2">
           <Bot className="h-4 w-4 text-indigo-700" aria-hidden="true" />
           <h3 className="text-sm font-bold text-indigo-950">
-            Socratic AI Mentor
+            AI Helper
           </h3>
           {session ? (
             <>
@@ -210,7 +210,7 @@ export function MentorPanel({
                 <span>
                   {session.provider_mode === "live_llm"
                     ? "Live LLM"
-                    : "Deterministic Socratic Fallback"}
+                    : "Built-in hints (AI is offline)"}
                 </span>
               </Badge>
               <Badge variant="indigo">
@@ -276,8 +276,8 @@ export function MentorPanel({
 
       {!latestSubmissionId ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-xs text-slate-600">
-          Run or submit your code on Judge0 first. The ML error classifier and
-          Socratic AI Mentor analyze real execution evidence — never guesses.
+          Run or submit your code first. The mistake finder and
+          AI Helper analyze real execution evidence — never guesses.
         </div>
       ) : null}
 
@@ -317,7 +317,7 @@ export function MentorPanel({
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 {diagnosis.diagnosis_source === "rule_based"
                   ? `Rule-Based Error Diagnosis (${diagnosis.model_version})`
-                  : `ML Error Diagnosis (${diagnosis.model_version})`}
+                  : `What Went Wrong (${diagnosis.model_version})`}
               </span>
               <Badge variant="neutral">
                 {getLanguageShortLabel(diagnosis.language_slug)}
@@ -413,7 +413,7 @@ export function MentorPanel({
           {citations.length === 0 ? (
             <p className="mt-2 text-xs text-slate-600">
               No approved knowledge excerpt crossed the relevance threshold for
-              this run — guidance relies directly on Judge0 execution evidence
+              this run — guidance uses your test results directly
               with zero fabricated citations.
             </p>
           ) : showAllCitations ? (
@@ -484,7 +484,7 @@ export function MentorPanel({
       {/* Socratic Conversation Log */}
       {session && session.turns.length > 0 ? (
         <div
-          aria-label="Socratic dialogue history"
+          aria-label="AI Helper conversation"
           className="max-h-72 space-y-2.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3"
         >
           {session.turns.map((turn) => {

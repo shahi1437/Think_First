@@ -97,7 +97,7 @@ describe("Phase 4 Adaptive Learning Journey & Multi-Language Transfer", () => {
           title_en: "Foundation Lesson 2: Input & Conditions",
           title_bn: "ফাউন্ডেশন লেসন ২: ইনপুট ও শর্ত",
           reason_en:
-            "Complete 1 more foundation lesson to unlock your quick 4-domain Readiness Check.",
+            "Complete 1 more foundation lesson to unlock your quick 4-domain Quick Check.",
           reason_bn:
             "আর ১টি ফাউন্ডেশন লেসন সম্পন্ন করলেই শর্ট রেডিনেস চেক খুলে যাবে।",
           evidence_factors: ["foundation_progress:1/2"],
@@ -200,14 +200,14 @@ describe("Phase 4 Adaptive Learning Journey & Multi-Language Transfer", () => {
     );
 
     expect(
-      screen.getByText(/Short Python 3 Foundation Readiness Check/i),
+      screen.getByText(/Short Python 3 Quick Check/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Full 8-Domain Python 3 Adaptive Diagnostic/i),
+      screen.getByText(/Full 8-Domain Python 3 Level Test/i),
     ).toBeInTheDocument();
 
     fireEvent.click(
-      screen.getByRole("button", { name: /Start Short Readiness Check/i }),
+      screen.getByRole("button", { name: /Start Quick Check/i }),
     );
 
     await waitFor(() => {
@@ -308,7 +308,7 @@ describe("Phase 4 Adaptive Learning Journey & Multi-Language Transfer", () => {
         screen.getByText(/Minimum Temperature Reading/i),
       ).toBeInTheDocument();
       expect(
-        screen.getByText(/Transfer Challenge Editor \(JavaScript/i),
+        screen.getByText(/Solo Challenge editor \(JavaScript/i),
       ).toBeInTheDocument();
     });
 

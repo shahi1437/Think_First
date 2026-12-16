@@ -203,8 +203,8 @@ export function PushNotificationCard({
           </div>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             {isBn
-              ? "স্ট্রিক, স্মরণ পরীক্ষা ও অ্যাসাইনমেন্টের জন্য বিনামূল্যে রিমাইন্ডার পান। নিরব সময় (রাত ১০টা–সকাল ৭টা) মেনে চলে।"
-              : "Get free opt-in reminders for streaks, retention checks, and assignments. Quiet hours (22:00–07:00) are always respected."}
+              ? "টানা দিন, স্মরণ পরীক্ষা ও অ্যাসাইনমেন্টের জন্য বিনামূল্যে রিমাইন্ডার পান। নিরব সময় (রাত ১০টা–সকাল ৭টা) মেনে চলে।"
+              : "Get free opt-in reminders for streaks, reviews, and assignments. Quiet hours (22:00–07:00) are always respected."}
           </p>
         </div>
 
@@ -267,12 +267,12 @@ export function PushNotificationCard({
             [
               {
                 key: "streak_reminders",
-                en: "Streak reminders",
+                en: "Days-in-a-row reminders",
                 bn: "টানা দিন রিমাইন্ডার",
               },
               {
                 key: "retention_reminders",
-                en: "24h Retention check alerts",
+                en: "Quick Review alerts",
                 bn: "স্মরণ পরীক্ষা অ্যালার্ট",
               },
               {
