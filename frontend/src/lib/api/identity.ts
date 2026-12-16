@@ -334,6 +334,20 @@ export async function updateUserPreferences(
   return userMeResponseSchema.parse(await response.json());
 }
 
+/** Returns the signed-in person's own data as a JSON file. */
+export async function downloadMyData(
+  accessToken: string,
+  baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+): Promise<Blob> {
+  const res = await safeFetch(`${baseUrl}/api/v1/users/me/export`, {
+    headers: authHeaders(accessToken),
+    cache: "no-store",
+  });
+  if (!res.ok) throw await parseErrorResponse(res);
+  const text = JSON.stringify(await res.json(), null, 2);
+  return new Blob([text], { type: "application/json" });
+}
+
 /** Permanently deletes the signed-in student's account. The server checks the password. */
 export async function deleteMyAccount(
   accessToken: string,

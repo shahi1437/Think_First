@@ -43,3 +43,16 @@ export const studyGroupViewSchema = z.object({
   created_at: z.string(),
 });
 export type StudyGroupView = z.infer<typeof studyGroupViewSchema>;
+
+export const socialReportViewSchema = z.object({
+  id: z.string(),
+  status: z.enum(["open", "reviewed", "dismissed"]),
+  reason: z.string(),
+  reporter_name: z.string(),
+  target_user_id: z.string().nullable(),
+  target_user_name: z.string().nullable(),
+  group_id: z.string().nullable(),
+  group_name: z.string().nullable(),
+  created_at: z.string(),
+});
+export type SocialReportView = z.infer<typeof socialReportViewSchema>;

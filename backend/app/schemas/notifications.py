@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any, Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.identity import RoleName
 
@@ -92,13 +93,45 @@ class PushPublicConfigView(BaseModel):
     web_push_enabled: bool = False
 
 
+# The server POSTs to this address, so it must never be one that a user picked freely.
+_PUSH_SERVICE_HOSTS = (
+    "fcm.googleapis.com",
+    "push.services.mozilla.com",
+    "push.apple.com",
+    "notify.windows.com",
+)
+
+
+def is_push_service_url(endpoint: str) -> bool:
+    """Return True only for HTTPS endpoints of the known browser push services."""
+    try:
+        parts = urlsplit(endpoint)
+        port = parts.port
+    except ValueError:
+        return False
+    host = (parts.hostname or "").lower()
+    return (
+        parts.scheme == "https"
+        and port in (None, 443)
+        and parts.username is None
+        and parts.password is None
+        and any(host == known or host.endswith(f".{known}") for known in _PUSH_SERVICE_HOSTS)
+    )
+
+
 class PushSubscriptionCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     platform: PushPlatform
     endpoint_or_token: str = Field(..., min_length=16, max_length=2048)
-    keys: dict[str, str] = Field(default_factory=dict)
+    keys: dict[str, str] = Field(default_factory=dict, max_length=4)
     locale: Literal["en", "bn"] = "en"
+
+    @model_validator(mode="after")
+    def _web_endpoint_must_be_a_push_service(self) -> PushSubscriptionCreateRequest:
+        if self.platform == "web" and not is_push_service_url(self.endpoint_or_token.strip()):
+            raise ValueError("endpoint_or_token must be a browser push service URL.")
+        return self
 
 
 class PushSubscriptionDeleteRequest(BaseModel):

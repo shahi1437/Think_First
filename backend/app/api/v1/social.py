@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
 from app.api.v1.deps import get_social_service, require_roles
 from app.repositories.identity import UserRecord
@@ -13,6 +14,8 @@ from app.schemas.social import (
     SocialModerationRequest,
     SocialPrivacyUpdateRequest,
     SocialReportRequest,
+    SocialReportResolveRequest,
+    SocialReportView,
     StudyGroupCreateRequest,
     StudyGroupJoinRequest,
     StudyGroupView,
@@ -23,6 +26,7 @@ from app.services.social.service import SocialService
 social_router = APIRouter(prefix="/social", tags=["social-v2"])
 
 _ANY_ROLE = require_roles("student", "teacher", "admin")
+_ADMIN_ONLY = require_roles("admin")
 _MODERATOR_ROLES = require_roles("teacher", "admin")
 
 
@@ -108,6 +112,28 @@ async def report_social_abuse(
 ) -> dict[str, str]:
     """Submit a safety report for moderation review."""
     return await service.submit_report(user=user, payload=payload)
+
+
+@social_router.get("/reports", response_model=list[SocialReportView])
+async def list_social_reports(
+    report_status: Literal["open", "reviewed", "dismissed"] = Query(default="open", alias="status"),
+    limit: int = Query(default=50, ge=1, le=100),
+    _admin: UserRecord = Depends(_ADMIN_ONLY),
+    service: SocialService = Depends(get_social_service),
+) -> list[SocialReportView]:
+    """List safety reports for an admin to review."""
+    return await service.list_reports(status=report_status, limit=limit)
+
+
+@social_router.post("/reports/{report_id}/resolve")
+async def resolve_social_report(
+    report_id: UUID,
+    payload: SocialReportResolveRequest,
+    admin: UserRecord = Depends(_ADMIN_ONLY),
+    service: SocialService = Depends(get_social_service),
+) -> dict[str, str]:
+    """Close a safety report as handled or dismissed."""
+    return await service.resolve_report(admin=admin, report_id=report_id, status=payload.status)
 
 
 @social_router.post("/study-groups/{group_id}/moderate")

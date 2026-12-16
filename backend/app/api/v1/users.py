@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,6 +24,7 @@ from app.schemas.identity import (
     UserPreferencesUpdate,
 )
 from app.services.account_deletion import AccountDeletionService
+from app.services.account_export import AccountExportService
 from app.services.identity.service import IdentityService
 
 ML_DATA_CONSENT_EVENT_TYPE = "ml_data_consent_updated"
@@ -51,6 +54,15 @@ async def delete_users_me(
     await AccountDeletionService(session, settings).delete(
         current_user, payload.password.get_secret_value()
     )
+
+
+@users_router.get("/me/export")
+async def export_users_me(
+    current_user: UserRecord = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, Any]:
+    """Return a copy of the signed-in person's own data."""
+    return await AccountExportService(session).export(current_user)
 
 
 @users_router.post("/me/verify-portal", response_model=UserMeResponse)

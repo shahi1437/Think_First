@@ -115,7 +115,10 @@ PUBLIC_DEMO_PROBLEM = DemoProblemView(
 
 
 def _client_ip_key(request: Request) -> str:
-    host = request.client.host if request.client else "unknown"
+    # Resolved by the app middleware, which only trusts configured proxies.
+    host = getattr(request.state, "client_ip", None) or (
+        request.client.host if request.client else "unknown"
+    )
     return f"demo-run:{host}"
 
 

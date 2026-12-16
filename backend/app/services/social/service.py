@@ -6,11 +6,13 @@ import hashlib
 import re
 import secrets
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.core.errors import AppError
 from app.core.rate_limit import InMemorySlidingWindowRateLimiter
@@ -30,6 +32,7 @@ from app.schemas.social import (
     LeaderboardEntryView,
     SocialModerationRequest,
     SocialReportRequest,
+    SocialReportView,
     StudyGroupCreateRequest,
     StudyGroupView,
     WeeklyLeaderboardView,
@@ -37,6 +40,7 @@ from app.schemas.social import (
 from app.services.growth.engagement_service import iso_week_key
 
 _JOIN_CODE_RATE_LIMITER = InMemorySlidingWindowRateLimiter(window_seconds=60.0, max_keys=4096)
+_REPORT_RATE_LIMITER = InMemorySlidingWindowRateLimiter(window_seconds=3600.0, max_keys=4096)
 _GROUP_CREATE_RATE_LIMITER = InMemorySlidingWindowRateLimiter(window_seconds=3600.0, max_keys=4096)
 
 # Concise EN + BN profanity blocklist for group names & titles (whole-word / normalized substring)
@@ -306,6 +310,9 @@ class SocialService:
                 message="You can own at most 5 active study groups.",
             )
 
+        if payload.course_id is not None:
+            await self._require_course_access(user, payload.course_id)
+
         plain_code = generate_invite_code()
         group = StudyGroup(
             name=payload.name.strip(),
@@ -325,6 +332,31 @@ class SocialService:
         view.invite_code_plain = plain_code
         return view
 
+    async def _require_course_access(self, user: UserRecord, course_id: UUID) -> None:
+        """Only the class teacher, its active students or an admin may link a group to a class."""
+        if "admin" in user.roles and await self._session.get(Course, course_id) is not None:
+            return
+        allowed = (
+            await self._session.execute(
+                select(Course.id)
+                .outerjoin(
+                    CourseMembership,
+                    (CourseMembership.course_id == Course.id)
+                    & (CourseMembership.student_id == user.id)
+                    & (CourseMembership.status == "active"),
+                )
+                .where(
+                    Course.id == course_id,
+                    or_(Course.teacher_id == user.id, CourseMembership.student_id.is_not(None)),
+                )
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if allowed is None:
+            raise AppError(
+                status_code=404, code="course_not_found", message="This class was not found."
+            )
+
     async def join_study_group(self, *, user: UserRecord, invite_code: str) -> StudyGroupView:
         decision = _JOIN_CODE_RATE_LIMITER.check(f"sg-join:{user.id}", limit=10)
         if not decision.allowed:
@@ -337,10 +369,12 @@ class SocialService:
         code_hash = hash_invite_code(invite_code)
         group = (
             await self._session.execute(
-                select(StudyGroup).where(
+                select(StudyGroup)
+                .where(
                     StudyGroup.invite_code_hash == code_hash,
                     StudyGroup.is_archived.is_(False),
                 )
+                .with_for_update()  # two people cannot take the last place
             )
         ).scalar_one_or_none()
         if group is None:
@@ -531,9 +565,18 @@ class SocialService:
             created_at=group.created_at,
         )
 
+    async def _require_profile(self, user_id: UUID) -> Profile:
+        profile = await self._session.get(Profile, user_id)
+        if profile is None:
+            raise AppError(
+                status_code=404, code="social_user_not_found", message="This user was not found."
+            )
+        return profile
+
     async def block_user(self, *, user: UserRecord, target_user_id: UUID) -> dict[str, bool]:
         if target_user_id == user.id:
             raise AppError(status_code=400, code="cannot_block_self", message="Cannot block self.")
+        await self._require_profile(target_user_id)
         stmt = (
             pg_insert(SocialBlock)
             .values(blocker_user_id=user.id, blocked_user_id=target_user_id)
@@ -552,6 +595,21 @@ class SocialService:
                 code="report_target_required",
                 message="Specify either a user or a study group to report.",
             )
+        if not _REPORT_RATE_LIMITER.check(f"report:{user.id}", limit=10).allowed:
+            raise AppError(
+                status_code=429,
+                code="social_report_rate_limited",
+                message="You have sent many reports recently. Please try again later.",
+            )
+        if payload.target_user_id is not None:
+            await self._require_profile(payload.target_user_id)
+        if (
+            payload.group_id is not None
+            and await self._session.get(StudyGroup, payload.group_id) is None
+        ):
+            raise AppError(
+                status_code=404, code="study_group_not_found", message="Study group not found."
+            )
         report = SocialReport(
             reporter_user_id=user.id,
             target_user_id=payload.target_user_id,
@@ -563,6 +621,62 @@ class SocialService:
         await self._session.commit()
         await self._session.refresh(report)
         return {"report_id": str(report.id), "status": report.status}
+
+    async def list_reports(
+        self, *, status: Literal["open", "reviewed", "dismissed"], limit: int
+    ) -> list[SocialReportView]:
+        """List safety reports, newest first, with the names a moderator needs."""
+        reporter, target = aliased(Profile), aliased(Profile)
+        rows = (
+            await self._session.execute(
+                select(SocialReport, reporter.full_name, target.full_name, StudyGroup.name)
+                .outerjoin(reporter, reporter.id == SocialReport.reporter_user_id)
+                .outerjoin(target, target.id == SocialReport.target_user_id)
+                .outerjoin(StudyGroup, StudyGroup.id == SocialReport.group_id)
+                .where(SocialReport.status == status)
+                .order_by(SocialReport.created_at.desc())
+                .limit(limit)
+            )
+        ).all()
+        return [
+            SocialReportView(
+                id=report.id,
+                status=status,
+                reason=report.reason,
+                reporter_name=_safe_display_name(reporter_name),
+                target_user_id=report.target_user_id,
+                target_user_name=(
+                    _safe_display_name(target_name) if report.target_user_id else None
+                ),
+                group_id=report.group_id,
+                group_name=group_name,
+                created_at=report.created_at,
+            )
+            for report, reporter_name, target_name, group_name in rows
+        ]
+
+    async def resolve_report(
+        self, *, admin: UserRecord, report_id: UUID, status: Literal["reviewed", "dismissed"]
+    ) -> dict[str, str]:
+        """Close a safety report and record who closed it."""
+        report = await self._session.get(SocialReport, report_id)
+        if report is None:
+            raise AppError(
+                status_code=404, code="social_report_not_found", message="Report not found."
+            )
+        report.status = status
+        report.reviewed_by = admin.id
+        self._session.add(
+            AuditLog(
+                actor_user_id=admin.id,
+                action=f"social.report.{status}",
+                target_type="social_report",
+                target_id=str(report.id),
+                metadata_json={},
+            )
+        )
+        await self._session.commit()
+        return {"report_id": str(report.id), "status": status}
 
     async def moderate_group(
         self,
@@ -599,6 +713,12 @@ class SocialService:
                     status_code=422,
                     code="target_user_required",
                     message="target_user_id is required when removing a member.",
+                )
+            if payload.target_user_id == group.owner_user_id:
+                raise AppError(
+                    status_code=409,
+                    code="cannot_remove_group_owner",
+                    message="The group owner cannot be removed. Close the group instead.",
                 )
             await self._session.execute(
                 delete(StudyGroupMember).where(

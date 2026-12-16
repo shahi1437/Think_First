@@ -36,6 +36,7 @@ export const POLICIES: Record<PolicyName, { en: PolicyText; bn: PolicyText }> = 
             "Render and Vercel run the website and its server.",
             "OnlineCompiler runs your code. It receives the code and its input.",
             "Google Gemini writes AI Helper replies when the live AI is on. It receives your code, test results and the question you asked.",
+            "Sentry may receive technical error reports. We remove names, emails, code and passwords first.",
             "Your browser or phone maker delivers notifications you turned on.",
           ],
         },
@@ -58,7 +59,7 @@ export const POLICIES: Record<PolicyName, { en: PolicyText; bn: PolicyText }> = 
         },
         {
           heading: "Your choices",
-          body: "You can change your profile, turn off reminders, hide from Top Learners, leave a group, or delete your account at any time. If you are a child, ask a parent or teacher before you sign up.",
+          body: "You can change your profile, turn off reminders, hide from Top Learners, leave a group, download a copy of your data, or delete your account at any time. If you are a child, ask a parent or teacher before you sign up.",
         },
       ],
     },
@@ -90,6 +91,7 @@ export const POLICIES: Record<PolicyName, { en: PolicyText; bn: PolicyText }> = 
             "Render ও Vercel ওয়েবসাইট আর সার্ভার চালায়।",
             "OnlineCompiler তোমার কোড চালায়। তাই কোড ও ইনপুট তাদের কাছে যায়।",
             "লাইভ AI চালু থাকলে Google Gemini উত্তর লেখে। তোমার কোড, টেস্টের ফল ও প্রশ্ন তাদের কাছে যায়।",
+            "Sentry-তে কারিগরি ত্রুটির খবর যেতে পারে। তার আগে নাম, ইমেইল, কোড ও পাসওয়ার্ড বাদ দেওয়া হয়।",
             "নোটিফিকেশন চালু করলে তোমার ব্রাউজার বা ফোন কোম্পানি সেটা পৌঁছে দেয়।",
           ],
         },
@@ -112,7 +114,7 @@ export const POLICIES: Record<PolicyName, { en: PolicyText; bn: PolicyText }> = 
         },
         {
           heading: "তোমার হাতে যা আছে",
-          body: "যেকোনো সময় প্রোফাইল বদলাতে, রিমাইন্ডার বন্ধ করতে, সেরা তালিকা থেকে সরে যেতে, দল ছাড়তে বা অ্যাকাউন্ট মুছতে পারো। তুমি ছোট হলে অ্যাকাউন্ট খোলার আগে মা-বাবা বা শিক্ষককে জিজ্ঞেস করো।",
+          body: "যেকোনো সময় প্রোফাইল বদলাতে, রিমাইন্ডার বন্ধ করতে, সেরা তালিকা থেকে সরে যেতে, দল ছাড়তে, নিজের তথ্য ডাউনলোড করতে বা অ্যাকাউন্ট মুছতে পারো। তুমি ছোট হলে অ্যাকাউন্ট খোলার আগে মা-বাবা বা শিক্ষককে জিজ্ঞেস করো।",
         },
       ],
     },

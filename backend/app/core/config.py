@@ -201,6 +201,8 @@ class Settings(BaseSettings):
     trusted_proxy_cidrs: Annotated[list[str], NoDecode] = Field(default_factory=list)
     trusted_proxy_hops: int = Field(default=1, ge=1, le=10)
     trusted_proxy_client_ip_header: str | None = None
+    # Optional error reporting (Sentry free plan). Empty means off.
+    sentry_dsn: SecretStr | None = None
     max_request_body_bytes: int = 2_097_152
     slow_request_threshold_ms: float = 2500.0
 

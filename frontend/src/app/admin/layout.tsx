@@ -40,6 +40,7 @@ export default async function AdminLayout({
         { href: "/admin/curriculum", label: "Manage Lessons" },
         { href: "/admin/diagnostics", label: "Tests & AI Sources" },
         { href: "/admin/audit", label: "Users & Activity Log" },
+        { href: "/admin/reports", label: "Reports" },
         { href: "/admin/security", label: "Security & Logins" },
         { href: "/admin/operations", label: "System Status" },
       ]}

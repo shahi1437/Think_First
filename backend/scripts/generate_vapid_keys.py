@@ -35,7 +35,7 @@ def main() -> None:
     print("# Add these to your deployment secrets (NEVER commit them):")
     print(f"VAPID_PUBLIC_KEY={pub}")
     print(f"VAPID_PRIVATE_KEY={priv}")
-    print("VAPID_SUBJECT=mailto:support@thinkfirst.app")
+    print("VAPID_SUBJECT=https://think-first-pi.vercel.app")
     print(f"NEXT_PUBLIC_VAPID_PUBLIC_KEY={pub}")
 
 

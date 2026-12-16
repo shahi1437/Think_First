@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { DownloadDataButton } from "@/features/profile/download-data-button";
 import { DeleteAccountPanel } from "@/features/profile/delete-account-panel";
 import { ProfileSkeleton } from "@/components/ui/skeleton";
 import {
@@ -558,6 +559,7 @@ export function ProfileEditor({
     <section id="account-settings" aria-labelledby="account-settings-heading" className="scroll-mt-20 space-y-2">
       <h2 id="account-settings-heading" className="text-xl font-semibold">Account settings</h2>
       <Link className="text-sm underline" href={`/forgot-password?portal=${portal}`}>Password recovery</Link>
+      {portal === "student" && <DownloadDataButton accessToken={accessToken} />}
       {portal === "student" && <DeleteAccountPanel accessToken={accessToken} />}
     </section>
   </section>;

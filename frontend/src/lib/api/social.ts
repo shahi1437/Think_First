@@ -1,8 +1,10 @@
 import { publicEnv } from "@/lib/env";
 import { authHeaders, parseErrorResponse, safeFetch } from "@/lib/api/core";
 import {
+  socialReportViewSchema,
   studyGroupViewSchema,
   weeklyLeaderboardViewSchema,
+  type SocialReportView,
   type StudyGroupView,
   type WeeklyLeaderboardView,
 } from "@/types/social";
@@ -112,6 +114,47 @@ export async function reportSocialContent(
     method: "POST",
     headers: authHeaders(accessToken, true),
     body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await parseErrorResponse(res);
+}
+
+export async function fetchSocialReports(
+  accessToken: string,
+  status: SocialReportView["status"],
+  baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+): Promise<SocialReportView[]> {
+  const res = await safeFetch(
+    `${baseUrl}/api/v1/social/reports?status=${status}`,
+    { headers: authHeaders(accessToken), cache: "no-store" },
+  );
+  if (!res.ok) throw await parseErrorResponse(res);
+  return z.array(socialReportViewSchema).parse(await res.json());
+}
+
+export async function resolveSocialReport(
+  accessToken: string,
+  reportId: string,
+  status: "reviewed" | "dismissed",
+  baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+): Promise<void> {
+  const res = await safeFetch(`${baseUrl}/api/v1/social/reports/${reportId}/resolve`, {
+    method: "POST",
+    headers: authHeaders(accessToken, true),
+    body: JSON.stringify({ status }),
+  });
+  if (!res.ok) throw await parseErrorResponse(res);
+}
+
+export async function closeStudyGroup(
+  accessToken: string,
+  groupId: string,
+  reason: string,
+  baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+): Promise<void> {
+  const res = await safeFetch(`${baseUrl}/api/v1/social/study-groups/${groupId}/moderate`, {
+    method: "POST",
+    headers: authHeaders(accessToken, true),
+    body: JSON.stringify({ action: "archive_group", reason }),
   });
   if (!res.ok) throw await parseErrorResponse(res);
 }

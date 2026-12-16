@@ -35,6 +35,7 @@ from app.schemas.notifications import (
     PushSubscriptionCreateRequest,
     PushSubscriptionView,
     ReminderDispatchResponse,
+    is_push_service_url,
 )
 from app.services.growth.engagement_service import resolve_timezone
 
@@ -159,6 +160,8 @@ class PushSenderTransport:
         )
         if not priv or not self._settings.vapid_public_key:
             return PushSendResult(ok=False, reason="vapid_not_configured")
+        if not is_push_service_url(sub.endpoint_or_token):
+            return PushSendResult(ok=False, should_revoke=True, reason="endpoint_not_allowed")
 
         try:
             pywebpush = importlib.import_module("pywebpush")
@@ -178,6 +181,7 @@ class PushSenderTransport:
                     vapid_private_key=priv,
                     vapid_claims={"sub": self._settings.vapid_subject},
                     ttl=3600,
+                    timeout=8,
                 )
                 return PushSendResult(ok=True, status_code=201)
             except Exception as exc:  # pragma: no cover - network/pywebpush exception path

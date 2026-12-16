@@ -86,6 +86,24 @@ class SocialReportRequest(BaseModel):
     reason: str = Field(..., min_length=4, max_length=400)
 
 
+class SocialReportView(BaseModel):
+    id: UUID
+    status: Literal["open", "reviewed", "dismissed"]
+    reason: str
+    reporter_name: str
+    target_user_id: UUID | None
+    target_user_name: str | None
+    group_id: UUID | None
+    group_name: str | None
+    created_at: datetime
+
+
+class SocialReportResolveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["reviewed", "dismissed"]
+
+
 class SocialModerationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

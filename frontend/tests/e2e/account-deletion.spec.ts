@@ -1,4 +1,5 @@
 import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { expect, test } from "./support";
 
 const SUPABASE_URL =
@@ -72,6 +73,27 @@ test("a student deletes the account: login and data go, the shared group stays",
   await page.waitForURL("**/student", { timeout: 25_000 });
 
   await page.goto("/student/profile");
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download my data" }).click();
+  const file = await (await downloading).path();
+  const mine = JSON.parse(readFileSync(file, "utf8")) as {
+    account: { email: string };
+    data: Record<string, unknown[]>;
+  };
+  expect(mine.account.email).toBe(owner.email);
+  expect(mine.data.study_group_members).toHaveLength(1);
+  expect(JSON.stringify(mine)).not.toContain(friend.email);
+
+  const reported = await request.post(`${API_URL}/api/v1/social/reports`, {
+    headers: api(friend.token),
+    data: { group_id: group.id, reason: "Rude group name" },
+  });
+  expect(reported.status()).toBe(201);
+  const forbidden = await request.get(`${API_URL}/api/v1/social/reports`, {
+    headers: api(friend.token),
+  });
+  expect(forbidden.status()).toBe(403);
+
   await page.getByRole("button", { name: "Delete my account" }).click();
 
   // A wrong password must change nothing.
