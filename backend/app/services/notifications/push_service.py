@@ -15,12 +15,13 @@ from uuid import UUID
 import httpx
 import jwt
 import structlog
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.models.classroom import Assignment, AssignmentSubmission, Course, CourseMembership
 from app.models.growth import RetentionSchedule, UserEngagementState
 from app.models.notifications import (
     NotificationPreference,
@@ -44,6 +45,9 @@ logger = structlog.get_logger(__name__)
 
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _SECRET_RE = re.compile(r"(Bearer\s+[A-Za-z0-9._-]+|sk-[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9._-]{12,})")
+
+# The reminder job runs twice a day, so every deadline falls inside at least one window.
+_ASSIGNMENT_NOTICE = timedelta(hours=24)
 
 ReminderKind = Literal["streak_at_risk", "retention_due", "assignment_deadline"]
 
@@ -86,14 +90,42 @@ def sanitize_push_payload(
     }
 
 
+def assignments_due_soon_query(student_id: UUID, now_utc: datetime) -> Select[int]:
+    """Count open assignments due within a day that the student has not handed in."""
+    handed_in = (
+        select(AssignmentSubmission.id)
+        .where(
+            AssignmentSubmission.assignment_id == Assignment.id,
+            AssignmentSubmission.student_id == student_id,
+            AssignmentSubmission.submitted_at.is_not(None),
+        )
+        .exists()
+    )
+    return (
+        select(func.count(Assignment.id))
+        .join(CourseMembership, CourseMembership.course_id == Assignment.course_id)
+        .join(Course, Course.id == Assignment.course_id)
+        .where(
+            CourseMembership.student_id == student_id,
+            CourseMembership.status == "active",
+            Course.status != "archived",
+            Assignment.status == "published",
+            or_(Assignment.opens_at.is_(None), Assignment.opens_at <= now_utc),
+            Assignment.due_at > now_utc,
+            Assignment.due_at <= now_utc + _ASSIGNMENT_NOTICE,
+            ~handed_in,
+        )
+    )
+
+
 def build_localized_reminder(kind: ReminderKind, locale: str) -> dict[str, str]:
     """Return friendly, non-shaming bilingual reminder text with zero sensitive content."""
     is_bn = locale == "bn"
     if kind == "streak_at_risk":
         return sanitize_push_payload(
-            title="আপনার শেখার ধারা বজায় রাখুন" if is_bn else "Keep your learning rhythm going",
+            title="টানা দিন ধরে রাখো" if is_bn else "Keep your learning rhythm going",
             body=(
-                "আজকের একটি ছোট পাঠ বা অনুশীলন করে আপনার টানা দিন ধরে রাখুন।"
+                "আজ একটা ছোট লেসন বা অনুশীলন করলেই তোমার টানা দিন থাকবে।"
                 if is_bn
                 else "Complete one short lesson or practice step today to keep your streak alive."
             ),
@@ -102,9 +134,9 @@ def build_localized_reminder(kind: ReminderKind, locale: str) -> dict[str, str]:
         )
     if kind == "retention_due":
         return sanitize_push_payload(
-            title="ঝালাই প্রস্তুত" if is_bn else "Quick Review is ready",
+            title="ঝালাইয়ের সময় হয়েছে" if is_bn else "Quick Review is ready",
             body=(
-                "আগের শেখা ধারণাটি মনে আছে কিনা যাচাই করতে ২ মিনিটের ঝালাই দিন।"
+                "আগে যা শিখেছ মনে আছে কি না, ২ মিনিটে দেখে নাও।"
                 if is_bn
                 else "A quick 2-minute review is ready to lock in what you learned."
             ),
@@ -112,11 +144,11 @@ def build_localized_reminder(kind: ReminderKind, locale: str) -> dict[str, str]:
             category="retention_reminder",
         )
     return sanitize_push_payload(
-        title="ক্লাস অ্যাসাইনমেন্ট রিমাইন্ডার" if is_bn else "Classroom assignment reminder",
+        title="অ্যাসাইনমেন্টের সময় শেষ হচ্ছে" if is_bn else "An assignment is due soon",
         body=(
-            "আপনার ক্লাসের আসন্ন অ্যাসাইনমেন্ট দেখে নিন।"
+            "২৪ ঘণ্টার মধ্যে একটা অ্যাসাইনমেন্ট জমা দিতে হবে।"
             if is_bn
-            else "Check your upcoming classroom assignment in Think First."
+            else "You have an assignment to hand in within 24 hours."
         ),
         href="/student/assignments",
         category="assignment_reminder",
@@ -419,6 +451,17 @@ class PushNotificationService:
         await self._session.commit()
         return await self.get_preferences(user)
 
+    async def may_push_announcement(self, user_id: UUID) -> bool:
+        """True when the student wants announcement alerts and is not in their quiet hours.
+
+        The announcement itself always stays in the app's notification list.
+        """
+        pref = await self._session.get(NotificationPreference, user_id)
+        if pref is None or not pref.push_enabled or not pref.announcement_alerts:
+            return False
+        local = datetime.now(UTC).astimezone(resolve_timezone(pref.timezone))
+        return not is_in_quiet_hours(local.hour, pref.quiet_hours_start, pref.quiet_hours_end)
+
     async def send_best_effort_to_user(
         self,
         *,
@@ -483,7 +526,7 @@ class PushNotificationService:
     async def dispatch_scheduled_reminders(
         self, *, provided_secret: str | None
     ) -> ReminderDispatchResponse:
-        """Dispatch streak and retention push reminders respecting quiet hours & daily cap."""
+        """Dispatch assignment, review and streak reminders respecting quiet hours & daily cap."""
         expected = (
             self._settings.reminder_cron_secret.get_secret_value()
             if self._settings.reminder_cron_secret
@@ -546,7 +589,14 @@ class PushNotificationService:
 
             # Determine highest-priority due reminder
             reminder_kind: ReminderKind | None = None
-            if pref.retention_reminders:
+            if pref.assignment_reminders:
+                due_assignments = (
+                    await self._session.execute(assignments_due_soon_query(pref.user_id, now_utc))
+                ).scalar_one()
+                if int(due_assignments or 0) > 0:
+                    reminder_kind = "assignment_deadline"
+
+            if reminder_kind is None and pref.retention_reminders:
                 due_ret = (
                     await self._session.execute(
                         select(func.count(RetentionSchedule.id)).where(

@@ -54,7 +54,7 @@ def test_payload_sanitization_strips_secrets_emails_and_external_urls() -> None:
 
     bn_msg = build_localized_reminder("streak_at_risk", "bn")
     assert bn_msg["href"] == "/student/daily-plan"
-    assert "ধারা" in bn_msg["title"]
+    assert "টানা দিন" in bn_msg["title"]
 
     en_msg = build_localized_reminder("retention_due", "en")
     assert en_msg["href"] == "/student/retention"
