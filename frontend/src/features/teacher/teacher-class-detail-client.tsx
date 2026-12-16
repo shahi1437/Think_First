@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/staff-phrases";
 import {
   AlertCircle,
   ArrowLeft,
@@ -41,6 +42,7 @@ export function TeacherClassDetailClient({
   accessToken,
   initialDetail,
 }: TeacherClassDetailClientProps) {
+  const tx = useTx();
   const [detail, setDetail] = useState<TeacherCourseDetailView>(initialDetail);
   const [title, setTitle] = useState(initialDetail.course.title);
   const [term, setTerm] = useState(initialDetail.course.term);
@@ -213,7 +215,7 @@ export function TeacherClassDetailClient({
           className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:underline"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to My Classes</span>
+          <span>{tx("Back to My Classes")}</span>
         </Link>
 
         <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
@@ -236,9 +238,7 @@ export function TeacherClassDetailClient({
           <Link
             href="/teacher/assignments"
             className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
-          >
-            + Create Assignment for Class
-          </Link>
+          >{tx("+ Create Assignment for Class")}</Link>
         </div>
 
         <form
@@ -249,9 +249,7 @@ export function TeacherClassDetailClient({
             <label
               htmlFor="edit-class-title"
               className="block text-[11px] font-semibold text-slate-600"
-            >
-              Class Title
-            </label>
+            >{tx("Class Title")}</label>
             <input
               id="edit-class-title"
               type="text"
@@ -264,9 +262,7 @@ export function TeacherClassDetailClient({
             <label
               htmlFor="edit-class-term"
               className="block text-[11px] font-semibold text-slate-600"
-            >
-              Term
-            </label>
+            >{tx("Term")}</label>
             <input
               id="edit-class-term"
               type="text"
@@ -279,17 +275,15 @@ export function TeacherClassDetailClient({
             <label
               htmlFor="edit-class-policy"
               className="block text-[11px] font-semibold text-slate-600"
-            >
-              Enrollment Policy
-            </label>
+            >{tx("Enrollment Policy")}</label>
             <select
               id="edit-class-policy"
               value={policy}
               onChange={(e) => setPolicy(e.target.value as EnrollmentPolicy)}
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
             >
-              <option value="open_with_code">Auto-Enroll with Code</option>
-              <option value="approval_required">Approval Required</option>
+              <option value="open_with_code">{tx("Auto-Enroll with Code")}</option>
+              <option value="approval_required">{tx("Approval Required")}</option>
             </select>
           </div>
           <div className="flex items-end">
@@ -298,7 +292,7 @@ export function TeacherClassDetailClient({
               disabled={savingCourse}
               className="w-full rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"
             >
-              {savingCourse ? "Saving..." : "Save Class Settings"}
+              {savingCourse ? tx("Saving...") : tx("Save Class Settings")}
             </button>
           </div>
         </form>
@@ -320,11 +314,9 @@ export function TeacherClassDetailClient({
           <div>
             <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Megaphone className="h-4 w-4 text-teal-700" aria-hidden="true" />
-              <span>Send Class Announcement</span>
+              <span>{tx("Send Class Announcement")}</span>
             </h2>
-            <p className="mt-0.5 text-xs text-slate-600">
-              Delivers an immediate in-app notification to all active students
-              in {detail.course.code}.
+            <p className="mt-0.5 text-xs text-slate-600">{tx("Delivers an immediate in-app notification to all active students in")}{" "}{detail.course.code}.
             </p>
           </div>
         </div>
@@ -339,15 +331,13 @@ export function TeacherClassDetailClient({
               <label
                 htmlFor="class-announcement-title"
                 className="block text-xs font-medium text-slate-700"
-              >
-                Title
-              </label>
+              >{tx("Title")}</label>
               <input
                 id="class-announcement-title"
                 type="text"
                 value={annTitle}
                 onChange={(e) => setAnnTitle(e.target.value)}
-                placeholder="e.g. Lab 3 deadline reminder"
+                placeholder={tx("e.g. Lab 3 deadline reminder")}
                 maxLength={140}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
               />
@@ -356,15 +346,13 @@ export function TeacherClassDetailClient({
               <label
                 htmlFor="class-announcement-body"
                 className="block text-xs font-medium text-slate-700"
-              >
-                Message
-              </label>
+              >{tx("Message")}</label>
               <input
                 id="class-announcement-body"
                 type="text"
                 value={annBody}
                 onChange={(e) => setAnnBody(e.target.value)}
-                placeholder="Share lab instructions, office hours, or deadline updates..."
+                placeholder={tx("Share lab instructions, office hours, or deadline updates...")}
                 maxLength={800}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
               />
@@ -382,9 +370,7 @@ export function TeacherClassDetailClient({
                 <span>{annSuccess}</span>
               </p>
             ) : (
-              <span className="text-[11px] text-slate-500">
-                Visible in enrolled students&apos; Notification Center.
-              </span>
+              <span className="text-[11px] text-slate-500">{tx("Visible in enrolled students' Notification Center.")}</span>
             )}
             <button
               type="submit"
@@ -397,7 +383,7 @@ export function TeacherClassDetailClient({
               ) : (
                 <Send className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              <span>{sendingAnn ? "Sending..." : "Post Announcement"}</span>
+              <span>{sendingAnn ? tx("Sending...") : tx("Post Announcement")}</span>
             </button>
           </div>
         </form>
@@ -409,7 +395,7 @@ export function TeacherClassDetailClient({
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <KeyRound className="h-4 w-4 text-indigo-600" />
-              <span>Class Invitation Codes</span>
+              <span>{tx("Class Invitation Codes")}</span>
             </h2>
             <button
               type="button"
@@ -422,7 +408,7 @@ export function TeacherClassDetailClient({
               ) : (
                 <Plus className="h-3.5 w-3.5" />
               )}
-              <span>Generate Invite Code</span>
+              <span>{tx("Generate Invite Code")}</span>
             </button>
           </div>
 
@@ -439,23 +425,20 @@ export function TeacherClassDetailClient({
                   >
                     {inv.code_preview}
                   </p>
-                  <p className="text-[11px] text-slate-500">
-                    Uses: {inv.uses_count}
+                  <p className="text-[11px] text-slate-500">{tx("Uses:")}{" "}{inv.uses_count}
                     {inv.max_uses ? ` / ${inv.max_uses}` : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant={inv.is_active ? "teal" : "neutral"}>
-                    {inv.is_active ? "Active" : "Revoked"}
+                    {inv.is_active ? tx("Active") : tx("Revoked")}
                   </Badge>
                   {inv.is_active ? (
                     <button
                       type="button"
                       onClick={() => void handleRevokeInvite(inv.id)}
                       className="rounded border border-rose-200 bg-white px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
-                    >
-                      Revoke
-                    </button>
+                    >{tx("Revoke")}</button>
                   ) : null}
                 </div>
               </div>
@@ -466,22 +449,20 @@ export function TeacherClassDetailClient({
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-7">
           <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
             <Users className="h-4 w-4 text-teal-600" />
-            <span>Student Roster ({detail.roster.length})</span>
+            <span>{tx("Student Roster (")}{detail.roster.length})</span>
           </h2>
 
           {detail.roster.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
-              No students have joined yet. Share an active invitation code above.
-            </p>
+            <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">{tx("No students have joined yet. Share an active invitation code above.")}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[480px] text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-2 pr-3 font-semibold">Student</th>
-                    <th className="py-2 pr-3 font-semibold">Status</th>
-                    <th className="py-2 pr-3 font-semibold">Code runs</th>
-                    <th className="py-2 font-semibold">Actions</th>
+                    <th className="py-2 pr-3 font-semibold">{tx("Student")}</th>
+                    <th className="py-2 pr-3 font-semibold">{tx("Status")}</th>
+                    <th className="py-2 pr-3 font-semibold">{tx("Code runs")}</th>
+                    <th className="py-2 font-semibold">{tx("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -505,9 +486,8 @@ export function TeacherClassDetailClient({
                         </Badge>
                       </td>
                       <td className="py-2.5 pr-3 text-slate-700">
-                        {m.accepted_attempts_count} accepted /{" "}
-                        {m.submissions_count} total · {m.hints_used_total} hints
-                      </td>
+                        {m.accepted_attempts_count}{" "}{tx("accepted /")}{" "}
+                        {m.submissions_count}{" "}{tx("total ·")}{" "}{m.hints_used_total}{" "}{tx("hints")}</td>
                       <td className="py-2.5">
                         <div className="flex flex-wrap gap-1.5">
                           <button
@@ -524,7 +504,7 @@ export function TeacherClassDetailClient({
                             ) : (
                               <BarChart3 className="h-3 w-3" />
                             )}
-                            <span>Inspect Performance</span>
+                            <span>{tx("Inspect Performance")}</span>
                           </button>
                           {m.status !== "active" ? (
                             <button
@@ -536,7 +516,7 @@ export function TeacherClassDetailClient({
                               className="inline-flex items-center gap-1 rounded bg-teal-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-teal-500"
                             >
                               <UserCheck className="h-3 w-3" />
-                              <span>Approve</span>
+                              <span>{tx("Approve")}</span>
                             </button>
                           ) : null}
                           {m.status !== "removed" ? (
@@ -549,7 +529,7 @@ export function TeacherClassDetailClient({
                               className="inline-flex items-center gap-1 rounded border border-rose-200 bg-white px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
                             >
                               <UserMinus className="h-3 w-3" />
-                              <span>Remove</span>
+                              <span>{tx("Remove")}</span>
                             </button>
                           ) : null}
                         </div>
@@ -580,8 +560,7 @@ export function TeacherClassDetailClient({
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-bold text-slate-900">
-                      {selectedStudentPerf.full_name} — Student Drill-Down
-                    </h3>
+                      {selectedStudentPerf.full_name}{" "}{tx("— Student Drill-Down")}</h3>
                     <Badge
                       variant={
                         selectedStudentPerf.membership_status === "active"
@@ -593,41 +572,33 @@ export function TeacherClassDetailClient({
                     </Badge>
                   </div>
                   <p className="text-[11px] text-slate-600">
-                    {selectedStudentPerf.email} · Persisted class &amp; mastery
-                    evidence
-                  </p>
+                    {selectedStudentPerf.email}{" "}{tx("· Persisted class & mastery evidence")}</p>
                 </div>
                 <button
                   type="button"
-                  aria-label="Close student performance panel"
+                  aria-label={tx("Close student performance panel")}
                   onClick={() => setSelectedStudentPerf(null)}
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
                 >
                   <X className="h-3 w-3" />
-                  <span>Close</span>
+                  <span>{tx("Close")}</span>
                 </button>
               </div>
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
-                  <p className="text-[11px] text-slate-500">
-                    Assignment Attempts
-                  </p>
+                  <p className="text-[11px] text-slate-500">{tx("Assignment Attempts")}</p>
                   <p className="mt-0.5 font-bold text-slate-900">
-                    {selectedStudentPerf.accepted_assignment_attempts} accepted
-                    / {selectedStudentPerf.total_assignment_attempts} total
-                  </p>
+                    {selectedStudentPerf.accepted_assignment_attempts}{" "}{tx("accepted /")}{" "}{selectedStudentPerf.total_assignment_attempts}{" "}{tx("total")}</p>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
-                  <p className="text-[11px] text-slate-500">AI Hints Used</p>
+                  <p className="text-[11px] text-slate-500">{tx("AI Hints Used")}</p>
                   <p className="mt-0.5 font-bold text-slate-900">
                     {selectedStudentPerf.hints_used_total}
                   </p>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
-                  <p className="text-[11px] text-slate-500">
-                    Solo Challenges passed
-                  </p>
+                  <p className="text-[11px] text-slate-500">{tx("Solo Challenges passed")}</p>
                   <p className="mt-0.5 font-bold text-emerald-700">
                     {selectedStudentPerf.verified_transfers_count}
                   </p>
@@ -636,14 +607,11 @@ export function TeacherClassDetailClient({
 
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
-                  <p className="font-semibold text-slate-900">
-                    Verified Skills ({selectedStudentPerf.verified_skills.length})
+                  <p className="font-semibold text-slate-900">{tx("Verified Skills (")}{selectedStudentPerf.verified_skills.length})
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {selectedStudentPerf.verified_skills.length === 0 ? (
-                      <span className="text-[11px] text-slate-500">
-                        No verified independent skills recorded yet.
-                      </span>
+                      <span className="text-[11px] text-slate-500">{tx("No verified independent skills recorded yet.")}</span>
                     ) : (
                       selectedStudentPerf.verified_skills.map((skill) => (
                         <Badge key={skill} variant="teal">
@@ -654,15 +622,11 @@ export function TeacherClassDetailClient({
                   </div>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
-                  <p className="font-semibold text-slate-900">
-                    Developing / Guided Skills (
-                    {selectedStudentPerf.developing_skills.length})
+                  <p className="font-semibold text-slate-900">{tx("Developing / Guided Skills (")}{selectedStudentPerf.developing_skills.length})
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {selectedStudentPerf.developing_skills.length === 0 ? (
-                      <span className="text-[11px] text-slate-500">
-                        No active developing skill gaps recorded.
-                      </span>
+                      <span className="text-[11px] text-slate-500">{tx("No active developing skill gaps recorded.")}</span>
                     ) : (
                       selectedStudentPerf.developing_skills.map((skill) => (
                         <Badge key={skill} variant="amber">
@@ -676,9 +640,7 @@ export function TeacherClassDetailClient({
 
               {selectedStudentPerf.common_misconceptions.length > 0 ? (
                 <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs">
-                  <p className="font-semibold text-amber-950">
-                    Recurring ML Diagnosed Misconceptions
-                  </p>
+                  <p className="font-semibold text-amber-950">{tx("Recurring ML Diagnosed Misconceptions")}</p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {selectedStudentPerf.common_misconceptions.map((m) => (
                       <span
@@ -693,27 +655,19 @@ export function TeacherClassDetailClient({
               ) : null}
 
               <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
-                <p className="mb-2 font-semibold text-slate-900">
-                  Class Assignment Breakdown (
-                  {selectedStudentPerf.assignments.length})
+                <p className="mb-2 font-semibold text-slate-900">{tx("Class Assignment Breakdown (")}{selectedStudentPerf.assignments.length})
                 </p>
                 {selectedStudentPerf.assignments.length === 0 ? (
-                  <p className="text-[11px] text-slate-500">
-                    No published assignments in this class yet.
-                  </p>
+                  <p className="text-[11px] text-slate-500">{tx("No published assignments in this class yet.")}</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[440px] text-left text-[11px]">
                       <thead>
                         <tr className="border-b border-slate-200 text-slate-500">
-                          <th className="py-1.5 pr-2 font-semibold">
-                            Assignment
-                          </th>
-                          <th className="py-1.5 pr-2 font-semibold">Status</th>
-                          <th className="py-1.5 pr-2 font-semibold">
-                            Attempts / Verdict
-                          </th>
-                          <th className="py-1.5 font-semibold">Grade</th>
+                          <th className="py-1.5 pr-2 font-semibold">{tx("Assignment")}</th>
+                          <th className="py-1.5 pr-2 font-semibold">{tx("Status")}</th>
+                          <th className="py-1.5 pr-2 font-semibold">{tx("Attempts / Verdict")}</th>
+                          <th className="py-1.5 font-semibold">{tx("Grade")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -733,8 +687,7 @@ export function TeacherClassDetailClient({
                               </Badge>
                             </td>
                             <td className="py-1.5 pr-2 text-slate-700">
-                              {a.attempts_used} attempts
-                              {a.latest_verdict ? ` · ${a.latest_verdict}` : ""}
+                              {a.attempts_used}{" "}{tx("attempts")}{a.latest_verdict ? ` · ${a.latest_verdict}` : ""}
                             </td>
                             <td className="py-1.5 text-slate-700">
                               {a.marks_awarded != null
@@ -755,14 +708,11 @@ export function TeacherClassDetailClient({
 
       {/* Class Assignments List */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-bold text-slate-900">
-          Class Assignments ({detail.assignments.length})
+        <h2 className="text-sm font-bold text-slate-900">{tx("Class Assignments (")}{detail.assignments.length})
         </h2>
         <div className="mt-3 space-y-2">
           {detail.assignments.length === 0 ? (
-            <p className="text-xs text-slate-500">
-              No assignments created for this class yet.
-            </p>
+            <p className="text-xs text-slate-500">{tx("No assignments created for this class yet.")}</p>
           ) : (
             detail.assignments.map((a) => (
               <div
@@ -784,9 +734,8 @@ export function TeacherClassDetailClient({
                       {a.status}
                     </Badge>
                   </div>
-                  <p className="mt-0.5 text-slate-600">
-                    Max Marks: {a.max_marks} · Submitted: {a.submitted_count}/
-                    {a.enrolled_students_count} · Graded: {a.graded_count}
+                  <p className="mt-0.5 text-slate-600">{tx("Max Marks:")}{" "}{a.max_marks}{" "}{tx("· Submitted:")}{" "}{a.submitted_count}/
+                    {a.enrolled_students_count}{" "}{tx("· Graded:")}{" "}{a.graded_count}
                   </p>
                 </div>
                 <Link
@@ -794,7 +743,7 @@ export function TeacherClassDetailClient({
                   className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-slate-700"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>Review &amp; Grade</span>
+                  <span>{tx("Review & Grade")}</span>
                 </Link>
               </div>
             ))

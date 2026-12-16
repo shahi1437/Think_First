@@ -1,21 +1,43 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vitest";
-import phrases from "@/i18n/messages/bn-phrases.json";
+import { describe, expect, it } from "vitest";
+import shared from "@/i18n/messages/bn-phrases.json";
+import staff from "@/i18n/messages/bn-staff-phrases.json";
 
-it("has Bangla for every phrase and no phrase that is never used", () => {
-  const source = readdirSync("src", { recursive: true, encoding: "utf8" })
-    .filter((file) => file.endsWith(".tsx"))
-    .map((file) => readFileSync(join("src", file), "utf8"))
-    .join("\n");
-  const used = new Set(
-    [...source.matchAll(/\btx\(\s*("(?:[^"\\]|\\.)*")/g)].map(
-      (match) => JSON.parse(match[1]) as string,
+const files = readdirSync("src", { recursive: true, encoding: "utf8" })
+  .filter((file) => file.endsWith(".tsx"))
+  .map((file) => readFileSync(join("src", file), "utf8"));
+const staffFiles = files.filter((text) => text.includes('"@/i18n/staff-phrases"'));
+const sharedFiles = files.filter((text) => !staffFiles.includes(text));
+
+const used = (texts: string[]) =>
+  new Set(
+    texts.flatMap((text) =>
+      [...text.matchAll(/\btx\(\s*("(?:[^"\\]|\\.)*")/g)].map(
+        (match) => JSON.parse(match[1]) as string,
+      ),
     ),
   );
-  const known = Object.keys(phrases);
-  expect([...used].filter((phrase) => !known.includes(phrase))).toEqual([]);
-  expect(
-    known.filter((phrase) => !used.has(phrase) && !source.includes(phrase)),
-  ).toEqual([]);
+
+describe("Bangla phrases", () => {
+  it("exist for everything on shared and learner screens", () => {
+    const missing = [...used(sharedFiles)].filter((phrase) => !(phrase in shared));
+    expect(missing).toEqual([]);
+  });
+
+  it("exist for everything on teacher and admin screens", () => {
+    const missing = [...used(staffFiles)].filter(
+      (phrase) => !(phrase in staff) && !(phrase in shared),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it("are all still in use", () => {
+    const inUse = used(files);
+    const source = files.join("\n");
+    const stale = [...Object.keys(shared), ...Object.keys(staff)].filter(
+      (phrase) => !inUse.has(phrase) && !source.includes(phrase),
+    );
+    expect(stale).toEqual([]);
+  });
 });

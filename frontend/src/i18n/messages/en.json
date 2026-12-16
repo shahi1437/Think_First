@@ -39,6 +39,7 @@
   "nav.adminCurriculum": "Manage Lessons",
   "nav.adminDiagnostics": "Tests & AI Sources",
   "nav.adminAudit": "Users & Activity Log",
+  "nav.adminReports": "Reports",
   "nav.adminOperations": "System Status",
   "nav.adminSecurity": "Security & Logins",
 

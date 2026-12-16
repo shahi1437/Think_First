@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/staff-phrases";
 import {
   AlertCircle,
   CheckCircle2,
@@ -55,6 +56,7 @@ export function AdminProblemStudio({
   initialProblems,
   initialSelectedProblemId,
 }: AdminProblemStudioProps) {
+  const tx = useTx();
   const [problems, setProblems] =
     useState<AdminProblemListItem[]>(initialProblems);
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -571,16 +573,9 @@ export function AdminProblemStudio({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
-            Admin Create Problems
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">
-            Author, Validate, Review &amp; Publish Problems
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Lifecycle: Draft → Judge0 Validation → In Review → Approve / Reject
-            → Publish → Archive. Published assignments keep pinned versions.
-          </p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">{tx("Admin Create Problems")}</p>
+          <h1 className="mt-1 text-2xl font-bold text-slate-900">{tx("Author, Validate, Review & Publish Problems")}</h1>
+          <p className="mt-1 text-sm text-slate-600">{tx("Lifecycle: Draft → Judge0 Validation → In Review → Approve / Reject → Publish → Archive. Published assignments keep pinned versions.")}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -595,7 +590,7 @@ export function AdminProblemStudio({
             <RefreshCw
               className={`h-3.5 w-3.5 ${busyAction === "sync" ? "animate-spin" : ""}`}
             />
-            <span>Sync Judge0 Languages</span>
+            <span>{tx("Sync Judge0 Languages")}</span>
           </button>
 
           <button
@@ -604,7 +599,7 @@ export function AdminProblemStudio({
             className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>New Problem</span>
+            <span>{tx("New Problem")}</span>
           </button>
         </div>
       </div>
@@ -693,9 +688,7 @@ export function AdminProblemStudio({
               <label
                 htmlFor="problem-slug"
                 className="block text-xs font-medium text-slate-700"
-              >
-                Slug (lowercase kebab-case)
-              </label>
+              >{tx("Slug (lowercase kebab-case)")}</label>
               <input
                 id="problem-slug"
                 name="slug"
@@ -713,9 +706,7 @@ export function AdminProblemStudio({
               <label
                 htmlFor="problem-title"
                 className="block text-xs font-medium text-slate-700"
-              >
-                Title
-              </label>
+              >{tx("Title")}</label>
               <input
                 id="problem-title"
                 name="title"
@@ -723,7 +714,7 @@ export function AdminProblemStudio({
                 autoComplete="off"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Problem title"
+                placeholder={tx("Problem title")}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
@@ -732,9 +723,7 @@ export function AdminProblemStudio({
               <label
                 htmlFor="problem-mode"
                 className="block text-xs font-medium text-slate-700"
-              >
-                Mode
-              </label>
+              >{tx("Mode")}</label>
               <select
                 id="problem-mode"
                 name="mode"
@@ -742,8 +731,8 @@ export function AdminProblemStudio({
                 onChange={(e) => setMode(e.target.value as ProblemMode)}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               >
-                <option value="coding">Normal Coding</option>
-                <option value="debugging">Debugging Mode</option>
+                <option value="coding">{tx("Normal Coding")}</option>
+                <option value="debugging">{tx("Debugging Mode")}</option>
               </select>
             </div>
 
@@ -751,9 +740,7 @@ export function AdminProblemStudio({
               <label
                 htmlFor="problem-difficulty"
                 className="block text-xs font-medium text-slate-700"
-              >
-                Difficulty
-              </label>
+              >{tx("Difficulty")}</label>
               <select
                 id="problem-difficulty"
                 name="difficulty"
@@ -761,10 +748,10 @@ export function AdminProblemStudio({
                 onChange={(e) => setDifficulty(e.target.value as Difficulty)}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               >
-                <option value="beginner">Beginner</option>
-                <option value="basic">Basic</option>
-                <option value="intermediate">Intermediate</option>
-                <option value="advanced">Advanced</option>
+                <option value="beginner">{tx("Beginner")}</option>
+                <option value="basic">{tx("Basic")}</option>
+                <option value="intermediate">{tx("Intermediate")}</option>
+                <option value="advanced">{tx("Advanced")}</option>
               </select>
             </div>
 
@@ -772,9 +759,7 @@ export function AdminProblemStudio({
               <label
                 htmlFor="problem-track"
                 className="block text-xs font-medium text-slate-700"
-              >
-                Learner Track Alignment
-              </label>
+              >{tx("Learner Track Alignment")}</label>
               <select
                 id="problem-track"
                 name="trackSlug"
@@ -782,11 +767,11 @@ export function AdminProblemStudio({
                 onChange={(e) => setTrackSlug(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               >
-                <option value="">Auto / All Eligible</option>
-                <option value="absolute_beginner">Absolute Beginner</option>
-                <option value="basic_university">Basic University</option>
-                <option value="intermediate">Intermediate</option>
-                <option value="advanced">Advanced</option>
+                <option value="">{tx("Auto / All Eligible")}</option>
+                <option value="absolute_beginner">{tx("Absolute Beginner")}</option>
+                <option value="basic_university">{tx("Basic University")}</option>
+                <option value="intermediate">{tx("Intermediate")}</option>
+                <option value="advanced">{tx("Advanced")}</option>
               </select>
             </div>
 
@@ -795,9 +780,7 @@ export function AdminProblemStudio({
                 <label
                   htmlFor="problem-time-limit"
                   className="block text-xs font-medium text-slate-700"
-                >
-                  Time Limit (ms)
-                </label>
+                >{tx("Time Limit (ms)")}</label>
                 <input
                   id="problem-time-limit"
                   name="timeLimitMs"
@@ -813,9 +796,7 @@ export function AdminProblemStudio({
                 <label
                   htmlFor="problem-memory-limit"
                   className="block text-xs font-medium text-slate-700"
-                >
-                  Memory (KB)
-                </label>
+                >{tx("Memory (KB)")}</label>
                 <input
                   id="problem-memory-limit"
                   name="memoryLimitKb"
@@ -833,9 +814,7 @@ export function AdminProblemStudio({
               <label
                 htmlFor="problem-topics"
                 className="block text-xs font-medium text-slate-700"
-              >
-                Topics (comma-separated)
-              </label>
+              >{tx("Topics (comma-separated)")}</label>
               <input
                 id="problem-topics"
                 name="topicsCsv"
@@ -851,9 +830,7 @@ export function AdminProblemStudio({
               <label
                 htmlFor="problem-skills"
                 className="block text-xs font-medium text-slate-700"
-              >
-                Skill Map Nodes &amp; Prerequisites
-              </label>
+              >{tx("Skill Map Nodes & Prerequisites")}</label>
               <input
                 id="problem-skills"
                 name="skillsCsv"
@@ -861,7 +838,7 @@ export function AdminProblemStudio({
                 autoComplete="off"
                 value={skillsCsv}
                 onChange={(e) => setSkillsCsv(e.target.value)}
-                placeholder="Skill slugs CSV (e.g. recursion_fundamentals)"
+                placeholder={tx("Skill slugs CSV (e.g. recursion_fundamentals)")}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
@@ -870,9 +847,7 @@ export function AdminProblemStudio({
               <label
                 htmlFor="problem-statement"
                 className="block text-xs font-medium text-slate-700"
-              >
-                Problem Statement (Markdown)
-              </label>
+              >{tx("Problem Statement (Markdown)")}</label>
               <textarea
                 id="problem-statement"
                 name="statementMd"
@@ -886,13 +861,10 @@ export function AdminProblemStudio({
             {/* Language Variant Switcher (Preserves All Multi-Language Variants) */}
             <div className="sm:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-                <span className="text-xs font-semibold text-slate-700">
-                  Language Variant Editor ({Object.keys(variantsByLang).length}{" "}
-                  configured)
-                </span>
+                <span className="text-xs font-semibold text-slate-700">{tx("Language Variant Editor (")}{Object.keys(variantsByLang).length}{" "}{tx("configured)")}</span>
                 <div
                   role="tablist"
-                  aria-label="Problem language variants"
+                  aria-label={tx("Problem language variants")}
                   className="flex flex-wrap gap-1.5"
                 >
                   {Array.from(
@@ -935,9 +907,7 @@ export function AdminProblemStudio({
                 htmlFor="problem-starter-code"
                 className="block text-xs font-medium text-slate-700"
               >
-                {getLanguageDisplayName(activeVariantLang)} Starter Code
-                (visible to students)
-              </label>
+                {getLanguageDisplayName(activeVariantLang)}{" "}{tx("Starter Code (visible to students)")}</label>
               <textarea
                 id="problem-starter-code"
                 name="starterCode"
@@ -956,9 +926,7 @@ export function AdminProblemStudio({
                   <label
                     htmlFor="problem-buggy-starter"
                     className="block text-xs font-medium text-indigo-800"
-                  >
-                    Validated Buggy Starter Code (must fail at least 1 test)
-                  </label>
+                  >{tx("Validated Buggy Starter Code (must fail at least 1 test)")}</label>
                   <textarea
                     id="problem-buggy-starter"
                     name="buggyStarterCode"
@@ -977,9 +945,7 @@ export function AdminProblemStudio({
                   <label
                     htmlFor="problem-debug-prompt"
                     className="block text-xs font-medium text-indigo-800"
-                  >
-                    Student Debugging Prompt
-                  </label>
+                  >{tx("Student Debugging Prompt")}</label>
                   <input
                     id="problem-debug-prompt"
                     name="debuggingPrompt"
@@ -999,9 +965,7 @@ export function AdminProblemStudio({
                   <label
                     htmlFor="problem-expected-failure"
                     className="block text-xs font-medium text-indigo-800"
-                  >
-                    Expected Failure Category
-                  </label>
+                  >{tx("Expected Failure Category")}</label>
                   <input
                     id="problem-expected-failure"
                     name="expectedFailureCategory"
@@ -1014,7 +978,7 @@ export function AdminProblemStudio({
                         e.target.value,
                       )
                     }
-                    placeholder="e.g. wrong_answer, runtime_error"
+                    placeholder={tx("e.g. wrong_answer, runtime_error")}
                     className="mt-1 w-full rounded-lg border border-indigo-200 px-3 py-2 text-sm"
                   />
                 </div>
@@ -1026,9 +990,7 @@ export function AdminProblemStudio({
                 htmlFor="problem-ref-solution"
                 className="block text-xs font-medium text-rose-800"
               >
-                {getLanguageDisplayName(activeVariantLang)} Private Reference
-                Solution (Admin-only, never exposed to students)
-              </label>
+                {getLanguageDisplayName(activeVariantLang)}{" "}{tx("Private Reference Solution (Admin-only, never exposed to students)")}</label>
               <textarea
                 id="problem-ref-solution"
                 name="referenceSolution"

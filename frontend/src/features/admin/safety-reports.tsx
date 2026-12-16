@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/staff-phrases";
 import { useEffect, useState } from "react";
 import { adminControlClass } from "@/features/admin/admin-console";
 import {
@@ -19,6 +20,7 @@ const FILTERS = [
 type Feed = SocialReportView[] | "loading" | "error";
 
 export function SafetyReports({ accessToken }: { accessToken: string }) {
+  const tx = useTx();
   const [status, setStatus] = useState<SocialReportView["status"]>("open");
   const [feed, setFeed] = useState<Feed>("loading");
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -60,16 +62,11 @@ export function SafetyReports({ accessToken }: { accessToken: string }) {
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl dark:text-slate-50">
-          Reports
-        </h1>
-        <p className="mt-2 max-w-[68ch] text-sm text-slate-600 dark:text-slate-300">
-          Names and groups that learners reported. Nothing changes until you
-          decide.
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl dark:text-slate-50">{tx("Reports")}</h1>
+        <p className="mt-2 max-w-[68ch] text-sm text-slate-600 dark:text-slate-300">{tx("Names and groups that learners reported. Nothing changes until you decide.")}</p>
       </header>
 
-      <div role="group" aria-label="Show reports" className="flex flex-wrap gap-2">
+      <div role="group" aria-label={tx("Show reports")} className="flex flex-wrap gap-2">
         {FILTERS.map((filter) => (
           <button
             key={filter.status}
@@ -89,20 +86,14 @@ export function SafetyReports({ accessToken }: { accessToken: string }) {
       </div>
 
       {failed && (
-        <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
-          The change was not saved. Please try again.
-        </p>
+        <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{tx("The change was not saved. Please try again.")}</p>
       )}
-      {feed === "loading" && <p role="status">Loading reports…</p>}
+      {feed === "loading" && <p role="status">{tx("Loading reports…")}</p>}
       {feed === "error" && (
-        <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
-          Reports could not be loaded. Refresh the page to try again.
-        </p>
+        <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{tx("Reports could not be loaded. Refresh the page to try again.")}</p>
       )}
       {Array.isArray(feed) && feed.length === 0 && (
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          No reports here.
-        </p>
+        <p className="text-sm text-slate-600 dark:text-slate-300">{tx("No reports here.")}</p>
       )}
       {Array.isArray(feed) && feed.length > 0 && (
         <ul className="space-y-3">
@@ -116,13 +107,12 @@ export function SafetyReports({ accessToken }: { accessToken: string }) {
                   ? `Group: ${report.group_name}`
                   : report.target_user_name
                     ? `Person: ${report.target_user_name}`
-                    : "No longer exists"}
+                    : tx("No longer exists")}
               </h2>
               <p className="text-sm wrap-anywhere text-slate-700 dark:text-slate-200">
                 {report.reason}
               </p>
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                Reported by {report.reporter_name},{" "}
+              <p className="text-xs text-slate-600 dark:text-slate-300">{tx("Reported by")}{" "}{report.reporter_name},{" "}
                 {formatUtcDateTime(report.created_at)}
               </p>
               {report.status === "open" && (
@@ -133,26 +123,20 @@ export function SafetyReports({ accessToken }: { accessToken: string }) {
                       disabled={busyId !== null}
                       onClick={() => void finish(report, "reviewed", true)}
                       className={adminControlClass}
-                    >
-                      Close this group
-                    </button>
+                    >{tx("Close this group")}</button>
                   )}
                   <button
                     type="button"
                     disabled={busyId !== null}
                     onClick={() => void finish(report, "reviewed")}
                     className={adminControlClass}
-                  >
-                    Mark as handled
-                  </button>
+                  >{tx("Mark as handled")}</button>
                   <button
                     type="button"
                     disabled={busyId !== null}
                     onClick={() => void finish(report, "dismissed")}
                     className={adminControlClass}
-                  >
-                    Dismiss
-                  </button>
+                  >{tx("Dismiss")}</button>
                 </div>
               )}
             </li>

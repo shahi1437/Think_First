@@ -1,3 +1,4 @@
+import { useTx } from "@/i18n/staff-phrases";
 import { AlertTriangle, Info, Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -26,6 +27,7 @@ export function AdminConsoleHeader({
   sections: readonly { id: string; label: string }[];
   action?: ReactNode;
 }) {
+  const tx = useTx();
   return (
     <header className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -39,7 +41,7 @@ export function AdminConsoleHeader({
         </div>
         {action}
       </div>
-      <nav aria-label="On this page" className="border-b border-slate-200 dark:border-slate-800">
+      <nav aria-label={tx("On this page")} className="border-b border-slate-200 dark:border-slate-800">
         <ul className="flex flex-wrap gap-x-5 gap-y-1 pb-1">
           {sections.map(({ id, label }) => (
             <li key={id}>
@@ -108,6 +110,7 @@ export function AdminFeedMessage({
   error?: string;
   loading?: string;
 }) {
+  const tx = useTx();
   const Icon = status === "loading" ? Loader2 : status === "error" ? AlertTriangle : Info;
   const message = { "not-connected": notConnected, empty, error, loading }[status];
 
@@ -121,7 +124,7 @@ export function AdminFeedMessage({
         className={`mt-0.5 size-4 shrink-0 ${status === "loading" ? "motion-safe:animate-spin" : ""}`}
       />
       <p>
-        {status === "not-connected" && <strong className="font-semibold">Not connected. </strong>}
+        {status === "not-connected" && <strong className="font-semibold">{tx("Not connected.")}{" "}</strong>}
         {message}
       </p>
     </div>

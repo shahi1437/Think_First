@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/staff-phrases";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -65,6 +66,7 @@ function SessionTable({ feed, selectedId, busy, onSelect }: {
   busy: boolean;
   onSelect: (session: SecuritySession) => void;
 }) {
+  const tx = useTx();
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
   const sessions = feed.status === "ready" ? feed.data : [];
@@ -77,18 +79,16 @@ function SessionTable({ feed, selectedId, busy, onSelect }: {
   return (
     <AdminConsoleSection
       id="active-sessions"
-      title="Active User Sessions"
-      description="Inspect the last activity reported by the session feed, including any flags and their reasons."
+      title={tx("Active User Sessions")}
+      description={tx("Inspect the last activity reported by the session feed, including any flags and their reasons.")}
       action={(
-        <label className="grid w-full gap-1 text-sm font-medium sm:w-60">
-          Search sessions
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} disabled={feed.status !== "ready"} placeholder="User, device, or session" className={adminFieldClass} />
+        <label className="grid w-full gap-1 text-sm font-medium sm:w-60">{tx("Search sessions")}<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} disabled={feed.status !== "ready"} placeholder={tx("User, device, or session")} className={adminFieldClass} />
         </label>
       )}
     >
-      <div className="overflow-x-auto" role="region" aria-label="Session table" tabIndex={0}>
+      <div className="overflow-x-auto" role="region" aria-label={tx("Session table")} tabIndex={0}>
         <table className="w-full min-w-[53rem] text-left text-sm">
-          <caption className="sr-only">Active user sessions and their reported security flags</caption>
+          <caption className="sr-only">{tx("Active user sessions and their reported security flags")}</caption>
           <thead className="border-b border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-300">
             <tr>
               {['User', 'Login', 'Last observed active', 'Device / browser', 'Status', 'Suspicious activity', 'Selection'].map((label) => (
@@ -106,35 +106,35 @@ function SessionTable({ feed, selectedId, busy, onSelect }: {
                   <th scope="row" className="max-w-48 wrap-break-word py-2.5 pr-2 align-top font-normal">
                     <span className="block font-medium">{session.userName || session.userEmail}</span>
                     {session.userName && <span className="block text-slate-600 dark:text-slate-300">{session.userEmail}</span>}
-                    <span className="block text-xs text-slate-600 dark:text-slate-300">Session: {session.id}</span>
+                    <span className="block text-xs text-slate-600 dark:text-slate-300">{tx("Session:")}{" "}{session.id}</span>
                   </th>
                   <td className="px-2 py-2.5 align-top tabular-nums">
-                    <time dateTime={session.loggedInAt}>{formatUtcDateTime(session.loggedInAt) || "Not reported"}</time>
+                    <time dateTime={session.loggedInAt}>{formatUtcDateTime(session.loggedInAt) || tx("Not reported")}</time>
                     {session.loginMethod && <span className="block text-slate-600 dark:text-slate-300">{session.loginMethod}</span>}
                   </td>
                   <td className="px-2 py-2.5 align-top tabular-nums">
                     {session.lastActiveAt ? (
-                      <time dateTime={session.lastActiveAt}>{formatUtcDateTime(session.lastActiveAt) || "Not observed"}</time>
-                    ) : "Not observed"}
+                      <time dateTime={session.lastActiveAt}>{formatUtcDateTime(session.lastActiveAt) || tx("Not observed")}</time>
+                    ) : tx("Not observed")}
                   </td>
                   <td className="max-w-44 wrap-break-word px-2 py-2.5 align-top">
-                    <span className="block">{session.device || "Device not reported"}</span>
-                    <span className="block text-slate-600 dark:text-slate-300">{session.browser || "Browser not reported"}</span>
+                    <span className="block">{session.device || tx("Device not reported")}</span>
+                    <span className="block text-slate-600 dark:text-slate-300">{session.browser || tx("Browser not reported")}</span>
                   </td>
                   <td className="px-2 py-2.5 align-top"><Badge variant={status.variant}>{status.label}</Badge></td>
                   <td className="max-w-52 wrap-break-word px-2 py-2.5 align-top">
                     <Badge variant={suspicion?.flagged ? "amber" : "neutral"}>
-                      {suspicion ? (suspicion.flagged ? "Flagged" : "Not flagged") : "Not reported"}
+                      {suspicion ? (suspicion.flagged ? tx("Flagged") : tx("Not flagged")) : tx("Not reported")}
                     </Badge>
                     {suspicion?.flagged && (
                       <ul className="mt-1 space-y-0.5 text-slate-600 dark:text-slate-300">
-                        {suspicion.reasons.length ? suspicion.reasons.map((reason) => <li key={reason}>{reason}</li>) : <li>No reason supplied</li>}
+                        {suspicion.reasons.length ? suspicion.reasons.map((reason) => <li key={reason}>{reason}</li>) : <li>{tx("No reason supplied")}</li>}
                       </ul>
                     )}
                   </td>
                   <td className="py-2.5 pl-2 align-top">
                     <button type="button" className={adminControlClass} aria-label={`Select session ${session.id} for ${session.userEmail}`} aria-pressed={selected} disabled={busy} onClick={() => onSelect(session)}>
-                      {selected ? "Selected" : "Select"}
+                      {selected ? tx("Selected") : tx("Select")}
                     </button>
                   </td>
                 </tr>
@@ -177,6 +177,7 @@ export function SecurityConsole({
   restrictionScopes = NOT_CONNECTED,
   handlers = {},
 }: SecurityConsoleProps) {
+  const tx = useTx();
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [account, setAccount] = useState<SecurityAccount | null>(null);
   const [intent, setIntent] = useState<SecurityIntent | null>(null);
@@ -258,23 +259,23 @@ export function SecurityConsole({
   return (
     <div className="min-w-0 space-y-6 text-slate-900 dark:text-slate-100">
       <AdminConsoleHeader
-        title="Security & Session Management"
-        description="Review available session and security evidence, look up accounts, and manage access where the required services are connected."
+        title={tx("Security & Session Management")}
+        description={tx("Review available session and security evidence, look up accounts, and manage access where the required services are connected.")}
         sections={SECTIONS}
       />
 
       <SessionTable feed={sessions} selectedId={session?.id ?? null} busy={busy} onSelect={selectSession} />
 
-      <AdminConsoleSection id="session-controls" title="Session Controls" description="Revoke a single session or sign out the selected account. All-device logout never applies to other accounts.">
+      <AdminConsoleSection id="session-controls" title={tx("Session Controls")} description={tx("Revoke a single session or sign out the selected account. All-device logout never applies to other accounts.")}>
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <div className="min-w-0">
-            <dt className="font-semibold">Single-session target</dt>
-            <dd className="wrap-break-word text-slate-600 dark:text-slate-300">{session ? `${session.userEmail} · session ${session.id}` : "No session selected"}</dd>
+            <dt className="font-semibold">{tx("Single-session target")}</dt>
+            <dd className="wrap-break-word text-slate-600 dark:text-slate-300">{session ? `${session.userEmail} · session ${session.id}` : tx("No session selected")}</dd>
           </div>
           <div className="min-w-0">
-            <dt className="font-semibold">Account-wide target</dt>
+            <dt className="font-semibold">{tx("Account-wide target")}</dt>
             <dd className="wrap-break-word text-slate-600 dark:text-slate-300">
-              {account ? `${account.email} · account ${account.id}` : <a href="#account-actions" className="text-indigo-700 underline underline-offset-4 dark:text-indigo-300">Select an account</a>}
+              {account ? `${account.email} · account ${account.id}` : <a href="#account-actions" className="text-indigo-700 underline underline-offset-4 dark:text-indigo-300">{tx("Select an account")}</a>}
             </dd>
           </div>
         </dl>
@@ -298,11 +299,11 @@ export function SecurityConsole({
         {notice?.area === "session" && <AcceptedNotice message={notice.message} />}
       </AdminConsoleSection>
 
-      <AdminConsoleSection id="account-actions" title="Account Security Actions" description="Verify the email and account ID before taking action. Admin permissions and last-admin protections must be enforced by the backend.">
+      <AdminConsoleSection id="account-actions" title={tx("Account Security Actions")} description={tx("Verify the email and account ID before taking action. Admin permissions and last-admin protections must be enforced by the backend.")}>
         <AccountLookup accessToken={accessToken} selected={account} disabled={busy} onSelect={selectAccount} />
         {account && (
           <p role="status" className="mt-3 wrap-break-word text-sm text-slate-700 dark:text-slate-200">
-            <strong>Selected account:</strong> {account.email} · {account.id}
+            <strong>{tx("Selected account:")}</strong> {account.email} · {account.id}
           </p>
         )}
         <ul className="mt-2">

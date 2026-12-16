@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/staff-phrases";
 import { Plus, Trash2 } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
 import type { EditableTestCase } from "@/features/admin/problem-studio/types";
@@ -13,11 +14,11 @@ export function TestCasesEditor({
   testCases,
   setTestCases,
 }: TestCasesEditorProps) {
+  const tx = useTx();
   return (
     <div className="space-y-3 border-t border-slate-100 pt-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-          Public &amp; Hidden Test Cases ({testCases.length})
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">{tx("Public & Hidden Test Cases (")}{testCases.length})
         </h3>
         <button
           type="button"
@@ -36,7 +37,7 @@ export function TestCasesEditor({
           className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
         >
           <Plus className="h-3 w-3" />
-          <span>Add Test Case</span>
+          <span>{tx("Add Test Case")}</span>
         </button>
       </div>
 
@@ -50,9 +51,7 @@ export function TestCasesEditor({
               <label
                 htmlFor={`problem-test-name-${index}`}
                 className="sr-only"
-              >
-                Test case {index + 1} name
-              </label>
+              >{tx("Test case")}{" "}{index + 1}{" "}{tx("name")}</label>
               <input
                 id={`problem-test-name-${index}`}
                 name={`testCaseName_${index}`}
@@ -89,7 +88,7 @@ export function TestCasesEditor({
                       )
                     }
                   />
-                  <span>Hidden test</span>
+                  <span>{tx("Hidden test")}</span>
                 </label>
                 {testCases.length > 2 ? (
                   <button

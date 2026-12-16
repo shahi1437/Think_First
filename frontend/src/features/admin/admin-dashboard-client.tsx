@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/staff-phrases";
 import {
   Activity,
   BookOpen,
@@ -40,42 +41,31 @@ export function AdminDashboardClient({
   initialActiveTeachers = [],
   initialTeacherInvitations = [],
 }: AdminDashboardClientProps) {
+  const tx = useTx();
   return (
     <div className="space-y-6">
       {/* Executive Control Center Header */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-400">
-              Authorized Admin Studio
-            </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-              Curriculum &amp; Assessment Control Center — {adminName}
+            <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-400">{tx("Authorized Admin Studio")}</p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{tx("Curriculum & Assessment Control Center —")}{" "}{adminName}
             </h1>
-            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600">
-              All user counts, course oversight metrics, and system health probes
-              below are queried live from PostgreSQL with strict Admin RBAC.
-            </p>
+            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600">{tx("All user counts, course oversight metrics, and system health probes below are queried live from PostgreSQL with strict Admin RBAC.")}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link
               href="/admin/audit"
               className="rounded-lg bg-[#0b1221] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
-            >
-              Manage Users &amp; Roles
-            </Link>
+            >{tx("Manage Users & Roles")}</Link>
             <Link
               href="/admin/problems"
               className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-800"
-            >
-              Open Create Problems
-            </Link>
+            >{tx("Open Create Problems")}</Link>
             <Link
               href="/admin/curriculum"
               className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50"
-            >
-              Manage Lessons &amp; Tracks
-            </Link>
+            >{tx("Manage Lessons & Tracks")}</Link>
           </div>
         </div>
 
@@ -83,64 +73,60 @@ export function AdminDashboardClient({
         <div className="mt-6 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-[#f7f8fa] p-4">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Students</span>
+              <span>{tx("Students")}</span>
               <GraduationCap className="h-4 w-4 text-teal-700" aria-hidden="true" />
             </div>
             <p className="mt-1.5 text-3xl font-bold text-slate-950 tabular-nums">
               {overview.students_count ?? 0}
             </p>
-            <p className="mt-1 text-xs text-slate-500">DB-backed student role</p>
+            <p className="mt-1 text-xs text-slate-500">{tx("DB-backed student role")}</p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-[#f7f8fa] p-4">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Teachers</span>
+              <span>{tx("Teachers")}</span>
               <Users className="h-4 w-4 text-teal-700" aria-hidden="true" />
             </div>
             <p className="mt-1.5 text-3xl font-bold text-slate-950 tabular-nums">
               {overview.teachers_count ?? 0}
             </p>
-            <p className="mt-1 text-xs text-slate-500">Approved instructors</p>
+            <p className="mt-1 text-xs text-slate-500">{tx("Approved instructors")}</p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-[#f7f8fa] p-4">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Admins</span>
+              <span>{tx("Admins")}</span>
               <ShieldCheck className="h-4 w-4 text-slate-700" aria-hidden="true" />
             </div>
             <p className="mt-1.5 text-3xl font-bold text-slate-950 tabular-nums">
               {overview.admins_count ?? 0}
             </p>
-            <p className="mt-1 text-xs text-slate-500">Authorized governors</p>
+            <p className="mt-1 text-xs text-slate-500">{tx("Authorized governors")}</p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-[#f7f8fa] p-4">
             <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Courses &amp; Enrollments</span>
+              <span>{tx("Courses & Enrollments")}</span>
               <BookOpen className="h-4 w-4 text-teal-700" aria-hidden="true" />
             </div>
             <p className="mt-1.5 text-3xl font-bold text-slate-950 tabular-nums">
               {overview.courses_active ?? 0}
               <span className="ml-1.5 text-sm font-normal text-slate-500">
-                / {overview.courses_total ?? 0} active
-              </span>
+                / {overview.courses_total ?? 0}{" "}{tx("active")}</span>
             </p>
             <p className="mt-1 text-xs text-slate-500 tabular-nums">
-              {overview.enrollments_active ?? 0} enrollments ·{" "}
-              {overview.assignments_published ?? 0} published assignments
-            </p>
+              {overview.enrollments_active ?? 0}{" "}{tx("enrollments ·")}{" "}
+              {overview.assignments_published ?? 0}{" "}{tx("published assignments")}</p>
           </div>
         </div>
       </section>
 
       {operationsHealth ? (
         <section
-          aria-label="Live infrastructure health"
+          aria-label={tx("Live infrastructure health")}
           className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-indigo-600" />
-              <h2 className="text-sm font-bold text-slate-900">
-                Live Infrastructure &amp; AI Operations Telemetry
-              </h2>
+              <h2 className="text-sm font-bold text-slate-900">{tx("Live Infrastructure & AI Operations Telemetry")}</h2>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <Badge
@@ -159,8 +145,7 @@ export function AdminDashboardClient({
               >
                 LLM: {operationsHealth.llm_provider_mode}
               </Badge>
-              <Badge variant="neutral">
-                Rate Limit:{" "}
+              <Badge variant="neutral">{tx("Rate Limit:")}{" "}
                 {operationsHealth.rate_limit_enabled ? "enabled" : "off"}
               </Badge>
             </div>
@@ -208,9 +193,7 @@ export function AdminDashboardClient({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-slate-900">
-                    Cloud Execution &amp; Failover Telemetry
-                  </span>
+                  <span className="font-semibold text-slate-900">{tx("Cloud Execution & Failover Telemetry")}</span>
                   <Badge
                     variant={
                       operationsHealth.cloud_execution.pc_independent
@@ -222,16 +205,15 @@ export function AdminDashboardClient({
                     }
                   >
                     {operationsHealth.cloud_execution.pc_independent
-                      ? "PC-Independent Cloud Ready"
+                      ? tx("PC-Independent Cloud Ready")
                       : operationsHealth.cloud_execution.active_provider !==
                         "unavailable"
-                        ? "Local Backup Active"
-                        : "Execution Offline"}
+                        ? tx("Local Backup Active")
+                        : tx("Execution Offline")}
                   </Badge>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="indigo">
-                    Active Provider:{" "}
+                  <Badge variant="indigo">{tx("Active Provider:")}{" "}
                     {operationsHealth.cloud_execution.active_provider ===
                       "onlinecompiler"
                       ? "OnlineCompiler.io Cloud"
@@ -241,7 +223,7 @@ export function AdminDashboardClient({
                         : operationsHealth.cloud_execution.active_provider ===
                           "piston"
                           ? "Local Piston"
-                          : "Unavailable"}
+                          : tx("Unavailable")}
                   </Badge>
                   <Badge
                     variant={
@@ -250,8 +232,7 @@ export function AdminDashboardClient({
                         ? "emerald"
                         : "amber"
                     }
-                  >
-                    Circuit:{" "}
+                  >{tx("Circuit:")}{" "}
                     {operationsHealth.cloud_execution.circuit_breaker_state}
                   </Badge>
                 </div>
@@ -283,8 +264,7 @@ export function AdminDashboardClient({
                     {operationsHealth.cloud_execution.cloud_api_detail}
                   </p>
                   {operationsHealth.cloud_execution.last_verified_health_at ? (
-                    <p className="mt-1 font-mono text-[10px] text-slate-500">
-                      Verified:{" "}
+                    <p className="mt-1 font-mono text-[10px] text-slate-500">{tx("Verified:")}{" "}
                       {formatUtcDateTime(
                         operationsHealth.cloud_execution
                           .last_verified_health_at,
@@ -294,34 +274,27 @@ export function AdminDashboardClient({
                 </div>
 
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <p className="text-[11px] text-slate-500">
-                    Monthly Free Quota (
-                    {operationsHealth.cloud_execution.month || "current"})
+                  <p className="text-[11px] text-slate-500">{tx("Monthly Free Quota (")}{operationsHealth.cloud_execution.month || "current"})
                   </p>
                   <p className="mt-1 text-base font-bold text-slate-950">
                     {operationsHealth.cloud_execution
                       .provider_monthly_remaining != null
                       ? `${operationsHealth.cloud_execution.provider_monthly_remaining.toLocaleString()} left`
-                      : "Not reported"}
+                      : tx("Not reported")}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-600">
-                    Provider used:{" "}
+                  <p className="mt-0.5 text-[11px] text-slate-600">{tx("Provider used:")}{" "}
                     {operationsHealth.cloud_execution.provider_monthly_used !=
                       null
                       ? `${operationsHealth.cloud_execution.provider_monthly_used.toLocaleString()} / ${(operationsHealth.cloud_execution.provider_monthly_limit ?? 0).toLocaleString()}`
                       : "—"}
-                    {" · "}App tracked:{" "}
+                    {" · "}{tx("App tracked:")}{" "}
                     {operationsHealth.cloud_execution.local_monthly_runs_used.toLocaleString()}{" "}
                     /{" "}
-                    {operationsHealth.cloud_execution.hard_quota_ceiling.toLocaleString()}{" "}
-                    cap
-                  </p>
+                    {operationsHealth.cloud_execution.hard_quota_ceiling.toLocaleString()}{" "}{tx("cap")}</p>
                 </div>
 
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <p className="text-[11px] text-slate-500">
-                    Local Backup &amp; Queue
-                  </p>
+                  <p className="text-[11px] text-slate-500">{tx("Local Backup & Queue")}</p>
                   <p className="mt-1 font-semibold text-slate-900">
                     Worker:{" "}
                     {operationsHealth.cloud_execution.external_worker_status} (
@@ -338,22 +311,19 @@ export function AdminDashboardClient({
                 </div>
 
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <p className="text-[11px] text-slate-500">
-                    Last Cloud Run &amp; Errors
-                  </p>
-                  <p className="mt-1 font-semibold text-slate-900">
-                    Last OK:{" "}
+                  <p className="text-[11px] text-slate-500">{tx("Last Cloud Run & Errors")}</p>
+                  <p className="mt-1 font-semibold text-slate-900">{tx("Last OK:")}{" "}
                     {operationsHealth.cloud_execution.last_cloud_success_at
                       ? formatUtcDateTime(
                         operationsHealth.cloud_execution
                           .last_cloud_success_at,
                       )
-                      : "None yet"}
+                      : tx("None yet")}
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-600">
                     {operationsHealth.cloud_execution.last_cloud_error_code
                       ? `Last error (${operationsHealth.cloud_execution.last_cloud_error_code}): ${operationsHealth.cloud_execution.last_cloud_error_message ?? ""}`
-                      : "No recent cloud provider errors"}
+                      : tx("No recent cloud provider errors")}
                   </p>
                 </div>
               </div>
@@ -370,30 +340,26 @@ export function AdminDashboardClient({
               {operationsHealth.execution_stats ? (
                 <div className="rounded-xl border border-slate-200 bg-[#f7f8fa] p-4 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-800">
-                      Execution Failure Statistics (Last{" "}
-                      {operationsHealth.execution_stats.window_days} Days)
-                    </span>
+                    <span className="font-semibold text-slate-800">{tx("Execution Failure Statistics (Last")}{" "}
+                      {operationsHealth.execution_stats.window_days}{" "}{tx("Days)")}</span>
                     <span className="font-mono text-[11px] text-slate-600 tabular-nums">
-                      {operationsHealth.execution_stats.total_executions} total
-                      runs
-                    </span>
+                      {operationsHealth.execution_stats.total_executions}{" "}{tx("total runs")}</span>
                   </div>
                   <div className="mt-2.5 grid grid-cols-3 gap-2 tabular-nums">
                     <div className="rounded-lg border border-slate-200 bg-white p-2.5">
-                      <p className="text-[11px] text-slate-500">Accepted</p>
+                      <p className="text-[11px] text-slate-500">{tx("Accepted")}</p>
                       <p className="mt-0.5 text-base font-bold text-emerald-700">
                         {operationsHealth.execution_stats.accepted_executions}
                       </p>
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-white p-2.5">
-                      <p className="text-[11px] text-slate-500">Non-Accepted</p>
+                      <p className="text-[11px] text-slate-500">{tx("Non-Accepted")}</p>
                       <p className="mt-0.5 text-base font-bold text-amber-800">
                         {operationsHealth.execution_stats.failed_executions}
                       </p>
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-white p-2.5">
-                      <p className="text-[11px] text-slate-500">Failure Rate</p>
+                      <p className="text-[11px] text-slate-500">{tx("Failure Rate")}</p>
                       <p className="mt-0.5 text-base font-bold text-slate-900">
                         {operationsHealth.execution_stats.failure_rate_pct !=
                           null
@@ -413,8 +379,7 @@ export function AdminDashboardClient({
                           key={lg}
                           className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] text-slate-700 tabular-nums"
                         >
-                          {lg}: {cnt} fail
-                        </span>
+                          {lg}: {cnt}{" "}{tx("fail")}</span>
                       ))}
                     </div>
                   ) : null}
@@ -424,43 +389,36 @@ export function AdminDashboardClient({
               {operationsHealth.activity_overview ? (
                 <div className="rounded-xl border border-slate-200 bg-[#f7f8fa] p-4 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-800">
-                      Platform User Activity Overview (Aggregate · Zero PII)
-                    </span>
-                    <span className="font-mono text-[11px] text-teal-800">
-                      FORCE RLS Active
-                    </span>
+                    <span className="font-semibold text-slate-800">{tx("Platform User Activity Overview (Aggregate · Zero PII)")}</span>
+                    <span className="font-mono text-[11px] text-teal-800">{tx("FORCE RLS Active")}</span>
                   </div>
                   <div className="mt-2.5 grid grid-cols-2 gap-2 tabular-nums sm:grid-cols-4">
                     <div className="rounded-lg border border-slate-200 bg-white p-2.5">
-                      <p className="text-[11px] text-slate-500">Active (24h)</p>
+                      <p className="text-[11px] text-slate-500">{tx("Active (24h)")}</p>
                       <p className="mt-0.5 text-base font-bold text-slate-950">
                         {operationsHealth.activity_overview.active_learners_24h}
                       </p>
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-white p-2.5">
-                      <p className="text-[11px] text-slate-500">Active (7d)</p>
+                      <p className="text-[11px] text-slate-500">{tx("Active (7d)")}</p>
                       <p className="mt-0.5 text-base font-bold text-slate-950">
                         {operationsHealth.activity_overview.active_learners_7d}
                       </p>
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-white p-2.5">
-                      <p className="text-[11px] text-slate-500">Runs (24h)</p>
+                      <p className="text-[11px] text-slate-500">{tx("Runs (24h)")}</p>
                       <p className="mt-0.5 text-base font-bold text-teal-800">
                         {operationsHealth.activity_overview.submissions_24h}
                       </p>
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-white p-2.5">
-                      <p className="text-[11px] text-slate-500">
-                        ML Diag (24h)
-                      </p>
+                      <p className="text-[11px] text-slate-500">{tx("ML Diag (24h)")}</p>
                       <p className="mt-0.5 text-base font-bold text-slate-950">
                         {operationsHealth.activity_overview.diagnoses_24h}
                       </p>
                     </div>
                   </div>
-                  <p className="mt-2 text-[11px] text-slate-500 tabular-nums">
-                    Total persisted in-app notifications:{" "}
+                  <p className="mt-2 text-[11px] text-slate-500 tabular-nums">{tx("Total persisted in-app notifications:")}{" "}
                     <strong>
                       {operationsHealth.activity_overview.notifications_total}
                     </strong>
@@ -480,30 +438,27 @@ export function AdminDashboardClient({
       />
 
       <section
-        aria-label="Platform content statistics"
+        aria-label={tx("Platform content statistics")}
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>Practice</span>
+            <span>{tx("Practice")}</span>
             <Layers className="h-4 w-4 text-indigo-600" />
           </div>
           <p className="mt-2 text-3xl font-bold text-slate-900">
             {overview.problems_published}
             <span className="ml-1.5 text-sm font-medium text-slate-500">
-              / {overview.problems_total} published
-            </span>
+              / {overview.problems_total}{" "}{tx("published")}</span>
           </p>
           <p className="mt-1 text-xs text-slate-600">
-            {overview.problems_intermediate_or_advanced} Intermediate &amp;
-            Advanced · {overview.problems_draft} drafts ·{" "}
-            {overview.problems_archived} archived
-          </p>
+            {overview.problems_intermediate_or_advanced}{" "}{tx("Intermediate & Advanced ·")}{" "}{overview.problems_draft}{" "}{tx("drafts ·")}{" "}
+            {overview.problems_archived}{" "}{tx("archived")}</p>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>Review &amp; Validation Queue</span>
+            <span>{tx("Review & Validation Queue")}</span>
             <ClipboardCheck className="h-4 w-4 text-amber-600" />
           </div>
           <p className="mt-2 text-3xl font-bold text-slate-900">
@@ -512,43 +467,35 @@ export function AdminDashboardClient({
               overview.problems_approved}
           </p>
           <p className="mt-1 text-xs text-slate-600">
-            {overview.problems_validated} validated ·{" "}
-            {overview.problems_in_review} in review ·{" "}
-            {overview.problems_approved} approved
-          </p>
+            {overview.problems_validated}{" "}{tx("validated ·")}{" "}
+            {overview.problems_in_review}{" "}{tx("in review ·")}{" "}
+            {overview.problems_approved}{" "}{tx("approved")}</p>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>Lessons &amp; Skill Map</span>
+            <span>{tx("Lessons & Skill Map")}</span>
             <BookOpen className="h-4 w-4 text-teal-600" />
           </div>
           <p className="mt-2 text-3xl font-bold text-slate-900">
             {overview.lessons_published}
-            <span className="ml-1.5 text-sm font-medium text-slate-500">
-              lessons live
-            </span>
+            <span className="ml-1.5 text-sm font-medium text-slate-500">{tx("lessons live")}</span>
           </p>
           <p className="mt-1 text-xs text-slate-600">
-            {overview.skill_nodes_count} Skill Map DAG nodes across 4 tracks
-          </p>
+            {overview.skill_nodes_count}{" "}{tx("Skill Map DAG nodes across 4 tracks")}</p>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>Tests &amp; AI Sources Corpus</span>
+            <span>{tx("Tests & AI Sources Corpus")}</span>
             <Database className="h-4 w-4 text-emerald-600" />
           </div>
           <p className="mt-2 text-3xl font-bold text-slate-900">
             {overview.diagnostic_published}
-            <span className="ml-1.5 text-sm font-medium text-slate-500">
-              items ({overview.diagnostic_stretch_count} stretch)
-            </span>
+            <span className="ml-1.5 text-sm font-medium text-slate-500">{tx("items (")}{overview.diagnostic_stretch_count}{" "}{tx("stretch)")}</span>
           </p>
           <p className="mt-1 text-xs text-slate-600">
-            {overview.knowledge_approved}/{overview.knowledge_total} RAG docs
-            approved for Mentor
-          </p>
+            {overview.knowledge_approved}/{overview.knowledge_total}{" "}{tx("RAG docs approved for Mentor")}</p>
         </div>
       </section>
 
@@ -556,19 +503,13 @@ export function AdminDashboardClient({
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
-              Learner Track Curriculum Coverage
-            </h2>
-            <p className="text-xs text-slate-600">
-              Live published lesson &amp; problem density across all four tracks.
-            </p>
+            <h2 className="text-base font-bold text-slate-900">{tx("Learner Track Curriculum Coverage")}</h2>
+            <p className="text-xs text-slate-600">{tx("Live published lesson & problem density across all four tracks.")}</p>
           </div>
           <Link
             href="/admin/curriculum"
             className="text-xs font-semibold text-indigo-700 hover:underline"
-          >
-            Edit Tracks &amp; Lessons →
-          </Link>
+          >{tx("Edit Tracks & Lessons →")}</Link>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {overview.track_coverage.map((track) => (
@@ -581,11 +522,10 @@ export function AdminDashboardClient({
               </p>
               <p className="text-[11px] text-slate-500">{track.title_bn}</p>
               <div className="mt-3 flex items-center justify-between text-xs font-semibold text-slate-800">
-                <span>{track.lesson_count} lessons</span>
-                <span>{track.problem_count} problems</span>
+                <span>{track.lesson_count}{" "}{tx("lessons")}</span>
+                <span>{track.problem_count}{" "}{tx("problems")}</span>
               </div>
-              <p className="mt-2 truncate text-[11px] text-slate-500">
-                Skills: {track.focus_skills.slice(0, 3).join(", ")}
+              <p className="mt-2 truncate text-[11px] text-slate-500">{tx("Skills:")}{" "}{track.focus_skills.slice(0, 3).join(", ")}
               </p>
             </div>
           ))}
@@ -598,25 +538,18 @@ export function AdminDashboardClient({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-amber-600" />
-              <h2 className="text-base font-bold text-slate-900">
-                Content Review &amp; Publishing Queue
-              </h2>
+              <h2 className="text-base font-bold text-slate-900">{tx("Content Review & Publishing Queue")}</h2>
             </div>
             <Link
               href="/admin/problems"
               className="text-xs font-semibold text-indigo-700 hover:underline"
-            >
-              View Studio →
-            </Link>
+            >{tx("View Studio →")}</Link>
           </div>
 
           {overview.review_queue.length === 0 ? (
             <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-              <span>
-                All validated problem versions are already reviewed and
-                published.
-              </span>
+              <span>{tx("All validated problem versions are already reviewed and published.")}</span>
             </div>
           ) : (
             <div className="mt-4 space-y-2">
@@ -649,16 +582,12 @@ export function AdminDashboardClient({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-indigo-600" />
-              <h2 className="text-base font-bold text-slate-900">
-                Recent Admin &amp; Governance Audit Trail
-              </h2>
+              <h2 className="text-base font-bold text-slate-900">{tx("Recent Admin & Governance Audit Trail")}</h2>
             </div>
             <Link
               href="/admin/audit"
               className="text-xs font-semibold text-indigo-700 hover:underline"
-            >
-              Full Audit &amp; Roles →
-            </Link>
+            >{tx("Full Audit & Roles →")}</Link>
           </div>
 
           <div className="mt-4 space-y-2">

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/staff-phrases";
 import {
   Activity,
   AlertCircle,
@@ -29,6 +30,7 @@ export function AuditAccessClient({
   initialUsers,
   initialLogs,
 }: AuditAccessClientProps) {
+  const tx = useTx();
   const [users, setUsers] = useState<AdminUserSummary[]>(initialUsers);
   const [logs, setLogs] = useState<AdminAuditLogItem[]>(initialLogs);
   const [roleFilter, setRoleFilter] = useState<
@@ -163,16 +165,9 @@ export function AuditAccessClient({
   return (
     <div className="space-y-6">
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
-          Security Governance &amp; Traceability
-        </p>
-        <h1 className="mt-1 text-2xl font-bold text-slate-900">
-          User Role Authorizations &amp; Immutable Audit Logs
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Every role elevation, validation, approval, rejection, publish, and
-          archive action is permanently logged with actor &amp; request ID.
-        </p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">{tx("Security Governance & Traceability")}</p>
+        <h1 className="mt-1 text-2xl font-bold text-slate-900">{tx("User Role Authorizations & Immutable Audit Logs")}</h1>
+        <p className="mt-1 text-sm text-slate-600">{tx("Every role elevation, validation, approval, rejection, publish, and archive action is permanently logged with actor & request ID.")}</p>
       </section>
 
       {errorMsg ? (
@@ -201,23 +196,18 @@ export function AuditAccessClient({
           <div>
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
               <Users className="h-4 w-4 text-indigo-600" />
-              <span>Platform Users &amp; DB-Backed Roles ({users.length})</span>
+              <span>{tx("Platform Users & DB-Backed Roles (")}{users.length})</span>
             </h2>
-            <p className="mt-1 text-xs text-slate-600">
-              Teacher provisioning: verify the instructor has registered an
-              account, search their email below, and grant the{" "}
-              <strong>teacher</strong> role.
-            </p>
+            <p className="mt-1 text-xs text-slate-600">{tx("Teacher provisioning: verify the instructor has registered an account, search their email below, and grant the")}{" "}
+              <strong>teacher</strong>{" "}{tx("role.")}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <label htmlFor="admin-users-role-filter" className="sr-only">
-              Filter users by role
-            </label>
+            <label htmlFor="admin-users-role-filter" className="sr-only">{tx("Filter users by role")}</label>
             <select
               id="admin-users-role-filter"
               name="roleFilter"
-              aria-label="Filter users by role"
+              aria-label={tx("Filter users by role")}
               value={roleFilter}
               onChange={(e) => {
                 const next = e.target.value as
@@ -230,23 +220,21 @@ export function AuditAccessClient({
               }}
               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-medium text-slate-800"
             >
-              <option value="all">All Roles</option>
-              <option value="student">Students</option>
-              <option value="teacher">Teachers</option>
-              <option value="admin">Admins</option>
+              <option value="all">{tx("All Roles")}</option>
+              <option value="student">{tx("Students")}</option>
+              <option value="teacher">{tx("Teachers")}</option>
+              <option value="admin">{tx("Admins")}</option>
             </select>
-            <label htmlFor="admin-users-search" className="sr-only">
-              Search users by name or email
-            </label>
+            <label htmlFor="admin-users-search" className="sr-only">{tx("Search users by name or email")}</label>
             <input
               id="admin-users-search"
               name="userSearch"
               type="text"
               autoComplete="off"
-              aria-label="Search users by name or email"
+              aria-label={tx("Search users by name or email")}
               value={userSearch}
               onChange={(e) => setUserSearch(e.target.value)}
-              placeholder="Search name or email..."
+              placeholder={tx("Search name or email...")}
               className="rounded-lg border border-slate-300 px-3 py-1.5"
             />
             <button
@@ -254,9 +242,7 @@ export function AuditAccessClient({
               disabled={busy !== null}
               onClick={() => void handleFilterUsers(roleFilter, userSearch)}
               className="rounded-lg bg-[#0b1221] px-3 py-1.5 font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
-            >
-              Search
-            </button>
+            >{tx("Search")}</button>
           </div>
         </div>
 
@@ -264,9 +250,9 @@ export function AuditAccessClient({
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2 pr-4 font-semibold">User</th>
-                <th className="py-2 pr-4 font-semibold">Roles</th>
-                <th className="py-2 font-semibold">Privileged Actions</th>
+                <th className="py-2 pr-4 font-semibold">{tx("User")}</th>
+                <th className="py-2 pr-4 font-semibold">{tx("Roles")}</th>
+                <th className="py-2 font-semibold">{tx("Privileged Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -277,7 +263,7 @@ export function AuditAccessClient({
                   <tr key={u.id}>
                     <td className="py-2.5 pr-4">
                       <p className="font-semibold text-slate-900">
-                        {u.full_name || "Unnamed User"}
+                        {u.full_name || tx("Unnamed User")}
                       </p>
                       <p className="font-mono text-[11px] text-slate-500">
                         {u.email}
@@ -309,18 +295,14 @@ export function AuditAccessClient({
                             disabled={busy !== null}
                             onClick={() => void handleRevoke(u.id, "teacher")}
                             className="rounded-lg border border-slate-300 px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100"
-                          >
-                            Revoke Teacher
-                          </button>
+                          >{tx("Revoke Teacher")}</button>
                         ) : (
                           <button
                             type="button"
                             disabled={busy !== null}
                             onClick={() => void handleGrant(u.id, "teacher")}
                             className="rounded-lg bg-teal-700 px-2.5 py-1 font-semibold text-white hover:bg-teal-800"
-                          >
-                            Grant Teacher
-                          </button>
+                          >{tx("Grant Teacher")}</button>
                         )}
                         {isAdmin ? (
                           <button
@@ -328,9 +310,7 @@ export function AuditAccessClient({
                             disabled={busy !== null}
                             onClick={() => void handleRevoke(u.id, "admin")}
                             className="rounded-lg border border-rose-300 px-2.5 py-1 font-semibold text-rose-700 hover:bg-rose-50"
-                          >
-                            Revoke Admin
-                          </button>
+                          >{tx("Revoke Admin")}</button>
                         ) : (
                           <button
                             type="button"
@@ -339,7 +319,7 @@ export function AuditAccessClient({
                             className="inline-flex items-center gap-1 rounded-lg border border-indigo-300 bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-800 hover:bg-indigo-100"
                           >
                             <ShieldCheck className="h-3 w-3" />
-                            <span>Grant Admin</span>
+                            <span>{tx("Grant Admin")}</span>
                           </button>
                         )}
                       </div>
@@ -357,30 +337,26 @@ export function AuditAccessClient({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <Activity className="h-4 w-4 text-teal-600" />
-            <span>Immutable Audit Log ({logs.length})</span>
+            <span>{tx("Immutable Audit Log (")}{logs.length})</span>
           </h2>
           <div className="flex items-center gap-2 text-xs">
-            <label htmlFor="admin-audit-action-filter" className="sr-only">
-              Filter audit log by action prefix
-            </label>
+            <label htmlFor="admin-audit-action-filter" className="sr-only">{tx("Filter audit log by action prefix")}</label>
             <input
               id="admin-audit-action-filter"
               name="actionFilter"
               type="text"
               autoComplete="off"
-              aria-label="Filter audit log by action prefix"
+              aria-label={tx("Filter audit log by action prefix")}
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
-              placeholder="Filter prefix (e.g. problem., role.)"
+              placeholder={tx("Filter prefix (e.g. problem., role.)")}
               className="rounded-lg border border-slate-300 px-3 py-1.5"
             />
             <button
               type="button"
               onClick={() => void handleFilterLogs()}
               className="rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white"
-            >
-              Filter
-            </button>
+            >{tx("Filter")}</button>
           </div>
         </div>
 
@@ -398,12 +374,10 @@ export function AuditAccessClient({
                   {formatUtcDateTime(log.created_at)}
                 </span>
               </div>
-              <p className="mt-1 text-slate-700">
-                Actor:{" "}
+              <p className="mt-1 text-slate-700">{tx("Actor:")}{" "}
                 <strong>
                   {log.actor_email || log.actor_user_id || "system"}
-                </strong>{" "}
-                · Target: <span className="font-mono">{log.target_type}</span> (
+                </strong>{" "}{tx("· Target:")}{" "}<span className="font-mono">{log.target_type}</span> (
                 <span className="font-mono text-[11px]">{log.target_id}</span>)
               </p>
               {Object.keys(log.metadata).length > 0 ? (
