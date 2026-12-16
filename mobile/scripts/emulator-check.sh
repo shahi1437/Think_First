@@ -25,6 +25,10 @@ wait_for() {
 }
 
 command -v convert > /dev/null || sudo apt-get install -y -qq imagemagick > /dev/null
+# The emulator's own home screen is slow at first; its "isn't responding" box would hide the app.
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true
+sleep 20
 adb install -r "$APK"
 adb logcat -c
 adb shell am start -W -n "$APP/.MainActivity"
