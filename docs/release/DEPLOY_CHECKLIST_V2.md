@@ -39,7 +39,7 @@ Apply the 4 new additive migrations in exact lexical order (via Supabase SQL Edi
 ## 3. Configure New Environment Variables
 
 ### Backend (Render — see `render.yaml`)
-- `VAPID_PUBLIC_KEY` & `VAPID_PRIVATE_KEY` (generate locally with `python backend/scripts/generate_vapid_keys.py` — never commit private key)
+- `VAPID_PRIVATE_KEY`: press "Generate" next to the value in Render. The public key is worked out from it, so nothing has to be set in Vercel. Changing it later turns reminders off for everyone until they turn them on again.
 - `VAPID_SUBJECT` (e.g. `https://think-first-pi.vercel.app`)
 - `FCM_SERVICE_ACCOUNT_JSON` *(optional, for Android APK push via Firebase Cloud Messaging v1)*
 - `REMINDER_CRON_SECRET` (random 32+ char secret for `.github/workflows/reminders.yml`)
@@ -50,7 +50,6 @@ Apply the 4 new additive migrations in exact lexical order (via Supabase SQL Edi
 
 ### Frontend (Vercel)
 - `NEXT_PUBLIC_CONTACT_EMAIL`: the address shown on the privacy, terms and account deletion pages
-- `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (same public key as backend `VAPID_PUBLIC_KEY`)
 - Feature kill-switches (all default ON if omitted — set any to `"false"` to turn a feature off. Next.js fixes these values at build time, so redeploy in Vercel after changing one. Flags only hide screens; they do not protect the backend from a missing migration):
   - `NEXT_PUBLIC_FF_BOTTOM_NAV=true`
   - `NEXT_PUBLIC_FF_LESSON_PLAYER=true`
@@ -61,7 +60,7 @@ Apply the 4 new additive migrations in exact lexical order (via Supabase SQL Edi
 
 ### GitHub Repository Secrets (for Free Scheduled Reminders & Signed Android APK)
 - `BACKUP_DATABASE_URL` (Supabase > Connect > Session pooler) and `BACKUP_PASSPHRASE` (20+ characters, also kept somewhere safe outside GitHub) for the nightly encrypted backup in `.github/workflows/database-backup.yml`. To open one: `gpg --decrypt FILE.dump.gpg > backup.dump`, then `pg_restore` into an empty database.
-- `REMINDER_ENDPOINT_URL` = `https://<your-render-backend>/api/v1/notifications/internal/send-reminders`
+- `REMINDER_ENDPOINT_URL` *(optional)*: only if the backend address changes
 - `REMINDER_CRON_SECRET` = same secret set on Render
 - Android APK secrets (see `docs/mobile/ANDROID_APK.md`): `CAPACITOR_SERVER_URL`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, optional `GOOGLE_SERVICES_JSON_BASE64`.
 

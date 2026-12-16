@@ -4,14 +4,9 @@ These items require human-only accounts, private credentials, native Bangla revi
 
 ---
 
-## 1. Free Web Push VAPID Keys (5 minutes)
-- Run locally:
-  ```bash
-  cd backend
-  python scripts/generate_vapid_keys.py
-  ```
-- Paste `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` into Render environment variables, and `NEXT_PUBLIC_VAPID_PUBLIC_KEY` into Vercel.
-- Add `REMINDER_CRON_SECRET` (any random 32+ character string) to both Render and GitHub Actions Secrets, plus `REMINDER_ENDPOINT_URL` in GitHub Actions Secrets to activate `.github/workflows/reminders.yml`.
+## 1. Reminders in the browser (3 minutes)
+- Render > `codementor-ai-backend` > Environment: add `VAPID_PRIVATE_KEY` and `REMINDER_CRON_SECRET`, and press "Generate" for each value. Save.
+- GitHub > Settings > Secrets and variables > Actions: add `REMINDER_CRON_SECRET` with the same value as in Render.
 
 ## 2. Optional Firebase Project for Android APK Push (FCM v1)
 - Create a free Firebase project in the Firebase Console and add an Android app with package ID `com.thinkfirst.app`.

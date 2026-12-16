@@ -15,7 +15,7 @@ jobs:
     steps:
       - name: Trigger backend reminder endpoint (safe no-op if secrets unset)
         env:
-          REMINDER_ENDPOINT_URL: ${{ secrets.REMINDER_ENDPOINT_URL }}
+          REMINDER_ENDPOINT_URL: ${{ secrets.REMINDER_ENDPOINT_URL || 'https://codementor-ai-backend-6sbr.onrender.com/api/v1/notifications/internal/send-reminders' }}
           REMINDER_CRON_SECRET: ${{ secrets.REMINDER_CRON_SECRET }}
         run: |
           if [ -z "$REMINDER_ENDPOINT_URL" ] || [ -z "$REMINDER_CRON_SECRET" ]; then
