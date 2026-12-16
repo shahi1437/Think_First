@@ -64,7 +64,7 @@ test.describe("Phase 8 Complete Admin Studio, Validation, Curriculum & Student D
 
     await adminPage.goto("/admin");
     await expect(
-      adminPage.getByText(/Curriculum & Assessment Control Center/i),
+      adminPage.getByRole("heading", { name: /Curriculum & Assessment Control Center/i }),
     ).toBeVisible({ timeout: 20_000 });
     await expect(
       adminPage.getByText(/\d+ Intermediate & Advanced/i),
