@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support";
 
 test.describe("Universal PWA, Offline IndexedDB & Responsive Security E2E", () => {
   test("serves valid manifest, icons, and strict service-worker headers", async ({

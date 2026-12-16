@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support";
 
 const SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321";
@@ -85,9 +85,12 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
     await expect(
       page.getByText(/Loop Boundary Error/i).first(),
     ).toBeVisible();
-    await expect(
-      page.getByText(/Live LLM/i).first(),
-    ).toBeVisible();
+    // Without an LLM key the UI must say plainly that it used the fallback.
+    const mentorMode =
+      process.env.E2E_EXPECT_LIVE_LLM === "true"
+        ? /Live LLM/i
+        : /Deterministic Socratic Fallback/i;
+    await expect(page.getByText(mentorMode).first()).toBeVisible();
     await expect(
       page.getByText(/Verified Knowledge Citations/i),
     ).toBeVisible();

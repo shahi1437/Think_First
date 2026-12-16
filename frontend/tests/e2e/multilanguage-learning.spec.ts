@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support";
 
 const SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321";
@@ -63,7 +63,7 @@ test.describe("Phase 3 Multi-Language Learning & Progress Isolation E2E", () => 
       "aria-selected",
       "true",
     );
-    await expect(page.getByTestId("lang-tab-python")).toContainText(/0\/24/);
+    await expect(page.getByTestId("lang-tab-python")).toContainText(/\b0\/\d+/);
     await expect(page.getByTestId("lang-tab-javascript")).toContainText(/0\/10/);
 
     // 4. Switch to JavaScript and verify dashboard updates to JS curriculum (0 / 10)
@@ -110,14 +110,14 @@ test.describe("Phase 3 Multi-Language Learning & Progress Isolation E2E", () => 
       page.getByText(/Lesson Completed! Guided Exercise Passed/i),
     ).toBeVisible({ timeout: 40_000 });
 
-    // 7. Navigate back to dashboard -> JS shows 1/10 while Python STILL shows 0/24 (strict isolation!)
+    // 7. Navigate back to dashboard -> JS shows 1/10 while Python STILL shows 0 lessons (strict isolation!)
     await page.goto("/student");
     await expect(page.getByTestId("lang-tab-javascript")).toHaveAttribute(
       "aria-selected",
       "true",
     );
     await expect(page.getByTestId("lang-tab-javascript")).toContainText(/1\/10/);
-    await expect(page.getByTestId("lang-tab-python")).toContainText(/0\/24/);
+    await expect(page.getByTestId("lang-tab-python")).toContainText(/\b0\/\d+/);
 
     // 8. Reload page and confirm active language + isolated progress persist
     await page.reload();
@@ -126,7 +126,7 @@ test.describe("Phase 3 Multi-Language Learning & Progress Isolation E2E", () => 
       "true",
     );
     await expect(page.getByTestId("lang-tab-javascript")).toContainText(/1\/10/);
-    await expect(page.getByTestId("lang-tab-python")).toContainText(/0\/24/);
+    await expect(page.getByTestId("lang-tab-python")).toContainText(/\b0\/\d+/);
 
     // 9. Switch to C, verify C lessons load (0 / 10), then verify Problem Bank language filter
     await page.getByTestId("lang-tab-c").click();

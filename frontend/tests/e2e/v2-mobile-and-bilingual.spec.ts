@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support";
 
 test.describe("V2 Mobile Responsive (390x844 & 360x640) and Bilingual Switch", () => {
   for (const vp of [

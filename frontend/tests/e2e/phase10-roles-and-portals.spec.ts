@@ -1,10 +1,13 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import {
+  BACKEND_PYTHON,
+  BOOTSTRAP_SCRIPT,
+  REPO_ROOT,
+  expect,
+  test,
+} from "./support";
 
-const REPO_ROOT = path.resolve(__dirname, "..", "..", "..");
-const BACKEND_PYTHON = path.join(REPO_ROOT, "backend", ".venv", "Scripts", "python.exe");
-const BOOTSTRAP_SCRIPT = path.join(REPO_ROOT, "backend", "scripts", "bootstrap_first_admin.py");
 
 const SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321";

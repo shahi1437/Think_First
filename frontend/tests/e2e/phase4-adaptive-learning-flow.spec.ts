@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support";
 
 const SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321";
@@ -120,9 +120,14 @@ test.describe("Phase 4 Adaptive Learning Journey, Smart Onboarding, Readiness Ch
       page.getByRole("button", { name: /Reading Completed/i }),
     ).toBeVisible({ timeout: 15_000 });
 
+    // The catalogue size differs between the public seed and the full private bundle.
     // Return to /student before passing exercise -> lesson MUST still show 0/24 (not falsely completed!)
     await page.goto("/student");
-    await expect(page.getByText(/^0 \/ 24$/)).toBeVisible();
+    const pythonTab =
+      (await page.getByTestId("lang-tab-python").textContent()) ?? "";
+    const lessonTotal = pythonTab.match(/\d+\/(\d+)/)?.[1];
+    expect(Number(lessonTotal)).toBeGreaterThan(2);
+    await expect(page.getByText(`0 / ${lessonTotal}`, { exact: true })).toBeVisible();
     await expect(page.getByTestId("continue-learning-cta")).toHaveAttribute(
       "href",
       /\/student\/lessons\/intro-to-programming/,
@@ -211,10 +216,10 @@ test.describe("Phase 4 Adaptive Learning Journey, Smart Onboarding, Readiness Ch
 
     // 7. Return to Dashboard, reload, confirm 2/24 lessons + 1 diagnostic persisted & no dead end
     await page.goto("/student");
-    await expect(page.getByText(/^2 \/ 24$/)).toBeVisible();
+    await expect(page.getByText(`2 / ${lessonTotal}`, { exact: true })).toBeVisible();
     await expect(page.getByTestId("continue-learning-cta")).toBeVisible();
     await page.reload();
-    await expect(page.getByText(/^2 \/ 24$/)).toBeVisible();
+    await expect(page.getByText(`2 / ${lessonTotal}`, { exact: true })).toBeVisible();
 
     // 8. Journey J: Responsive Zero Horizontal Overflow (320px .. 1920px), Readable Typography & prefers-reduced-motion
     for (const vp of [
