@@ -168,6 +168,15 @@ The repository root includes [`render.yaml`](./render.yaml) wired directly to [`
    - `GET https://<actual-render-service>.onrender.com/api/v1/meta` -> `HTTP 200` `{"environment":"production",...}`
    - `GET https://<actual-render-service>.onrender.com/docs` -> `HTTP 404` *(Swagger UI intentionally disabled in production)*
 
+### 5.3 Keeping the Free Render Backend Awake (Zero-Cost External Pinger)
+Render's free Web Service tier automatically spins down after 15 minutes of inactivity, which can cause a 20–50 second cold start for the next student who opens the app. While the Think_First frontend automatically displays a bilingual "server is waking up" banner and retries safe `GET` requests up to 6 times with exponential backoff, you can eliminate almost all cold starts for **$0/month** with a free external HTTP pinger:
+
+1. **Choose a free monitor:** Create a free account on [UptimeRobot](https://uptimerobot.com/) or [cron-job.org](https://cron-job.org/).
+2. **Target URL:** `GET https://<actual-render-service>.onrender.com/health/live`
+3. **Interval:** Every **10 minutes** (keeps the container warm inside Render's 15-minute idle threshold).
+4. **Why `/health/live` instead of `/health/ready`:** `/health/live` returns `200 OK` directly from FastAPI memory without opening a PostgreSQL connection, avoiding unnecessary database pool activity and keeping Supabase free-tier usage minimal.
+5. **Render Free Tier budget:** Render grants **750 free instance hours/month**, which covers one web service running continuously 24/7 (`24 × 31 = 744 hours`). If you run multiple free services in the same Render account, schedule the pinger only during active study hours (for example `06:00–24:00 Asia/Dhaka`).
+
 ---
 
 ## 6. Frontend Deployment on Vercel

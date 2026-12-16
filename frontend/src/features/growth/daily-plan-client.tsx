@@ -228,7 +228,7 @@ export function DailyPlanClient({
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-teal-700">
               <Calendar className="h-4 w-4" aria-hidden="true" />
               <span>
-                {isBn ? "অ্যাডাপ্টিভ দৈনিক পরিকল্পনা" : "Adaptive Daily Learning Plan"}
+                {isBn ? "আজকের কাজ" : "Today's tasks"}
               </span>
             </p>
             <h1 className="mt-1.5 text-2xl font-bold text-slate-900 sm:text-3xl">
@@ -332,7 +332,7 @@ export function DailyPlanClient({
       </section>
 
       {/* Active Plan Task List */}
-      <section aria-label="Daily Plan Tasks" className="space-y-3">
+      <section aria-label="Today’s Tasks Tasks" className="space-y-3">
         {plan.tasks.map((task) => {
           const isDone = task.status === "completed";
           const isBusy = updatingTaskIds.has(task.id);

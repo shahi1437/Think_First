@@ -1,0 +1,28 @@
+name: Scheduled Learning Reminders (Free Push)
+
+on:
+  schedule:
+    # Twice daily: 13:00 UTC (19:00 Asia/Dhaka) and 03:00 UTC (09:00 Asia/Dhaka)
+    - cron: "0 3,13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger backend reminder endpoint (safe no-op if secrets unset)
+        env:
+          REMINDER_ENDPOINT_URL: ${{ secrets.REMINDER_ENDPOINT_URL }}
+          REMINDER_CRON_SECRET: ${{ secrets.REMINDER_CRON_SECRET }}
+        run: |
+          if [ -z "$REMINDER_ENDPOINT_URL" ] || [ -z "$REMINDER_CRON_SECRET" ]; then
+            echo "REMINDER_ENDPOINT_URL or REMINDER_CRON_SECRET is not configured yet. Skipping safely."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 30 \
+            -X POST "$REMINDER_ENDPOINT_URL" \
+            -H "X-Reminder-Secret: $REMINDER_CRON_SECRET" \
+            -H "Content-Type: application/json"

@@ -325,3 +325,95 @@ class VerifiedLearningProgressView(BaseModel):
     estimated_diagnostic_sessions: int
     estimated_guided_skills_count: int
     methodology_note: str
+
+
+# ---------------------------------------------------------------------------
+# G. V2 Server-Verified Engagement, Streaks, XP, Levels, Badges & Bug of Day
+# ---------------------------------------------------------------------------
+
+XpSourceType = Literal[
+    "accepted_submission",
+    "lesson_reading",
+    "lesson_exercise",
+    "transfer_check",
+    "retention_check",
+]
+
+BadgeSlug = Literal[
+    "first_run",
+    "first_fix",
+    "streak_3",
+    "streak_7",
+    "streak_30",
+    "lesson_explorer",
+    "transfer_master",
+    "retention_keeper",
+    "bug_hunter",
+]
+
+
+class LevelInfoView(BaseModel):
+    level: int = Field(..., ge=1)
+    title_en: str
+    title_bn: str
+    current_xp: int = Field(..., ge=0)
+    xp_for_current_level: int = Field(..., ge=0)
+    xp_for_next_level: int = Field(..., ge=1)
+    progress_pct: int = Field(..., ge=0, le=100)
+
+
+class BadgeView(BaseModel):
+    slug: BadgeSlug
+    name_en: str
+    name_bn: str
+    description_en: str
+    description_bn: str
+    unlocked: bool
+    unlocked_at: datetime | None = None
+
+
+class WeeklyChestView(BaseModel):
+    iso_week: str
+    weekly_xp_earned: int = Field(..., ge=0)
+    weekly_xp_target: int = Field(..., ge=50)
+    unlocked: bool
+    reward_title_en: str
+    reward_title_bn: str
+
+
+class EngagementOverviewView(BaseModel):
+    total_xp: int = Field(..., ge=0)
+    today_xp: int = Field(..., ge=0)
+    daily_xp_target: int = Field(..., ge=10, le=500)
+    daily_goal_completed: bool
+    timezone: str
+    current_streak: int = Field(..., ge=0)
+    longest_streak: int = Field(..., ge=0)
+    last_active_date: date | None = None
+    freeze_available_this_week: bool
+    freeze_used_this_week: bool
+    level: LevelInfoView
+    badges: list[BadgeView]
+    weekly_chest: WeeklyChestView
+    recent_xp_events_count: int = Field(..., ge=0)
+
+
+class DailyGoalUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    daily_xp_target: int = Field(..., ge=10, le=500)
+    timezone: str | None = Field(default=None, min_length=2, max_length=64)
+
+
+class BugOfTheDayView(BaseModel):
+    date_key: str
+    problem_id: UUID
+    slug: str
+    title: str
+    difficulty: str
+    mode: str
+    language_slug: str
+    skill_slug: str | None = None
+    prompt_excerpt: str
+    already_solved: bool
+    href: str

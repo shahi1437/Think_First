@@ -40,39 +40,39 @@ STATE_RANK: dict[str, int] = {
 SKILL_STATE_LEGEND: list[dict[str, str]] = [
     {
         "state": "unobserved",
-        "label_en": "Not Yet Observed",
-        "label_bn": "এখনো পর্যবেক্ষিত হয়নি",
-        "meaning": "No direct execution or assessment evidence recorded yet.",
+        "label_en": "Not started",
+        "label_bn": "এখনো শুরু হয়নি",
+        "meaning": "Nothing recorded yet.",
     },
     {
         "state": "introduced",
         "label_en": "Introduced",
         "label_bn": "পরিচিত হয়েছে",
-        "meaning": "Concept exposed via lesson reading or diagnostic attempt (NOT mastery).",
+        "meaning": "Read in a lesson or seen in a Level Test. This is only the start.",
     },
     {
         "state": "guided",
         "label_en": "Guided",
         "label_bn": "নির্দেশিত অনুশীলন",
-        "meaning": "Passed guided Judge0 exercise or solved with AI Mentor hints.",
+        "meaning": "Passed a guided exercise, or solved it with AI Helper hints.",
     },
     {
         "state": "independent",
         "label_en": "Independent",
         "label_bn": "স্বাধীন সমাধান",
-        "meaning": "Verified via zero-hint Judge0 execution (transfer not yet proven).",
+        "meaning": "Solved without hints. A new problem is the next step.",
     },
     {
         "state": "transferred",
-        "label_en": "Transferred",
+        "label_en": "Can do alone",
         "label_bn": "নতুন সমস্যায় প্রয়োগ",
-        "meaning": "Passed an unseen Phase 4 Transfer Challenge on Judge0 with 0 hints.",
+        "meaning": "Solved a new problem alone, without hints.",
     },
     {
         "state": "retained",
-        "label_en": "Retained",
+        "label_en": "Remembered",
         "label_bn": "দীর্ঘমেয়াদী দক্ষতা",
-        "meaning": "Re-verified independently at least 24 hours after initial verification.",
+        "meaning": "Solved again alone, at least 24 hours later.",
     },
 ]
 
@@ -266,7 +266,7 @@ class SkillGraphService:
                         evidence_source="phase3_zero_hint_submit",
                         evidence_ref_id=str(sub.id),
                         reason=(
-                            f"Passed full hidden Judge0 test suite ({sub.passed_tests}/"
+                            f"Passed all hidden tests ({sub.passed_tests}/"
                             f"{sub.total_tests}) in {language_slug} with 0 AI hints."
                         ),
                         uncertainty_note=(
@@ -289,7 +289,7 @@ class SkillGraphService:
                     evidence_source="phase4_transfer_verification",
                     evidence_ref_id=str(att.id),
                     reason=(
-                        f"Passed unseen Transfer Challenge ({att.passed_tests}/{att.total_tests} "
+                        f"Passed Solo Challenge ({att.passed_tests}/{att.total_tests} "
                         f"sandbox tests) in {language_slug} with {att.hints_used} hints."
                     ),
                     uncertainty_note=(

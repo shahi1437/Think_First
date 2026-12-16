@@ -170,14 +170,14 @@ class AdaptiveRecommendationService:
             is_gap = lsn.skill_slug in gap_skills
             cur_state = skill_state_map.get(lsn.skill_slug, "unobserved")
             reason_en = (
-                f"Diagnostic detected a gap in '{lsn.skill_slug.replace('_', ' ')}' "
+                f"Your Level Test found a gap in '{lsn.skill_slug.replace('_', ' ')}' "
                 f"(current skill state: {cur_state}). All prerequisites are satisfied."
                 if is_gap
                 else f"Next prerequisite-ready lesson in your {track_status.selected_track_slug.replace('_', ' ')} "
                 f"track (current skill state: {cur_state})."
             )
             reason_bn = (
-                f"ডায়াগনস্টিকে '{lsn.title_bn}' বিষয়ে ঘাটতি পাওয়া গেছে এবং পূর্বশর্ত সম্পন্ন হয়েছে।"
+                f"লেভেল টেস্টে '{lsn.title_bn}' বিষয়ে ঘাটতি পাওয়া গেছে। এই লেসনটা সেটা ঠিক করবে।"
                 if is_gap
                 else f"তোমার নির্বাচিত ট্র্যাকের পরবর্তী পূর্বশর্ত-সম্পন্ন লেসন: {lsn.title_bn}।"
             )
@@ -270,12 +270,12 @@ class AdaptiveRecommendationService:
                             title=transfer_ver.title,
                             priority=priority,
                             reason_en=(
-                                f"You fixed '{ver.title}' on Judge0! Complete its unlocked zero-hint "
-                                "transfer challenge to advance your Skill Graph to Transferred."
+                                f"You fixed '{ver.title}'! Now try its Solo Challenge, without hints, "
+                                "to show you can do it alone."
                             ),
                             reason_bn=(
-                                f"তুমি '{ver.title}' Judge0-তে সমাধান করেছ! Skill Graph-এ Transferred "
-                                "অর্জনের জন্য হিন্ট ছাড়া নতুন ট্রান্সফার চ্যালেঞ্জটি সমাধান করো।"
+                                f"তুমি '{ver.title}' সমাধান করেছ! একাই পারো কি না দেখতে "
+                                "হিন্ট ছাড়া নতুন সমস্যাটা করো।"
                             ),
                             evidence_factors=[
                                 f"accepted_source:{prob.slug}",
@@ -299,13 +299,10 @@ class AdaptiveRecommendationService:
                             title=ver.title,
                             priority=priority,
                             reason_en=(
-                                f"Practice real Judge0 debugging with ML diagnosis & Socratic Mentor "
-                                f"on '{ver.title}' to build independent debugging evidence."
+                                f"Practise debugging with the AI Helper "
+                                f"on '{ver.title}' until you can do it alone."
                             ),
-                            reason_bn=(
-                                f"আসল Judge0, ML ডায়াগনোসিস এবং Socratic AI Mentor-এর সাহায্যে '{ver.title}' "
-                                "ডিবাগ করে স্বাধীন দক্ষতার প্রমাণ তৈরি করো।"
-                            ),
+                            reason_bn=(f"AI সহকারীর সাহায্যে '{ver.title}' ঠিক করো, যতক্ষণ না একাই পারো।"),
                             evidence_factors=[
                                 "unsolved_debugging_problem",
                                 f"track:{track_status.selected_track_slug}",

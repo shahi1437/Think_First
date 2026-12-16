@@ -37,7 +37,7 @@ const STATUS_BADGE: Record<
 > = {
   due: { label: "Due Now (>=24h)", variant: "teal" },
   scheduled: { label: "Scheduled (Waiting 24h)", variant: "indigo" },
-  passed_retained: { label: "Retained Verified", variant: "teal" },
+  passed_retained: { label: "Remembered", variant: "teal" },
   needs_review: { label: "Needs Review", variant: "amber" },
 };
 
@@ -102,7 +102,7 @@ export function RetentionClient({
       setError(
         err instanceof Error
           ? err.message
-          : "Could not evaluate retention submission.",
+          : "Could not check your review. Please try again.",
       );
     } finally {
       setSubmitting(false);
@@ -117,13 +117,13 @@ export function RetentionClient({
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-teal-700">
               <Timer className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
-                {isBn ? "দীর্ঘমেয়াদী রিটেনশন যাচাই" : "Spaced Retention Verification"}
+                {isBn ? "ঝালাই" : "Quick Review"}
               </span>
             </p>
             <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900">
               {isBn
-                ? "আসল Judge0 দিয়ে দীর্ঘমেয়াদী দক্ষতা প্রমাণ করো"
-                : "Prove Long-Term Retention with Delayed Judge0 Checks"}
+                ? "আগে যা শিখেছ, এখনও মনে আছে কি না দেখো"
+                : "See what you still remember"}
             </h1>
             <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-slate-600">
               {isBn ? overview.policy_note_bn : overview.policy_note_en}
@@ -132,7 +132,7 @@ export function RetentionClient({
 
           <div
             role="group"
-            aria-label="Retention language"
+            aria-label="Quick Review language"
             className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs"
           >
             <button
@@ -179,7 +179,7 @@ export function RetentionClient({
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
             <p className="text-[11px] font-semibold uppercase text-slate-500">
-              {isBn ? "Retained দক্ষতা" : "Retained Skills"}
+              {isBn ? "মনে আছে এমন দক্ষতা" : "Skills you remember"}
             </p>
             <p className="mt-1 text-lg font-bold text-indigo-700">
               {overview.retained_skills_count}
@@ -192,13 +192,13 @@ export function RetentionClient({
         <section className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
           <p className="text-sm font-semibold text-slate-800">
             {isBn
-              ? "এখনো কোনো রিটেনশন সূচি তৈরি হয়নি।"
-              : "No retention checks scheduled yet."}
+              ? "এখনো কোনো ঝালাই সূচি তৈরি হয়নি।"
+              : "No reviews scheduled yet."}
           </p>
           <p className="mt-1 text-xs text-slate-600">
             {isBn
-              ? "একটি প্রবলেম ব্যাংক সমস্যা স্বাধীনভাবে (হিন্ট ছাড়া) অথবা ট্রান্সফার চ্যালেঞ্জ পাস করলে স্বয়ংক্রিয়ভাবে ২৪ ঘণ্টা পরের রিটেনশন সূচি তৈরি হবে।"
-              : "Complete an independent Problem Bank solve or Transfer Challenge first — a 24-hour spaced retention check will be scheduled automatically once a skill reaches Independent verification."}
+              ? "একটি অনুশীলন সমস্যা স্বাধীনভাবে (হিন্ট ছাড়া) অথবা একা চেষ্টা চ্যালেঞ্জ পাস করলে স্বয়ংক্রিয়ভাবে ২৪ ঘণ্টা পরের ঝালাই সূচি তৈরি হবে।"
+              : "Complete an independent Practice solve or Solo Challenge first — a 24-hour review will be scheduled automatically once a skill reaches Independent verification."}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <Link
@@ -211,7 +211,7 @@ export function RetentionClient({
               href="/student/problems"
               className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
-              {isBn ? "প্রবলেম ব্যাংক" : "Open Problem Bank"}
+              {isBn ? "অনুশীলন" : "Open Practice"}
             </Link>
           </div>
         </section>
@@ -220,7 +220,7 @@ export function RetentionClient({
           {/* Left: Retention Schedule List */}
           <div className="space-y-3 lg:col-span-5">
             <h2 className="text-sm font-bold text-slate-900">
-              {isBn ? "নির্ধারিত রিটেনশন চেকসমূহ" : "Scheduled Retention Checks"}
+              {isBn ? "নির্ধারিত ঝালাই চেকসমূহ" : "Upcoming reviews"}
             </h2>
             {overview.schedules.map((sched) => {
               const badge = STATUS_BADGE[sched.status] ?? {
@@ -256,10 +256,10 @@ export function RetentionClient({
                     {sched.is_due_now
                       ? isBn
                         ? "২৪ ঘণ্টা পূর্ণ — এখনই যাচাই করা যাবে"
-                        : "Eligible now for Retained verification"
+                        : "Ready to check now"
                       : isBn
-                        ? `Retained উন্মুক্ত হতে বাকি: ~${sched.hours_until_eligible.toFixed(1)} ঘণ্টা`
-                        : `Unlocks Retained in ~${sched.hours_until_eligible.toFixed(1)}h`}
+                        ? `খুলতে বাকি: ~${sched.hours_until_eligible.toFixed(1)} ঘণ্টা`
+                        : `Opens in ~${sched.hours_until_eligible.toFixed(1)}h`}
                   </p>
                 </button>
               );
@@ -297,8 +297,8 @@ export function RetentionClient({
                 activeSchedule.status !== "passed_retained" ? (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
                   {isBn
-                    ? `এখন অনুশীলন করলে Judge0 ফলাফল সংরক্ষিত হবে, কিন্তু ২৪ ঘণ্টা পূর্ণ না হওয়া পর্যন্ত (~${activeSchedule.hours_until_eligible.toFixed(1)} ঘণ্টা বাকি) Skill Graph-এ Retained হিসেবে চিহ্নিত হবে না।`
-                    : `You can practice now on Judge0, but Retention requires >=24h spacing (~${activeSchedule.hours_until_eligible.toFixed(1)}h remaining) before Skill Graph promotes this skill to Retained.`}
+                    ? `এখন অনুশীলন করলে ফলাফল সংরক্ষিত হবে, কিন্তু ২৪ ঘণ্টা পূর্ণ না হওয়া পর্যন্ত (~${activeSchedule.hours_until_eligible.toFixed(1)} ঘণ্টা বাকি) দক্ষতার ম্যাপে 'মনে আছে' হিসেবে ধরা হবে না।`
+                    : `You can practise now, but a review only counts after 24 hours (~${activeSchedule.hours_until_eligible.toFixed(1)}h remaining) before this skill is marked as remembered.`}
                 </div>
               ) : null}
 
@@ -309,7 +309,7 @@ export function RetentionClient({
                 >
                   {isBn
                     ? `${activeScheduleLanguageLabel} সমাধান (স্যান্ডবক্সে যাচাই হবে)`
-                    : `${activeScheduleLanguageLabel} Solution (Evaluated in Real Sandbox)`}
+                    : `${activeScheduleLanguageLabel} Solution (your code really runs)`}
                 </label>
                 <textarea
                   id="retention-code"
@@ -378,7 +378,7 @@ export function RetentionClient({
                     )}
                     <span>
                       Outcome: {lastResult.outcome} ({lastResult.passed_tests}/
-                      {lastResult.total_tests} sandbox tests)
+                      {lastResult.total_tests} tests)
                     </span>
                   </p>
                   <p className="mt-1">{lastResult.summary_message}</p>
@@ -397,8 +397,8 @@ export function RetentionClient({
                 )}
                 <span>
                   {isBn
-                    ? "Judge0-তে রিটেনশন যাচাই জমা দাও"
-                    : "Submit Retention Check to Judge0"}
+                    ? "ঝালাই জমা দাও"
+                    : "Submit Quick Review"}
                 </span>
               </button>
             </form>
@@ -410,7 +410,7 @@ export function RetentionClient({
       {overview.recent_attempts.length > 0 ? (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-sm font-bold text-slate-900">
-            {isBn ? "সাম্প্রতিক রিটেনশন প্রচেষ্টা" : "Recent Retention Verification Attempts"}
+            {isBn ? "সাম্প্রতিক ঝালাই প্রচেষ্টা" : "Recent reviews"}
           </h2>
           <div className="mt-3 space-y-2">
             {overview.recent_attempts.map((att) => (

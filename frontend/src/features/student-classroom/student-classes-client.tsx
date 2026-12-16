@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import {
   AlertCircle,
   ArrowRight,
@@ -23,6 +24,7 @@ export function StudentClassesClient({
   accessToken,
   initialClasses,
 }: StudentClassesClientProps) {
+  const tx = useTx();
   const [classes, setClasses] =
     useState<StudentEnrolledCourseView[]>(initialClasses);
   const [inviteCode, setInviteCode] = useState("");
@@ -69,23 +71,16 @@ export function StudentClassesClient({
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
-              Classroom Enrollment
-            </p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">
-              My Classes
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Enter your instructor&apos;s invitation code (e.g.{" "}
-              <code className="font-mono text-xs">CM-XXXXX-XXXXX</code>) to
-              enroll and access class assignments.
-            </p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">{tx("Classroom Enrollment")}</p>
+            <h1 className="mt-1 text-2xl font-bold text-slate-900">{tx("My Classes")}</h1>
+            <p className="mt-1 text-sm text-slate-600">{tx("Enter your instructor's invitation code (e.g.")}{" "}
+              <code className="font-mono text-xs">CM-XXXXX-XXXXX</code>{tx(") to enroll and access class assignments.")}</p>
           </div>
           <Link
             href="/student/assignments"
             className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
           >
-            <span>My Assignments</span>
+            <span>{tx("My Assignments")}</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
@@ -96,9 +91,7 @@ export function StudentClassesClient({
         >
           <div className="relative min-w-0 flex-1">
             <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <label htmlFor="student-class-invite-code" className="sr-only">
-              Class invitation code
-            </label>
+            <label htmlFor="student-class-invite-code" className="sr-only">{tx("Class invitation code")}</label>
             <input
               id="student-class-invite-code"
               name="inviteCode"
@@ -109,8 +102,8 @@ export function StudentClassesClient({
               maxLength={40}
               value={inviteCode}
               onChange={(e) => setInviteCode(e.target.value)}
-              aria-label="Class invitation code"
-              placeholder="Enter invitation code (e.g. CM-ABCDE-12345)"
+              aria-label={tx("Class invitation code")}
+              placeholder={tx("Enter invitation code (e.g. CM-ABCDE-12345)")}
               className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 font-mono text-xs uppercase text-slate-900"
             />
           </div>
@@ -120,7 +113,7 @@ export function StudentClassesClient({
             className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
           >
             {joining ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-            <span>Join Class</span>
+            <span>{tx("Join Class")}</span>
           </button>
         </form>
 
@@ -135,12 +128,9 @@ export function StudentClassesClient({
         ) : null}
       </section>
 
-      <section aria-label="Enrolled classes" className="grid gap-4 md:grid-cols-2">
+      <section aria-label={tx("Enrolled classes")} className="grid gap-4 md:grid-cols-2">
         {classes.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500 md:col-span-2">
-            You have not joined any classes yet. Enter a class invitation code
-            above to enroll.
-          </div>
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500 md:col-span-2">{tx("You have not joined any classes yet. Enter a class invitation code above to enroll.")}</div>
         ) : (
           classes.map((c) => (
             <article
@@ -163,19 +153,17 @@ export function StudentClassesClient({
                 <h2 className="mt-2 text-base font-bold text-slate-900">
                   {c.title}
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Instructor: {c.teacher_name} {c.term ? `· ${c.term}` : ""}
+                <p className="mt-0.5 text-xs text-slate-500">{tx("Instructor:")}{" "}{c.teacher_name} {c.term ? `· ${c.term}` : ""}
                 </p>
                 <p className="mt-2 text-xs text-slate-600">
-                  {c.description || "No class description."}
+                  {c.description || tx("No class description.")}
                 </p>
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600">
                   <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
-                  {c.published_assignments_count} published assignment(s)
-                </span>
+                  {c.published_assignments_count}{" "}{tx("published assignment(s)")}</span>
 
                 <div className="flex items-center gap-2">
                   {c.allow_student_leave ? (
@@ -186,14 +174,14 @@ export function StudentClassesClient({
                       className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
                     >
                       <LogOut className="h-3.5 w-3.5" />
-                      <span>Leave</span>
+                      <span>{tx("Leave")}</span>
                     </button>
                   ) : null}
                   <Link
                     href="/student/assignments"
                     className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"
                   >
-                    <span>Assignments</span>
+                    <span>{tx("Assignments")}</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>

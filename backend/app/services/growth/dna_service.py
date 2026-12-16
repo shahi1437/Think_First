@@ -4,7 +4,7 @@ Computes 6 core programming competency dimensions strictly from real persisted e
 1. Tracing   (diagnostic trace checks, output predictions, lesson concept reading)
 2. Coding    (Judge0 submissions, lesson Judge0 guided exercises, diagnostic code checks)
 3. Debugging (debugging-mode Judge0 fixes, ML error diagnoses, iterative code revisions)
-4. Testing   (public run checks before submit, total Judge0 test cases passed, edge-case passes)
+4. Testing   (public run checks before submit, total test cases passed, edge-case passes)
 5. Transfer  (Phase 4 unseen zero-hint transfer verifications & Skill Graph transferred states)
 6. Retention (spaced later Judge0 retention checks >= 24h & Skill Graph retained states)
 
@@ -279,15 +279,15 @@ class LearningDnaService:
                     "lessons_read": lessons_read,
                 },
                 summary_en=(
-                    f"{trace_diag_correct}/{trace_diag_total} diagnostic concept/trace items correct, "
+                    f"{trace_diag_correct}/{trace_diag_total} Level Test questions correct, "
                     f"{predictions_written} output predictions recorded, {lessons_read} lessons read."
                 ),
                 summary_bn=(
-                    f"ডায়াগনস্টিক ট্রেস/ধারণা {trace_diag_correct}/{trace_diag_total} সঠিক, "
+                    f"লেভেল টেস্ট ট্রেস/ধারণা {trace_diag_correct}/{trace_diag_total} সঠিক, "
                     f"{predictions_written}টি আউটপুট পূর্বাভাস এবং {lessons_read}টি লেসন পড়া হয়েছে।"
                 ),
                 uncertainty_note=(
-                    "No tracing evidence yet — complete a diagnostic or write an output prediction before running code."
+                    "No tracing evidence yet — take a Level Test or write an output prediction before running code."
                     if tracing_ev == 0
                     else "Grounded in recorded trace responses and pre-run output predictions."
                 ),
@@ -305,17 +305,17 @@ class LearningDnaService:
                     "diagnostic_code_checks_passed": diag_code_passed,
                 },
                 summary_en=(
-                    f"{accepted_submits_count} Judge0 accepted submits, {lessons_passed} guided lesson "
-                    f"exercises passed, {diag_code_passed} diagnostic Judge0 checks passed."
+                    f"{accepted_submits_count} accepted submissions, {lessons_passed} guided lesson "
+                    f"exercises passed, {diag_code_passed} Level Test code checks passed."
                 ),
                 summary_bn=(
-                    f"Judge0-তে {accepted_submits_count}টি সম্পূর্ণ সাবমিট পাস, {lessons_passed}টি গাইডেড "
-                    f"লেসন অনুশীলন এবং {diag_code_passed}টি ডায়াগনস্টিক কোড চেক সফল হয়েছে।"
+                    f"{accepted_submits_count}টি সম্পূর্ণ সাবমিট পাস, {lessons_passed}টি গাইডেড "
+                    f"লেসন অনুশীলন এবং {diag_code_passed}টি লেভেল টেস্ট কোড চেক সফল হয়েছে।"
                 ),
                 uncertainty_note=(
-                    "No Judge0 coding runs recorded yet."
+                    "No code runs yet."
                     if coding_ev == 0
-                    else "Based strictly on executed Judge0 results across lessons, diagnostics, and problems."
+                    else "Based strictly on code you really ran in lessons, tests and problems."
                 ),
             ),
             LearningDnaDimensionView(
@@ -331,17 +331,17 @@ class LearningDnaService:
                     "mentor_hints_used": hints_total,
                 },
                 summary_en=(
-                    f"{debug_accepted_count} debugging problems fixed on Judge0, {diagnoses_total} ML error "
+                    f"{debug_accepted_count} debugging problems fixed, {diagnoses_total} ML error "
                     f"diagnoses inspected, {revisions_total} revisions saved, {hints_total} AI hints used."
                 ),
                 summary_bn=(
-                    f"Judge0-তে {debug_accepted_count}টি ডিবাগিং সমস্যা ঠিক করা হয়েছে, {diagnoses_total}টি ML "
+                    f"{debug_accepted_count}টি ডিবাগিং সমস্যা ঠিক করা হয়েছে, {diagnoses_total}টি ML "
                     f"ত্রুটি বিশ্লেষণ, {revisions_total}টি রিভিশন এবং {hints_total}টি AI হিন্ট ব্যবহৃত হয়েছে।"
                 ),
                 uncertainty_note=(
-                    "Open a Debugging problem in the Problem Bank to generate real debugging evidence."
+                    "Open a Debugging problem in Practice to see your debugging skill here."
                     if debug_ev == 0
-                    else "Reflects real Judge0 debugging iterations, ML error diagnoses, and hint reliance."
+                    else "Reflects your real debugging attempts, mistakes found and hints used."
                 ),
             ),
             LearningDnaDimensionView(
@@ -358,22 +358,22 @@ class LearningDnaService:
                 },
                 summary_en=(
                     f"{public_runs_count} public Run checks and {hidden_submits_count} hidden-suite Submits "
-                    f"({total_tests_passed}/{total_tests_run} total Judge0 test cases passed)."
+                    f"({total_tests_passed}/{total_tests_run} total test cases passed)."
                 ),
                 summary_bn=(
                     f"{public_runs_count}টি পাবলিক Run এবং {hidden_submits_count}টি হিডেন-টেস্ট Submit "
-                    f"(মোট {total_tests_passed}/{total_tests_run}টি Judge0 টেস্ট পাস)।"
+                    f"(মোট {total_tests_passed}/{total_tests_run}টি টেস্ট পাস)।"
                 ),
                 uncertainty_note=(
                     "No public or hidden test suite runs recorded yet."
                     if testing_ev == 0
-                    else "Derived from actual Judge0 public Run and full hidden-test Submit ratios."
+                    else "Derived from how often your runs and submissions passed."
                 ),
             ),
             LearningDnaDimensionView(
                 dimension="transfer",
-                label_en="Independent Transfer",
-                label_bn="স্বাধীন প্রয়োগ (ট্রান্সফার)",
+                label_en="Solving Alone",
+                label_bn="একা চেষ্টা",
                 evidence_band=transfer_band,
                 evidence_count=transfer_ev,
                 factual_metrics={
@@ -383,22 +383,22 @@ class LearningDnaService:
                     "skill_nodes_transferred": transferred_nodes,
                 },
                 summary_en=(
-                    f"{verified_transfers_count} unseen Transfer Challenges verified independently on Judge0 "
-                    f"({zero_hint_transfers_count} with 0 AI hints); {transferred_nodes} Skill Graph nodes transferred."
+                    f"{verified_transfers_count} Solo Challenges passed alone "
+                    f"({zero_hint_transfers_count} with 0 AI hints); {transferred_nodes} skills you can use alone."
                 ),
                 summary_bn=(
-                    f"{verified_transfers_count}টি নতুন ট্রান্সফার চ্যালেঞ্জ স্বাধীনভাবে পাস "
-                    f"({zero_hint_transfers_count}টি শূন্য হিন্টে); Skill Graph-এ {transferred_nodes}টি দক্ষতা Transferred।"
+                    f"{verified_transfers_count}টি একা চেষ্টা পাস "
+                    f"({zero_hint_transfers_count}টি শূন্য হিন্টে); {transferred_nodes}টি দক্ষতা একা ব্যবহার করতে পারো।"
                 ),
                 uncertainty_note=(
-                    "Transfer is never inferred from guided solves — pass an unlocked Phase 4 Transfer Challenge with 0 hints."
+                    "Guided work does not count here. Pass a Solo Challenge without hints."
                     if verified_transfers_count == 0
-                    else "Proven by zero-hint unseen Judge0 transfer verification."
+                    else "Proven by solving new problems without hints."
                 ),
             ),
             LearningDnaDimensionView(
                 dimension="retention",
-                label_en="Long-Term Retention",
+                label_en="Remembering",
                 label_bn="দীর্ঘমেয়াদী দক্ষতা সংরক্ষণ",
                 evidence_band=retention_band,
                 evidence_count=retention_ev,
@@ -413,13 +413,13 @@ class LearningDnaService:
                     f"{retention_schedules_total} retention checks tracked, {retained_nodes} Skill Graph nodes retained."
                 ),
                 summary_bn=(
-                    f"২৪ ঘণ্টা পর {verified_retentions_count}টি রিটেনশন যাচাই পাস হয়েছে, "
-                    f"{retention_schedules_total}টি রিটেনশন সূচি আছে এবং {retained_nodes}টি দক্ষতা Retained।"
+                    f"২৪ ঘণ্টা পর {verified_retentions_count}টি ঝালাই পাস হয়েছে, "
+                    f"{retention_schedules_total}টি ঝালাই সূচি আছে এবং {retained_nodes}টি দক্ষতা Retained।"
                 ),
                 uncertainty_note=(
-                    "Skills are NEVER marked Retained immediately — complete a scheduled retention check >=24h after initial verification."
+                    "A skill counts as remembered only after a Quick Review at least 24 hours later."
                     if verified_retentions_count == 0
-                    else "Backed by real delayed Judge0 re-verification >=24h after initial mastery."
+                    else "Backed by Quick Reviews at least 24 hours later."
                 ),
             ),
         ]
@@ -476,13 +476,13 @@ class LearningDnaService:
             growth_areas=growth_areas,
             source_counts=source_counts,
             methodology_note_en=(
-                "Learning DNA uses deterministic, evidence-gated bands (Unobserved, Emerging, Developing, Verified) "
-                "computed from real diagnostics, Judge0 executions, ML debugging revisions, 0-hint transfers, "
-                "and >=24h retention checks. Self-reported skill never inflates these bands."
+                "My Skills uses four fixed levels (Unobserved, Emerging, Developing, Verified) "
+                "based on your Level Tests, code runs, debugging work, Solo Challenges, "
+                "and Quick Reviews. Saying you know a skill never raises its level."
             ),
             methodology_note_bn=(
-                "Learning DNA কোনো অনুমানভিত্তিক নম্বর তৈরি করে না; এটি ডায়াগনস্টিক, Judge0 এক্সিকিউশন, "
-                "ডিবাগিং রিভিশন, শূন্য-হিন্ট ট্রান্সফার এবং ২৪ ঘণ্টা পরের রিটেনশন প্রমাণের ওপর ভিত্তি করে নির্ণীত।"
+                "আমার দক্ষতা কোনো অনুমানভিত্তিক নম্বর তৈরি করে না; এটি লেভেল টেস্ট, Judge0 এক্সিকিউশন, "
+                "ডিবাগিং রিভিশন, একা চেষ্টা এবং ২৪ ঘণ্টা পরের ঝালাই প্রমাণের ওপর ভিত্তি করে নির্ণীত।"
             ),
             recent_snapshots=[
                 LearningDnaSnapshotSummaryView(

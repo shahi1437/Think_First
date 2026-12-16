@@ -1,5 +1,5 @@
 import { execSync } from "node:child_process";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support";
 
 const SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321";
@@ -124,7 +124,7 @@ test.describe("Phase 7 Complete Teacher Classroom, Assignment, Judge0 & Grading 
       .click();
     await studentPage.waitForURL("**/student");
 
-    await studentPage.getByRole("link", { name: /^Classes$/i }).first().click();
+    await studentPage.getByRole("link", { name: /^My Classes$/i }).first().click();
     await studentPage.waitForURL("**/student/classes");
     await studentPage
       .getByLabel(/Class invitation code/i)
@@ -189,7 +189,7 @@ test.describe("Phase 7 Complete Teacher Classroom, Assignment, Judge0 & Grading 
       .getByLabel(/Notes \/ Explanation for Teacher/i)
       .fill("Fixed range(a, b + 1) to include upper bound b.");
     await studentPage
-      .getByRole("button", { name: /Submit Assignment to Judge0/i })
+      .getByRole("button", { name: /Submit Assignment/i })
       .click();
 
     await expect(
@@ -232,7 +232,7 @@ test.describe("Phase 7 Complete Teacher Classroom, Assignment, Judge0 & Grading 
       .getByLabel(/Notes \/ Explanation for Teacher/i)
       .fill("Resubmitted after revision request.");
     await studentPage
-      .getByRole("button", { name: /Submit Assignment to Judge0/i })
+      .getByRole("button", { name: /Submit Assignment/i })
       .click();
     await expect(
       studentPage.getByText(/Assignment Attempt #2 Recorded/i),

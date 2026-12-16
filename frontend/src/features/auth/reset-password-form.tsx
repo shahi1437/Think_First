@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
@@ -67,6 +68,7 @@ export function ResetPasswordForm({
   portal,
   initialErrorCode,
 }: ResetPasswordFormProps) {
+  const tx = useTx();
   const router = useRouter();
   const configured = isSupabaseConfigured();
   const [recoveryState, setRecoveryState] = useState<RecoveryState>(() =>
@@ -281,12 +283,8 @@ export function ResetPasswordForm({
           className="h-6 w-6 animate-spin text-blue-600 dark:text-blue-400"
           aria-hidden="true"
         />
-        <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-          Verifying your recovery session...
-        </p>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Confirming your verified password reset session.
-        </p>
+        <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{tx("Verifying your recovery session...")}</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{tx("Confirming your verified password reset session.")}</p>
       </div>
     );
   }
@@ -300,21 +298,15 @@ export function ResetPasswordForm({
             aria-hidden="true"
           />
           <div className="space-y-1.5">
-            <p className="font-bold text-rose-950 dark:text-rose-100">
-              Password recovery session unavailable
-            </p>
+            <p className="font-bold text-rose-950 dark:text-rose-100">{tx("Password recovery session unavailable")}</p>
             <p className="text-sm leading-relaxed text-rose-900 dark:text-rose-200">
               {recoveryError ??
-                "Your password recovery session or verification code is invalid, expired, or has already been used. Please request a new 6-digit verification code."}
+                tx("Your password recovery session or verification code is invalid, expired, or has already been used. Please request a new 6-digit verification code.")}
             </p>
           </div>
         </div>
 
-        <p className="rounded-xl border border-rose-200/80 bg-white/80 px-3.5 py-2.5 text-xs leading-relaxed text-slate-700 dark:border-rose-500/20 dark:bg-slate-950/60 dark:text-slate-300">
-          Password recovery verification codes are single-use and time-limited.
-          If your code expired or you opened this page directly, request a new
-          6-digit verification code below.
-        </p>
+        <p className="rounded-xl border border-rose-200/80 bg-white/80 px-3.5 py-2.5 text-xs leading-relaxed text-slate-700 dark:border-rose-500/20 dark:bg-slate-950/60 dark:text-slate-300">{tx("Password recovery verification codes are single-use and time-limited. If your code expired or you opened this page directly, request a new 6-digit verification code below.")}</p>
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <Link
@@ -322,14 +314,12 @@ export function ResetPasswordForm({
             className="tf-btn-press inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            <span>Request a New Verification Code</span>
+            <span>{tx("Request a New Verification Code")}</span>
           </Link>
           <Link
             href={loginHref}
             className="inline-flex items-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            Back to Login
-          </Link>
+          >{tx("Back to Login")}</Link>
         </div>
       </div>
     );
@@ -343,12 +333,9 @@ export function ResetPasswordForm({
             className="h-5 w-5 text-teal-700 dark:text-teal-400"
             aria-hidden="true"
           />
-          <span>Password updated successfully</span>
+          <span>{tx("Password updated successfully")}</span>
         </div>
-        <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300 sm:text-base">
-          Your new password is now active and previous sessions have been signed
-          out. Redirecting you to your login portal shortly...
-        </p>
+        <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300 sm:text-base">{tx("Your new password is now active and previous sessions have been signed out. Redirecting you to your login portal shortly...")}</p>
         <Link
           href={loginHref}
           className="inline-flex items-center gap-2 rounded-xl bg-[#0b1221] px-5 py-3 text-[15px] font-semibold text-white transition hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500"
@@ -377,7 +364,7 @@ export function ResetPasswordForm({
             className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
             aria-hidden="true"
           />
-          <span>{serverError}</span>
+          <span>{tx(serverError)}</span>
         </div>
       ) : null}
 
@@ -385,9 +372,7 @@ export function ResetPasswordForm({
         <label
           htmlFor="new-password"
           className="block text-[15px] font-medium text-slate-800 dark:text-slate-200"
-        >
-          New password
-        </label>
+        >{tx("New password")}</label>
         <div className="relative mt-1.5">
           <input
             id="new-password"
@@ -395,12 +380,12 @@ export function ResetPasswordForm({
             autoComplete="new-password"
             {...register("password")}
             className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-11 text-base text-slate-900 placeholder:text-slate-400 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 dark:focus:ring-blue-400/20"
-            placeholder="At least 8 characters with letters & numbers"
+            placeholder={tx("At least 8 characters with letters & numbers")}
           />
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            aria-label="Toggle visibility"
+            aria-label={tx("Toggle visibility")}
             aria-pressed={showPassword}
             className="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           >
@@ -413,7 +398,7 @@ export function ResetPasswordForm({
         </div>
         {errors.password ? (
           <p className="mt-1 text-sm text-rose-600 dark:text-rose-400">
-            {errors.password.message}
+            {tx(errors.password.message ?? "")}
           </p>
         ) : null}
         <ul className="mt-2.5 grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-3">
@@ -427,7 +412,7 @@ export function ResetPasswordForm({
               }`}
             >
               <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{rule.label}</span>
+              <span>{tx(rule.label)}</span>
             </li>
           ))}
         </ul>
@@ -437,9 +422,7 @@ export function ResetPasswordForm({
         <label
           htmlFor="confirm-new-password"
           className="block text-[15px] font-medium text-slate-800 dark:text-slate-200"
-        >
-          Confirm new password
-        </label>
+        >{tx("Confirm new password")}</label>
         <div className="relative mt-1.5">
           <input
             id="confirm-new-password"
@@ -447,12 +430,12 @@ export function ResetPasswordForm({
             autoComplete="new-password"
             {...register("confirm_password")}
             className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-11 text-base text-slate-900 placeholder:text-slate-400 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 dark:focus:ring-blue-400/20"
-            placeholder="Re-enter your new password"
+            placeholder={tx("Re-enter your new password")}
           />
           <button
             type="button"
             onClick={() => setShowConfirm((prev) => !prev)}
-            aria-label="Toggle confirm field visibility"
+            aria-label={tx("Toggle confirm field visibility")}
             aria-pressed={showConfirm}
             className="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           >
@@ -465,7 +448,7 @@ export function ResetPasswordForm({
         </div>
         {errors.confirm_password ? (
           <p className="mt-1 text-sm text-rose-600 dark:text-rose-400">
-            {errors.confirm_password.message}
+            {tx(errors.confirm_password.message ?? "")}
           </p>
         ) : null}
       </div>
@@ -477,22 +460,17 @@ export function ResetPasswordForm({
       >
         {isSubmitting ? (
           <>
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Updating password...
-          </>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{tx("Updating password...")}</>
         ) : (
-          "Save New Password"
+          tx("Save New Password")
         )}
       </button>
 
-      <p className="text-center text-sm text-slate-600 dark:text-slate-400">
-        Need a fresh verification code?{" "}
+      <p className="text-center text-sm text-slate-600 dark:text-slate-400">{tx("Need a fresh verification code?")}{" "}
         <Link
           href={forgotHref}
           className="font-semibold text-blue-700 hover:underline dark:text-blue-400"
-        >
-          Request a new code
-        </Link>
+        >{tx("Request a new code")}</Link>
       </p>
     </form>
   );

@@ -4,7 +4,7 @@ import { PublicNavbar } from "@/components/public-navbar";
 import { OfflineWorkspaceClient } from "@/components/pwa/offline-workspace-client";
 
 export const metadata: Metadata = {
-  title: "Offline Library & Sync",
+  title: "Saved Lessons & Sync",
   description:
     "Read downloaded Think_First guided lessons and manage offline learning progress synchronization.",
 };

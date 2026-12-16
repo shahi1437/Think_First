@@ -53,7 +53,7 @@ export function OfflineStatusBanner() {
               <CloudOff className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="font-semibold">Offline mode:</span>
               <span>
-                Code execution, AI Mentor, and live grading require an internet
+                Code execution, AI Helper, and live grading require an internet
                 connection.
               </span>
             </>

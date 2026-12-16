@@ -21,10 +21,12 @@ dependencies = [
     "structlog>=24.4.0,<26.0.0",
     "PyJWT[crypto]>=2.10.0,<3.0.0",
     "pgvector>=0.3.6,<1.0.0",
-    "scikit-learn>=1.6.0,<2.0.0",
+    "scikit-learn==1.9.1",
     "pandas>=2.2.0,<4.0.0",
     "numpy>=2.0.0,<3.0.0",
     "joblib>=1.4.0,<2.0.0",
+    "pywebpush>=2.0.0,<3.0.0",
+    "sentry-sdk>=2.20.0,<3.0.0",
 ]
 
 [project.optional-dependencies]

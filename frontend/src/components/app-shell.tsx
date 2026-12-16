@@ -1,13 +1,16 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AuthSessionSync } from "@/components/auth-session-sync";
+import { LanguageSwitch } from "@/components/language-switch";
 import { LogoutButton } from "@/components/logout-button";
+import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { NavLinks } from "@/components/nav-links";
 import { NotificationCenter } from "@/components/notification-center";
 import { ProfileAvatar, ProfileDisplayName } from "@/components/profile-avatar";
 import { OfflineStatusBanner } from "@/components/pwa/offline-status-banner";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getAuthorizedPortals, PORTAL_LABELS } from "@/lib/auth/roles";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 import type { RoleName, UserMeResponse } from "@/types/identity";
 
 interface NavLink {
@@ -64,6 +67,9 @@ export function AppShell({
             >
               {PORTAL_LABELS[activeRole]} Portal
             </span>
+            <div className="hidden sm:inline-flex">
+              <LanguageSwitch variant="surface" />
+            </div>
             <ThemeToggle variant="surface" />
             <NotificationCenter
               accessToken={accessToken}
@@ -154,12 +160,24 @@ export function AppShell({
           authorizedPortals={getAuthorizedPortals(user.roles)}
         />
 
-        <main className="min-w-0 flex-1">
+        <main
+          className={`min-w-0 flex-1 ${
+            isFeatureEnabled("FF_BOTTOM_NAV") &&
+            (activeRole === "student" || activeRole === "teacher")
+              ? "pb-20 md:pb-0"
+              : ""
+          }`}
+        >
           <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             {children}
           </div>
         </main>
       </div>
+
+      <MobileBottomNav
+        activeRole={activeRole}
+        authorizedPortals={getAuthorizedPortals(user.roles)}
+      />
     </div>
   );
 }

@@ -21,6 +21,7 @@ from app.core.database import get_db_manager
 from app.core.errors import AppError, register_exception_handlers
 from app.core.http_client import close_shared_http_client, init_shared_http_client
 from app.core.logging import configure_logging, get_logger
+from app.core.monitoring import init_error_reporting
 from app.core.rate_limit import InMemorySlidingWindowRateLimiter
 from app.schemas.common import ErrorResponse
 from app.services.execution.cloud_worker import (
@@ -183,6 +184,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """Construct and configure the FastAPI application instance."""
     resolved_settings = settings or get_settings()
     configure_logging(resolved_settings.log_level)
+    init_error_reporting(resolved_settings)
 
     app = FastAPI(
         title=resolved_settings.app_name,
@@ -286,12 +288,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 }
             )
         )
-        if should_rate_limit:
+        if should_rate_limit or normalized_path == "/api/v1/demo/run":
             client_ip = _extract_client_ip(
                 request,
                 settings=resolved_settings,
                 trusted_networks=trusted_proxy_networks,
             )
+            request.state.client_ip = client_ip
+        if should_rate_limit:
             if normalized_path == "/api/v1/student/classes/join":
                 decision = join_limiter.check(
                     f"join:{client_ip}",

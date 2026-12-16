@@ -112,7 +112,7 @@ const mockLesson: LessonDetailView = {
 describe("Phase 5 Learning UI Components", () => {
   it("renders SkillGraphPanel with prerequisite nodes, uncertainty notes, and honest transitions", () => {
     render(<SkillGraphPanel graph={mockGraph} language="en" />);
-    expect(screen.getByText(/Prerequisite-Aware Skill Graph/i)).toBeInTheDocument();
+    expect(screen.getByText(/Skill Map/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Programming Basics/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Guided exercise passed; independent transfer pending/i)).toBeInTheDocument();
     expect(screen.getByText(/Passed guided Judge0 exercise \(1\/1\)/i)).toBeInTheDocument();
@@ -226,7 +226,7 @@ describe("Phase 5 Learning UI Components", () => {
     );
 
     fireEvent.click(
-      screen.getByRole("button", { name: /Start Adaptive Diagnostic/i }),
+      screen.getByRole("button", { name: /Start Level Test/i }),
     );
     expect(
       await screen.findByText(/Why does best = 0 fail on negative numbers/i),
@@ -236,7 +236,7 @@ describe("Phase 5 Learning UI Components", () => {
     fireEvent.click(screen.getByRole("button", { name: /Submit Answer/i }));
 
     expect(
-      await screen.findByText(/Diagnostic Completed — Evidence-Based Track Placement/i),
+      await screen.findByText(/Level Test done. Here is your path/i),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Recommended Track:\s*basic university/i),

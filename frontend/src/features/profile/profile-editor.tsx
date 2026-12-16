@@ -1,7 +1,11 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { DownloadDataButton } from "@/features/profile/download-data-button";
+import { DeleteAccountPanel } from "@/features/profile/delete-account-panel";
+import { ProfileSkeleton } from "@/components/ui/skeleton";
 import {
   getAccessTokenSubject,
   removePrivateProfileAvatar,
@@ -52,6 +56,7 @@ export function ProfileEditor({
   portal: Portal;
   initialEditing?: boolean;
 }) {
+  const tx = useTx();
   const [profile, setProfile] = useState<PrivateProfile | null>(null);
   const [summary, setSummary] = useState<PrivateProfileSummary | null>(null);
   const [avatar, setAvatar] = useState<PrivateProfileAvatar | null>(null);
@@ -334,7 +339,7 @@ export function ProfileEditor({
             maxLength={key === "full_name" ? 120 : type === "url" ? 2083 : 160}
             min={type === "number" ? 0 : undefined}
             max={type === "number" ? 80 : undefined} required={key === "full_name"} disabled={saving} />
-        : <span className="block whitespace-pre-wrap break-words text-slate-600 dark:text-slate-300">{value ?? "Not provided"}</span>}
+        : <span className="block whitespace-pre-wrap break-words text-slate-600 dark:text-slate-300">{value ?? tx("Not provided")}</span>}
     </label>;
   }
 
@@ -374,13 +379,13 @@ export function ProfileEditor({
           initials
         )}
       </div>
-      <div><h1 className="text-2xl font-semibold">{profile?.full_name || "My profile"}</h1>
-        <p className="text-sm capitalize">{portal} {profile?.authorized_instructor && portal === "teacher" ? "· Authorized instructor" : ""}</p>
+      <div><h1 className="text-2xl font-semibold">{profile?.full_name || tx("My profile")}</h1>
+        <p className="text-sm capitalize">{portal} {profile?.authorized_instructor && portal === "teacher" ? tx("· Authorized instructor") : ""}</p>
       </div>
     </header>
     <div className="flex flex-wrap items-center gap-3">
       <label className="cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600">
-        {avatarBusy ? "Saving photo…" : cropSelection ? "Choose another photo" : avatar?.avatar_path ? "Replace photo" : "Add photo"}
+        {avatarBusy ? tx("Saving photo…") : cropSelection ? tx("Choose another photo") : avatar?.avatar_path ? tx("Replace photo") : tx("Add photo")}
         <input
           accept="image/jpeg,image/png,image/webp"
           className="sr-only"
@@ -398,31 +403,29 @@ export function ProfileEditor({
         disabled={avatarBusy}
         onClick={() => void removeAvatar()}
         type="button"
-      >Remove photo</button>}
+      >{tx("Remove photo")}</button>}
       {avatarBusy && <div aria-live="polite" className="flex items-center gap-2 text-sm" role="status">
         <progress
-          aria-label="Uploading profile photo"
+          aria-label={tx("Uploading profile photo")}
           className="h-2 w-32"
           max={100}
           value={avatarUploadPercent ?? undefined}
         />
         <span>{avatarUploadPercent === null
-          ? "Preparing photo…"
+          ? tx("Preparing photo…")
           : avatarUploadPercent === 100
-            ? "Upload complete; waiting for server confirmation…"
+            ? tx("Upload complete; waiting for server confirmation…")
             : `Uploading photo: ${avatarUploadPercent}%`}</span>
       </div>}
       {avatarError && <p className="text-sm text-red-700 dark:text-red-300" role="alert">{avatarError}</p>}
     </div>
     {cropSelection && <section aria-labelledby="avatar-crop-heading" className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
       <div>
-        <h2 className="text-lg font-semibold" id="avatar-crop-heading">Crop your photo</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          Adjust the square preview. Your image is resized before it is uploaded.
-        </p>
+        <h2 className="text-lg font-semibold" id="avatar-crop-heading">{tx("Crop your photo")}</h2>
+        <p className="text-sm text-slate-600 dark:text-slate-300">{tx("Adjust the square preview. Your image is resized before it is uploaded.")}</p>
       </div>
       <div
-        aria-label="Profile photo crop preview"
+        aria-label={tx("Profile photo crop preview")}
         className="h-64 w-64 max-w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
         role="img"
         style={{
@@ -434,18 +437,18 @@ export function ProfileEditor({
       />
       <div className="grid max-w-xl gap-3 sm:grid-cols-3">
         <label className="space-y-1 text-sm">
-          <span>Horizontal position</span>
-          <input aria-label="Horizontal position" className="block w-full" type="range"
+          <span>{tx("Horizontal position")}</span>
+          <input aria-label={tx("Horizontal position")} className="block w-full" type="range"
             min={0} max={100} value={cropX} onChange={(event) => setCropX(Number(event.target.value))} />
         </label>
         <label className="space-y-1 text-sm">
-          <span>Vertical position</span>
-          <input aria-label="Vertical position" className="block w-full" type="range"
+          <span>{tx("Vertical position")}</span>
+          <input aria-label={tx("Vertical position")} className="block w-full" type="range"
             min={0} max={100} value={cropY} onChange={(event) => setCropY(Number(event.target.value))} />
         </label>
         <label className="space-y-1 text-sm">
-          <span>Zoom</span>
-          <input aria-label="Zoom" className="block w-full" type="range"
+          <span>{tx("Zoom")}</span>
+          <input aria-label={tx("Zoom")} className="block w-full" type="range"
             min={1} max={3} step={0.1} value={cropZoom}
             onChange={(event) => setCropZoom(Number(event.target.value))} />
         </label>
@@ -453,49 +456,47 @@ export function ProfileEditor({
       <div className="flex gap-3">
         <button className="rounded bg-indigo-600 px-3 py-2 text-white" disabled={avatarBusy}
           onClick={() => void uploadAvatar()} type="button">
-          {avatarBusy ? "Saving photo…" : "Save photo"}
+          {avatarBusy ? tx("Saving photo…") : tx("Save photo")}
         </button>
-        <button disabled={avatarBusy} onClick={clearCropSelection} type="button">Cancel</button>
+        <button disabled={avatarBusy} onClick={clearCropSelection} type="button">{tx("Cancel")}</button>
       </div>
     </section>}
     {error && <p role="alert" className="text-red-700 dark:text-red-300">{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    {!profile && (error ? <button onClick={() => { setError(""); setAttempt(attempt + 1); }}>Try again</button>
-      : <p role="status">Loading your profile…</p>)}
+    {!profile && (error ? <button onClick={() => { setError(""); setAttempt(attempt + 1); }}>{tx("Try again")}</button>
+      : <ProfileSkeleton label={tx("Loading your profile…")} />)}
     {profile && <form className="space-y-5 rounded-xl border border-slate-200 p-4 dark:border-slate-700"
       onChange={() => setDirty(true)} onSubmit={save}>
-      <p className="text-sm text-slate-600 dark:text-slate-300">
-        Profile completion: {profile.completion_percent}%
-        <span className="sr-only">. Optional and does not affect portal access.</span>
+      <p className="text-sm text-slate-600 dark:text-slate-300">{tx("Profile completion:")}{" "}{profile.completion_percent}%
+        <span className="sr-only">{tx(". Optional and does not affect portal access.")}</span>
       </p>
-      <p className="text-sm text-slate-600 dark:text-slate-300">
-        Account created {new Date(profile.account_created_at).toLocaleDateString()}
+      <p className="text-sm text-slate-600 dark:text-slate-300">{tx("Account created")}{" "}{new Date(profile.account_created_at).toLocaleDateString()}
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         {field(["full_name", "Full name"], profile.full_name)}
-        <p className="break-all text-sm">Email <span className="block">{profile.email}</span></p>
+        <p className="break-all text-sm">{tx("Email")}{" "}<span className="block">{profile.email}</span></p>
         {COMMON.map((item) => field(item, profile.common[item[0]]))}
         {roleFields.map((item) => field(item, portal === "student" ? profile.student?.[item[0]] : profile.teacher?.[item[0]]))}
       </div>
       {editing ? <div className="flex gap-3">
-        <button className="rounded bg-indigo-600 px-3 py-2 text-white" disabled={saving} type="submit">{saving ? "Saving…" : "Save changes"}</button>
+        <button className="rounded bg-indigo-600 px-3 py-2 text-white" disabled={saving} type="submit">{saving ? tx("Saving…") : tx("Save changes")}</button>
         <button type="button" disabled={saving} onClick={() => {
           if (dirty && !window.confirm("Discard your unsaved profile changes?")) return;
           setEditing(false);
           setDirty(false);
           setError("");
-        }}>Cancel</button>
+        }}>{tx("Cancel")}</button>
       </div> : (portal !== "teacher" || profile.authorized_instructor) && <button type="button" className="rounded bg-indigo-600 px-3 py-2 text-white"
-        onClick={() => { setNotice(""); setEditing(true); }}>Edit profile</button>}
+        onClick={() => { setNotice(""); setEditing(true); }}>{tx("Edit profile")}</button>}
     </form>}
     {portal === "student" && summary?.student && <section aria-labelledby="student-progress-heading" className="space-y-3">
-      <h2 className="text-xl font-semibold" id="student-progress-heading">Verified learning progress</h2>
+      <h2 className="text-xl font-semibold" id="student-progress-heading">{tx("Verified learning progress")}</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {[
           ["Distinct problems solved", summary.student.distinct_problems_solved],
           ["Accepted submissions", summary.student.accepted_submissions],
           ["Completed lessons", summary.student.completed_lessons],
-          ["Learning streak", `${summary.student.learning_streak_days} days`],
+          ["Days in a row", `${summary.student.learning_streak_days} days`],
           ["Joined classrooms", summary.student.joined_classrooms],
           ["Submission success rate", summary.student.submission_success_rate === null
             ? "No gradeable submissions" : `${summary.student.submission_success_rate}%`],
@@ -504,17 +505,16 @@ export function ProfileEditor({
           <p className="mt-1 text-xl font-semibold">{value}</p>
         </div>)}
       </div>
-      <p className="text-sm text-slate-600 dark:text-slate-300">
-        Recent learning days: {summary.student.recent_activity_days.length
+      <p className="text-sm text-slate-600 dark:text-slate-300">{tx("Recent learning days:")}{" "}{summary.student.recent_activity_days.length
           ? summary.student.recent_activity_days.map((day) => new Date(`${day}T12:00:00`).toLocaleDateString()).join(", ")
-          : "No recorded learning activity yet."}
+          : tx("No recorded learning activity yet.")}
       </p>
     </section>}
     {profile && portal === "student" && profile.learning_preferences && <section
       aria-labelledby="learning-preferences-heading"
       className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700"
     >
-      <h2 className="text-xl font-semibold" id="learning-preferences-heading">Learning preferences</h2>
+      <h2 className="text-xl font-semibold" id="learning-preferences-heading">{tx("Learning preferences")}</h2>
       <dl className="grid gap-3 sm:grid-cols-2">
         {Object.entries(profile.learning_preferences).map(([key, value]) => (
           <div key={key}>
@@ -525,13 +525,11 @@ export function ProfileEditor({
           </div>
         ))}
       </dl>
-      <Link className="text-sm underline" href="/student/settings">Manage learning preferences</Link>
+      <Link className="text-sm underline" href="/student/settings">{tx("Manage learning preferences")}</Link>
     </section>}
-    {summaryUnavailable && <p className="text-sm text-slate-600 dark:text-slate-300" role="status">
-      Verified profile statistics are temporarily unavailable.
-    </p>}
+    {summaryUnavailable && <p className="text-sm text-slate-600 dark:text-slate-300" role="status">{tx("Verified profile statistics are temporarily unavailable.")}</p>}
     {portal === "teacher" && summary?.teacher && <section aria-labelledby="teacher-portfolio-heading" className="space-y-3">
-      <h2 className="text-xl font-semibold" id="teacher-portfolio-heading">Teaching portfolio</h2>
+      <h2 className="text-xl font-semibold" id="teacher-portfolio-heading">{tx("Teaching portfolio")}</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {[
           ["Active classrooms", summary.teacher.active_classrooms],
@@ -545,17 +543,19 @@ export function ProfileEditor({
         </div>)}
       </div>
     </section>}
-    {portal !== "admin" && <nav aria-label="Profile resources" className="flex flex-wrap gap-4 text-sm underline">
+    {portal !== "admin" && <nav aria-label={tx("Profile resources")} className="flex flex-wrap gap-4 text-sm underline">
       {portal === "student" && <>
-        <Link href="/student/settings">Learning preferences</Link>
-        <Link href="/student/dna">Learning DNA</Link>
-        <Link href="/student/history">Learning history</Link>
+        <Link href="/student/settings">{tx("Learning preferences")}</Link>
+        <Link href="/student/dna">{tx("My Skills")}</Link>
+        <Link href="/student/history">{tx("Learning history")}</Link>
       </>}
-      {portal === "teacher" && <Link href="/teacher/classes">My classrooms</Link>}
+      {portal === "teacher" && <Link href="/teacher/classes">{tx("My classrooms")}</Link>}
     </nav>}
     <section id="account-settings" aria-labelledby="account-settings-heading" className="scroll-mt-20 space-y-2">
-      <h2 id="account-settings-heading" className="text-xl font-semibold">Account settings</h2>
-      <Link className="text-sm underline" href={`/forgot-password?portal=${portal}`}>Password recovery</Link>
+      <h2 id="account-settings-heading" className="text-xl font-semibold">{tx("Account settings")}</h2>
+      <Link className="text-sm underline" href={`/forgot-password?portal=${portal}`}>{tx("Password recovery")}</Link>
+      {portal === "student" && <DownloadDataButton accessToken={accessToken} />}
+      {portal === "student" && <DeleteAccountPanel accessToken={accessToken} />}
     </section>
   </section>;
 }

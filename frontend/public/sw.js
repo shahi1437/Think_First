@@ -295,3 +295,75 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// 8. Free Web Push Notifications (never weakens cache denylist above)
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "Think First",
+    body: "Open Think First to continue learning.",
+    href: "/student",
+    category: "system",
+  };
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === "object") {
+        payload = {
+          title: typeof parsed.title === "string" ? parsed.title.slice(0, 90) : payload.title,
+          body: typeof parsed.body === "string" ? parsed.body.slice(0, 180) : payload.body,
+          href:
+            typeof parsed.href === "string" &&
+            parsed.href.startsWith("/") &&
+            !parsed.href.startsWith("//")
+              ? parsed.href
+              : "/student",
+          category: typeof parsed.category === "string" ? parsed.category : "system",
+        };
+      }
+    } catch {
+      // Fall back to safe default text if push payload is not JSON
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/icons/icon-192x192.png",
+      badge: "/icons/icon-192x192.png",
+      tag: `tf-${payload.category}`,
+      data: { href: payload.href },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const rawHref =
+    event.notification &&
+    event.notification.data &&
+    typeof event.notification.data.href === "string"
+      ? event.notification.data.href
+      : "/student";
+  const safeHref =
+    rawHref.startsWith("/") && !rawHref.startsWith("//") ? rawHref : "/student";
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clientList) => {
+        for (const client of clientList) {
+          if (client.url.startsWith(self.location.origin) && "focus" in client) {
+            client.focus();
+            if ("navigate" in client) {
+              return client.navigate(safeHref);
+            }
+            return client;
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(safeHref);
+        }
+        return undefined;
+      }),
+  );
+});

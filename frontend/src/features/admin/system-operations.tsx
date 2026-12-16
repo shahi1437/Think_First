@@ -275,7 +275,7 @@ export function SystemOperations({ feeds = {}, fetchStatus }: SystemOperationsPr
   return (
     <div className="min-w-0 space-y-6">
       <AdminConsoleHeader
-        title="Backup, Recovery & System Operations"
+        title="Backup, Recovery & System Status"
         description="Review backup evidence, recovery points, and maintenance activity. For managed backup and restore controls, open the Supabase Dashboard."
         sections={sections}
         action={

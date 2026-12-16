@@ -314,7 +314,7 @@ export function TeacherAssignmentReviewClient({
                           : "amber"
                       }
                     >
-                      Judge0: {inspectedAttempt.verdict} (
+                      Result: {inspectedAttempt.verdict} (
                       {inspectedAttempt.passed_tests}/
                       {inspectedAttempt.total_tests} tests)
                     </Badge>

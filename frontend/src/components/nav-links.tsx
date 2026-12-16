@@ -7,7 +7,7 @@ import {
   ClipboardList,
   Code2,
   Database,
-  Dna,
+  ChartNoAxesColumn,
   FileCheck2,
   History,
   Layers,
@@ -25,8 +25,40 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { LogoutButton } from "@/components/logout-button";
+import type { MessageKey } from "@/i18n";
+import { useT } from "@/i18n/provider";
 import { PORTAL_LABELS, PORTAL_PATHS } from "@/lib/auth/roles";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 import type { RoleName } from "@/types/identity";
+
+const HREF_TO_I18N_KEY: Record<string, MessageKey> = {
+  "/student": "nav.home",
+  "/student/lessons": "nav.lessons",
+  "/student/problems": "nav.problemBank",
+  "/student/classes": "nav.classes",
+  "/student/assignments": "nav.assignments",
+  "/student/daily-plan": "nav.dailyPlan",
+  "/student/diagnostic": "nav.diagnostic",
+  "/student/dna": "nav.learningDna",
+  "/student/retention": "nav.retention",
+  "/student/history": "nav.history",
+  "/student/settings": "nav.settings",
+  "/student/profile": "nav.profile",
+  "/student/community": "nav.community",
+  "/teacher": "nav.home",
+  "/teacher/classes": "nav.classes",
+  "/teacher/assignments": "nav.assignments",
+  "/teacher/profile": "nav.profile",
+  "/admin": "nav.adminOverview",
+  "/admin/problems": "nav.adminProblems",
+  "/admin/curriculum": "nav.adminCurriculum",
+  "/admin/diagnostics": "nav.adminDiagnostics",
+  "/admin/audit": "nav.adminAudit",
+  "/admin/operations": "nav.adminOperations",
+  "/admin/security": "nav.adminSecurity",
+  "/admin/profile": "nav.profile",
+};
 
 export interface AppNavLink {
   href: string;
@@ -52,7 +84,7 @@ function getNavIcon(href: string): LucideIcon {
   if (href.includes("/lessons") || href.includes("/curriculum")) return BookOpen;
   if (href.includes("/diagnostic")) return ClipboardCheck;
   if (href.includes("/problems")) return Code2;
-  if (href.includes("/dna")) return Dna;
+  if (href.includes("/dna")) return ChartNoAxesColumn;
   if (href.includes("/retention")) return RotateCcw;
   if (href.includes("/history")) return History;
   if (href.includes("/settings")) return Settings;
@@ -94,7 +126,23 @@ export function NavLinks({
   layout = "topbar",
 }: NavLinksProps) {
   const pathname = usePathname() ?? "";
+  const { isBn, tHint } = useT();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  function renderNavLabel(item: AppNavLink) {
+    if (!isBn) return <span>{item.label}</span>;
+    const key = HREF_TO_I18N_KEY[item.href];
+    if (!key) return <span>{item.label}</span>;
+    const { primary, hint } = tHint(key);
+    return (
+      <span className="inline-flex flex-wrap items-baseline gap-1">
+        <span>{primary}</span>
+        {hint ? (
+          <span className="text-[11px] font-normal opacity-65">· {hint}</span>
+        ) : null}
+      </span>
+    );
+  }
   const [pendingNav, setPendingNav] = useState<{
     from: string;
     to: string;
@@ -193,7 +241,7 @@ export function NavLinks({
                           }`}
                         aria-hidden="true"
                       />
-                      <span>{item.label}</span>
+                      {renderNavLabel(item)}
                     </span>
                     {isPending ? (
                       <Loader2
@@ -205,10 +253,17 @@ export function NavLinks({
                 );
               })}
             </nav>
+            <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
+              <LogoutButton />
+            </div>
           </div>
         </div>
 
-        {/* Mobile Compact Bar & Collapsible Drawer */}
+        {/* Mobile Compact Bar & Collapsible Drawer (replaced by MobileBottomNav on student/teacher when FF_BOTTOM_NAV is on) */}
+        {!(
+          isFeatureEnabled("FF_BOTTOM_NAV") &&
+          (activeRole === "student" || activeRole === "teacher")
+        ) ? (
         <div className="relative border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-[#0b1221] md:hidden">
           {pendingHref ? (
             <div
@@ -310,7 +365,7 @@ export function NavLinks({
                         className={`h-4 w-4 ${active ? "text-teal-300 dark:text-indigo-100" : "text-slate-500 dark:text-slate-400"}`}
                         aria-hidden="true"
                       />
-                      <span>{item.label}</span>
+                      {renderNavLabel(item)}
                     </span>
                     {isPending ? (
                       <Loader2
@@ -324,6 +379,7 @@ export function NavLinks({
             </nav>
           ) : null}
         </div>
+        ) : null}
       </>
     );
   }

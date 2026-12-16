@@ -284,11 +284,11 @@ class RetentionVerificationService:
             due_count=due_count,
             retained_skills_count=retained_skills_count,
             policy_note_en=(
-                "A skill reaches 'Retained' ONLY after passing a real Judge0 full test suite at least "
-                "24 hours after initial verification. Earlier passes are logged as practice without inflating retention."
+                "A skill counts as remembered only when you pass all tests at least "
+                "24 hours after you first proved it. Earlier passes are saved as practice."
             ),
             policy_note_bn=(
-                "প্রাথমিক যাচাইয়ের কমপক্ষে ২৪ ঘণ্টা পর আসল Judge0-তে সব টেস্ট পাস করলেই কেবল দক্ষতা "
+                "প্রাথমিক যাচাইয়ের কমপক্ষে ২৪ ঘণ্টা পর সব টেস্ট পাস করলেই কেবল দক্ষতা "
                 "'Retained' হিসেবে চিহ্নিত হয়। এর আগে পাস করলে তা অনুশীলন হিসেবে সংরক্ষিত হয়।"
             ),
         )
@@ -304,26 +304,26 @@ class RetentionVerificationService:
         if sched is None:
             raise AppError(
                 code="RETENTION_SCHEDULE_NOT_FOUND",
-                message="Retention schedule was not found.",
+                message="This review was not found.",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
         if sched.student_id != user.id:
             raise AppError(
                 code="FORBIDDEN",
-                message="You cannot submit an attempt for another student's retention schedule.",
+                message="You cannot submit an attempt for another student's review.",
                 status_code=status.HTTP_403_FORBIDDEN,
             )
         if sched.status == "passed_retained":
             raise AppError(
                 code="RETENTION_ALREADY_VERIFIED",
-                message="This retention check has already been verified as retained.",
+                message="You have already passed this review.",
                 status_code=status.HTTP_409_CONFLICT,
             )
         if sched.language_slug and payload.language_slug != sched.language_slug:
             raise AppError(
                 code="RETENTION_LANGUAGE_MISMATCH",
                 message=(
-                    f"This retention check must be solved in '{sched.language_slug}', "
+                    f"This review must be solved in '{sched.language_slug}', "
                     f"not '{payload.language_slug}'."
                 ),
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -344,7 +344,7 @@ class RetentionVerificationService:
         if submission_resp.status in ("queued", "running") or submission_resp.verdict == "pending":
             raise AppError(
                 code="EXECUTION_STILL_PENDING",
-                message="Retention code execution is still queued. Please retry shortly.",
+                message="Your code is still waiting to run. Please retry shortly.",
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
@@ -362,8 +362,8 @@ class RetentionVerificationService:
         if passed_all and elapsed_hours >= required_hours:
             outcome = "retained_verified"
             summary = (
-                f"Retention verified! Passed {submission_resp.passed_tests}/{submission_resp.total_tests} "
-                f"Judge0 tests {elapsed_hours:.1f}h after initial verification."
+                f"You still remember it! Passed {submission_resp.passed_tests}/{submission_resp.total_tests} "
+                f"tests {elapsed_hours:.1f}h after you first proved it."
             )
             await self._growth_repo.update_retention_schedule(
                 schedule=sched,
@@ -378,17 +378,15 @@ class RetentionVerificationService:
                 evidence_source="phase6_retention_verification",
                 evidence_ref_id=str(submission_resp.id),
                 reason=summary,
-                uncertainty_note=(
-                    f"Re-verified independently on Judge0 {elapsed_hours:.1f}h after initial mastery."
-                ),
+                uncertainty_note=(f"Passed again alone {elapsed_hours:.1f}h after the first time."),
             )
         elif passed_all:
             outcome = "passed_too_early"
             remaining = max(0.0, required_hours - elapsed_hours)
             summary = (
-                f"Passed {submission_resp.passed_tests}/{submission_resp.total_tests} Judge0 tests, "
+                f"Passed {submission_resp.passed_tests}/{submission_resp.total_tests} tests, "
                 f"but only {elapsed_hours:.1f}h elapsed since initial verification. Wait {remaining:.1f}h "
-                "more to prove long-term retention (Skill Graph NOT prematurely marked Retained)."
+                "more before it counts as remembered."
             )
             await self._growth_repo.update_retention_schedule(
                 schedule=sched,
@@ -398,9 +396,9 @@ class RetentionVerificationService:
         else:
             outcome = "needs_review"
             summary = (
-                f"Judge0 verdict: {submission_resp.verdict} "
+                f"Result: {submission_resp.verdict} "
                 f"({submission_resp.passed_tests}/{submission_resp.total_tests} tests passed). "
-                "Review the concept and retry this retention check."
+                "Review the concept and retry this review."
             )
             await self._growth_repo.update_retention_schedule(
                 schedule=sched,

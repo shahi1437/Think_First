@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./support";
 
 interface ContrastViolation {
   tag: string;
@@ -27,6 +27,9 @@ const ROUTES_TO_AUDIT = [
   { path: "/register", name: "register" },
   { path: "/forgot-password", name: "forgot-password" },
   { path: "/offline", name: "offline" },
+  { path: "/privacy", name: "privacy" },
+  { path: "/terms", name: "terms" },
+  { path: "/delete-account", name: "delete-account" },
 ];
 
 async function setTheme(page: Page, mode: "light" | "dark"): Promise<void> {
@@ -231,6 +234,9 @@ test.describe("Dark Mode, Light Mode & WCAG 2.2 AA Contrast Verification", () =>
     for (const route of [
       { path: "/", name: "home" },
       { path: "/offline", name: "offline" },
+  { path: "/privacy", name: "privacy" },
+  { path: "/terms", name: "terms" },
+  { path: "/delete-account", name: "delete-account" },
     ]) {
       await page.goto(route.path, { waitUntil: "domcontentloaded" });
       await setTheme(page, "dark");

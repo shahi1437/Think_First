@@ -1,0 +1,67 @@
+name: Encrypted Database Backup
+
+# The Supabase free plan keeps no backups. This repository is public, so anyone can
+# download its artifacts: the dump is encrypted before it leaves the runner.
+on:
+  schedule:
+    - cron: "17 20 * * *" # every night, 02:17 in Dhaka
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the two secrets are set
+        id: ready
+        run: |
+          if [ -z "$BACKUP_DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::warning::No backup was made. Set BACKUP_DATABASE_URL and BACKUP_PASSPHRASE in the repository secrets."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          elif [ "${#BACKUP_PASSPHRASE}" -lt 20 ]; then
+            echo "::error::BACKUP_PASSPHRASE must have at least 20 characters."
+            exit 1
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Dump, encrypt and test the backup
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          DUMP_URL="$(python3 scripts/ops/database_url.py)"
+          echo "::add-mask::$DUMP_URL"
+          export DUMP_URL
+          docker run --rm -e DUMP_URL postgres:17-alpine sh -c \
+            'pg_dump --format=custom --no-owner --schema=public --schema=auth --schema=storage --schema=supabase_migrations "$DUMP_URL"' \
+            > "$work/backup.dump"
+          test "$(stat -c %s "$work/backup.dump")" -gt 10000
+          name="think-first-$(date -u +%Y%m%d-%H%M).dump.gpg"
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 --output "$name" "$work/backup.dump" 3<<<"$BACKUP_PASSPHRASE"
+          # A backup that cannot be opened is not a backup.
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
+            --decrypt "$name" 3<<<"$BACKUP_PASSPHRASE" > "$work/check.dump"
+          cmp "$work/backup.dump" "$work/check.dump"
+          docker run --rm -i postgres:17-alpine pg_restore --list < "$work/check.dump" > "$work/list"
+          grep -q "TABLE DATA public profiles" "$work/list"
+          echo "Backup made and checked: $name"
+
+      - name: Keep the encrypted backup for 30 days
+        if: steps.ready.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-database-backup
+          path: "*.dump.gpg"
+          if-no-files-found: error
+          retention-days: 30

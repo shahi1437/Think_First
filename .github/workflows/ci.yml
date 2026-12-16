@@ -221,6 +221,20 @@ jobs:
             ) THEN
               RAISE EXCEPTION 'profile avatar objects must deny direct client access';
             END IF;
+
+            -- V2 Stage 2 privilege invariants: authenticated users must never self-award XP/badges or execute server-only RPCs
+            IF has_table_privilege('authenticated', 'public.xp_events', 'INSERT')
+               OR has_table_privilege('authenticated', 'public.xp_events', 'UPDATE')
+               OR has_table_privilege('authenticated', 'public.xp_events', 'DELETE')
+               OR has_table_privilege('authenticated', 'public.user_badges', 'INSERT')
+               OR has_table_privilege('authenticated', 'public.user_engagement_state', 'INSERT')
+               OR has_table_privilege('authenticated', 'public.push_delivery_log', 'INSERT') THEN
+              RAISE EXCEPTION 'authenticated must not write server-owned V2 engagement or delivery tables directly';
+            END IF;
+            IF has_function_privilege('authenticated', 'public.record_verified_xp_event(uuid, text, text, integer, integer, timestamptz, jsonb)', 'EXECUTE')
+               OR has_function_privilege('authenticated', 'public.get_weekly_scoped_leaderboard(uuid, timestamptz)', 'EXECUTE') THEN
+              RAISE EXCEPTION 'authenticated must not execute service_role-only V2 SECURITY DEFINER functions directly';
+            END IF;
           END $$;
           SQL
 
@@ -300,12 +314,13 @@ jobs:
         with:
           python-version: "3.13"
           cache: "pip"
-          cache-dependency-path: backend/pyproject.toml
+          cache-dependency-path: backend/requirements-dev.lock.txt
 
-      - name: Install backend dependencies
+      - name: Install backend dependencies (locked)
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          pip install --no-deps -r requirements-dev.lock.txt
+          pip install --no-deps -e .
 
       - name: Lint (ruff)
         run: ruff check app worker tests scripts

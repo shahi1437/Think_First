@@ -62,7 +62,7 @@ describe("System Operations", () => {
   it("shows all read-only sections and leaves unconnected feeds distinct from empty ones", () => {
     renderOperations();
 
-    expect(screen.getByRole("heading", { level: 1, name: "Backup, Recovery & System Operations" })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1, name: "Backup, Recovery & System Status" })).toBeVisible();
     for (const name of [
       "Last Successful Backup",
       "Backup History",

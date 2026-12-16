@@ -11,10 +11,13 @@ WORKDIR /app
 RUN addgroup --system appgroup && adduser --system --ingroup appgroup appuser
 
 COPY backend/pyproject.toml /app/pyproject.toml
+COPY backend/requirements.lock.txt /app/requirements.lock.txt
 COPY backend/app /app/app
 COPY ml /app/ml
 
-RUN pip install --upgrade pip && pip install .
+RUN pip install --upgrade pip \
+    && pip install --no-deps -r /app/requirements.lock.txt \
+    && pip install --no-deps .
 
 USER appuser
 

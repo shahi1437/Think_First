@@ -239,7 +239,7 @@ def decide_learning_journey(ctx: JourneyDecisionInput) -> LearningJourneyView:
             )
         )
 
-    # Priority 2: Unfinished Active Learning Activity (Resume Diagnostic or In-Progress Lesson)
+    # Priority 2: Unfinished Active Learning Activity (Resume Level Test or In-Progress Lesson)
     if in_progress_diag is not None:
         is_readiness = in_progress_diag.assessment_mode == "readiness"
         diag_href = (
@@ -252,25 +252,25 @@ def decide_learning_journey(ctx: JourneyDecisionInput) -> LearningJourneyView:
             target_id=str(in_progress_diag.id),
             target_slug="diagnostic-resume",
             href=diag_href,
-            cta_label_en="Resume Check" if is_readiness else "Resume Diagnostic",
-            cta_label_bn="যাচাই চালিয়ে যাও" if is_readiness else "ডায়াগনস্টিক চালিয়ে যাও",
+            cta_label_en="Resume Check" if is_readiness else "Resume Level Test",
+            cta_label_bn="যাচাই চালিয়ে যাও" if is_readiness else "লেভেল টেস্ট চালিয়ে যাও",
             title_en=(
-                f"Resume {lang_name} Short Readiness Check"
+                f"Resume your {lang_name} Quick Check"
                 if is_readiness
-                else f"Resume {lang_name} Adaptive Diagnostic"
+                else f"Resume your {lang_name} Level Test"
             ),
             title_bn=(
-                f"{lang_name} সংক্ষিপ্ত প্রস্তুতি যাচাই চালিয়ে যাও"
+                f"{lang_name} ছোট যাচাই চালিয়ে যাও"
                 if is_readiness
-                else f"{lang_name} অ্যাডাপ্টিভ ডায়াগনস্টিক চালিয়ে যাও"
+                else f"{lang_name} লেভেল টেস্ট চালিয়ে যাও"
             ),
             reason_en=(
                 f"You already answered {in_progress_diag.answered_count} check(s) with "
-                f"{in_progress_diag.remaining_count} remaining. Finish to lock in your evidence-based track."
+                f"{in_progress_diag.remaining_count} remaining. Finish to see which path suits you."
             ),
             reason_bn=(
                 f"তুমি ইতিমধ্যে {in_progress_diag.answered_count}টি প্রশ্নের উত্তর দিয়েছ, বাকি "
-                f"{in_progress_diag.remaining_count}টি। সম্পন্ন করলে তোমার প্রামাণ্য ট্র্যাক নির্ধারিত হবে।"
+                f"{in_progress_diag.remaining_count}টি। শেষ করলে জানবে কোন পথ তোমার জন্য।"
             ),
             evidence_factors=[
                 f"diagnostic_in_progress:{in_progress_diag.answered_count}_answered",
@@ -295,7 +295,7 @@ def decide_learning_journey(ctx: JourneyDecisionInput) -> LearningJourneyView:
             title_en=f"Finish Lesson: {active_lsn.title_en}",
             title_bn=f"লেসন সম্পন্ন করো: {active_lsn.title_bn}",
             reason_en=(
-                "You already started this lesson — pass the guided sandbox exercise to mark it complete."
+                "You already started this lesson — pass its practice exercise to finish it."
                 if active_lsn.reading_completed
                 else "Continue where you left off and pass the guided coding exercise."
             ),
@@ -388,17 +388,17 @@ def decide_learning_journey(ctx: JourneyDecisionInput) -> LearningJourneyView:
                     target_id=f"diagnostic-readiness-{lang}",
                     target_slug="diagnostic-readiness",
                     href="/student/diagnostic?mode=readiness",
-                    cta_label_en="Take Short Readiness Check",
-                    cta_label_bn="সংক্ষিপ্ত প্রস্তুতি যাচাই দাও",
-                    title_en=f"Short {lang_name} Foundation Readiness Check",
-                    title_bn=f"{lang_name} সংক্ষিপ্ত ফাউন্ডেশন প্রস্তুতি যাচাই",
+                    cta_label_en="Take the Quick Check",
+                    cta_label_bn="ছোট যাচাই দাও",
+                    title_en=f"{lang_name} Quick Check",
+                    title_bn=f"{lang_name} ছোট যাচাই",
                     reason_en=(
                         f"Great start! You completed {len(completed_lessons)} foundation lesson(s). "
-                        "Take a quick 4-question readiness check to confirm your best learning track."
+                        "Answer 4 quick questions to find the path that suits you."
                     ),
                     reason_bn=(
                         f"দারুণ শুরু! তুমি {len(completed_lessons)}টি ফাউন্ডেশন লেসন সম্পন্ন করেছ। "
-                        "এখন ৪টি প্রশ্নের সংক্ষিপ্ত যাচাই দিয়ে তোমার উপযুক্ত ট্র্যাক নিশ্চিত করো।"
+                        "এখন ৪টি প্রশ্নের সংক্ষিপ্ত যাচাই দিয়ে তোমার জন্য ঠিক পথটা বেছে নাও।"
                     ),
                     evidence_factors=[
                         f"foundation_lessons_completed:{len(completed_lessons)}",
@@ -442,11 +442,11 @@ def decide_learning_journey(ctx: JourneyDecisionInput) -> LearningJourneyView:
                 title_en=lsn.title_en,
                 title_bn=lsn.title_bn,
                 reason_en=(
-                    f"Diagnostic detected a gap in '{lsn.skill_slug.replace('_', ' ')}' "
-                    f"(skill state: {cur_state}). All prerequisites are satisfied."
+                    f"Your Level Test found a gap in '{lsn.skill_slug.replace('_', ' ')}' "
+                    f"This lesson fixes it."
                 ),
                 reason_bn=(
-                    f"ডায়াগনস্টিকে '{lsn.title_bn}' বিষয়ে ঘাটতি পাওয়া গেছে এবং পূর্বশর্ত সম্পন্ন হয়েছে।"
+                    f"লেভেল টেস্টে '{lsn.title_bn}' বিষয়ে ঘাটতি পাওয়া গেছে। এই লেসনটা সেটা ঠিক করবে।"
                 ),
                 evidence_factors=[
                     "diagnostic_gap",
@@ -471,29 +471,29 @@ def decide_learning_journey(ctx: JourneyDecisionInput) -> LearningJourneyView:
                 target_slug=lsn.slug,
                 href=f"/student/lessons/{lsn.slug}",
                 cta_label_en=(
-                    f"Start Foundation Lesson {len(completed_lessons) + 1}"
+                    f"Start Lesson {len(completed_lessons) + 1}"
                     if is_foundation_intro
-                    else "Start Guided Lesson"
+                    else "Start Lesson"
                 ),
                 cta_label_bn=(
-                    f"ফাউন্ডেশন লেসন {len(completed_lessons) + 1} শুরু করো"
+                    f"লেসন {len(completed_lessons) + 1} শুরু করো"
                     if is_foundation_intro
-                    else "গাইডেড লেসন শুরু করো"
+                    else "লেসন শুরু করো"
                 ),
                 title_en=lsn.title_en,
                 title_bn=lsn.title_bn,
                 reason_en=(
-                    f"Gentle beginner start in {lang_name}: complete {FOUNDATION_LESSONS_TARGET} "
-                    f"introductory lessons ({foundation_done}/{FOUNDATION_LESSONS_TARGET} done) before your short readiness check."
+                    f"An easy start in {lang_name}: finish {FOUNDATION_LESSONS_TARGET} "
+                    f"short lessons ({foundation_done}/{FOUNDATION_LESSONS_TARGET} done) and then take a Quick Check."
                     if is_foundation_intro
-                    else f"Next prerequisite-ready {lang_name} lesson in your "
-                    f"{ctx.active_track_slug.replace('_', ' ')} track (skill state: {cur_state})."
+                    else f"You are ready for this. It is the next {lang_name} lesson on your "
+                    f"{ctx.active_track_slug.replace('_', ' ')} path."
                 ),
                 reason_bn=(
-                    f"{lang_name}-এ সহজ সূচনা: সংক্ষিপ্ত প্রস্তুতি যাচাইয়ের আগে "
-                    f"{FOUNDATION_LESSONS_TARGET}টি প্রাথমিক লেসন সম্পন্ন করো ({foundation_done}/{FOUNDATION_LESSONS_TARGET} সম্পন্ন)।"
+                    f"{lang_name}-এ সহজ শুরু: ছোট যাচাইয়ের আগে "
+                    f"{FOUNDATION_LESSONS_TARGET}টি ছোট লেসন শেষ করো ({foundation_done}/{FOUNDATION_LESSONS_TARGET} সম্পন্ন)।"
                     if is_foundation_intro
-                    else f"তোমার {ctx.active_track_slug.replace('_', ' ')} ট্র্যাকের পরবর্তী পূর্বশর্ত-সম্পন্ন {lang_name} লেসন।"
+                    else f"তোমার {ctx.active_track_slug.replace('_', ' ')} পথের পরের {lang_name} লেসন এটা।"
                 ),
                 evidence_factors=[
                     "foundation_onboarding_path"
@@ -504,8 +504,8 @@ def decide_learning_journey(ctx: JourneyDecisionInput) -> LearningJourneyView:
                 ],
                 priority=6,
                 urgency="recommended",
-                eligibility_note_en="Prerequisites satisfied · Real sandbox exercise",
-                eligibility_note_bn="পূর্বশর্ত সম্পন্ন · আসল স্যান্ডবক্স অনুশীলন",
+                eligibility_note_en="You are ready · Your code really runs",
+                eligibility_note_bn="তুমি প্রস্তুত · কোড সত্যিই চলবে",
                 estimated_minutes=lsn.estimated_minutes,
             )
         )
@@ -518,17 +518,17 @@ def decide_learning_journey(ctx: JourneyDecisionInput) -> LearningJourneyView:
                 target_id=tr.source_problem_id,
                 target_slug=tr.source_problem_slug,
                 href=f"/student/problems/{tr.source_problem_id}?tab=verify",
-                cta_label_en="Verify Independently",
-                cta_label_bn="স্বাধীন যাচাই শুরু করো",
-                title_en=f"Transfer Check: {tr.transfer_problem_title}",
-                title_bn=f"ট্রান্সফার যাচাই: {tr.transfer_problem_title}",
+                cta_label_en="Try it alone",
+                cta_label_bn="একা চেষ্টা করো",
+                title_en=f"Solo Challenge: {tr.transfer_problem_title}",
+                title_bn=f"একা চেষ্টা: {tr.transfer_problem_title}",
                 reason_en=(
-                    f"You solved '{tr.source_problem_title}' in the sandbox! Pass this unseen "
-                    "zero-hint challenge to advance your Skill Graph to Transferred."
+                    f"You solved '{tr.source_problem_title}'! Now solve this new "
+                    "problem without hints to show you can do it alone."
                 ),
                 reason_bn=(
-                    f"তুমি '{tr.source_problem_title}' সমাধান করেছ! হিন্ট ছাড়া এই নতুন চ্যালেঞ্জ পাস করে "
-                    "Skill Graph-এ Transferred অর্জন করো।"
+                    f"তুমি '{tr.source_problem_title}' সমাধান করেছ! এবার হিন্ট ছাড়া নতুন সমস্যাটা করে "
+                    "দেখাও যে একাই পারো।"
                 ),
                 evidence_factors=[
                     f"accepted_source:{tr.source_problem_slug}",
@@ -537,8 +537,8 @@ def decide_learning_journey(ctx: JourneyDecisionInput) -> LearningJourneyView:
                 ],
                 priority=7,
                 urgency="recommended",
-                eligibility_note_en="Zero-hint independent transfer unlocked",
-                eligibility_note_bn="শূন্য-হিন্ট স্বাধীন ট্রান্সফার আনলকড",
+                eligibility_note_en="Solo Challenge is open",
+                eligibility_note_bn="একা চেষ্টা খুলেছে",
                 estimated_minutes=15,
             )
         )
@@ -565,12 +565,11 @@ def decide_learning_journey(ctx: JourneyDecisionInput) -> LearningJourneyView:
                 title_en=prob.title,
                 title_bn=prob.title,
                 reason_en=(
-                    f"Apply your {lang_name} skills in a real sandbox challenge ({prob.difficulty}, "
-                    f"{prob.mode}) with error diagnosis and Socratic AI Mentor support."
+                    f"Apply your {lang_name} skills on a real problem ({prob.difficulty}, "
+                    f"{prob.mode}) with the AI Helper beside you."
                 ),
                 reason_bn=(
-                    f"আসল স্যান্ডবক্স, এরর ডায়াগনোসিস ও Socratic AI Mentor-সহ {lang_name}-এ "
-                    f"বাস্তব সমস্যা ({prob.difficulty}) সমাধান করো।"
+                    f"AI সহকারীকে পাশে রেখে {lang_name}-এ একটা আসল সমস্যা ({prob.difficulty}) সমাধান করো।"
                 ),
                 evidence_factors=[
                     f"problem_mode:{prob.mode}",
@@ -591,17 +590,12 @@ def decide_learning_journey(ctx: JourneyDecisionInput) -> LearningJourneyView:
                 target_id=f"daily-plan-{lang}",
                 target_slug="daily-plan",
                 href="/student/daily-plan",
-                cta_label_en="Open Today's Plan",
-                cta_label_bn="আজকের প্ল্যান খোলো",
-                title_en=f"Complete Today's {lang_name} Learning Plan",
-                title_bn=f"আজকের {lang_name} শেখার প্ল্যান সম্পন্ন করো",
-                reason_en=(
-                    f"You have {ctx.pending_daily_tasks_count} scheduled task(s) left in today's "
-                    "adaptive study plan."
-                ),
-                reason_bn=(
-                    f"আজকের অ্যাডাপ্টিভ স্টাডি প্ল্যানে তোমার {ctx.pending_daily_tasks_count}টি কাজ বাকি আছে।"
-                ),
+                cta_label_en="Open Today's Tasks",
+                cta_label_bn="আজকের কাজ খোলো",
+                title_en=f"Finish today's {lang_name} tasks",
+                title_bn=f"আজকের {lang_name} কাজ শেষ করো",
+                reason_en=(f"You have {ctx.pending_daily_tasks_count} task(s) left for today."),
+                reason_bn=(f"আজ তোমার {ctx.pending_daily_tasks_count}টি কাজ বাকি আছে।"),
                 evidence_factors=[f"daily_tasks_pending:{ctx.pending_daily_tasks_count}"],
                 priority=9,
                 urgency="optional",
@@ -616,8 +610,8 @@ def decide_learning_journey(ctx: JourneyDecisionInput) -> LearningJourneyView:
                 target_id=f"milestone-{lang}",
                 target_slug="milestone-complete",
                 href="/student/problems" if full_diags else "/student/diagnostic?mode=full",
-                cta_label_en="Explore Problem Bank" if full_diags else "Take Full 8-Domain Check",
-                cta_label_bn="প্রবলেম ব্যাংক দেখো" if full_diags else "৮-ডোমেইন পূর্ণ যাচাই দাও",
+                cta_label_en="Open Practice" if full_diags else "Take the Level Test",
+                cta_label_bn="অনুশীলন খোলো" if full_diags else "লেভেল টেস্ট দাও",
                 title_en=(
                     f"All Guided {lang_name} Lessons Complete — Keep Sharpening!"
                     if len(incomplete_lessons) == 0
@@ -629,11 +623,9 @@ def decide_learning_journey(ctx: JourneyDecisionInput) -> LearningJourneyView:
                     else f"{lang_name}-এ শেখা চালিয়ে যাও"
                 ),
                 reason_en=(
-                    "Challenge yourself with debugging problems, transfer verification, or an updated diagnostic check."
+                    "Challenge yourself with debugging problems, a Solo Challenge, or a new Level Test."
                 ),
-                reason_bn=(
-                    "ডিবাগিং সমস্যা, স্বাধীন ট্রান্সফার যাচাই অথবা নতুন ডায়াগনস্টিক দিয়ে দক্ষতা আরও শাণিত করো।"
-                ),
+                reason_bn=("ডিবাগিং সমস্যা, একা চেষ্টা অথবা নতুন লেভেল টেস্ট দিয়ে দক্ষতা আরও শাণিত করো।"),
                 evidence_factors=[
                     f"lessons_completed:{len(completed_lessons)}/{len(ctx.lessons)}",
                     f"language:{lang}",
@@ -959,17 +951,17 @@ def build_post_lesson_next_action(
             target_id=f"diagnostic-readiness-{language_slug}",
             target_slug="diagnostic-readiness",
             href="/student/diagnostic?mode=readiness",
-            cta_label_en="Take Short Readiness Check →",
-            cta_label_bn="সংক্ষিপ্ত প্রস্তুতি যাচাই শুরু করো →",
-            title_en=f"Short {lang_name} Readiness Check Unlocked!",
-            title_bn=f"{lang_name} সংক্ষিপ্ত প্রস্তুতি যাচাই আনলকড!",
+            cta_label_en="Take the Quick Check →",
+            cta_label_bn="ছোট যাচাই শুরু করো →",
+            title_en=f"Your {lang_name} Quick Check is open!",
+            title_bn=f"{lang_name} ছোট যাচাই খুলেছে!",
             reason_en=(
-                f"You completed {completed_cnt} foundation lessons. Confirm your track with a quick "
-                "4-question readiness check before advancing."
+                f"You completed {completed_cnt} foundation lessons. Find the path that suits you with a quick "
+                "4-question check."
             ),
             reason_bn=(
                 f"তুমি {completed_cnt}টি ফাউন্ডেশন লেসন সম্পন্ন করেছ। পরবর্তী ধাপের আগে চারটি প্রশ্নের "
-                "সংক্ষিপ্ত যাচাই দিয়ে তোমার ট্র্যাক নিশ্চিত করো।"
+                "সংক্ষিপ্ত যাচাই দিয়ে তোমার পথ বেছে নাও।"
             ),
             evidence_factors=[
                 f"foundation_lessons_completed:{completed_cnt}",

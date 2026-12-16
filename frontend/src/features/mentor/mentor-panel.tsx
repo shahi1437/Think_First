@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import {
   AlertCircle,
   AlertTriangle,
@@ -47,13 +48,13 @@ interface MentorPanelProps {
 const STATE_LABELS: Record<string, string> = {
   awaiting_submission: "Run Code First",
   diagnosing: "Diagnosing",
-  asking_question: "Socratic Question",
+  asking_question: "Guiding question",
   awaiting_student_response: "Your Reasoning",
   giving_hint: "Hint Provided",
   awaiting_revision: "Revise & Re-Run",
-  verifying: "Ready for Transfer Check",
+  verifying: "Ready for Solo Challenge",
   completed: "Completed",
-  fallback: "Guided Fallback",
+  fallback: "Built-in hints",
 };
 
 export function MentorPanel({
@@ -66,6 +67,7 @@ export function MentorPanel({
   onStartSession,
   onSendTurn,
 }: MentorPanelProps) {
+  const tx = useTx();
   const [language, setLanguage] = useState<"en" | "bn">(
     session?.explanation_language ?? "en",
   );
@@ -196,9 +198,7 @@ export function MentorPanel({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/50 px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <Bot className="h-4 w-4 text-indigo-700" aria-hidden="true" />
-          <h3 className="text-sm font-bold text-indigo-950">
-            Socratic AI Mentor
-          </h3>
+          <h3 className="text-sm font-bold text-indigo-950">{tx("AI Helper")}</h3>
           {session ? (
             <>
               <Badge
@@ -209,8 +209,8 @@ export function MentorPanel({
                 <Sparkles className="h-3 w-3" aria-hidden="true" />
                 <span>
                   {session.provider_mode === "live_llm"
-                    ? "Live LLM"
-                    : "Deterministic Socratic Fallback"}
+                    ? tx("Live LLM")
+                    : tx("Built-in hints (AI is offline)")}
                 </span>
               </Badge>
               <Badge variant="indigo">
@@ -225,7 +225,7 @@ export function MentorPanel({
         <div className="flex items-center gap-2">
           <div
             role="group"
-            aria-label="Explanation language"
+            aria-label={tx("Explanation language")}
             className="inline-flex rounded-lg border border-indigo-200 bg-white p-0.5 text-xs"
           >
             <button
@@ -237,9 +237,7 @@ export function MentorPanel({
                   ? "bg-indigo-600 text-white"
                   : "text-slate-600 hover:bg-slate-100"
               }`}
-            >
-              English
-            </button>
+            >{tx("English")}</button>
             <button
               type="button"
               onClick={() => setLanguage("bn")}
@@ -268,17 +266,14 @@ export function MentorPanel({
               <Brain className="h-3.5 w-3.5" aria-hidden="true" />
             )}
             <span>
-              {session ? "Analyze Latest Run" : "Start AI Diagnosis"}
+              {session ? tx("Analyze Latest Run") : tx("Start AI Diagnosis")}
             </span>
           </button>
         </div>
       </div>
 
       {!latestSubmissionId ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-xs text-slate-600">
-          Run or submit your code on Judge0 first. The ML error classifier and
-          Socratic AI Mentor analyze real execution evidence — never guesses.
-        </div>
+        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-xs text-slate-600">{tx("Run or submit your code first. The mistake finder and AI Helper analyze real execution evidence — never guesses.")}</div>
       ) : null}
 
       {errorMessage ? (
@@ -298,9 +293,7 @@ export function MentorPanel({
               }}
               className="inline-flex shrink-0 items-center gap-1 rounded border border-rose-300 bg-white px-2 py-1 font-semibold text-rose-800 hover:bg-rose-100"
             >
-              <RefreshCw className="h-3 w-3" aria-hidden="true" />
-              Retry
-            </button>
+              <RefreshCw className="h-3 w-3" aria-hidden="true" />{tx("Retry")}</button>
           ) : null}
         </div>
       ) : null}
@@ -308,7 +301,7 @@ export function MentorPanel({
       {/* Diagnosis Card (Honest ML vs Rule-Based Indicator) */}
       {diagnosis ? (
         <section
-          aria-label="Error diagnosis"
+          aria-label={tx("Error diagnosis")}
           className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -317,7 +310,7 @@ export function MentorPanel({
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 {diagnosis.diagnosis_source === "rule_based"
                   ? `Rule-Based Error Diagnosis (${diagnosis.model_version})`
-                  : `ML Error Diagnosis (${diagnosis.model_version})`}
+                  : `What Went Wrong (${diagnosis.model_version})`}
               </span>
               <Badge variant="neutral">
                 {getLanguageShortLabel(diagnosis.language_slug)}
@@ -325,8 +318,7 @@ export function MentorPanel({
             </div>
             <Badge variant={diagnosis.is_low_confidence ? "amber" : "teal"}>
               <span>
-                {Math.round(diagnosis.confidence * 100)}% confidence
-              </span>
+                {Math.round(diagnosis.confidence * 100)}{tx("% confidence")}</span>
             </Badge>
           </div>
 
@@ -346,18 +338,16 @@ export function MentorPanel({
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
               <span>
-                <strong>Low-confidence prediction:</strong>{" "}
+                <strong>{tx("Low-confidence prediction:")}</strong>{" "}
                 {diagnosis.uncertainty_note ||
-                  "Multiple error patterns look plausible. Verify with your own step-by-step trace."}
+                  tx("Multiple error patterns look plausible. Verify with your own step-by-step trace.")}
               </span>
             </div>
           ) : null}
 
           {diagnosis.top_candidates.length > 0 ? (
             <div className="mt-3 space-y-1.5">
-              <p className="text-[11px] font-medium text-slate-500">
-                Top candidate error classes
-              </p>
+              <p className="text-[11px] font-medium text-slate-500">{tx("Top candidate error classes")}</p>
               <div className="grid gap-1.5 sm:grid-cols-3">
                 {diagnosis.top_candidates.map((cand) => (
                   <div
@@ -389,14 +379,13 @@ export function MentorPanel({
       {/* Verified RAG Citations Card */}
       {session ? (
         <section
-          aria-label="Verified educational references"
+          aria-label={tx("Verified educational references")}
           className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <BookOpen className="h-4 w-4 text-indigo-700" aria-hidden="true" />
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-                Verified Knowledge Citations ({citations.length})
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-600">{tx("Verified Knowledge Citations (")}{citations.length})
               </h4>
             </div>
             {citations.length > 0 ? (
@@ -405,17 +394,13 @@ export function MentorPanel({
                 onClick={() => setShowAllCitations((v) => !v)}
                 className="text-xs font-medium text-indigo-700 hover:underline"
               >
-                {showAllCitations ? "Hide" : "Show"}
+                {showAllCitations ? tx("Hide") : tx("Show")}
               </button>
             ) : null}
           </div>
 
           {citations.length === 0 ? (
-            <p className="mt-2 text-xs text-slate-600">
-              No approved knowledge excerpt crossed the relevance threshold for
-              this run — guidance relies directly on Judge0 execution evidence
-              with zero fabricated citations.
-            </p>
+            <p className="mt-2 text-xs text-slate-600">{tx("No approved knowledge excerpt crossed the relevance threshold for this run — guidance uses your test results directly with zero fabricated citations.")}</p>
           ) : showAllCitations ? (
             <div className="mt-2.5 space-y-2">
               {citations.map((cite) => (
@@ -450,9 +435,7 @@ export function MentorPanel({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/50 px-3.5 py-2.5">
           <div className="flex items-center gap-2 text-xs text-amber-950">
             <Lightbulb className="h-4 w-4 text-amber-600" aria-hidden="true" />
-            <span className="font-semibold">
-              Progressive Hints ({hintsUsed} / {maxHints} used)
-            </span>
+            <span className="font-semibold">{tx("Progressive Hints (")}{hintsUsed} / {maxHints}{" "}{tx("used)")}</span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {([1, 2, 3] as const).map((lvl) => {
@@ -473,7 +456,7 @@ export function MentorPanel({
                   {loadingAction === `hint-${lvl}` ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
                   ) : null}
-                  <span>Hint {lvl}</span>
+                  <span>{tx("Hint")}{" "}{lvl}</span>
                 </button>
               );
             })}
@@ -484,7 +467,7 @@ export function MentorPanel({
       {/* Socratic Conversation Log */}
       {session && session.turns.length > 0 ? (
         <div
-          aria-label="Socratic dialogue history"
+          aria-label={tx("AI Helper conversation")}
           className="max-h-72 space-y-2.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3"
         >
           {session.turns.map((turn) => {
@@ -505,19 +488,19 @@ export function MentorPanel({
                   <span
                     className={isMentor ? "text-indigo-700" : "text-teal-800"}
                   >
-                    {isMentor ? "CodeMentor AI" : "You"}
+                    {isMentor ? "CodeMentor AI" : tx("You")}
                   </span>
                   <div className="flex items-center gap-1.5">
                     {safetyBlocked ? (
                       <Badge variant="rose">
                         <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-                        <span>Guardrail Active</span>
+                        <span>{tx("Guardrail Active")}</span>
                       </Badge>
                     ) : null}
                     {isMentor && turn.state_after === "verifying" ? (
                       <Badge variant="teal">
                         <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                        <span>Verified Fix</span>
+                        <span>{tx("Verified Fix")}</span>
                       </Badge>
                     ) : null}
                   </div>
@@ -563,7 +546,7 @@ export function MentorPanel({
               ) : (
                 <Send className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              <span>Send</span>
+              <span>{tx("Send")}</span>
             </button>
           </div>
         </form>

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support";
 
 const SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321";
@@ -106,14 +106,28 @@ test.describe("Phase 4 Adaptive Learning Journey, Smart Onboarding, Readiness Ch
       timeout: 20_000,
     });
     await expect(page.getByText(/Understand Concept/i)).toBeVisible();
+    const nextStepBtn = page.getByRole("button", { name: /^Next$/i });
+    for (let step = 0; step < 12; step++) {
+      if (await page.getByRole("button", { name: /Mark Reading Complete/i }).isVisible()) break;
+      if (await nextStepBtn.isVisible()) {
+        await nextStepBtn.click();
+      } else {
+        break;
+      }
+    }
     await page.getByRole("button", { name: /Mark Reading Complete/i }).click();
     await expect(
       page.getByRole("button", { name: /Reading Completed/i }),
     ).toBeVisible({ timeout: 15_000 });
 
+    // The catalogue size differs between the public seed and the full private bundle.
     // Return to /student before passing exercise -> lesson MUST still show 0/24 (not falsely completed!)
     await page.goto("/student");
-    await expect(page.getByText(/^0 \/ 24$/)).toBeVisible();
+    const pythonTab =
+      (await page.getByTestId("lang-tab-python").textContent()) ?? "";
+    const lessonTotal = pythonTab.match(/\d+\/(\d+)/)?.[1];
+    expect(Number(lessonTotal)).toBeGreaterThan(2);
+    await expect(page.getByText(`0 / ${lessonTotal}`, { exact: true })).toBeVisible();
     await expect(page.getByTestId("continue-learning-cta")).toHaveAttribute(
       "href",
       /\/student\/lessons\/intro-to-programming/,
@@ -167,7 +181,7 @@ test.describe("Phase 4 Adaptive Learning Journey, Smart Onboarding, Readiness Ch
 
     for (let step = 0; step < 8; step++) {
       const done = await page
-        .getByText(/Diagnostic Completed — Evidence-Based Track Placement/i)
+        .getByText(/Level Test done. Here is your path/i)
         .isVisible();
       if (done) break;
 
@@ -196,16 +210,16 @@ test.describe("Phase 4 Adaptive Learning Journey, Smart Onboarding, Readiness Ch
     }
 
     await expect(
-      page.getByText(/Diagnostic Completed — Evidence-Based Track Placement/i),
+      page.getByText(/Level Test done. Here is your path/i),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/Short Foundation Readiness Check/i)).toBeVisible();
+    await expect(page.getByText(/Quick Check ·/i).first()).toBeVisible();
 
     // 7. Return to Dashboard, reload, confirm 2/24 lessons + 1 diagnostic persisted & no dead end
     await page.goto("/student");
-    await expect(page.getByText(/^2 \/ 24$/)).toBeVisible();
+    await expect(page.getByText(`2 / ${lessonTotal}`, { exact: true })).toBeVisible();
     await expect(page.getByTestId("continue-learning-cta")).toBeVisible();
     await page.reload();
-    await expect(page.getByText(/^2 \/ 24$/)).toBeVisible();
+    await expect(page.getByText(`2 / ${lessonTotal}`, { exact: true })).toBeVisible();
 
     // 8. Journey J: Responsive Zero Horizontal Overflow (320px .. 1920px), Readable Typography & prefers-reduced-motion
     for (const vp of [
@@ -291,7 +305,7 @@ test.describe("Phase 4 Adaptive Learning Journey, Smart Onboarding, Readiness Ch
       timeout: 25_000,
     });
     await expect(
-      page.getByText(/JavaScript Adaptive Entry Assessment/i),
+      page.getByText(/JavaScript Level Test/i).first(),
     ).toBeVisible();
     await expect(
       page.getByTestId("start-full-diagnostic-btn"),
@@ -299,7 +313,7 @@ test.describe("Phase 4 Adaptive Learning Journey, Smart Onboarding, Readiness Ch
 
     // Start the JS full diagnostic and verify first JS question renders
     await page.getByTestId("start-full-diagnostic-btn").click();
-    await expect(page.getByText(/8-Domain Diagnostic/i)).toBeVisible({
+    await expect(page.getByRole("main").getByText("Level Test", { exact: true }).first()).toBeVisible({
       timeout: 20_000,
     });
     await expect(page.locator("h2").first()).toBeVisible();

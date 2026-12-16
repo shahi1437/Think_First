@@ -68,7 +68,7 @@ export function AdminDashboardClient({
               href="/admin/problems"
               className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-800"
             >
-              Open Problem Studio
+              Open Create Problems
             </Link>
             <Link
               href="/admin/curriculum"
@@ -169,10 +169,13 @@ export function AdminDashboardClient({
             {operationsHealth.checks.map((chk) => (
               <div
                 key={chk.name}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs"
+                className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs"
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-semibold text-slate-800">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span
+                    className="min-w-0 truncate font-mono font-semibold text-slate-800"
+                    title={chk.name}
+                  >
                     {chk.name}
                   </span>
                   <Badge
@@ -482,7 +485,7 @@ export function AdminDashboardClient({
       >
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>Problem Bank</span>
+            <span>Practice</span>
             <Layers className="h-4 w-4 text-indigo-600" />
           </div>
           <p className="mt-2 text-3xl font-bold text-slate-900">
@@ -517,7 +520,7 @@ export function AdminDashboardClient({
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>Curriculum &amp; Skill Graph</span>
+            <span>Lessons &amp; Skill Map</span>
             <BookOpen className="h-4 w-4 text-teal-600" />
           </div>
           <p className="mt-2 text-3xl font-bold text-slate-900">
@@ -527,13 +530,13 @@ export function AdminDashboardClient({
             </span>
           </p>
           <p className="mt-1 text-xs text-slate-600">
-            {overview.skill_nodes_count} Skill Graph DAG nodes across 4 tracks
+            {overview.skill_nodes_count} Skill Map DAG nodes across 4 tracks
           </p>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>Diagnostics &amp; RAG Corpus</span>
+            <span>Tests &amp; AI Sources Corpus</span>
             <Database className="h-4 w-4 text-emerald-600" />
           </div>
           <p className="mt-2 text-3xl font-bold text-slate-900">

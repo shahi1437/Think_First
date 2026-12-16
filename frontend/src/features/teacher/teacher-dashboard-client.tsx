@@ -286,7 +286,7 @@ export function TeacherDashboardClient({
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
             <BarChart3 className="h-4 w-4 text-teal-600" aria-hidden="true" />
-            <span>{isBn ? "Judge0 ফলাফল প্রবণতা" : "Real Judge0 Verdict Trends"}</span>
+            <span>{isBn ? "কোডের ফলাফলের ধারা" : "Code result trends"}</span>
           </h2>
           <p className="mt-1 text-xs text-slate-500">
             {analytics.accepted_attempts} accepted / {analytics.total_attempts}{" "}
@@ -294,7 +294,7 @@ export function TeacherDashboardClient({
           </p>
           <div className="mt-3 space-y-1.5 text-xs">
             {analytics.verdict_breakdown.length === 0 ? (
-              <p className="text-slate-500">No Judge0 assignment attempts yet.</p>
+              <p className="text-slate-500">No assignment attempts yet.</p>
             ) : (
               analytics.verdict_breakdown.map((v) => (
                 <div
@@ -351,7 +351,7 @@ export function TeacherDashboardClient({
           <div className="mt-3 space-y-1.5 text-xs">
             {analytics.skill_gaps.length === 0 ? (
               <p className="text-slate-500">
-                No Skill Graph observations recorded for enrolled students yet.
+                No Skill Map observations recorded for enrolled students yet.
               </p>
             ) : (
               analytics.skill_gaps.slice(0, 5).map((g) => (
@@ -414,7 +414,7 @@ export function TeacherDashboardClient({
               <p className="mt-0.5 text-xs text-slate-500">
                 {isBn
                   ? "প্রতিটি ক্লাসের বাস্তব সাবমিশন, গ্রেডিং এবং Judge0 পাসের হার।"
-                  : "Compare enrollment, published assignments, grading progress, and real Judge0 acceptance rates across classes."}
+                  : "Compare enrollment, published assignments, grading progress, and pass rates across classes."}
               </p>
             </div>
           </div>
@@ -427,7 +427,7 @@ export function TeacherDashboardClient({
                   <th className="px-2 py-2 font-semibold">Students</th>
                   <th className="px-2 py-2 font-semibold">Assignments</th>
                   <th className="px-2 py-2 font-semibold">Submitted / Graded</th>
-                  <th className="px-2 py-2 font-semibold">Judge0 Pass Rate</th>
+                  <th className="px-2 py-2 font-semibold">Pass rate</th>
                   <th className="py-2 pl-2 text-right font-semibold">Drill-Down</th>
                 </tr>
               </thead>

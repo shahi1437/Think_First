@@ -79,10 +79,10 @@ export function PersonalizedLearningHub({
     : weakFocusNode
       ? isBn
         ? `${weakFocusNode.title_bn} ভিত্তিক প্রবলেম অনুশীলন`
-        : `Practice ${weakFocusNode.title_en} in Problem Bank`
+        : `Practice ${weakFocusNode.title_en} in Practice`
       : isBn
-        ? "অ্যাডাপ্টিভ প্রবলেম ব্যাংক দেখো"
-        : "Explore Adaptive Problem Bank";
+        ? "অ্যাডাপ্টিভ অনুশীলন দেখো"
+        : "Explore Practice";
 
   // 4. What progress have I made?
   const solvedProblems = verifiedProgress?.problems_solved_verified ?? 0;
@@ -108,8 +108,8 @@ export function PersonalizedLearningHub({
           ? primary.reason_bn
           : primary.reason_en
         : isBn
-          ? "তোমার Skill Graph অনুযায়ী পরবর্তী ধাপ"
-          : "Selected from your Skill Graph & prerequisites",
+          ? "তোমার দক্ষতার ম্যাপ অনুযায়ী পরবর্তী ধাপ"
+          : "Selected from your Skill Map & prerequisites",
       href: nextHref,
       cta: isBn ? "এখন শুরু করো" : "Open step",
       Icon: Compass,
@@ -130,10 +130,10 @@ export function PersonalizedLearningHub({
           ? `বর্তমান অবস্থা: ${weakFocusNode.state} (${weakFocusNode.evidence_count} প্রমাণ)`
           : `Current state: ${weakFocusNode.state} (${weakFocusNode.evidence_count} evidence record(s))`
         : isBn
-          ? "ডায়াগনস্টিক বা অনুশীলন সম্পন্ন করে যাচাই করো"
+          ? "লেভেল টেস্ট বা অনুশীলন সম্পন্ন করে যাচাই করো"
           : "Complete a diagnostic or problem to measure concepts",
       href: "/student/dna",
-      cta: isBn ? "লার্নিং ডিএনএ দেখো" : "Inspect DNA",
+      cta: isBn ? "আমার দক্ষতা দেখো" : "See My Skills",
       Icon: AlertTriangle,
       accent: "text-amber-700",
     },
@@ -177,26 +177,26 @@ export function PersonalizedLearningHub({
       answer:
         dueRetention > 0
           ? isBn
-            ? `${dueRetention}টি ২৪-ঘণ্টা রিটেনশন যাচাই বাকি`
-            : `${dueRetention} spaced retention check(s) due`
+            ? `${dueRetention}টি ঝালাই বাকি`
+            : `${dueRetention} review(s) due`
           : remainingPlanTasks > 0
             ? isBn
               ? `আজকের প্ল্যানে ${remainingPlanTasks}টি কাজ বাকি`
               : `${remainingPlanTasks} daily plan task(s) remaining`
             : isBn
-              ? "সব নির্ধারিত রিটেনশন সম্পন্ন"
+              ? "সব নির্ধারিত ঝালাই সম্পন্ন"
               : "All scheduled reviews up to date",
       detail: isBn
         ? "২৪ ঘণ্টা পর হিন্ট ছাড়া কোড চালিয়ে স্থায়ী দক্ষতা যাচাই করো"
-        : "Pass zero-hint Judge0 checks after 24h to lock in retention",
+        : "Pass a no-hint check after 24 hours to show you still remember",
       href: dueRetention > 0 ? "/student/retention" : "/student/daily-plan",
       cta:
         dueRetention > 0
           ? isBn
-            ? "রিটেনশন শুরু করো"
+            ? "ঝালাই শুরু করো"
             : "Start review"
           : isBn
-            ? "দৈনিক প্ল্যান দেখো"
+            ? "আজকের কাজ দেখো"
             : "Open daily plan",
       Icon: RotateCcw,
       accent: "text-teal-700",
@@ -219,13 +219,13 @@ export function PersonalizedLearningHub({
           <h2 className="mt-0.5 text-lg font-bold tracking-tight text-slate-950">
             {isBn
               ? "তোমার ৫টি মূল প্রশ্নের প্রমাণভিত্তিক উত্তর"
-              : "Five Evidence-Based Answers for Your Next Session"}
+              : "What to do next, and why"}
           </h2>
         </div>
         <span className="text-xs text-slate-500">
           {isBn
-            ? "Learning DNA · Skill Graph · Daily Plan · Retention থেকে সংযুক্ত"
-            : "Synthesized from Learning DNA, Skill Graph, Daily Plan & Retention"}
+            ? "আমার দক্ষতা, ম্যাপ, আজকের কাজ ও ঝালাই থেকে"
+            : "From My Skills, Skill Map, Today’s Tasks & Quick Review"}
         </span>
       </div>
 

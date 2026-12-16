@@ -277,7 +277,7 @@ export function DiagnosticsKnowledgeClient({
         <p className="mt-1 text-sm text-slate-600">
           Private diagnostic answer keys &amp; hidden execution checks stay
           strictly isolated under Admin RLS. Only approved RAG documents are
-          retrievable by the Socratic Mentor.
+          retrievable by the AI Helper.
         </p>
       </section>
 

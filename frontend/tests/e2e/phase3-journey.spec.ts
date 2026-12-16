@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321";
 const SUPABASE_ANON_KEY =
@@ -28,24 +28,24 @@ test.describe("Phase 3 Live Student Journey & Responsive UI", () => {
     });
     expect(signup.ok()).toBeTruthy();
 
-    // 2. Public Landing Page + redesigned portal links + no dev diagnostics exposed
+    // 2. Public Landing Page + V2 benefit-first hero, navbar portal links & no dev diagnostics exposed
     await page.goto("/");
     await expect(
       page.getByRole("heading", {
-        name: /Learn programming through real execution, error diagnosis, and Socratic reasoning/i,
+        name: /Write code, find your mistake, learn by thinking/i,
       }),
     ).toBeVisible();
     await expect(
-      page.getByRole("link", { name: /Create Student Account/i }).first(),
+      page.getByRole("link", { name: /Start Learning Free|Create Student Account/i }).first(),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "STUDENT LOGIN" }),
+      page.getByRole("link", { name: /Student/i }).first(),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "TEACHER LOGIN" }),
+      page.getByRole("link", { name: /Teacher/i }).first(),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "ADMIN LOGIN" }),
+      page.getByRole("link", { name: /Admin/i }).first(),
     ).toBeVisible();
     await expect(page.getByText("API Server Connected")).toHaveCount(0);
     await expect(page.getByText("PostgreSQL: Ready")).toHaveCount(0);
@@ -67,7 +67,7 @@ test.describe("Phase 3 Live Student Journey & Responsive UI", () => {
     await page.waitForURL("**/student");
 
     // 5. Navigate to Problem Bank & open Debugging challenge
-    await page.getByRole("link", { name: /Problem Bank/i }).first().click();
+    await page.getByRole("link", { name: /Practice/i }).first().click();
     await page.waitForURL("**/student/problems");
     await expect(page.getByText("Debug: Inclusive Range Sum")).toBeVisible();
 

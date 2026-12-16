@@ -480,7 +480,7 @@ export function TeacherClassDetailClient({
                   <tr className="border-b border-slate-200 text-slate-500">
                     <th className="py-2 pr-3 font-semibold">Student</th>
                     <th className="py-2 pr-3 font-semibold">Status</th>
-                    <th className="py-2 pr-3 font-semibold">Judge0 Attempts</th>
+                    <th className="py-2 pr-3 font-semibold">Code runs</th>
                     <th className="py-2 font-semibold">Actions</th>
                   </tr>
                 </thead>
@@ -626,7 +626,7 @@ export function TeacherClassDetailClient({
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
                   <p className="text-[11px] text-slate-500">
-                    Verified Independent Transfers
+                    Solo Challenges passed
                   </p>
                   <p className="mt-0.5 font-bold text-emerald-700">
                     {selectedStudentPerf.verified_transfers_count}

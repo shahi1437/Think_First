@@ -193,7 +193,7 @@ describe("Phase 11 Redesign Features", () => {
             {
               id: "s2",
               step_kind: "error_diagnosed",
-              title: "ML error diagnosis: loop_boundary_error",
+              title: "error diagnosis: loop_boundary_error",
               detail: "Confidence 87%",
               code_excerpt: null,
               verdict_or_status: "loop_boundary_error",
@@ -231,7 +231,7 @@ describe("Phase 11 Redesign Features", () => {
 
     expect(screen.getByTestId("ai-debugging-timeline")).toBeInTheDocument();
     expect(screen.getByText("Sum of Range 1..N")).toBeInTheDocument();
-    expect(screen.getByText("Verified Transfer")).toBeInTheDocument();
+    expect(screen.getByText("Solo Challenge passed")).toBeInTheDocument();
     expect(screen.getAllByTestId("debugging-timeline-step")).toHaveLength(4);
     expect(
       screen.getByText("print(sum(range(1, n + 1)))"),

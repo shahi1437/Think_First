@@ -2,23 +2,24 @@
 
 import {
   AlertCircle,
-  Archive,
   CheckCircle2,
-  Clock,
-  FlaskConical,
-  GitCompare,
-  Loader2,
   Plus,
   RefreshCw,
-  Rocket,
-  Send,
-  ShieldCheck,
-  Trash2,
-  XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { formatUtcDateTime } from "@/lib/format-date";
+import {
+  GovernanceActionBar,
+  ReviewAuditTrail,
+} from "@/features/admin/problem-studio/governance-panels";
+import { ProblemCatalogSidebar } from "@/features/admin/problem-studio/problem-catalog-sidebar";
+import { TestCasesEditor } from "@/features/admin/problem-studio/test-cases-editor";
+import {
+  createDefaultPythonVariant,
+  defaultTestCases,
+  SUPPORTED_LANGUAGE_SLUGS,
+  type EditableTestCase,
+  type EditableVariant,
+} from "@/features/admin/problem-studio/types";
 import { getLanguageDisplayName } from "@/lib/languages";
 import {
   approveAdminProblem,
@@ -41,81 +42,13 @@ import type {
   AdminValidationReport,
   Difficulty,
   ProblemMode,
-  ProblemStatus,
 } from "@/types/problems";
-
-interface EditableTestCase {
-  ordinal: number;
-  name: string;
-  input_data: string;
-  expected_output: string;
-  is_hidden: boolean;
-}
-
-interface EditableVariant {
-  language_slug: string;
-  starter_code: string;
-  reference_solution: string;
-  buggy_starter_code: string;
-  debugging_prompt: string;
-  expected_bug_summary: string;
-  expected_failure_category: string;
-}
-
-const SUPPORTED_LANGUAGE_SLUGS = [
-  "python",
-  "javascript",
-  "c",
-  "cpp",
-  "java",
-] as const;
-
-function createDefaultPythonVariant(): EditableVariant {
-  return {
-    language_slug: "python",
-    starter_code: "n = int(input())\n# Write your solution\n",
-    reference_solution: "n = int(input())\nprint(n * 2)\n",
-    buggy_starter_code: "",
-    debugging_prompt: "",
-    expected_bug_summary: "",
-    expected_failure_category: "",
-  };
-}
 
 interface AdminProblemStudioProps {
   accessToken: string;
   initialProblems: AdminProblemListItem[];
   initialSelectedProblemId?: string;
 }
-
-const statusVariant: Record<
-  ProblemStatus,
-  "neutral" | "amber" | "indigo" | "teal" | "emerald"
-> = {
-  draft: "neutral",
-  validated: "teal",
-  in_review: "amber",
-  approved: "indigo",
-  published: "emerald",
-  archived: "neutral",
-};
-
-const defaultTestCases: EditableTestCase[] = [
-  {
-    ordinal: 1,
-    name: "Sample public test",
-    input_data: "5",
-    expected_output: "10",
-    is_hidden: false,
-  },
-  {
-    ordinal: 2,
-    name: "Hidden edge case",
-    input_data: "-3",
-    expected_output: "-6",
-    is_hidden: true,
-  },
-];
 
 export function AdminProblemStudio({
   accessToken,
@@ -481,7 +414,7 @@ export function AdminProblemStudio({
       const updated = await submitAdminProblemForReview(
         accessToken,
         selectedId,
-        "Submitted from Admin Problem Studio for curriculum review.",
+        "Submitted from Admin Create Problems for curriculum review.",
       );
       applyDetailToForm(updated);
       await refreshList();
@@ -503,7 +436,7 @@ export function AdminProblemStudio({
       const updated = await approveAdminProblem(
         accessToken,
         selectedId,
-        "Approved in Admin Problem Studio.",
+        "Approved in Admin Create Problems.",
       );
       applyDetailToForm(updated);
       await refreshList();
@@ -550,12 +483,12 @@ export function AdminProblemStudio({
       const updated = await publishAdminProblem(
         accessToken,
         selectedId,
-        "Published to Student Problem Bank.",
+        "Published to student Practice page.",
       );
       applyDetailToForm(updated);
       await refreshList();
       setFeedback(
-        `Version v${updated.version_number} published live to the Student Problem Bank.`,
+        `Version v${updated.version_number} published live to the student Practice page.`,
       );
     } catch (err) {
       setErrorMsg(
@@ -572,7 +505,7 @@ export function AdminProblemStudio({
     const confirmed = window.confirm(
       assigned > 0
         ? `Archive '${selectedDetail.slug}'? Historical versions will remain intact for ${assigned} assigned course(s), while removing it from new discovery.`
-        : `Archive '${selectedDetail.slug}' from the Student Problem Bank?`,
+        : `Archive '${selectedDetail.slug}' from the student Practice page?`,
     );
     if (!confirmed) return;
 
@@ -582,7 +515,7 @@ export function AdminProblemStudio({
       const res = await archiveAdminProblem(
         accessToken,
         selectedId,
-        "Archived in Admin Problem Studio.",
+        "Archived in Admin Create Problems.",
       );
       const reloaded = await fetchAdminProblemDetail(accessToken, selectedId);
       applyDetailToForm(reloaded);
@@ -639,7 +572,7 @@ export function AdminProblemStudio({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
-            Admin Problem Studio
+            Admin Create Problems
           </p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">
             Author, Validate, Review &amp; Publish Problems
@@ -697,354 +630,58 @@ export function AdminProblemStudio({
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left Catalog List */}
-        <aside className="space-y-3 lg:col-span-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Catalog ({filteredProblems.length}/{problems.length})
-            </h2>
-          </div>
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <label htmlFor="problem-filter-status" className="sr-only">
-              Filter by status
-            </label>
-            <select
-              id="problem-filter-status"
-              name="statusFilter"
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-2 py-1.5"
-            >
-              <option value="all">All Statuses</option>
-              <option value="draft">Draft</option>
-              <option value="validated">Validated</option>
-              <option value="in_review">In Review</option>
-              <option value="approved">Approved</option>
-              <option value="published">Published</option>
-              <option value="archived">Archived</option>
-            </select>
-            <label htmlFor="problem-filter-difficulty" className="sr-only">
-              Filter by difficulty
-            </label>
-            <select
-              id="problem-filter-difficulty"
-              name="difficultyFilter"
-              aria-label="Filter by difficulty"
-              value={difficultyFilter}
-              onChange={(e) => setDifficultyFilter(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-2 py-1.5"
-            >
-              <option value="all">All Levels</option>
-              <option value="beginner">Beginner</option>
-              <option value="basic">Basic</option>
-              <option value="intermediate">Intermediate</option>
-              <option value="advanced">Advanced</option>
-            </select>
-          </div>
-          <div className="max-h-[720px] space-y-2 overflow-y-auto pr-1">
-            {filteredProblems.map((item) => (
-              <button
-                key={item.problem_id}
-                type="button"
-                onClick={() => {
-                  void selectProblem(item.problem_id);
-                }}
-                className={`w-full rounded-xl border p-3.5 text-left transition ${selectedId === item.problem_id
-                    ? "border-indigo-500 bg-indigo-50/50"
-                    : "border-slate-200 bg-white hover:border-slate-300"
-                  }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge variant={statusVariant[item.status]}>
-                      <span className="capitalize">{item.status}</span>
-                    </Badge>
-                    <Badge variant="neutral">{item.difficulty}</Badge>
-                  </div>
-                  <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                    v{item.latest_version_number}
-                  </span>
-                </div>
-                <p className="mt-2 text-sm font-semibold text-slate-900">
-                  {item.title}
-                </p>
-                <p className="mt-0.5 font-mono text-xs text-slate-500">
-                  {item.slug} · {item.mode}
-                </p>
-              </button>
-            ))}
-          </div>
-        </aside>
+        <ProblemCatalogSidebar
+          problemsCount={problems.length}
+          filteredProblems={filteredProblems}
+          selectedId={selectedId}
+          statusFilter={statusFilter}
+          difficultyFilter={difficultyFilter}
+          onChangeStatusFilter={setStatusFilter}
+          onChangeDifficultyFilter={setDifficultyFilter}
+          onSelectProblem={(problemId) => {
+            void selectProblem(problemId);
+          }}
+        />
 
-        {/* Right Editor & Governance Panel */}
         <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-8">
-          {/* Governance Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-slate-900">
-                {selectedDetail
-                  ? `Editing v${selectedDetail.version_number}`
-                  : "Create New Problem Draft"}
-              </h2>
-              {selectedDetail ? (
-                <>
-                  <Badge variant={statusVariant[selectedDetail.status]}>
-                    <span className="capitalize">{selectedDetail.status}</span>
-                  </Badge>
-                  {selectedDetail.assigned_courses_count > 0 ? (
-                    <Badge variant="indigo">
-                      {selectedDetail.assigned_courses_count} course(s) pinned
-                    </Badge>
-                  ) : null}
-                </>
-              ) : null}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() => {
-                  void handleSaveDraft();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
-              >
-                {busyAction === "save" ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : null}
-                <span>Save Draft</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={!selectedId || busyAction !== null}
-                onClick={() => {
-                  void handleValidate();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
-              >
-                {busyAction === "validate" ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <FlaskConical className="h-3.5 w-3.5" />
-                )}
-                <span>Validate via Judge0</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={
-                  !selectedDetail ||
-                  selectedDetail.status !== "validated" ||
-                  busyAction !== null
-                }
-                onClick={() => {
-                  void handleSubmitForReview();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
-              >
-                <Send className="h-3.5 w-3.5" />
-                <span>Submit Review</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={
-                  !selectedDetail ||
-                  !["validated", "in_review"].includes(selectedDetail.status) ||
-                  busyAction !== null
-                }
-                onClick={() => {
-                  void handleApprove();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-              >
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>Approve</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={
-                  !selectedDetail ||
-                  !["validated", "in_review", "approved"].includes(
-                    selectedDetail.status,
-                  ) ||
-                  busyAction !== null
-                }
-                onClick={() => setShowRejectBox((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
-              >
-                <XCircle className="h-3.5 w-3.5" />
-                <span>Reject</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={
-                  !selectedDetail ||
-                  !["validated", "approved"].includes(selectedDetail.status) ||
-                  busyAction !== null
-                }
-                onClick={() => {
-                  void handlePublish();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
-              >
-                <Rocket className="h-3.5 w-3.5" />
-                <span>Publish</span>
-              </button>
-
-              {selectedId ? (
-                <>
-                  <button
-                    type="button"
-                    disabled={busyAction !== null}
-                    onClick={() => void handleToggleVersions()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    <GitCompare className="h-3.5 w-3.5" />
-                    <span>Versions</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyAction !== null}
-                    onClick={() => void handleArchive()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    <Archive className="h-3.5 w-3.5" />
-                    <span>Archive</span>
-                  </button>
-                </>
-              ) : null}
-            </div>
-          </div>
-
-          {/* Reject Feedback Box */}
-          {showRejectBox ? (
-            <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs">
-              <label
-                htmlFor="problem-reject-notes"
-                className="block font-semibold text-rose-900"
-              >
-                Reviewer Rejection Feedback (returns version to draft)
-              </label>
-              <textarea
-                id="problem-reject-notes"
-                name="rejectNotes"
-                rows={2}
-                value={rejectNotes}
-                onChange={(e) => setRejectNotes(e.target.value)}
-                placeholder="Explain what needs correction (min 5 chars)..."
-                className="w-full rounded-lg border border-rose-300 bg-white p-2 text-xs"
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowRejectBox(false)}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1 font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={() => void handleReject()}
-                  className="rounded-lg bg-rose-600 px-3 py-1 font-semibold text-white"
-                >
-                  Confirm Rejection
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          {/* Version History & Comparison */}
-          {showVersions && versionsData ? (
-            <div className="space-y-2 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 text-xs">
-              <div className="flex items-center justify-between">
-                <p className="font-bold text-indigo-950">
-                  Version History — {versionsData.slug} (
-                  {versionsData.versions.length} versions)
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setShowVersions(false)}
-                  className="font-semibold text-indigo-700 hover:underline"
-                >
-                  Close
-                </button>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {versionsData.versions.map((v) => (
-                  <div
-                    key={v.version_id}
-                    className="rounded-lg border border-indigo-200 bg-white p-3"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono font-bold text-slate-900">
-                        v{v.version_number}
-                      </span>
-                      <Badge variant={statusVariant[v.status]}>
-                        {v.is_current_published ? "LIVE PUBLISHED" : v.status}
-                      </Badge>
-                    </div>
-                    <p className="mt-1 font-semibold text-slate-900">
-                      {v.title}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-slate-600">
-                      {v.difficulty} · {v.test_case_count} tests (
-                      {v.hidden_test_count} hidden) · {v.time_limit_ms}ms
-                    </p>
-                    {v.reviews.length > 0 ? (
-                      <p className="mt-1 text-[11px] text-slate-500">
-                        Latest review: {v.reviews[0].action} —{" "}
-                        {v.reviews[0].notes}
-                      </p>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
-          {/* Rich Judge0 Validation Report */}
-          {validationReport ? (
-            <div
-              className={`rounded-xl border p-4 text-xs ${validationReport.passed
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-950"
-                  : "border-rose-200 bg-rose-50 text-rose-950"
-                }`}
-            >
-              <p className="font-semibold">
-                Judge0 Validation Report:{" "}
-                {validationReport.passed ? "PASSED" : "FAILED"}
-              </p>
-              {validationReport.quality_warnings.map((w) => (
-                <p key={w} className="mt-1 text-amber-800">
-                  ⚠ Quality Warning: {w}
-                </p>
-              ))}
-              {validationReport.variant_results.map((vr) => (
-                <div key={vr.language_slug} className="mt-2 space-y-1">
-                  <p>
-                    <strong className="uppercase">{vr.language_slug}</strong> ·
-                    Syntax Check: {vr.syntax_ok ? "OK" : "Failed"} · Reference
-                    passed {vr.reference_passed}/{vr.total_tests} tests
-                    {vr.max_runtime_ms ? ` · Max ${vr.max_runtime_ms}ms` : ""}
-                    {vr.buggy_starter_tested
-                      ? ` · Buggy starter failed as expected: ${vr.buggy_starter_failed_as_expected ? "Yes" : "No"} (${vr.observed_buggy_failure_category ?? "none"})`
-                      : ""}
-                  </p>
-                  {vr.errors.map((errLine) => (
-                    <p key={errLine} className="text-rose-700">
-                      • {errLine}
-                    </p>
-                  ))}
-                </div>
-              ))}
-            </div>
-          ) : null}
+          <GovernanceActionBar
+            selectedId={selectedId}
+            selectedDetail={selectedDetail}
+            busyAction={busyAction}
+            showRejectBox={showRejectBox}
+            rejectNotes={rejectNotes}
+            showVersions={showVersions}
+            versionsData={versionsData}
+            validationReport={validationReport}
+            onSaveDraft={() => {
+              void handleSaveDraft();
+            }}
+            onValidate={() => {
+              void handleValidate();
+            }}
+            onSubmitForReview={() => {
+              void handleSubmitForReview();
+            }}
+            onApprove={() => {
+              void handleApprove();
+            }}
+            onToggleRejectBox={() => setShowRejectBox((v) => !v)}
+            onChangeRejectNotes={setRejectNotes}
+            onCancelReject={() => setShowRejectBox(false)}
+            onConfirmReject={() => {
+              void handleReject();
+            }}
+            onPublish={() => {
+              void handlePublish();
+            }}
+            onToggleVersions={() => {
+              void handleToggleVersions();
+            }}
+            onCloseVersions={() => setShowVersions(false)}
+            onArchive={() => {
+              void handleArchive();
+            }}
+          />
 
           {/* Authoring Form Fields — disabled while loading initial problem so edits cannot be overwritten (CR4-08) */}
           <fieldset
@@ -1215,7 +852,7 @@ export function AdminProblemStudio({
                 htmlFor="problem-skills"
                 className="block text-xs font-medium text-slate-700"
               >
-                Skill Graph Nodes &amp; Prerequisites
+                Skill Map Nodes &amp; Prerequisites
               </label>
               <input
                 id="problem-skills"
@@ -1405,183 +1042,10 @@ export function AdminProblemStudio({
             </div>
           </div>
 
-          {/* Test Cases Editor */}
-          <div className="space-y-3 border-t border-slate-100 pt-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-                Public &amp; Hidden Test Cases ({testCases.length})
-              </h3>
-              <button
-                type="button"
-                onClick={() =>
-                  setTestCases((prev) => [
-                    ...prev,
-                    {
-                      ordinal: prev.length + 1,
-                      name: `Test #${prev.length + 1}`,
-                      input_data: "",
-                      expected_output: "",
-                      is_hidden: true,
-                    },
-                  ])
-                }
-                className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                <Plus className="h-3 w-3" />
-                <span>Add Test Case</span>
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              {testCases.map((tc, index) => (
-                <div
-                  key={index}
-                  className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label
-                      htmlFor={`problem-test-name-${index}`}
-                      className="sr-only"
-                    >
-                      Test case {index + 1} name
-                    </label>
-                    <input
-                      id={`problem-test-name-${index}`}
-                      name={`testCaseName_${index}`}
-                      aria-label={`Test case ${index + 1} name`}
-                      type="text"
-                      autoComplete="off"
-                      value={tc.name}
-                      onChange={(e) =>
-                        setTestCases((prev) =>
-                          prev.map((item, i) =>
-                            i === index
-                              ? { ...item, name: e.target.value }
-                              : item,
-                          ),
-                        )
-                      }
-                      className="rounded border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-800"
-                    />
-                    <div className="flex items-center gap-3">
-                      <label
-                        htmlFor={`problem-test-hidden-${index}`}
-                        className="inline-flex items-center gap-1.5 text-slate-700"
-                      >
-                        <input
-                          id={`problem-test-hidden-${index}`}
-                          name={`testCaseHidden_${index}`}
-                          type="checkbox"
-                          checked={tc.is_hidden}
-                          onChange={(e) =>
-                            setTestCases((prev) =>
-                              prev.map((item, i) =>
-                                i === index
-                                  ? { ...item, is_hidden: e.target.checked }
-                                  : item,
-                              ),
-                            )
-                          }
-                        />
-                        <span>Hidden test</span>
-                      </label>
-                      {testCases.length > 2 ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setTestCases((prev) =>
-                              prev.filter((_, i) => i !== index),
-                            )
-                          }
-                          aria-label={`Remove ${tc.name}`}
-                          className="text-rose-600 hover:text-rose-800"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor={`problem-test-stdin-${index}`}
-                        className="block text-[11px] text-slate-500"
-                      >
-                        stdin
-                      </label>
-                      <textarea
-                        id={`problem-test-stdin-${index}`}
-                        name={`testCaseStdin_${index}`}
-                        rows={2}
-                        value={tc.input_data}
-                        onChange={(e) =>
-                          setTestCases((prev) =>
-                            prev.map((item, i) =>
-                              i === index
-                                ? { ...item, input_data: e.target.value }
-                                : item,
-                            ),
-                          )
-                        }
-                        className="mt-1 w-full rounded border border-slate-300 bg-white p-2 font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor={`problem-test-stdout-${index}`}
-                        className="block text-[11px] text-slate-500"
-                      >
-                        expected stdout
-                      </label>
-                      <textarea
-                        id={`problem-test-stdout-${index}`}
-                        name={`testCaseExpectedStdout_${index}`}
-                        rows={2}
-                        value={tc.expected_output}
-                        onChange={(e) =>
-                          setTestCases((prev) =>
-                            prev.map((item, i) =>
-                              i === index
-                                ? { ...item, expected_output: e.target.value }
-                                : item,
-                            ),
-                          )
-                        }
-                        className="mt-1 w-full rounded border border-slate-300 bg-white p-2 font-mono"
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <TestCasesEditor testCases={testCases} setTestCases={setTestCases} />
           </fieldset>
 
-          {/* Review & Audit Events */}
-          {selectedDetail && selectedDetail.reviews.length > 0 ? (
-            <div className="space-y-2 border-t border-slate-100 pt-4 text-xs">
-              <h3 className="flex items-center gap-1.5 font-semibold uppercase tracking-wider text-slate-600">
-                <Clock className="h-3.5 w-3.5" />
-                <span>Content Review Trail (v{selectedDetail.version_number})</span>
-              </h3>
-              <div className="space-y-1.5">
-                {selectedDetail.reviews.map((r) => (
-                  <div
-                    key={r.id}
-                    className="flex flex-wrap items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
-                  >
-                    <span>
-                      <strong className="capitalize">{r.action}</strong>:{" "}
-                      {r.notes}
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      {formatUtcDateTime(r.created_at)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
+          <ReviewAuditTrail selectedDetail={selectedDetail} />
         </section>
       </div>
     </div>

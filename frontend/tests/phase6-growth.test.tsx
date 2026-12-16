@@ -24,7 +24,7 @@ const mockDnaProfile: LearningDnaProfileView = {
       evidence_count: 3,
       factual_metrics: { diagnostic_trace_correct: 2, predictions_written: 1 },
       summary_en: "2/3 diagnostic trace items correct, 1 prediction written.",
-      summary_bn: "২/৩টি ডায়াগনস্টিক ট্রেস সঠিক।",
+      summary_bn: "২/৩টি লেভেল টেস্ট ট্রেস সঠিক।",
       uncertainty_note: "Grounded in recorded trace responses.",
     },
     {
@@ -45,8 +45,8 @@ const mockDnaProfile: LearningDnaProfileView = {
       evidence_band: "unobserved",
       evidence_count: 0,
       factual_metrics: { retained_verifications_passed: 0 },
-      summary_en: "0 spaced retention checks passed.",
-      summary_bn: "০টি রিটেনশন যাচাই পাস হয়েছে।",
+      summary_en: "0 reviews passed.",
+      summary_bn: "০টি ঝালাই পাস হয়েছে।",
       uncertainty_note: "Never marked Retained before 24h.",
     },
   ],
@@ -65,8 +65,8 @@ const mockDnaProfile: LearningDnaProfileView = {
     transfer_attempts: 0,
     retention_attempts: 0,
   },
-  methodology_note_en: "Deterministic, evidence-gated Learning DNA.",
-  methodology_note_bn: "প্রমাণ-ভিত্তিক Learning DNA।",
+  methodology_note_en: "Deterministic, evidence-gated My Skills.",
+  methodology_note_bn: "প্রমাণ-ভিত্তিক My Skills।",
   recent_snapshots: [],
 };
 
@@ -108,10 +108,10 @@ const mockDailyPlan: DailyPlanWorkspaceView = {
         skill_slug: "variables",
         target_id: "ret-1",
         target_slug: "debug-range-sum-off-by-one",
-        title_en: "Retention Check: Variables",
-        title_bn: "রিটেনশন যাচাই: ভেরিয়েবল",
+        title_en: "Quick Review: Variables",
+        title_bn: "ঝালাই: ভেরিয়েবল",
         reason_en: "Spaced 24h verification.",
-        reason_bn: "২৪ ঘণ্টার রিটেনশন যাচাই।",
+        reason_bn: "২৪ ঘণ্টার ঝালাই।",
         href: "/student/retention",
         estimated_minutes: 15,
         status: "pending",
@@ -206,7 +206,7 @@ describe("Phase 6 Adaptive Growth Components", () => {
       <DailyPlanClient accessToken="tok" initialWorkspace={mockDailyPlan} />,
     );
     expect(screen.getByText(/Lesson: Loops & Boundaries/i)).toBeInTheDocument();
-    expect(screen.getByText(/Retention Check: Variables/i)).toBeInTheDocument();
+    expect(screen.getByText(/Quick Review: Variables/i)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Regenerate Plan/i }),
     ).toBeInTheDocument();
@@ -224,10 +224,10 @@ describe("Phase 6 Adaptive Growth Components", () => {
       <RetentionClient accessToken="tok" initialOverview={mockRetention} />,
     );
     expect(
-      screen.getByText(/Prove Long-Term Retention with Delayed Judge0 Checks/i),
+      screen.getByText(/See what you still remember/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Submit Retention Check to Judge0/i }),
+      screen.getByRole("button", { name: /Submit Quick Review/i }),
     ).toBeInTheDocument();
   });
 });

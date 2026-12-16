@@ -365,3 +365,72 @@ export const verifiedLearningProgressViewSchema = z.object({
 export type VerifiedLearningProgressView = z.infer<
   typeof verifiedLearningProgressViewSchema
 >;
+
+// =============================================================================
+// V2 Phase 6: Server-Verified Engagement, Streaks, XP, Levels, Badges & Bug of Day
+// =============================================================================
+
+export const levelInfoViewSchema = z.object({
+  level: z.number(),
+  title_en: z.string(),
+  title_bn: z.string(),
+  current_xp: z.number(),
+  xp_for_current_level: z.number(),
+  xp_for_next_level: z.number(),
+  progress_pct: z.number(),
+});
+export type LevelInfoView = z.infer<typeof levelInfoViewSchema>;
+
+export const badgeViewSchema = z.object({
+  slug: z.string(),
+  name_en: z.string(),
+  name_bn: z.string(),
+  description_en: z.string(),
+  description_bn: z.string(),
+  unlocked: z.boolean(),
+  unlocked_at: z.string().nullable(),
+});
+export type BadgeView = z.infer<typeof badgeViewSchema>;
+
+export const weeklyChestViewSchema = z.object({
+  iso_week: z.string(),
+  weekly_xp_earned: z.number(),
+  weekly_xp_target: z.number(),
+  unlocked: z.boolean(),
+  reward_title_en: z.string(),
+  reward_title_bn: z.string(),
+});
+export type WeeklyChestView = z.infer<typeof weeklyChestViewSchema>;
+
+export const engagementOverviewViewSchema = z.object({
+  total_xp: z.number(),
+  today_xp: z.number(),
+  daily_xp_target: z.number(),
+  daily_goal_completed: z.boolean(),
+  timezone: z.string(),
+  current_streak: z.number(),
+  longest_streak: z.number(),
+  last_active_date: z.string().nullable(),
+  freeze_available_this_week: z.boolean(),
+  freeze_used_this_week: z.boolean(),
+  level: levelInfoViewSchema,
+  badges: z.array(badgeViewSchema),
+  weekly_chest: weeklyChestViewSchema,
+  recent_xp_events_count: z.number(),
+});
+export type EngagementOverviewView = z.infer<typeof engagementOverviewViewSchema>;
+
+export const bugOfTheDayViewSchema = z.object({
+  date_key: z.string(),
+  problem_id: z.string(),
+  slug: z.string(),
+  title: z.string(),
+  difficulty: z.string(),
+  mode: z.string(),
+  language_slug: z.string(),
+  skill_slug: z.string().nullable(),
+  prompt_excerpt: z.string(),
+  already_solved: z.boolean(),
+  href: z.string(),
+});
+export type BugOfTheDayView = z.infer<typeof bugOfTheDayViewSchema>;

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from fastapi import status
@@ -22,6 +22,9 @@ from app.schemas.notifications import (
     TeacherAnnouncementCreateRequest,
     TeacherAnnouncementResponse,
 )
+
+if TYPE_CHECKING:
+    from app.services.notifications.push_service import PushNotificationService
 
 
 def _to_item_view(row: Any) -> NotificationItemView:
@@ -67,10 +70,12 @@ class NotificationService:
         notification_repo: NotificationRepository,
         classroom_repo: ClassroomRepository | None = None,
         growth_repo: GrowthRepository | None = None,
+        push_service: PushNotificationService | None = None,
     ) -> None:
         self._repo = notification_repo
         self._classroom_repo = classroom_repo
         self._growth_repo = growth_repo
+        self._push_service = push_service
 
     async def _flush_upserts(self, pending_rows: list[dict[str, object]]) -> None:
         if not pending_rows:
@@ -262,11 +267,11 @@ class NotificationService:
                             "actor_user_id": None,
                             "recipient_role": "student",
                             "category": "ai_reminder",
-                            "title": f"Spaced retention check due: {sched.skill_slug}",
+                            "title": f"Quick Review ready: {sched.skill_slug}",
                             "body": (
                                 "24-hour spaced verification is ready for skill "
                                 f"'{sched.skill_slug}' ({sched.language_slug}). "
-                                "Pass without hints to verify retention."
+                                "Pass without hints to show you still remember."
                             ),
                             "href": "/student/retention",
                             "source_key": (
@@ -492,6 +497,18 @@ class NotificationService:
             for row in announcement_rows:
                 await self._repo.create_notification(**row)  # type: ignore[arg-type]
                 notified += 1
+
+        if self._push_service is not None and announcement_rows:
+            for row in announcement_rows[:200]:
+                recipient_id = row["recipient_user_id"]
+                if isinstance(recipient_id, UUID):
+                    await self._push_service.send_best_effort_to_user(
+                        user_id=recipient_id,
+                        title=f"[{course.code}] {clean_title}",
+                        body=clean_body,
+                        href="/student/classes",
+                        category="announcement",
+                    )
 
         return TeacherAnnouncementResponse(
             course_id=course.id,

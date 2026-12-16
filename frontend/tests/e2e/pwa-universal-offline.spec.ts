@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support";
 
 test.describe("Universal PWA, Offline IndexedDB & Responsive Security E2E", () => {
   test("serves valid manifest, icons, and strict service-worker headers", async ({
@@ -146,7 +146,9 @@ test.describe("Universal PWA, Offline IndexedDB & Responsive Security E2E", () =
     await context.setOffline(true);
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: /Learn programming/i }),
+      page.getByRole("heading", {
+        name: /Write code, find your mistake, learn by thinking/i,
+      }),
     ).toBeVisible();
 
     // 2. Protected route (/student) serves public /offline fallback and NEVER exposes private dashboard
@@ -261,7 +263,10 @@ test.describe("Universal PWA, Offline IndexedDB & Responsive Security E2E", () =
     await expect(
       page.getByText("Variables store reusable values in memory."),
     ).toBeVisible();
-    await page.getByRole("button", { name: "বাংলা" }).click();
+    await page
+      .getByRole("group", { name: "Offline lesson language" })
+      .getByRole("button", { name: "বাংলা" })
+      .click();
     await expect(
       page.getByText("ভেরিয়েবল মেমরিতে ডেটা সংরক্ষণ করে।"),
     ).toBeVisible();
