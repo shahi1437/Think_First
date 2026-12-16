@@ -53,6 +53,8 @@ wait_for "Choose your login portal|কোথায় ঢুকবে" || { shot
 alive "home"
 shot home
 
+# A signed build does not let anyone look inside its page, so these steps are for test builds.
+if [ "${SIGNED_BUILD:-}" != "1" ]; then
 page() {
   adb forward tcp:9222 "localabstract:webview_devtools_remote_$(adb shell pidof "$APP" | tr -d '\r')" > /dev/null
   node mobile/scripts/webview-eval.mjs "$1"
@@ -88,6 +90,7 @@ adb shell input keyevent KEYCODE_BACK
 wait_for "Choose your login portal|কোথায় ঢুকবে"
 alive "after Back"
 echo "PAGE $(page 'location.pathname')"
+fi
 
 # No internet: the app has to show its own page instead of an Android error.
 adb shell am force-stop "$APP"
