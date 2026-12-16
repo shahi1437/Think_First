@@ -215,7 +215,7 @@ export function WorkspaceHeader({
             ["problem", "Problem"],
             ["editor", "Editor"],
             ["results", "Results"],
-            ["mentor", "Mentor"],
+            ["mentor", "AI Helper"],
             ["verify", "Solo"],
           ] as const
         ).map(([tabKey, label]) => (

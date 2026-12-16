@@ -480,7 +480,7 @@ export function TeacherClassDetailClient({
                   <tr className="border-b border-slate-200 text-slate-500">
                     <th className="py-2 pr-3 font-semibold">Student</th>
                     <th className="py-2 pr-3 font-semibold">Status</th>
-                    <th className="py-2 pr-3 font-semibold">Judge0 Attempts</th>
+                    <th className="py-2 pr-3 font-semibold">Code runs</th>
                     <th className="py-2 font-semibold">Actions</th>
                   </tr>
                 </thead>

@@ -111,7 +111,7 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
     // Answer every adaptive question (MCQs + real Judge0 stretch execution checks) until completed
     for (let step = 0; step < 15; step++) {
       const doneVisible = await page
-        .getByText(/Level Test completed — Evidence-Based Track Placement/i)
+        .getByText(/Level Test done. Here is your path/i)
         .isVisible();
       if (doneVisible) break;
 
@@ -169,7 +169,7 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
 
     // 4. Verify Evidence-Based Track Placement & 8-Domain Summary
     await expect(
-      page.getByText(/Level Test completed — Evidence-Based Track Placement/i),
+      page.getByText(/Level Test done. Here is your path/i),
     ).toBeVisible({ timeout: 45_000 });
     await expect(page.getByText(/Recommended Track:/i)).toBeVisible();
 
@@ -247,14 +247,14 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
     // 6. Return to Dashboard -> Verify Updated Skill Graph, Completed Lesson & Next Recommendation
     await page
       .getByRole("link", {
-        name: /View Updated Skill Map & Next Recommendation/i,
+        name: /See my progress and next step/i,
       })
       .click();
     await page.waitForURL("**/student");
 
     await expect(page.getByText(/^1 \/ (8|24)$/)).toBeVisible();
     await expect(page.getByText(/Recommended Next Steps/i)).toBeVisible();
-    await expect(page.getByText(/Backed by diagnostic evidence/i)).toBeVisible();
+    await expect(page.getByText(/from your Level Test/i)).toBeVisible();
 
     // 7. Responsive Zero Horizontal Overflow Check across Desktop (1280px), Tablet (768px), Mobile (390px)
     for (const [width, height] of [

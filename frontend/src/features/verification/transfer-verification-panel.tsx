@@ -291,7 +291,7 @@ export function TransferVerificationPanel({
               )}
               <span>
                 {latestAttempt.outcome === "verified_independent"
-                  ? "Verified Independent Understanding"
+                  ? "You solved it on your own"
                   : "Attempted — Not Yet Verified"}
               </span>
             </div>
@@ -454,7 +454,7 @@ export function TransferVerificationPanel({
           <span>
             {submitting
               ? "Checking..."
-              : "Submit Independent Verification"}
+              : "Check my answer"}
           </span>
         </button>
       </form>

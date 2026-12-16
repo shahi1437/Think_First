@@ -236,7 +236,7 @@ describe("Phase 5 Learning UI Components", () => {
     fireEvent.click(screen.getByRole("button", { name: /Submit Answer/i }));
 
     expect(
-      await screen.findByText(/Level Test completed — Evidence-Based Track Placement/i),
+      await screen.findByText(/Level Test done. Here is your path/i),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Recommended Track:\s*basic university/i),

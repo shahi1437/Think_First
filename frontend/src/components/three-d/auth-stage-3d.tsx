@@ -14,8 +14,8 @@ const STAGE_CONTENT = {
     file: "verify_mastery.py",
     lines: [
       "predict_output(code)   # think first",
-      "run_sandbox(tests)     # Judge0 CE",
-      "diagnose_and_hint()    # Socratic AI",
+      "run_sandbox(tests)     # runs your code",
+      "diagnose_and_hint()    # AI Helper",
     ],
     badge: "5 Languages · Isolated Tests",
   },
@@ -24,7 +24,7 @@ const STAGE_CONTENT = {
     file: "assignment_policy.ts",
     lines: [
       "pinProblemVersion(v1)  // immutable",
-      "evaluateAttempts()     // Judge0 CE",
+      "evaluateAttempts()     // runs your code",
       "publishAuditGrade()    // RLS locked",
     ],
     badge: "Verified Roster & Audit Trail",

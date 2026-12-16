@@ -200,7 +200,7 @@ export function ExecutionResultsTab({
                 ? "OnlineCompiler Cloud"
                 : activeSubmission.execution_provider === "piston"
                   ? "Piston Fallback"
-                  : "Judge0 CE"}
+                  : "Code runner"}
             </Badge>
           ) : null}
         </div>
@@ -416,7 +416,7 @@ export function CustomInputTab({
                     ? "OnlineCompiler Cloud"
                     : customRunResult.execution_provider === "piston"
                       ? "Piston Fallback"
-                      : "Judge0 CE"}
+                      : "Code runner"}
                 </Badge>
               ) : null}
               {customRunResult.matched_expected != null ? (

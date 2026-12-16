@@ -228,7 +228,7 @@ export function DailyPlanClient({
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-teal-700">
               <Calendar className="h-4 w-4" aria-hidden="true" />
               <span>
-                {isBn ? "আজকের কাজ" : "Adaptive Daily Learning Plan"}
+                {isBn ? "আজকের কাজ" : "Today's tasks"}
               </span>
             </p>
             <h1 className="mt-1.5 text-2xl font-bold text-slate-900 sm:text-3xl">

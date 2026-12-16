@@ -321,7 +321,7 @@ describe("Phase 4 Adaptive Learning Journey & Multi-Language Transfer", () => {
       },
     );
     fireEvent.click(
-      screen.getByRole("button", { name: /Submit Independent Verification/i }),
+      screen.getByRole("button", { name: /Check my answer/i }),
     );
 
     await waitFor(() => {

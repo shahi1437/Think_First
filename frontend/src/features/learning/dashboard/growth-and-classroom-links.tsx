@@ -57,7 +57,7 @@ export function GrowthAndClassroomLinks({
   return (
     <>
       <section
-        aria-label="Adaptive growth tools"
+        aria-label="Learning tools"
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <Link

@@ -30,7 +30,7 @@ const SAMPLES: LangSample[] = [
     id: "python",
     label: "Python",
     file: "sum_range.py",
-    runtime: "Python 3 · Judge0 CE",
+    runtime: "Python 3",
     lines: [
       "def sum_up_to(n):",
       "    total = 0",
@@ -50,7 +50,7 @@ const SAMPLES: LangSample[] = [
     id: "javascript",
     label: "JS",
     file: "sumRange.js",
-    runtime: "Node.js · Judge0 CE",
+    runtime: "Node.js",
     lines: [
       "function sumUpTo(n) {",
       "  let total = 0;",
@@ -72,7 +72,7 @@ const SAMPLES: LangSample[] = [
     id: "c",
     label: "C",
     file: "sum_range.c",
-    runtime: "GCC C · Judge0 CE",
+    runtime: "GCC C",
     lines: [
       "int sum_up_to(int n) {",
       "    int total = 0;",
@@ -94,7 +94,7 @@ const SAMPLES: LangSample[] = [
     id: "cpp",
     label: "C++",
     file: "sum_range.cpp",
-    runtime: "GCC C++ · Judge0 CE",
+    runtime: "GCC C++",
     lines: [
       "int sumUpTo(int n) {",
       "    int total = 0;",
@@ -116,7 +116,7 @@ const SAMPLES: LangSample[] = [
     id: "java",
     label: "Java",
     file: "Main.java",
-    runtime: "OpenJDK · Judge0 CE",
+    runtime: "OpenJDK",
     lines: [
       "static int sumUpTo(int n) {",
       "    int total = 0;",

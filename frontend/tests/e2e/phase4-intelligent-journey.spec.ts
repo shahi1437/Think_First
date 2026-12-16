@@ -215,12 +215,12 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
         "Used range(start, end + 1, step) so end is included whenever it lands on the step.",
       );
     await page
-      .getByRole("button", { name: /Submit Independent Verification/i })
+      .getByRole("button", { name: /Check my answer/i })
       .click();
 
     // 10. Assert factual Judge0-backed Independent Verification persisted
     await expect(
-      page.getByText(/Verified Independent Understanding/i),
+      page.getByText(/You solved it on your own/i),
     ).toBeVisible({ timeout: 45_000 });
     await expect(page.getByText(/5 \/ 5 tests passed/i)).toBeVisible();
 
@@ -230,7 +230,7 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
       .getByRole("button", { name: /Solo Challenge \(Unlocked\)/i })
       .click();
     await expect(
-      page.getByText(/Verified Independent Understanding/i),
+      page.getByText(/You solved it on your own/i),
     ).toBeVisible({ timeout: 15_000 });
 
     // 12. Verify zero horizontal overflow across Desktop (1280px), Tablet (768px), and Mobile (390px)
@@ -247,7 +247,7 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
     }
 
     // Verify Mobile ARIA tabs including Mentor & Transfer
-    await expect(page.getByRole("tab", { name: "Mentor" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "AI Helper" })).toBeVisible();
     await expect(page.getByRole("tab", { name: "Transfer" })).toBeVisible();
   });
 });

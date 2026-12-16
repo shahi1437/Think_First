@@ -172,7 +172,7 @@ export function DiagnosticWorkspace({
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
               {isBn
                 ? `${langLabel} অ্যাডাপ্টিভ অ্যাসেসমেন্ট`
-                : `${langLabel} Adaptive Entry Assessment`}
+                : `${langLabel} Level Test`}
             </h1>
           </div>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
@@ -560,7 +560,7 @@ export function DiagnosticWorkspace({
               <Award className="h-7 w-7 text-emerald-600" aria-hidden="true" />
               <div>
                 <h2 className="text-xl font-bold text-slate-900">
-                  Level Test completed — Evidence-Based Track Placement
+                  Level Test done. Here is your path
                 </h2>
                 <p className="text-sm text-slate-600">
                   {session.assessment_mode === "readiness"
@@ -642,7 +642,7 @@ export function DiagnosticWorkspace({
               href="/student"
               className="tf-btn-press inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500"
             >
-              <span>View Updated Skill Map &amp; Recommendations</span>
+              <span>See my progress and next step</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link

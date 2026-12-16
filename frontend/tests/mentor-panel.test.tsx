@@ -237,7 +237,7 @@ describe("Phase 4 MentorPanel & TransferVerificationPanel", () => {
       screen.getByText(/No-hint check \(0 hints\)/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Verified Independent Understanding/i),
+      screen.getByText(/You solved it on your own/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/4 \/ 4 tests passed/i)).toBeInTheDocument();
   });

@@ -435,7 +435,7 @@ export function OnboardingForm({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-semibold text-teal-950">
               {willRouteToDiagnostic
-                ? "Adaptive Entry Path: Direct to Level Test"
+                ? "Next: your Level Test"
                 : "Gentle Beginner Entry Path: Guided Foundation Lessons First"}
             </p>
             <span className="rounded-md border border-teal-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-teal-800">

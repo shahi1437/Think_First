@@ -219,7 +219,7 @@ export function PersonalizedLearningHub({
           <h2 className="mt-0.5 text-lg font-bold tracking-tight text-slate-950">
             {isBn
               ? "তোমার ৫টি মূল প্রশ্নের প্রমাণভিত্তিক উত্তর"
-              : "Five Evidence-Based Answers for Your Next Session"}
+              : "What to do next, and why"}
           </h2>
         </div>
         <span className="text-xs text-slate-500">

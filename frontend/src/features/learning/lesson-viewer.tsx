@@ -591,7 +591,7 @@ export function LessonViewer({
                         ? "Engine: OnlineCompiler Cloud"
                         : runResult.execution_provider === "piston"
                           ? "Engine: Piston Fallback"
-                          : "Engine: Judge0 CE"}
+                          : "Your code really ran"}
                     </Badge>
                   ) : null}
                 </div>
@@ -690,7 +690,7 @@ export function LessonViewer({
                       href="/student"
                       className="tf-btn-press inline-flex min-h-[40px] items-center rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
                     >
-                      View Updated Skill Map &amp; Next Recommendation →
+                      See my progress and next step →
                     </Link>
                   </div>
                 </div>
