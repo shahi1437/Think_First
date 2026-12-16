@@ -47,7 +47,7 @@ jobs:
           cache-dependency-path: backend/requirements-dev.lock.txt
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.6.0
 
       - name: Raise local-only auth rate limits for the test run
         run: |

@@ -32,6 +32,12 @@ jobs:
         with:
           # The default also asks for "tools", which Google has removed.
           packages: "platform-tools"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('mobile/package-lock.json') }}
 
       - name: Verify required signing secrets
         env:
