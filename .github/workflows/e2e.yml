@@ -121,7 +121,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.LOCAL_ANON_KEY }}
           SPEC: ${{ inputs.spec }}
-          REPEAT: ${{ inputs.repeat || '1' }}
+          REPEAT: ${{ inputs.repeat || '3' }}
         run: |
           npx playwright install --with-deps chromium
           set -o pipefail
