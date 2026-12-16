@@ -18,6 +18,7 @@ jobs:
       BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
       BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
     steps:
+      - uses: actions/checkout@v4
       - name: Check that the two secrets are set
         id: ready
         run: |
@@ -38,8 +39,11 @@ jobs:
           umask 077
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
-          docker run --rm -e BACKUP_DATABASE_URL postgres:17-alpine sh -c \
-            'pg_dump --format=custom --no-owner --schema=public --schema=auth --schema=storage "$BACKUP_DATABASE_URL"' \
+          DUMP_URL="$(python3 scripts/ops/database_url.py)"
+          echo "::add-mask::$DUMP_URL"
+          export DUMP_URL
+          docker run --rm -e DUMP_URL postgres:17-alpine sh -c \
+            'pg_dump --format=custom --no-owner --schema=public --schema=auth --schema=storage --schema=supabase_migrations "$DUMP_URL"' \
             > "$work/backup.dump"
           test "$(stat -c %s "$work/backup.dump")" -gt 10000
           name="think-first-$(date -u +%Y%m%d-%H%M).dump.gpg"
