@@ -14,7 +14,7 @@ jobs:
     env:
       BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
       BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
-      STAGE: check
+      STAGE: apply
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
