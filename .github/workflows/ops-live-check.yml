@@ -10,8 +10,9 @@ jobs:
     timeout-minutes: 12
     steps:
       - run: |
-          B=https://codementor-ai-backend-6sbr.onrender.com; F=https://think-first-pi.vercel.app
-          for u in $B/health/ready $B/api/v1/meta $B/api/v1/demo/problem $B/api/v1/notifications/push-config $B/api/v1/social/leaderboard $B/api/v1/users/me/export $F/ $F/login/student $F/register $F/privacy $F/terms $F/delete-account $F/manifest.webmanifest $F/sw.js $F/student; do
-            c=$(curl -sS -o /tmp/o -w '%{http_code}' --max-time 90 "$u" || true); echo "$c $u $(case $u in $B*) head -c 160 /tmp/o;; esac)"; done
-          curl -sS "$F/login/student" | grep -o "Write code, find your mistake[^<]*\|guided reasoning" | sort -u
-          curl -sS "$F/" -D - -o /dev/null | grep -i "content-security-policy" | cut -c1-300
+          python3 - <<'PY'
+          import json, urllib.request
+          code = "n = int(input())\nprint(sum(range(1, n + 1)))\n"
+          r = urllib.request.Request("https://codementor-ai-backend-6sbr.onrender.com/api/v1/demo/run", data=json.dumps({"source_code": code}).encode(), headers={"Content-Type": "application/json", "Origin": "https://think-first-pi.vercel.app"})
+          with urllib.request.urlopen(r, timeout=100) as x: print("DEMO", x.status, x.read().decode()[:400])
+          PY
