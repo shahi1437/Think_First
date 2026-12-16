@@ -62,7 +62,7 @@ echo "BRIDGE $(page '(async()=>({native:Capacitor.isNativePlatform(),plugins:Obj
 # A link inside the app, then the phone's Back button.
 tap() { # A real touch: Android ignores Back for pages that no touch has opened.
   local box
-  box="$(words | grep -oE "text=\"($1)\"[^>]*bounds=\"[^\"]+\"" | tail -1 | grep -oE '[0-9]+,[0-9]+' | tr ',\n' '  ')"
+  box="$(words | grep -oE "text=\"($1)\"[^>]*bounds=\"[^\"]+\"" | head -1 | grep -oE '[0-9]+,[0-9]+' | tr ',\n' '  ')"
   [ -n "$box" ] || { echo "Nothing to tap: $1"; return 1; }
   read -r x1 y1 x2 y2 <<< "$box"
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))

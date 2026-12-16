@@ -68,7 +68,8 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          # The Google image restarts its own services after boot and takes the app down with them.
+          target: default
           arch: x86_64
           profile: pixel_5
           disable-animations: true
