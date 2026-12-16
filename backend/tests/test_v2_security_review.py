@@ -33,6 +33,7 @@ from app.schemas.social import (
 )
 from app.services.account_export import _OWNER_AND_COLUMNS
 from app.services.notifications.push_service import PushSenderTransport
+from app.services.notifications.vapid import vapid_key_pair
 from app.services.social import service as social_module
 from app.services.social.service import SocialService
 
@@ -85,9 +86,7 @@ def test_other_addresses_cannot_become_push_targets(url: str) -> None:
 
 @pytest.mark.asyncio
 async def test_stored_bad_push_target_is_revoked_without_a_request() -> None:
-    transport = PushSenderTransport(
-        Settings(app_env="test", vapid_public_key="pub", vapid_private_key=SecretStr("priv"))
-    )
+    transport = PushSenderTransport(Settings(app_env="test", vapid_private_key=SecretStr("s" * 40)))
     sub = PushSubscription(
         user_id=uuid4(), platform="web", endpoint_or_token="https://10.0.0.1/hook", keys_json={}
     )
@@ -163,7 +162,7 @@ async def test_moderator_cannot_leave_a_group_without_an_owner() -> None:
 @pytest.mark.asyncio
 async def test_web_push_is_really_signed_and_encrypted(monkeypatch: pytest.MonkeyPatch) -> None:
     """The push library must be installed and accept the keys that our own script generates."""
-    public_key, private_key = generate_vapid_keypair()
+    _, private_key = generate_vapid_keypair()
     browser_public, _ = generate_vapid_keypair()
     sent: dict[str, Any] = {}
 
@@ -173,9 +172,7 @@ async def test_web_push_is_really_signed_and_encrypted(monkeypatch: pytest.Monke
 
     monkeypatch.setattr("requests.post", fake_post)
     transport = PushSenderTransport(
-        Settings(
-            app_env="test", vapid_public_key=public_key, vapid_private_key=SecretStr(private_key)
-        )
+        Settings(app_env="test", vapid_private_key=SecretStr(private_key))
     )
     sub = PushSubscription(
         user_id=uuid4(),
@@ -236,3 +233,19 @@ async def test_error_report_carries_no_learner_data() -> None:
     sent = json.dumps(events)
     for private in (email, row, token, password, query):
         assert private not in sent
+
+
+def test_one_secret_is_enough_for_web_push() -> None:
+    def keys(secret: str) -> tuple[str, str] | None:
+        return vapid_key_pair(Settings(app_env="test", vapid_private_key=SecretStr(secret)))
+
+    public_key, private_key = generate_vapid_keypair()
+    assert keys(private_key) == (public_key, private_key)
+    # Render's "Generate" button gives ordinary base64 of 32 random bytes.
+    standard = private_key.replace("-", "+").replace("_", "/") + "="
+    assert keys(standard) == (public_key, private_key)
+    other = keys("any long random text that the owner typed in")
+    assert other is not None
+    assert len(other[0]) == 87
+    assert keys("too short") is None
+    assert vapid_key_pair(Settings(app_env="test")) is None

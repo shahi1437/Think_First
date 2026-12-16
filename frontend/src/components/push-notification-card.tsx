@@ -2,6 +2,10 @@
 
 import { Bell, BellOff, Clock, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
+import {
+  isCapacitorNative,
+  registerNativeFcmPush,
+} from "@/lib/pwa/capacitor-bridge";
 import { useI18n } from "@/i18n/provider";
 import {
   deletePushSubscription,
@@ -98,6 +102,35 @@ export function PushNotificationCard({
         return;
       }
 
+      if (isCapacitorNative()) {
+        if (!(await registerNativeFcmPush(accessToken, locale))) {
+          setStatusMsg(
+            isBn
+              ? "ফোনের অ্যাপে রিমাইন্ডার চালু করা যায়নি। ফোনের সেটিংসে নোটিফিকেশনের অনুমতি দেখো।"
+              : "Reminders could not be turned on in the app. Check the notification permission in your phone settings.",
+          );
+          return;
+        }
+        setPrefs(
+          await updateNotificationPreferences(accessToken, {
+            push_enabled: true,
+          }),
+        );
+        setStatusMsg(
+          isBn ? "রিমাইন্ডার চালু হয়েছে!" : "Push reminders enabled!",
+        );
+        return;
+      }
+
+      if (!vapidPublicKey) {
+        setStatusMsg(
+          isBn
+            ? "এই সাইটে রিমাইন্ডার এখনো চালু করা হয়নি।"
+            : "Reminders are not set up on this site yet.",
+        );
+        return;
+      }
+
       if (
         typeof Notification === "undefined" ||
         !("serviceWorker" in navigator) ||
@@ -121,25 +154,21 @@ export function PushNotificationCard({
         return;
       }
 
-      const publicKey =
-        vapidPublicKey || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || null;
-      if (publicKey) {
-        const reg = await navigator.serviceWorker.ready;
-        const sub = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(publicKey),
-        });
-        const json = sub.toJSON();
-        await registerPushSubscription(accessToken, {
-          platform: "web",
-          endpoint_or_token: sub.endpoint,
-          keys: {
-            p256dh: json.keys?.p256dh ?? "",
-            auth: json.keys?.auth ?? "",
-          },
-          locale,
-        });
-      }
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+      });
+      const json = sub.toJSON();
+      await registerPushSubscription(accessToken, {
+        platform: "web",
+        endpoint_or_token: sub.endpoint,
+        keys: {
+          p256dh: json.keys?.p256dh ?? "",
+          auth: json.keys?.auth ?? "",
+        },
+        locale,
+      });
 
       const next = await updateNotificationPreferences(accessToken, {
         push_enabled: true,

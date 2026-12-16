@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Installs the app in a running emulator and fails unless the live site really opens in it.
+set -euo pipefail
+APK="$1"
+APP=com.thinkfirst.app
+
+shot() {
+  adb exec-out screencap -p > "screen-$1.png"
+  # The picture also goes to the log, small, so a failed run can be understood from there.
+  if command -v convert > /dev/null; then
+    echo "SHOT-$1-BEGIN"
+    convert "screen-$1.png" -resize 360x -quality 60 jpg:- | base64 -w 160
+    echo "SHOT-$1-END"
+  fi
+}
+alive() { adb shell pidof "$APP" > /dev/null || { echo "The app is not running at: $1"; adb logcat -d -b crash | tail -40; exit 1; }; }
+# Reads the words that the phone's own accessibility layer sees on the screen.
+words() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml 2> /dev/null | tr -d '\r' || true; }
+wait_for() {
+  for _ in $(seq 30); do
+    if words | grep -qE "$1"; then echo "Found: $1"; return 0; fi
+    sleep 3
+  done
+  echo "Never appeared: $1"; words | grep -oE 'text="[^"]+"' || true; return 1
+}
+
+command -v convert > /dev/null || sudo apt-get install -y -qq imagemagick > /dev/null
+# The emulator's own home screen is slow at first; its "isn't responding" box would hide the app.
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true
+sleep 20
+adb install -r "$APK"
+adb logcat -c
+adb shell am start -W -n "$APP/.MainActivity"
+wait_for "Choose your login portal|কোথায় ঢুকবে" || { shot home-missing; exit 1; }
+alive "home"
+shot home
+
+page() {
+  adb forward tcp:9222 "localabstract:webview_devtools_remote_$(adb shell pidof "$APP" | tr -d '\r')" > /dev/null
+  node mobile/scripts/webview-eval.mjs "$1"
+}
+echo "BRIDGE $(page '(async()=>({native:Capacitor.isNativePlatform(),plugins:Object.keys(Capacitor.Plugins),bar:await Capacitor.Plugins.StatusBar?.getInfo().catch(String),dark:document.documentElement.classList.contains("dark")}))()')"
+
+# A link inside the app, then the phone's Back button.
+page 'document.querySelector("a[href=\"/register\"]").click()' > /dev/null
+wait_for "Full name|পুরো নাম"
+alive "register page"
+shot register
+adb shell input keyevent KEYCODE_BACK
+wait_for "Choose your login portal|কোথায় ঢুকবে"
+alive "after Back"
+echo "PAGE $(page 'location.pathname')"
+
+# No internet: the app has to show its own page instead of an Android error.
+adb shell am force-stop "$APP"
+adb shell svc wifi disable
+adb shell svc data disable
+sleep 4
+adb shell am start -W -n "$APP/.MainActivity" > /dev/null
+wait_for "Offline|অফলাইন" || { shot offline-missing; exit 1; }
+alive "offline"
+shot offline
+adb shell svc wifi enable
+adb shell svc data enable
+echo "ANDROID CHECK PASSED"

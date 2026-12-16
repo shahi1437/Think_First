@@ -160,7 +160,7 @@ class Settings(BaseSettings):
     onlinecompiler_http_timeout_seconds: float = 25.0
 
     # V2 Phase 7 Free Push Notifications (Web Push VAPID + FCM v1 + Cron Reminders)
-    vapid_public_key: str | None = None
+    # Any long random secret works here; the public key is worked out from it.
     vapid_private_key: SecretStr | None = Field(default=None, repr=False)
     vapid_subject: str = "https://think-first-pi.vercel.app"
     fcm_service_account_json: SecretStr | None = Field(default=None, repr=False)

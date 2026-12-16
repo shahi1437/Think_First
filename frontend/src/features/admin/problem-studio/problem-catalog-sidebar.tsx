@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/staff-phrases";
 import { Badge } from "@/components/ui/badge";
 import { statusVariant } from "@/features/admin/problem-studio/types";
 import type { AdminProblemListItem } from "@/types/problems";
@@ -25,49 +26,45 @@ export function ProblemCatalogSidebar({
   onChangeDifficultyFilter,
   onSelectProblem,
 }: ProblemCatalogSidebarProps) {
+  const tx = useTx();
   return (
     <aside className="space-y-3 lg:col-span-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Catalog ({filteredProblems.length}/{problemsCount})
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">{tx("Catalog (")}{filteredProblems.length}/{problemsCount})
         </h2>
       </div>
       <div className="grid grid-cols-2 gap-2 text-xs">
-        <label htmlFor="problem-filter-status" className="sr-only">
-          Filter by status
-        </label>
+        <label htmlFor="problem-filter-status" className="sr-only">{tx("Filter by status")}</label>
         <select
           id="problem-filter-status"
           name="statusFilter"
-          aria-label="Filter by status"
+          aria-label={tx("Filter by status")}
           value={statusFilter}
           onChange={(e) => onChangeStatusFilter(e.target.value)}
           className="rounded-lg border border-slate-300 bg-white px-2 py-1.5"
         >
-          <option value="all">All Statuses</option>
-          <option value="draft">Draft</option>
-          <option value="validated">Validated</option>
-          <option value="in_review">In Review</option>
-          <option value="approved">Approved</option>
-          <option value="published">Published</option>
-          <option value="archived">Archived</option>
+          <option value="all">{tx("All Statuses")}</option>
+          <option value="draft">{tx("Draft")}</option>
+          <option value="validated">{tx("Validated")}</option>
+          <option value="in_review">{tx("In Review")}</option>
+          <option value="approved">{tx("Approved")}</option>
+          <option value="published">{tx("Published")}</option>
+          <option value="archived">{tx("Archived")}</option>
         </select>
-        <label htmlFor="problem-filter-difficulty" className="sr-only">
-          Filter by difficulty
-        </label>
+        <label htmlFor="problem-filter-difficulty" className="sr-only">{tx("Filter by difficulty")}</label>
         <select
           id="problem-filter-difficulty"
           name="difficultyFilter"
-          aria-label="Filter by difficulty"
+          aria-label={tx("Filter by difficulty")}
           value={difficultyFilter}
           onChange={(e) => onChangeDifficultyFilter(e.target.value)}
           className="rounded-lg border border-slate-300 bg-white px-2 py-1.5"
         >
-          <option value="all">All Levels</option>
-          <option value="beginner">Beginner</option>
-          <option value="basic">Basic</option>
-          <option value="intermediate">Intermediate</option>
-          <option value="advanced">Advanced</option>
+          <option value="all">{tx("All Levels")}</option>
+          <option value="beginner">{tx("Beginner")}</option>
+          <option value="basic">{tx("Basic")}</option>
+          <option value="intermediate">{tx("Intermediate")}</option>
+          <option value="advanced">{tx("Advanced")}</option>
         </select>
       </div>
       <div className="max-h-[720px] space-y-2 overflow-y-auto pr-1">

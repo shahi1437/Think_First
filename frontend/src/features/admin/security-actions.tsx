@@ -1,3 +1,4 @@
+import { useTx } from "@/i18n/staff-phrases";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { adminControlClass, adminFieldClass, type AdminFeed } from "@/features/admin/admin-console";
@@ -140,6 +141,7 @@ export function SecurityConfirmation({
   onCancel: () => void;
   onConfirm: (submit: () => Promise<void>) => Promise<void>;
 }) {
+  const tx = useTx();
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -188,38 +190,31 @@ export function SecurityConfirmation({
 
   return (
     <form aria-labelledby={`${id}-title`} noValidate onSubmit={(event) => void confirm(event)} className="mt-4 space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-      <h3 ref={heading} tabIndex={-1} id={`${id}-title`} className="font-semibold text-slate-950 dark:text-slate-50">
-        Confirm: {review.label}
+      <h3 ref={heading} tabIndex={-1} id={`${id}-title`} className="font-semibold text-slate-950 dark:text-slate-50">{tx("Confirm:")}{" "}{review.label}
       </h3>
-      <p className="wrap-break-word text-sm text-slate-700 dark:text-slate-200"><strong>Target:</strong> {review.target}</p>
+      <p className="wrap-break-word text-sm text-slate-700 dark:text-slate-200"><strong>{tx("Target:")}</strong> {review.target}</p>
       <p className="max-w-[68ch] text-sm text-slate-600 dark:text-slate-300">{review.detail}</p>
       <fieldset disabled={busy} className="space-y-3">
-        <legend className="sr-only">Confirmation details</legend>
+        <legend className="sr-only">{tx("Confirmation details")}</legend>
         {review.type === "suspension" && (
-          <label className="grid max-w-sm gap-1 text-sm font-medium">
-            Suspension ends (UTC)
-            <input type="datetime-local" name="endsAt" step={60} required className={adminFieldClass} />
+          <label className="grid max-w-sm gap-1 text-sm font-medium">{tx("Suspension ends (UTC)")}<input type="datetime-local" name="endsAt" step={60} required className={adminFieldClass} />
           </label>
         )}
         {review.type === "restriction" && (
-          <label className="grid max-w-sm gap-1 text-sm font-medium">
-            Access scope
-            <select name="scopeId" defaultValue="" required className={adminFieldClass}>
-              <option value="" disabled>Choose a scope</option>
+          <label className="grid max-w-sm gap-1 text-sm font-medium">{tx("Access scope")}<select name="scopeId" defaultValue="" required className={adminFieldClass}>
+              <option value="" disabled>{tx("Choose a scope")}</option>
               {review.scopes.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
         )}
-        <label className="grid max-w-xl gap-1 text-sm font-medium">
-          Reason
-          <textarea name="reason" rows={2} maxLength={500} required aria-describedby={`${id}-reason-hint`} className={adminFieldClass} />
+        <label className="grid max-w-xl gap-1 text-sm font-medium">{tx("Reason")}<textarea name="reason" rows={2} maxLength={500} required aria-describedby={`${id}-reason-hint`} className={adminFieldClass} />
         </label>
-        <p id={`${id}-reason-hint`} className="text-sm text-slate-600 dark:text-slate-300">Do not include passwords or tokens.</p>
+        <p id={`${id}-reason-hint`} className="text-sm text-slate-600 dark:text-slate-300">{tx("Do not include passwords or tokens.")}</p>
         {error && <p role="alert" className="text-sm font-medium text-rose-700 dark:text-rose-300">{error}</p>}
       </fieldset>
       <div className="flex flex-wrap gap-2 pt-1">
-        <Button variant="danger" type="submit" loading={busy}>{busy ? "Submitting…" : `Confirm ${review.label}`}</Button>
-        <Button variant="outline" disabled={busy} onClick={onCancel}>Cancel</Button>
+        <Button variant="danger" type="submit" loading={busy}>{busy ? tx("Submitting…") : `Confirm ${review.label}`}</Button>
+        <Button variant="outline" disabled={busy} onClick={onCancel}>{tx("Cancel")}</Button>
       </div>
     </form>
   );
@@ -244,6 +239,7 @@ export function ExpirationPolicyForm({
   onEdit: () => void;
   onReview: (policy: SessionExpirationPolicy, current: SessionExpirationPolicy, opener: HTMLButtonElement | null) => void;
 }) {
+  const tx = useTx();
   const button = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState<string | null>(null);
   const policy = feed.status === "ready" ? feed.data : undefined;
@@ -269,9 +265,9 @@ export function ExpirationPolicyForm({
 
   return (
     <form aria-labelledby="expiration-policy-title" noValidate className="mt-5 space-y-2" onSubmit={review}>
-      <h3 id="expiration-policy-title" className="font-semibold text-slate-950 dark:text-slate-50">Session Expiration Policy</h3>
-      <p className="text-sm text-slate-600 dark:text-slate-300">Limits apply platform-wide. Idle time measures inactivity; maximum duration is measured from sign-in.</p>
-      {policy && <p className="text-sm tabular-nums">Current policy: {policy.idleMinutes} minutes idle; {policy.maximumMinutes} minutes maximum.</p>}
+      <h3 id="expiration-policy-title" className="font-semibold text-slate-950 dark:text-slate-50">{tx("Session Expiration Policy")}</h3>
+      <p className="text-sm text-slate-600 dark:text-slate-300">{tx("Limits apply platform-wide. Idle time measures inactivity; maximum duration is measured from sign-in.")}</p>
+      {policy && <p className="text-sm tabular-nums">{tx("Current policy:")}{" "}{policy.idleMinutes}{" "}{tx("minutes idle;")}{" "}{policy.maximumMinutes}{" "}{tx("minutes maximum.")}</p>}
       {blocked && <p id="expiration-policy-availability" className="text-sm font-medium text-slate-600 dark:text-slate-300">{blocked}</p>}
       <fieldset
         disabled={Boolean(blocked) || busy}
@@ -282,14 +278,10 @@ export function ExpirationPolicyForm({
           onEdit();
         }}
       >
-        <legend className="sr-only">Expiration limits in minutes</legend>
-        <label className="grid gap-1 text-sm font-medium">
-          Idle limit (minutes)
-          <input name="idleMinutes" type="number" min={1} step={1} required defaultValue={policy?.idleMinutes} className={adminFieldClass} />
+        <legend className="sr-only">{tx("Expiration limits in minutes")}</legend>
+        <label className="grid gap-1 text-sm font-medium">{tx("Idle limit (minutes)")}<input name="idleMinutes" type="number" min={1} step={1} required defaultValue={policy?.idleMinutes} className={adminFieldClass} />
         </label>
-        <label className="grid gap-1 text-sm font-medium">
-          Maximum duration (minutes)
-          <input name="maximumMinutes" type="number" min={1} step={1} required defaultValue={policy?.maximumMinutes} className={adminFieldClass} />
+        <label className="grid gap-1 text-sm font-medium">{tx("Maximum duration (minutes)")}<input name="maximumMinutes" type="number" min={1} step={1} required defaultValue={policy?.maximumMinutes} className={adminFieldClass} />
         </label>
         {error && <p role="alert" className="text-sm font-medium text-rose-700 sm:col-span-2 dark:text-rose-300">{error}</p>}
         <button
@@ -297,9 +289,7 @@ export function ExpirationPolicyForm({
           type="submit"
           className={`${adminControlClass} justify-self-start sm:col-span-2`}
           aria-describedby={blocked ? "expiration-policy-availability" : undefined}
-        >
-          Review Expiration Policy
-        </button>
+        >{tx("Review Expiration Policy")}</button>
       </fieldset>
     </form>
   );

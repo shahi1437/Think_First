@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/staff-phrases";
 import {
   AlertTriangle,
   ArrowRight,
@@ -29,6 +30,7 @@ export function TeacherDashboardClient({
   initialDashboard,
   initialLanguage = "en",
 }: TeacherDashboardClientProps) {
+  const tx = useTx();
   const [lang, setLang] = useState<"en" | "bn">(initialLanguage);
   const isBn = lang === "bn";
   const { analytics } = initialDashboard;
@@ -43,7 +45,7 @@ export function TeacherDashboardClient({
               <span>
                 {isBn
                   ? "শিক্ষক ড্যাশবোর্ড ও ক্লাসরুম অ্যানালিটিক্স"
-                  : "Authorized Teacher Dashboard & Classroom Analytics"}
+                  : tx("Authorized Teacher Dashboard & Classroom Analytics")}
               </span>
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
@@ -57,7 +59,7 @@ export function TeacherDashboardClient({
           <div className="flex flex-wrap items-center gap-2">
             <div
               role="group"
-              aria-label="Teacher dashboard language"
+              aria-label={tx("Teacher dashboard language")}
               className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-xs"
             >
               <button
@@ -68,9 +70,7 @@ export function TeacherDashboardClient({
                   ? "bg-[#0b1221] text-white"
                   : "text-slate-600 hover:text-slate-900"
                   }`}
-              >
-                English
-              </button>
+              >{tx("English")}</button>
               <button
                 type="button"
                 onClick={() => setLang("bn")}
@@ -89,14 +89,14 @@ export function TeacherDashboardClient({
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50"
             >
               <Users className="h-4 w-4 text-teal-700" aria-hidden="true" />
-              <span>{isBn ? "ক্লাস পরিচালনা" : "Manage Classes"}</span>
+              <span>{isBn ? "ক্লাস পরিচালনা" : tx("Manage Classes")}</span>
             </Link>
             <Link
               href="/teacher/assignments"
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#0b1221] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
             >
               <ClipboardList className="h-4 w-4 text-teal-300" aria-hidden="true" />
-              <span>{isBn ? "অ্যাসাইনমেন্ট ও গ্রেডিং" : "Assignments & Grading"}</span>
+              <span>{isBn ? "অ্যাসাইনমেন্ট ও গ্রেডিং" : tx("Assignments & Grading")}</span>
             </Link>
           </div>
         </div>
@@ -105,7 +105,7 @@ export function TeacherDashboardClient({
         <div className="mt-6 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
           <div className="rounded-xl border border-slate-200 bg-[#f7f8fa] p-4">
             <p className="text-xs font-medium text-slate-500">
-              {isBn ? "সক্রিয় ক্লাস" : "Active Classes"}
+              {isBn ? "সক্রিয় ক্লাস" : tx("Active Classes")}
             </p>
             <p className="mt-1 text-2xl font-bold text-slate-950 tabular-nums">
               {initialDashboard.active_courses_count} /{" "}
@@ -114,7 +114,7 @@ export function TeacherDashboardClient({
           </div>
           <div className="rounded-xl border border-slate-200 bg-[#f7f8fa] p-4">
             <p className="text-xs font-medium text-slate-500">
-              {isBn ? "ভর্তিকৃত শিক্ষার্থী" : "Enrolled Students"}
+              {isBn ? "ভর্তিকৃত শিক্ষার্থী" : tx("Enrolled Students")}
             </p>
             <p className="mt-1 text-2xl font-bold text-teal-800 tabular-nums">
               {initialDashboard.total_enrolled_students}
@@ -122,7 +122,7 @@ export function TeacherDashboardClient({
           </div>
           <div className="rounded-xl border border-slate-200 bg-[#f7f8fa] p-4">
             <p className="text-xs font-medium text-slate-500">
-              {isBn ? "চলমান অ্যাসাইনমেন্ট" : "Active Assignments"}
+              {isBn ? "চলমান অ্যাসাইনমেন্ট" : tx("Active Assignments")}
             </p>
             <p className="mt-1 text-2xl font-bold text-slate-950 tabular-nums">
               {initialDashboard.active_assignments_count}
@@ -130,7 +130,7 @@ export function TeacherDashboardClient({
           </div>
           <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
             <p className="text-xs font-medium text-amber-800">
-              {isBn ? "গ্রেডিং বাকি" : "Pending Grading"}
+              {isBn ? "গ্রেডিং বাকি" : tx("Pending Grading")}
             </p>
             <p className="mt-1 text-2xl font-bold text-amber-900 tabular-nums">
               {initialDashboard.pending_grading_count}
@@ -138,7 +138,7 @@ export function TeacherDashboardClient({
           </div>
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
             <p className="text-xs font-medium text-emerald-800">
-              {isBn ? "গ্রেড প্রকাশিত" : "Graded Submissions"}
+              {isBn ? "গ্রেড প্রকাশিত" : tx("Graded Submissions")}
             </p>
             <p className="mt-1 text-2xl font-bold text-emerald-900 tabular-nums">
               {initialDashboard.graded_submissions_count}
@@ -149,21 +149,19 @@ export function TeacherDashboardClient({
 
       {initialDashboard.pending_grading_count > 0 ? (
         <section
-          aria-label="Submissions awaiting review"
+          aria-label={tx("Submissions awaiting review")}
           className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-950"
         >
           <div className="flex items-center gap-2.5">
             <ClipboardList className="h-5 w-5 text-amber-700" aria-hidden="true" />
             <span>
-              <strong>{initialDashboard.pending_grading_count}</strong> student
-              submission(s) awaiting review and grading.
-            </span>
+              <strong>{initialDashboard.pending_grading_count}</strong>{" "}{tx("student submission(s) awaiting review and grading.")}</span>
           </div>
           <Link
             href="/teacher/assignments"
             className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-800"
           >
-            <span>Review Submissions</span>
+            <span>{tx("Review Submissions")}</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </section>
@@ -175,20 +173,18 @@ export function TeacherDashboardClient({
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <BookOpen className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-              <span>{isBn ? "আমার ক্লাসসমূহ" : "Classes Taught"}</span>
+              <span>{isBn ? "আমার ক্লাসসমূহ" : tx("Classes Taught")}</span>
             </h2>
             <Link
               href="/teacher/classes"
               className="text-xs font-semibold text-indigo-700 hover:underline"
             >
-              {isBn ? "+ নতুন ক্লাস তৈরি করো" : "+ Create Class"}
+              {isBn ? "+ নতুন ক্লাস তৈরি করো" : tx("+ Create Class")}
             </Link>
           </div>
 
           {initialDashboard.courses.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
-              No classes created yet. Open Manage Classes to create your first course and generate a join code.
-            </p>
+            <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">{tx("No classes created yet. Open Manage Classes to create your first course and generate a join code.")}</p>
           ) : (
             <div className="space-y-2.5">
               {initialDashboard.courses.map((c) => (
@@ -212,16 +208,14 @@ export function TeacherDashboardClient({
                       {c.title}
                     </h3>
                     <p className="text-xs text-slate-600">
-                      {c.active_students_count} active student(s) ·{" "}
-                      {c.pending_students_count} pending · {c.assignments_count}{" "}
-                      assignment(s)
-                    </p>
+                      {c.active_students_count}{" "}{tx("active student(s) ·")}{" "}
+                      {c.pending_students_count}{" "}{tx("pending ·")}{" "}{c.assignments_count}{" "}{tx("assignment(s)")}</p>
                   </div>
                   <Link
                     href={`/teacher/classes/${c.id}`}
                     className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"
                   >
-                    <span>{isBn ? "বিস্তারিত" : "Open Class"}</span>
+                    <span>{isBn ? "বিস্তারিত" : tx("Open Class")}</span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 </div>
@@ -234,20 +228,18 @@ export function TeacherDashboardClient({
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Calendar className="h-4 w-4 text-teal-600" aria-hidden="true" />
-              <span>{isBn ? "আসন্ন ডেডলাইন" : "Upcoming Deadlines"}</span>
+              <span>{isBn ? "আসন্ন ডেডলাইন" : tx("Upcoming Deadlines")}</span>
             </h2>
             <Link
               href="/teacher/assignments"
               className="text-xs font-semibold text-indigo-700 hover:underline"
             >
-              {isBn ? "সব দেখো" : "All Assignments"}
+              {isBn ? "সব দেখো" : tx("All Assignments")}
             </Link>
           </div>
 
           {initialDashboard.upcoming_deadlines.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
-              No upcoming assignment deadlines scheduled.
-            </p>
+            <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">{tx("No upcoming assignment deadlines scheduled.")}</p>
           ) : (
             <div className="space-y-2.5">
               {initialDashboard.upcoming_deadlines.map((a) => (
@@ -263,16 +255,14 @@ export function TeacherDashboardClient({
                     <Badge
                       variant={a.pending_grading_count > 0 ? "amber" : "teal"}
                     >
-                      {a.submitted_count}/{a.enrolled_students_count} submitted ·{" "}
-                      {a.pending_grading_count} to grade
-                    </Badge>
+                      {a.submitted_count}/{a.enrolled_students_count}{" "}{tx("submitted ·")}{" "}
+                      {a.pending_grading_count}{" "}{tx("to grade")}</Badge>
                   </div>
                   <p className="mt-1 text-sm font-bold text-slate-900">
                     {a.title}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    Due:{" "}
-                    {a.due_at ? formatUtcDateTime(a.due_at) : "No due date"}
+                  <p className="mt-0.5 text-[11px] text-slate-500">{tx("Due:")}{" "}
+                    {a.due_at ? formatUtcDateTime(a.due_at) : tx("No due date")}
                   </p>
                 </Link>
               ))}
@@ -289,12 +279,10 @@ export function TeacherDashboardClient({
             <span>{isBn ? "কোডের ফলাফলের ধারা" : "Code result trends"}</span>
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            {analytics.accepted_attempts} accepted / {analytics.total_attempts}{" "}
-            total attempts
-          </p>
+            {analytics.accepted_attempts}{" "}{tx("accepted /")}{" "}{analytics.total_attempts}{" "}{tx("total attempts")}</p>
           <div className="mt-3 space-y-1.5 text-xs">
             {analytics.verdict_breakdown.length === 0 ? (
-              <p className="text-slate-500">No assignment attempts yet.</p>
+              <p className="text-slate-500">{tx("No assignment attempts yet.")}</p>
             ) : (
               analytics.verdict_breakdown.map((v) => (
                 <div
@@ -320,9 +308,7 @@ export function TeacherDashboardClient({
           </h2>
           <div className="mt-3 space-y-1.5 text-xs">
             {analytics.common_misconceptions.length === 0 ? (
-              <p className="text-slate-500">
-                No ML error diagnoses recorded for enrolled students yet.
-              </p>
+              <p className="text-slate-500">{tx("No ML error diagnoses recorded for enrolled students yet.")}</p>
             ) : (
               analytics.common_misconceptions.map((m) => (
                 <div
@@ -345,14 +331,11 @@ export function TeacherDashboardClient({
             </span>
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            {analytics.total_hints_used} AI hints used ·{" "}
-            {analytics.verified_independent_transfers} independent transfers
-          </p>
+            {analytics.total_hints_used}{" "}{tx("AI hints used ·")}{" "}
+            {analytics.verified_independent_transfers}{" "}{tx("independent transfers")}</p>
           <div className="mt-3 space-y-1.5 text-xs">
             {analytics.skill_gaps.length === 0 ? (
-              <p className="text-slate-500">
-                No Skill Map observations recorded for enrolled students yet.
-              </p>
+              <p className="text-slate-500">{tx("No Skill Map observations recorded for enrolled students yet.")}</p>
             ) : (
               analytics.skill_gaps.slice(0, 5).map((g) => (
                 <div
@@ -361,8 +344,7 @@ export function TeacherDashboardClient({
                 >
                   <span className="font-mono text-slate-700">{g.skill_slug}</span>
                   <span className="text-slate-600">
-                    {g.unobserved_or_guided_count} gap / {g.verified_count} verified
-                  </span>
+                    {g.unobserved_or_guided_count}{" "}{tx("gap /")}{" "}{g.verified_count}{" "}{tx("verified")}</span>
                 </div>
               ))
             )}
@@ -378,9 +360,7 @@ export function TeacherDashboardClient({
           </h2>
           <div className="mt-3 space-y-2 text-xs">
             {analytics.students_needing_support.length === 0 ? (
-              <p className="text-slate-500">
-                No students currently flagged with repeated failed attempts.
-              </p>
+              <p className="text-slate-500">{tx("No students currently flagged with repeated failed attempts.")}</p>
             ) : (
               analytics.students_needing_support.map((s) => (
                 <div
@@ -400,7 +380,7 @@ export function TeacherDashboardClient({
       {initialDashboard.class_comparison &&
         initialDashboard.class_comparison.length > 0 ? (
         <section
-          aria-label="Class performance comparison"
+          aria-label={tx("Class performance comparison")}
           data-testid="teacher-class-comparison"
           className="rounded-2xl border border-slate-200 bg-white p-5"
         >
@@ -423,12 +403,12 @@ export function TeacherDashboardClient({
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-200 text-slate-500">
                 <tr>
-                  <th className="py-2 pr-3 font-semibold">Class</th>
-                  <th className="px-2 py-2 font-semibold">Students</th>
-                  <th className="px-2 py-2 font-semibold">Assignments</th>
-                  <th className="px-2 py-2 font-semibold">Submitted / Graded</th>
-                  <th className="px-2 py-2 font-semibold">Pass rate</th>
-                  <th className="py-2 pl-2 text-right font-semibold">Drill-Down</th>
+                  <th className="py-2 pr-3 font-semibold">{tx("Class")}</th>
+                  <th className="px-2 py-2 font-semibold">{tx("Students")}</th>
+                  <th className="px-2 py-2 font-semibold">{tx("Assignments")}</th>
+                  <th className="px-2 py-2 font-semibold">{tx("Submitted / Graded")}</th>
+                  <th className="px-2 py-2 font-semibold">{tx("Pass rate")}</th>
+                  <th className="py-2 pl-2 text-right font-semibold">{tx("Drill-Down")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 tabular-nums">
@@ -449,11 +429,9 @@ export function TeacherDashboardClient({
                       {row.published_assignments}
                     </td>
                     <td className="px-2 py-2.5 text-slate-700">
-                      {row.submitted_count} submitted · {row.graded_count} graded
-                      {row.pending_grading_count > 0 ? (
+                      {row.submitted_count}{" "}{tx("submitted ·")}{" "}{row.graded_count}{" "}{tx("graded")}{row.pending_grading_count > 0 ? (
                         <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
-                          {row.pending_grading_count} pending
-                        </span>
+                          {row.pending_grading_count}{" "}{tx("pending")}</span>
                       ) : null}
                     </td>
                     <td className="px-2 py-2.5">
@@ -463,16 +441,14 @@ export function TeacherDashboardClient({
                           {row.total_attempts})
                         </span>
                       ) : (
-                        <span className="text-slate-500 dark:text-slate-400">No attempts yet</span>
+                        <span className="text-slate-500 dark:text-slate-400">{tx("No attempts yet")}</span>
                       )}
                     </td>
                     <td className="py-2.5 pl-2 text-right">
                       <Link
                         href={`/teacher/classes/${row.course_id}`}
                         className="font-semibold text-teal-700 hover:underline"
-                      >
-                        Inspect Students →
-                      </Link>
+                      >{tx("Inspect Students →")}</Link>
                     </td>
                   </tr>
                 ))}

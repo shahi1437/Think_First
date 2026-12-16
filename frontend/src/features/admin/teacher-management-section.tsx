@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/staff-phrases";
 import {
   AlertCircle,
   CheckCircle2,
@@ -47,6 +48,7 @@ export function TeacherManagementSection({
   initialInvitations = [],
   onTeachersChanged,
 }: TeacherManagementSectionProps) {
+  const tx = useTx();
   const [activeTeachers, setActiveTeachers] = useState<AdminUserSummary[]>(
     initialActiveTeachers,
   );
@@ -293,31 +295,23 @@ export function TeacherManagementSection({
 
   return (
     <section
-      aria-label="Teacher Management"
+      aria-label={tx("Teacher Management")}
       className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
     >
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-5">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
-            Instructor Access &amp; Invitations
-          </p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">{tx("Instructor Access & Invitations")}</p>
           <h2 className="mt-1 flex items-center gap-2 text-lg font-bold text-slate-900">
             <Users className="h-5 w-5 text-indigo-600" aria-hidden="true" />
-            <span>TEACHER MANAGEMENT</span>
+            <span>{tx("TEACHER MANAGEMENT")}</span>
           </h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">
-            Add existing accounts as Teachers, invite new instructors via
-            verified invitations, view Teacher status, or revoke Teacher access
-            under strict server-side Admin RBAC.
-          </p>
+          <p className="mt-1 text-xs leading-relaxed text-slate-600">{tx("Add existing accounts as Teachers, invite new instructors via verified invitations, view Teacher status, or revoke Teacher access under strict server-side Admin RBAC.")}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <Badge variant="teal">
-            Active Teachers: {activeTeachers.length}
+          <Badge variant="teal">{tx("Active Teachers:")}{" "}{activeTeachers.length}
           </Badge>
-          <Badge variant="amber">
-            Pending Invitations: {pendingInvitations.length}
+          <Badge variant="amber">{tx("Pending Invitations:")}{" "}{pendingInvitations.length}
           </Badge>
         </div>
       </div>
@@ -344,9 +338,7 @@ export function TeacherManagementSection({
           {latestAcceptPath ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2">
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-semibold text-slate-700">
-                  Verified One-Time Teacher Invitation Link:
-                </p>
+                <p className="text-[11px] font-semibold text-slate-700">{tx("Verified One-Time Teacher Invitation Link:")}</p>
                 <p
                   data-testid="teacher-invite-accept-link"
                   className="truncate font-mono text-[11px] text-indigo-800"
@@ -361,14 +353,12 @@ export function TeacherManagementSection({
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-100"
                 >
                   <Copy className="h-3 w-3" />
-                  <span>{copiedLink ? "Copied!" : "Copy Link"}</span>
+                  <span>{copiedLink ? tx("Copied!") : tx("Copy Link")}</span>
                 </button>
                 <Link
                   href={latestAcceptPath}
                   className="rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-500"
-                >
-                  Inspect Link
-                </Link>
+                >{tx("Inspect Link")}</Link>
               </div>
             </div>
           ) : null}
@@ -380,13 +370,9 @@ export function TeacherManagementSection({
         <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 lg:col-span-6">
           <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
             <UserPlus className="h-4 w-4 text-teal-600" />
-            <span>Add or Invite Teacher by Email</span>
+            <span>{tx("Add or Invite Teacher by Email")}</span>
           </h3>
-          <p className="mt-1 text-xs text-slate-600">
-            Enter an email to check if the account exists (Case A: confirm &amp;
-            grant Teacher role) or send a verified Teacher Invitation (Case B:
-            new instructor).
-          </p>
+          <p className="mt-1 text-xs text-slate-600">{tx("Enter an email to check if the account exists (Case A: confirm & grant Teacher role) or send a verified Teacher Invitation (Case B: new instructor).")}</p>
 
           <form
             onSubmit={(e) => void handleLookupEmail(e)}
@@ -397,9 +383,7 @@ export function TeacherManagementSection({
                 <label
                   htmlFor="teacher-mgmt-email"
                   className="block text-xs font-semibold text-slate-700"
-                >
-                  Teacher email address
-                </label>
+                >{tx("Teacher email address")}</label>
                 <input
                   id="teacher-mgmt-email"
                   name="teacherEmail"
@@ -415,9 +399,7 @@ export function TeacherManagementSection({
                 <label
                   htmlFor="teacher-mgmt-name"
                   className="block text-xs font-semibold text-slate-700"
-                >
-                  Instructor name (optional, for invite)
-                </label>
+                >{tx("Instructor name (optional, for invite)")}</label>
                 <input
                   id="teacher-mgmt-name"
                   name="teacherFullName"
@@ -442,7 +424,7 @@ export function TeacherManagementSection({
                 ) : (
                   <Search className="h-3.5 w-3.5" />
                 )}
-                <span>Check Email Status</span>
+                <span>{tx("Check Email Status")}</span>
               </button>
 
               <button
@@ -456,7 +438,7 @@ export function TeacherManagementSection({
                 ) : (
                   <MailPlus className="h-3.5 w-3.5" />
                 )}
-                <span>Invite New Teacher</span>
+                <span>{tx("Invite New Teacher")}</span>
               </button>
             </div>
           </form>
@@ -489,28 +471,24 @@ export function TeacherManagementSection({
 
               {lookupResult.existing_user ? (
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                  <p className="font-semibold text-slate-900">
-                    Account Identity:{" "}
-                    {lookupResult.existing_user.full_name || "Unnamed User"} (
+                  <p className="font-semibold text-slate-900">{tx("Account Identity:")}{" "}
+                    {lookupResult.existing_user.full_name || tx("Unnamed User")} (
                     {lookupResult.existing_user.email})
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-600">
-                    Current Roles:{" "}
+                  <p className="mt-0.5 text-[11px] text-slate-600">{tx("Current Roles:")}{" "}
                     <span className="font-mono font-semibold">
                       {lookupResult.existing_user.roles.join(", ")}
-                    </span>{" "}
-                    · Onboarded:{" "}
+                    </span>{" "}{tx("· Onboarded:")}{" "}
                     {lookupResult.existing_user.onboarding_completed
-                      ? "Yes"
-                      : "No"}
+                      ? tx("Yes")
+                      : tx("No")}
                   </p>
                 </div>
               ) : null}
 
               {pendingGrantUser ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-200 bg-teal-50 p-2.5">
-                  <span className="font-medium text-teal-950">
-                    Confirm granting <strong>teacher</strong> role to{" "}
+                  <span className="font-medium text-teal-950">{tx("Confirm granting")}{" "}<strong>teacher</strong>{" "}{tx("role to")}{" "}
                     {pendingGrantUser.email}?
                   </span>
                   <button
@@ -522,7 +500,7 @@ export function TeacherManagementSection({
                     className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
                   >
                     <UserCheck className="h-3.5 w-3.5" />
-                    <span>Confirm &amp; Grant Teacher Role</span>
+                    <span>{tx("Confirm & Grant Teacher Role")}</span>
                   </button>
                 </div>
               ) : null}
@@ -538,7 +516,7 @@ export function TeacherManagementSection({
                     className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
                   >
                     <MailPlus className="h-3.5 w-3.5" />
-                    <span>Create Pending Invitation for {lookupResult.email}</span>
+                    <span>{tx("Create Pending Invitation for")}{" "}{lookupResult.email}</span>
                   </button>
                 </div>
               ) : null}
@@ -551,38 +529,31 @@ export function TeacherManagementSection({
           <div>
             <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
               <Search className="h-4 w-4 text-indigo-600" />
-              <span>Search Active Teachers &amp; Invitations</span>
+              <span>{tx("Search Active Teachers & Invitations")}</span>
             </h3>
-            <p className="mt-1 text-xs text-slate-600">
-              Filter active teachers and pending/historical invitations by email
-              or instructor name.
-            </p>
+            <p className="mt-1 text-xs text-slate-600">{tx("Filter active teachers and pending/historical invitations by email or instructor name.")}</p>
 
             <form
               onSubmit={(e) => void handleSearchTeachers(e)}
               className="mt-3 flex flex-wrap items-center gap-2"
             >
-              <label htmlFor="teacher-mgmt-search" className="sr-only">
-                Search teachers by email or name
-              </label>
+              <label htmlFor="teacher-mgmt-search" className="sr-only">{tx("Search teachers by email or name")}</label>
               <input
                 id="teacher-mgmt-search"
                 name="teacherSearch"
                 type="text"
                 autoComplete="off"
-                aria-label="Search teachers by email"
+                aria-label={tx("Search teachers by email")}
                 value={searchFilter}
                 onChange={(e) => setSearchFilter(e.target.value)}
-                placeholder="Filter by teacher email or name..."
+                placeholder={tx("Filter by teacher email or name...")}
                 className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-600 focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={busyAction !== null}
                 className="rounded-lg bg-[#0b1221] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
-              >
-                Filter
-              </button>
+              >{tx("Filter")}</button>
               {searchFilter ? (
                 <button
                   type="button"
@@ -592,9 +563,7 @@ export function TeacherManagementSection({
                     void refreshTeacherData("");
                   }}
                   className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                >
-                  Reset
-                </button>
+                >{tx("Reset")}</button>
               ) : null}
             </form>
           </div>
@@ -602,14 +571,10 @@ export function TeacherManagementSection({
           <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3.5 text-xs text-slate-600">
             <div className="flex items-center gap-1.5 font-semibold text-slate-900">
               <ShieldCheck className="h-4 w-4 text-teal-600" />
-              <span>Strict Role Separation &amp; Audit Guarantee</span>
+              <span>{tx("Strict Role Separation & Audit Guarantee")}</span>
             </div>
-            <p className="mt-1 leading-relaxed">
-              Granting or accepting a Teacher invitation assigns{" "}
-              <strong>only</strong> the <code className="font-mono">teacher</code>{" "}
-              role in <code className="font-mono">public.user_roles</code>{" "}
-              (never <code className="font-mono">admin</code>), preserves
-              existing student progress, and writes an immutable record to{" "}
+            <p className="mt-1 leading-relaxed">{tx("Granting or accepting a Teacher invitation assigns")}{" "}
+              <strong>{tx("only")}</strong>{" "}{tx("the")}{" "}<code className="font-mono">teacher</code>{" "}{tx("role in")}{" "}<code className="font-mono">public.user_roles</code>{" "}{tx("(never")}{" "}<code className="font-mono">admin</code>{tx("), preserves existing student progress, and writes an immutable record to")}{" "}
               <code className="font-mono">public.audit_logs</code>.
             </p>
           </div>
@@ -621,18 +586,13 @@ export function TeacherManagementSection({
         {/* View Active Teachers */}
         <div className="rounded-xl border border-slate-200 p-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">
-              Active Teachers ({activeTeachers.length})
+            <h3 className="text-sm font-bold text-slate-900">{tx("Active Teachers (")}{activeTeachers.length})
             </h3>
-            <Badge variant="teal">DB-Backed Teacher Role</Badge>
+            <Badge variant="teal">{tx("DB-Backed Teacher Role")}</Badge>
           </div>
 
           {activeTeachers.length === 0 ? (
-            <p className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-              No active Teacher accounts found matching your filter. Use the
-              form above to grant Teacher access to an existing user or invite a
-              new instructor.
-            </p>
+            <p className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">{tx("No active Teacher accounts found matching your filter. Use the form above to grant Teacher access to an existing user or invite a new instructor.")}</p>
           ) : (
             <div className="mt-3 divide-y divide-slate-100">
               {activeTeachers.map((teacher) => (
@@ -643,13 +603,13 @@ export function TeacherManagementSection({
                 >
                   <div className="min-w-0">
                     <p className="font-semibold text-slate-900">
-                      {teacher.full_name || "Instructor"}
+                      {teacher.full_name || tx("Instructor")}
                     </p>
                     <p className="truncate font-mono text-[11px] text-slate-500">
                       {teacher.email}
                     </p>
                     <div className="mt-1 flex flex-wrap items-center gap-1">
-                      <Badge variant="emerald">Active Teacher</Badge>
+                      <Badge variant="emerald">{tx("Active Teacher")}</Badge>
                       {teacher.roles.map((role) => (
                         <Badge
                           key={role}
@@ -674,7 +634,7 @@ export function TeacherManagementSection({
                     className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60"
                   >
                     <XCircle className="h-3.5 w-3.5" />
-                    <span>Revoke Teacher Access</span>
+                    <span>{tx("Revoke Teacher Access")}</span>
                   </button>
                 </div>
               ))}
@@ -685,19 +645,15 @@ export function TeacherManagementSection({
         {/* View Pending & Historical Invitations */}
         <div className="rounded-xl border border-slate-200 p-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">
-              Teacher Invitations ({invitations.length})
+            <h3 className="text-sm font-bold text-slate-900">{tx("Teacher Invitations (")}{invitations.length})
             </h3>
             <Badge variant="amber">
-              {pendingInvitations.length} Pending
-            </Badge>
+              {pendingInvitations.length}{" "}{tx("Pending")}</Badge>
           </div>
 
           {invitations.length === 0 ? (
-            <p className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-              No teacher invitations recorded yet. Enter an unregistered
-              instructor email above and click{" "}
-              <strong>Invite New Teacher</strong>.
+            <p className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">{tx("No teacher invitations recorded yet. Enter an unregistered instructor email above and click")}{" "}
+              <strong>{tx("Invite New Teacher")}</strong>.
             </p>
           ) : (
             <div className="mt-3 divide-y divide-slate-100">
@@ -736,16 +692,14 @@ export function TeacherManagementSection({
                         }
                       >
                         {inv.delivery_status === "sent"
-                          ? "Email Sent"
-                          : "Pending / Delivery Blocked"}
+                          ? tx("Email Sent")
+                          : tx("Pending / Delivery Blocked")}
                       </Badge>
                     </div>
                   </div>
 
                   <p className="text-[11px] text-slate-500">
-                    <Clock className="mr-1 inline h-3 w-3" />
-                    Expires: {formatUtcDate(inv.expires_at)} ·
-                    Token: <code className="font-mono">{inv.token_preview}</code>
+                    <Clock className="mr-1 inline h-3 w-3" />{tx("Expires:")}{" "}{formatUtcDate(inv.expires_at)}{" "}{tx("· Token:")}{" "}<code className="font-mono">{inv.token_preview}</code>
                     {inv.resend_count > 0
                       ? ` · Resent ${inv.resend_count}x`
                       : ""}
@@ -760,7 +714,7 @@ export function TeacherManagementSection({
                         className="inline-flex items-center gap-1 rounded-lg border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-60"
                       >
                         <RefreshCw className="h-3 w-3" />
-                        <span>Resend Invitation</span>
+                        <span>{tx("Resend Invitation")}</span>
                       </button>
                       {inv.status === "pending" ? (
                         <button
@@ -770,7 +724,7 @@ export function TeacherManagementSection({
                           className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
                         >
                           <XCircle className="h-3 w-3" />
-                          <span>Revoke Invitation</span>
+                          <span>{tx("Revoke Invitation")}</span>
                         </button>
                       ) : null}
                     </div>

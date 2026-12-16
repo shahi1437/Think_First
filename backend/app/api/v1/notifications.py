@@ -36,6 +36,7 @@ from app.services.notifications.push_service import (
     verify_reminder_secret,
 )
 from app.services.notifications.service import NotificationService
+from app.services.notifications.vapid import vapid_key_pair
 
 notifications_router = APIRouter(prefix="/notifications", tags=["Notifications"])
 teacher_announcements_router = APIRouter(prefix="/teacher/classes", tags=["Teacher Announcements"])
@@ -125,10 +126,10 @@ async def get_push_public_config(
 ) -> PushPublicConfigView:
     """Return whether Web Push is configured and the public VAPID key (never private keys)."""
     active_settings: Settings = getattr(request.app.state, "settings", settings)
-    enabled = bool(active_settings.vapid_public_key and active_settings.vapid_private_key)
+    keys = vapid_key_pair(active_settings)
     return PushPublicConfigView(
-        vapid_public_key=active_settings.vapid_public_key if enabled else None,
-        web_push_enabled=enabled,
+        vapid_public_key=keys[0] if keys else None,
+        web_push_enabled=keys is not None,
     )
 
 

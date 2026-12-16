@@ -86,8 +86,7 @@ services:
       - key: TRUSTED_PROXY_HOPS
         value: "1"
       # V2 Free Push Notifications (VAPID Web Push + optional FCM v1 + Cron Reminder Secret)
-      - key: VAPID_PUBLIC_KEY
-        sync: false
+      # One long random secret. The public key is worked out from it.
       - key: VAPID_PRIVATE_KEY
         sync: false
       - key: VAPID_SUBJECT

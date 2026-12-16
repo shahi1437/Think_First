@@ -1,3 +1,4 @@
+import { useTx } from "@/i18n/staff-phrases";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +26,7 @@ export function AccountLookup({
   disabled: boolean;
   onSelect: (account: SecurityAccount | null) => void;
 }) {
+  const tx = useTx();
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<AdminFeed<{ accounts: SecurityAccount[]; total: number }> | null>(null);
   const requestRef = useRef<AbortController | null>(null);
@@ -50,10 +52,8 @@ export function AccountLookup({
 
   return (
     <div className="space-y-3">
-      <form aria-label="Account lookup" onSubmit={(event) => void search(event)} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <label className="grid min-w-0 gap-1 text-sm font-medium sm:w-full sm:max-w-sm">
-          Find a user by name or email
-          <input
+      <form aria-label={tx("Account lookup")} onSubmit={(event) => void search(event)} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <label className="grid min-w-0 gap-1 text-sm font-medium sm:w-full sm:max-w-sm">{tx("Find a user by name or email")}<input
             type="search"
             value={query}
             autoComplete="off"
@@ -69,7 +69,7 @@ export function AccountLookup({
           />
         </label>
         <Button type="submit" variant="secondary" className="self-start sm:self-end" disabled={disabled || !accessToken || !query.trim()} loading={result?.status === "loading"}>
-          {result?.status === "loading" ? "Searching…" : "Search Accounts"}
+          {result?.status === "loading" ? tx("Searching…") : tx("Search Accounts")}
         </Button>
       </form>
       {!accessToken || (result && (result.status !== "ready" || !result.data.accounts.length)) ? (
@@ -83,16 +83,14 @@ export function AccountLookup({
       ) : null}
       {result?.status === "ready" && result.data.accounts.length > 0 && (
         <div className="space-y-1">
-          <p role="status" className="text-sm text-slate-600 dark:text-slate-300">
-            Showing {result.data.accounts.length} of {result.data.total} matching accounts. Select the intended account.
-          </p>
+          <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{tx("Showing")}{" "}{result.data.accounts.length}{" "}{tx("of")}{" "}{result.data.total}{" "}{tx("matching accounts. Select the intended account.")}</p>
           <ul className="divide-y divide-slate-200 dark:divide-slate-800">
             {result.data.accounts.map((account) => (
               <li key={account.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5 text-sm">
                 <div className="min-w-0 wrap-break-word">
                   <p className="font-medium">{account.full_name || account.email}</p>
                   {account.full_name && <p>{account.email}</p>}
-                  <p className="text-slate-600 dark:text-slate-300">Account ID: {account.id}</p>
+                  <p className="text-slate-600 dark:text-slate-300">{tx("Account ID:")}{" "}{account.id}</p>
                 </div>
                 <Button
                   variant="outline"
@@ -101,7 +99,7 @@ export function AccountLookup({
                   disabled={disabled}
                   onClick={() => onSelect(account)}
                 >
-                  {account.id === selected?.id ? "Selected" : "Select account"}
+                  {account.id === selected?.id ? tx("Selected") : tx("Select account")}
                 </Button>
               </li>
             ))}
@@ -121,6 +119,7 @@ export function AccountHistory({
   load?: SecurityActionHandlers["reviewSecurityHistory"];
   busy: boolean;
 }) {
+  const tx = useTx();
   const [feed, setFeed] = useState<AdminFeed<readonly SecurityEvent[]> | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   useEffect(() => () => requestRef.current?.abort(), []);
@@ -142,13 +141,11 @@ export function AccountHistory({
 
   return (
     <div className="mt-4 space-y-2">
-      <Button variant="outline" disabled={Boolean(reason) || busy} loading={feed?.status === "loading"} aria-describedby={reason ? "account-history-availability" : undefined} onClick={() => void review()}>
-        Review Security History
-      </Button>
+      <Button variant="outline" disabled={Boolean(reason) || busy} loading={feed?.status === "loading"} aria-describedby={reason ? "account-history-availability" : undefined} onClick={() => void review()}>{tx("Review Security History")}</Button>
       {reason && <p id="account-history-availability" className="text-sm font-medium text-slate-600 dark:text-slate-300">{reason}</p>}
       {account && load && feed && (
         <div className="text-slate-600 dark:text-slate-300">
-          <h3 className="wrap-break-word text-sm font-semibold text-slate-950 dark:text-slate-50">Security history for {account.email}</h3>
+          <h3 className="wrap-break-word text-sm font-semibold text-slate-950 dark:text-slate-50">{tx("Security history for")}{" "}{account.email}</h3>
           <SecurityEventFeed feed={feed} notConnected="Account security history is not connected." empty="No records were returned for this account." />
         </div>
       )}

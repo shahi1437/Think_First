@@ -38,6 +38,7 @@ from app.schemas.notifications import (
     is_push_service_url,
 )
 from app.services.growth.engagement_service import resolve_timezone
+from app.services.notifications.vapid import vapid_key_pair
 
 logger = structlog.get_logger(__name__)
 
@@ -153,12 +154,8 @@ class PushSenderTransport:
     async def _send_web_push(
         self, sub: PushSubscription, payload: dict[str, str]
     ) -> PushSendResult:
-        priv = (
-            self._settings.vapid_private_key.get_secret_value()
-            if self._settings.vapid_private_key
-            else None
-        )
-        if not priv or not self._settings.vapid_public_key:
+        keys = vapid_key_pair(self._settings)
+        if keys is None:
             return PushSendResult(ok=False, reason="vapid_not_configured")
         if not is_push_service_url(sub.endpoint_or_token):
             return PushSendResult(ok=False, should_revoke=True, reason="endpoint_not_allowed")
@@ -178,7 +175,7 @@ class PushSenderTransport:
                 pywebpush.webpush(
                     subscription_info=subscription_info,
                     data=json.dumps(payload),
-                    vapid_private_key=priv,
+                    vapid_private_key=keys[1],
                     vapid_claims={"sub": self._settings.vapid_subject},
                     ttl=3600,
                     timeout=8,
@@ -281,10 +278,10 @@ class PushNotificationService:
         self._transport = transport or PushSenderTransport(settings)
 
     def get_public_config(self) -> PushPublicConfigView:
-        enabled = bool(self._settings.vapid_public_key and self._settings.vapid_private_key)
+        keys = vapid_key_pair(self._settings)
         return PushPublicConfigView(
-            vapid_public_key=self._settings.vapid_public_key if enabled else None,
-            web_push_enabled=enabled,
+            vapid_public_key=keys[0] if keys else None,
+            web_push_enabled=keys is not None,
         )
 
     async def upsert_subscription(

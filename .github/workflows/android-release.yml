@@ -29,6 +29,15 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # The default also asks for "tools", which Google has removed.
+          packages: "platform-tools"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('mobile/package-lock.json') }}
 
       - name: Verify required signing secrets
         env:
@@ -47,8 +56,11 @@ jobs:
         working-directory: mobile
         env:
           CAPACITOR_SERVER_URL: ${{ secrets.CAPACITOR_SERVER_URL }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           npm install
+          # Without Firebase settings this plugin closes the app as soon as it is used.
+          [ -n "$GOOGLE_SERVICES_JSON_BASE64" ] || npm uninstall @capacitor/push-notifications
           npm run prepare:assets
           npx cap add android
           npm run assets:generate

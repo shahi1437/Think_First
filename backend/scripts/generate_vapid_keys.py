@@ -4,8 +4,7 @@ Usage:
     python scripts/generate_vapid_keys.py
 
 Never commit generated private keys into the repository. Paste the output into
-your production backend environment variables (Render / Fly / VPS) and
-NEXT_PUBLIC_VAPID_PUBLIC_KEY in Vercel.
+your production backend environment variables (Render / Fly / VPS).
 """
 
 from __future__ import annotations
@@ -31,12 +30,10 @@ def generate_vapid_keypair() -> tuple[str, str]:
 
 
 def main() -> None:
-    pub, priv = generate_vapid_keypair()
+    _, priv = generate_vapid_keypair()
     print("# Add these to your deployment secrets (NEVER commit them):")
-    print(f"VAPID_PUBLIC_KEY={pub}")
     print(f"VAPID_PRIVATE_KEY={priv}")
     print("VAPID_SUBJECT=https://think-first-pi.vercel.app")
-    print(f"NEXT_PUBLIC_VAPID_PUBLIC_KEY={pub}")
 
 
 if __name__ == "__main__":
