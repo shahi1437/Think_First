@@ -32,7 +32,7 @@ sleep 20
 adb install -r "$APK"
 adb logcat -c
 adb shell am start -W -n "$APP/.MainActivity"
-wait_for "Write code|কোড লিখুন" || { shot home-missing; exit 1; }
+wait_for "Choose your login portal|কোথায় ঢুকবে" || { shot home-missing; exit 1; }
 alive "home"
 shot home
 
@@ -48,7 +48,7 @@ wait_for "Full name|পুরো নাম"
 alive "register page"
 shot register
 adb shell input keyevent KEYCODE_BACK
-wait_for "Write code|কোড লিখুন"
+wait_for "Choose your login portal|কোথায় ঢুকবে"
 alive "after Back"
 echo "PAGE $(page 'location.pathname')"
 
@@ -58,11 +58,9 @@ adb shell svc wifi disable
 adb shell svc data disable
 sleep 4
 adb shell am start -W -n "$APP/.MainActivity" > /dev/null
-sleep 12
+wait_for "Offline|অফলাইন" || { shot offline-missing; exit 1; }
 alive "offline"
 shot offline
-words > offline.xml
-grep -qE "Write code|কোড লিখুন|offline|Offline|অফলাইন" offline.xml || { echo "The offline screen is empty."; exit 1; }
 adb shell svc wifi enable
 adb shell svc data enable
 echo "ANDROID CHECK PASSED"

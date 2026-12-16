@@ -65,9 +65,7 @@ export function registerCapacitorBackButton(): () => void {
   if (!appPlugin?.addListener) return () => {};
 
   const maybeHandle = appPlugin.addListener("backButton", ({ canGoBack }) => {
-    if (canGoBack && window.history.length > 1) {
-      window.history.back();
-    } else if (window.location.pathname !== "/" && window.location.pathname !== "/student") {
+    if (canGoBack) {
       window.history.back();
     } else {
       appPlugin.exitApp?.();

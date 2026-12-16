@@ -16,6 +16,8 @@ const config: CapacitorConfig = {
   webDir: "www",
   server: {
     url: rawServerUrl,
+    // Someone who is signed in goes straight from here to their own home screen.
+    appStartPath: "/login",
     androidScheme: "https",
     cleartext: false,
     allowNavigation: [serverHost, "*.supabase.co"],
