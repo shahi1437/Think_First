@@ -5,6 +5,26 @@
 - **Date:** 2026-12-14
 - **Operating Guarantees Upheld:** Zero `git push`, zero PRs/deployments, zero production DB/secret access, zero paid services, zero fake statistics, zero deleted or weakened tests, additive-only SQL migrations (`0025`–`0028`), all new UX features guarded by kill-switch flags (`NEXT_PUBLIC_FF_*`).
 
+> **Update, 2026-12-16 (pull request #36).** The report below describes 14 December. Since then:
+>
+> | Check | Result at `8423199` |
+> | :--- | :--- |
+> | Full stack E2E on GitHub (real Supabase, Judge0, backend, production build) | 27 of 27 passed |
+> | Backend tests without live services | 267 passed, 18 live tests not run in this set |
+> | Frontend unit tests | 221 passed |
+> | Phone speed, 4x slower CPU and slow 4G, `/` | LCP 0.7 s, blocking time 175 ms, layout shift 0 (stand-in fonts) |
+>
+> **Found and fixed**
+> - Web push could never have been delivered: `pywebpush` was missing from the installed packages.
+> - A signed-in user could make the server send requests to any address through a push subscription. Only real browser push services are accepted now.
+> - A group could be linked to a class that its creator is not in.
+> - Reports from learners were saved but nobody could see them. Admins now have a Reports page.
+> - The demo limit counted the proxy address instead of the visitor when proxies are configured.
+>
+> **Added:** account deletion, data download, privacy and terms pages, encrypted nightly backup, optional Sentry reports, simple feature names and the firefly design.
+>
+> **Not done:** Bangla on every page (some teacher, admin and lesson screens are English only), real phone tests, the signed Android app, and live push delivery. Those need the owner or keys that only the owner has.
+
 ---
 
 ## 1. What Was Built Per Phase

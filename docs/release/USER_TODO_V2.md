@@ -35,3 +35,8 @@ These items require human-only accounts, private credentials, native Bangla revi
 
 ## 7. Optional Future Curriculum Visuals
 - All 9 core visual explainers are wired to real repository `skill_slug`s in `frontend/src/features/learning/visuals/registry.ts`. To add visuals for future skill slugs, simply add a typed entry in `registry.ts` (zero changes needed in `LessonPlayer` or `LessonViewer`).
+
+## 8. Backup, contact email and password reset
+- GitHub secrets `BACKUP_DATABASE_URL` and `BACKUP_PASSPHRASE` turn on the nightly encrypted backup. Keep the passphrase outside GitHub too; without it a backup cannot be opened.
+- Vercel variable `NEXT_PUBLIC_CONTACT_EMAIL` is the address shown on the privacy, terms and account deletion pages.
+- Put the 6-digit recovery template in the Supabase dashboard (see `SUPABASE_EMAIL_TEMPLATES.md`) and test "Forgot password" on the live site.
