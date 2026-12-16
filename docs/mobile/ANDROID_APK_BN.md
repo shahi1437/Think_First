@@ -17,20 +17,18 @@ keytool -genkeypair -v -keystore think-first-release.jks -alias thinkfirst -keya
 ## ২. GitHub Secrets যোগ করা
 
 GitHub রিপোজিটরির **Settings → Secrets and variables → Actions**-এ নিচের সিক্রেটগুলো যোগ করুন:
-- `CAPACITOR_SERVER_URL` — আপনার লাইভ ওয়েবসাইটের HTTPS ঠিকানা
 - `ANDROID_KEYSTORE_BASE64` — কীস্টোর ফাইলের Base64 টেক্সট
 - `ANDROID_KEYSTORE_PASSWORD` — কীস্টোর পাসওয়ার্ড
-- `ANDROID_KEY_ALIAS` — `thinkfirst`
-- `ANDROID_KEY_PASSWORD` — কী পাসওয়ার্ড
+- *(ঐচ্ছিক)* `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `CAPACITOR_SERVER_URL` — শুধু `thinkfirst`, একই পাসওয়ার্ড আর লাইভ সাইটের ঠিকানা থেকে আলাদা হলে
 - `GOOGLE_SERVICES_JSON_BASE64` — *(ঐচ্ছিক)* FCM পুশ নোটিফিকেশনের জন্য Firebase ফাইল
 
 ## ৩. APK তৈরি করা
 
-`v2.0.0` ধরনের একটি ভার্সন ট্যাগ পুশ করলেই `.github/workflows/android-release.yml` স্বয়ংক্রিয়ভাবে সাইন করা `app-release.apk` তৈরি করে GitHub Release-এ যুক্ত করে দেবে।
+`v2.0.0` ধরনের একটি ভার্সন ট্যাগ পুশ করলেই `.github/workflows/android-release.yml` স্বয়ংক্রিয়ভাবে সাইন করা `think-first.apk` তৈরি করে GitHub Release-এ যুক্ত করে দেবে।
 
 ## ৪. শিক্ষার্থীরা ফোনে যেভাবে ইনস্টল করবে
 
-1. GitHub Release লিংক থেকে `app-release.apk` ডাউনলোড করুন।
+1. GitHub Release লিংক থেকে `think-first.apk` ডাউনলোড করুন।
 2. ফাইলটিতে ট্যাপ করুন।
 3. অনুমতি চাইলে **Settings → Allow from this source** চালু করুন।
 4. **Install** চাপুন এবং হোম স্ক্রিন থেকে **Think First** ওপেন করুন।

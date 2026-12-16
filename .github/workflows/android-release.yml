@@ -43,19 +43,36 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          CAPACITOR_SERVER_URL: ${{ secrets.CAPACITOR_SERVER_URL }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'thinkfirst' }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          CAPACITOR_SERVER_URL: ${{ secrets.CAPACITOR_SERVER_URL || 'https://think-first-pi.vercel.app' }}
         run: |
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ] || [ -z "$CAPACITOR_SERVER_URL" ]; then
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
             echo "Missing required Android signing secrets. See docs/mobile/ANDROID_APK.md."
             exit 1
           fi
+          # A pasted secret often ends with a line break that is not part of the password.
+          ANDROID_KEYSTORE_PASSWORD="$(printf '%s' "$ANDROID_KEYSTORE_PASSWORD" | tr -d '\r\n')"
+          ANDROID_KEY_PASSWORD="$(printf '%s' "$ANDROID_KEY_PASSWORD" | tr -d '\r\n')"
+          echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
+          echo "::add-mask::$ANDROID_KEY_PASSWORD"
+          # Find a wrong password or a cut-off file here, not after ten minutes of building.
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/key.jks"
+          keytool -list -v -keystore "$RUNNER_TEMP/key.jks" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" > "$RUNNER_TEMP/key.txt" || {
+            grep -i "error" "$RUNNER_TEMP/key.txt"
+            echo "::error::The key file and ANDROID_KEYSTORE_PASSWORD do not belong together."
+            rm -f "$RUNNER_TEMP/key.jks"
+            exit 1
+          }
+          grep "SHA256:" "$RUNNER_TEMP/key.txt"
+          rm -f "$RUNNER_TEMP/key.jks"
 
       - name: Install mobile dependencies and add Android platform
         working-directory: mobile
         env:
-          CAPACITOR_SERVER_URL: ${{ secrets.CAPACITOR_SERVER_URL }}
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_VERSION_NAME: ${{ github.ref_name }}
+          CAPACITOR_SERVER_URL: ${{ secrets.CAPACITOR_SERVER_URL || 'https://think-first-pi.vercel.app' }}
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           npm install
@@ -66,6 +83,7 @@ jobs:
           npm run assets:generate
           npx cap sync android
           node scripts/style-android.mjs
+          node scripts/version-android.mjs
 
       - name: Optional Firebase google-services.json for FCM push
         working-directory: mobile
@@ -81,9 +99,14 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'thinkfirst' }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
+          # A pasted secret often ends with a line break that is not part of the password.
+          ANDROID_KEYSTORE_PASSWORD="$(printf '%s' "$ANDROID_KEYSTORE_PASSWORD" | tr -d '\r\n')"
+          ANDROID_KEY_PASSWORD="$(printf '%s' "$ANDROID_KEY_PASSWORD" | tr -d '\r\n')"
+          echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
+          echo "::add-mask::$ANDROID_KEY_PASSWORD"
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > release-keystore.jks
           ./gradlew assembleRelease \
             -Pandroid.injected.signing.store.file="$PWD/release-keystore.jks" \
@@ -91,15 +114,35 @@ jobs:
             -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
           rm -f release-keystore.jks
+          APK=app/build/outputs/apk/release/app-release.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$APK" | grep -E "SHA-256|DN"
+          cp "$APK" app/build/outputs/apk/release/think-first.apk
+
+      - name: Allow the emulator to use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Open the signed app in an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SIGNED_BUILD: "1"
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: bash mobile/scripts/emulator-check.sh mobile/android/app/build/outputs/apk/release/think-first.apk
 
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: think-first-release-apk
-          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          path: mobile/android/app/build/outputs/apk/release/think-first.apk
 
       - name: Attach signed APK to GitHub Release (on tag pushes)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: mobile/android/app/build/outputs/apk/release/app-release.apk
+          files: mobile/android/app/build/outputs/apk/release/think-first.apk
