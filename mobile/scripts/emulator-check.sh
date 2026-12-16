@@ -19,6 +19,13 @@ words() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true; ad
 wait_for() {
   for _ in $(seq 30); do
     if words | grep -qE "$1"; then echo "Found: $1"; return 0; fi
+    # A dead app is a failure. A living app behind the emulator's own home screen is not.
+    alive "waiting for $1"
+    if ! adb shell dumpsys activity activities | grep -E "(top|m)ResumedActivity" | grep -q "$APP"; then
+      echo "Another screen was in front: $(adb shell dumpsys activity activities | grep -m1 -E "(top|m)ResumedActivity" | tr -d '\r')"
+      adb logcat -d | grep -E "ActivityTaskManager|am_crash|FATAL|AndroidRuntime|$APP.*(died|crash|finish)" | tail -25
+      adb shell am start -W -n "$APP/.MainActivity" > /dev/null
+    fi
     sleep 3
   done
   echo "Never appeared: $1"; words | grep -oE 'text="[^"]+"' || true; return 1
