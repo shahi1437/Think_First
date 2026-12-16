@@ -65,7 +65,7 @@ jobs:
         if: env.STAGE == 'apply'
         run: |
           set -euo pipefail
-          yes | supabase db push --db-url "$DB" || test "${PIPESTATUS[1]}" -eq 0
+          supabase db push --db-url "$DB" --yes
           supabase migration list --db-url "$DB"
           docker run --rm -i -e DB postgres:17-alpine sh -c 'psql "$DB" -v ON_ERROR_STOP=1 -At' < /tmp/count.sql | tee /tmp/after
           paste -d' ' <(tail -n +2 /tmp/before) <(tail -n +2 /tmp/after) | tr '|' ' ' | awk '{ if ($4 < $2) { print "FEWER ROWS", $0; bad=1 } } END { exit bad }'
