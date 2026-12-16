@@ -248,6 +248,6 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
 
     // Verify Mobile ARIA tabs including Mentor & Transfer
     await expect(page.getByRole("tab", { name: "AI Helper" })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Transfer" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Solo" })).toBeVisible();
   });
 });
