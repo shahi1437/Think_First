@@ -501,7 +501,9 @@ class NotificationService:
         if self._push_service is not None and announcement_rows:
             for row in announcement_rows[:200]:
                 recipient_id = row["recipient_user_id"]
-                if isinstance(recipient_id, UUID):
+                if isinstance(
+                    recipient_id, UUID
+                ) and await self._push_service.may_push_announcement(recipient_id):
                     await self._push_service.send_best_effort_to_user(
                         user_id=recipient_id,
                         title=f"[{course.code}] {clean_title}",
