@@ -59,6 +59,17 @@ page() {
 }
 echo "BRIDGE $(page '(async()=>({native:Capacitor.isNativePlatform(),plugins:Object.keys(Capacitor.Plugins),bar:await Capacitor.Plugins.StatusBar?.getInfo().catch(String),dark:document.documentElement.classList.contains("dark")}))()')"
 
+# The page must have come alive: without this, buttons and the sign-in form do nothing.
+for _ in $(seq 20); do
+  LIVE="$(page 'Object.keys(document.querySelector("main form")||{}).some((key)=>key.startsWith("__react"))')"
+  [ "$LIVE" = "true" ] && break
+  sleep 2
+done
+echo "LIVE $LIVE"
+echo "WEBVIEW $(page 'navigator.userAgent')"
+echo "COLOUR $(page '(async()=>{const bar=Capacitor.Plugins.StatusBar;const before=await bar.getInfo();await bar.setBackgroundColor({color:"#123456"}).catch(String);const after=await bar.getInfo();return [before.color,after.color,typeof Capacitor.isNativePlatform,Capacitor.getPlatform()]})()')"
+[ "$LIVE" = "true" ] || { adb logcat -d | grep -i "chromium\|Console" | tail -30; exit 1; }
+
 # A link inside the app, then the phone's Back button.
 tap() { # A real touch: Android ignores Back for pages that no touch has opened.
   local box
