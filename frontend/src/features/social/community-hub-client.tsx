@@ -19,6 +19,7 @@ import {
   fetchMyStudyGroups,
   fetchWeeklyLeaderboard,
   joinStudyGroupByCode,
+  leaveStudyGroup,
   reportSocialContent,
   updateLeaderboardOptIn,
 } from "@/lib/api-client";
@@ -208,6 +209,22 @@ export function CommunityHubClient({
       );
     } catch {
       setError(isBn ? "রিপোর্ট পাঠানো যায়নি।" : "Could not submit report.");
+    }
+  }
+
+  async function handleLeaveGroup(groupId: string, name: string) {
+    setError(null);
+    setNotice(null);
+    try {
+      await leaveStudyGroup(accessToken, groupId);
+      setGroups((prev) => prev.filter((g) => g.id !== groupId));
+      setNotice(
+        isBn
+          ? `"${name}" স্টাডি গ্রুপ ছেড়ে এসেছেন।`
+          : `Left study group "${name}".`,
+      );
+    } catch {
+      setError(isBn ? "গ্রুপ ছাড়া যায়নি।" : "Could not leave study group.");
     }
   }
 
@@ -499,6 +516,14 @@ export function CommunityHubClient({
                     <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                       {grp.member_count}/{grp.max_members}
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => handleLeaveGroup(grp.id, grp.name)}
+                      aria-label={`Leave group ${grp.name}`}
+                      className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    >
+                      <span>{isBn ? "ছেড়ে দিন" : "Leave"}</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleReport({ groupId: grp.id })}

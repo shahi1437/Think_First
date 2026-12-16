@@ -7,9 +7,12 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.deps import get_judge0_client
 from app.core.config import Settings, get_settings
+from app.core.database import get_db_manager
 from app.core.errors import AppError
 from app.core.rate_limit import InMemorySlidingWindowRateLimiter
 from app.integrations.judge0.client import Judge0Client
@@ -116,10 +119,52 @@ def _client_ip_key(request: Request) -> str:
     return f"demo-run:{host}"
 
 
-@demo_router.get("/problem", response_model=DemoProblemView)
-async def get_public_demo_problem() -> DemoProblemView:
-    """Return the dedicated public demo problem (sample tests only, zero hidden tests)."""
+async def _load_active_demo_problem(request: Request) -> DemoProblemView:
+    """Load the active demo problem from public.public_demo_problems with safe fallback."""
+    try:
+        db_manager = getattr(request.app.state, "db_manager", None) or get_db_manager()
+        async for session in db_manager.session():
+            row = (
+                (
+                    await session.execute(
+                        text(
+                            """
+                        SELECT slug, title_en, title_bn, prompt_en, prompt_bn,
+                               language_slug, starter_code, sample_tests_json
+                        FROM public.public_demo_problems
+                        WHERE is_active = true
+                        ORDER BY created_at ASC
+                        LIMIT 1
+                        """
+                        )
+                    )
+                )
+                .mappings()
+                .first()
+            )
+            if row is not None:
+                raw_tests = row["sample_tests_json"] or []
+                tests = [DemoSampleTest.model_validate(item) for item in raw_tests]
+                if tests:
+                    return DemoProblemView(
+                        slug=str(row["slug"]),
+                        title_en=str(row["title_en"]),
+                        title_bn=str(row["title_bn"]),
+                        prompt_en=str(row["prompt_en"]),
+                        prompt_bn=str(row["prompt_bn"]),
+                        language_slug=str(row["language_slug"]),
+                        starter_code=str(row["starter_code"]),
+                        sample_tests=tests,
+                    )
+    except (SQLAlchemyError, RuntimeError, ValueError, KeyError, OSError):
+        return PUBLIC_DEMO_PROBLEM
     return PUBLIC_DEMO_PROBLEM
+
+
+@demo_router.get("/problem", response_model=DemoProblemView)
+async def get_public_demo_problem(request: Request) -> DemoProblemView:
+    """Return the dedicated public demo problem (sample tests only, zero hidden tests)."""
+    return await _load_active_demo_problem(request)
 
 
 @demo_router.post("/run", response_model=DemoRunResponse)
@@ -157,10 +202,11 @@ async def run_public_demo_code(
             ),
         )
 
+    demo_problem = await _load_active_demo_problem(request)
     outcomes: list[DemoTestOutcome] = []
     passed_count = 0
 
-    for tc in PUBLIC_DEMO_PROBLEM.sample_tests:
+    for tc in demo_problem.sample_tests:
         result = await judge0.execute_test_case(
             source_code=payload.source_code,
             judge0_language_id=PYTHON_JUDGE0_LANG_ID,
@@ -186,9 +232,9 @@ async def run_public_demo_code(
         )
 
     return DemoRunResponse(
-        passed_all=passed_count == len(PUBLIC_DEMO_PROBLEM.sample_tests),
+        passed_all=passed_count == len(demo_problem.sample_tests),
         passed_count=passed_count,
-        total_count=len(PUBLIC_DEMO_PROBLEM.sample_tests),
+        total_count=len(demo_problem.sample_tests),
         outcomes=outcomes,
         persisted=False,
     )

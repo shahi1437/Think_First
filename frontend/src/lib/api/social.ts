@@ -74,6 +74,22 @@ export async function joinStudyGroupByCode(
   return studyGroupViewSchema.parse(await res.json());
 }
 
+export async function leaveStudyGroup(
+  accessToken: string,
+  groupId: string,
+  baseUrl: string = publicEnv.NEXT_PUBLIC_API_BASE_URL,
+): Promise<void> {
+  const res = await safeFetch(
+    `${baseUrl}/api/v1/social/study-groups/${groupId}/leave`,
+    {
+      method: "POST",
+      headers: authHeaders(accessToken, true),
+      body: JSON.stringify({}),
+    },
+  );
+  if (!res.ok) throw await parseErrorResponse(res);
+}
+
 export async function blockSocialUser(
   accessToken: string,
   targetUserId: string,

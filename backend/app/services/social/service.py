@@ -377,6 +377,50 @@ class SocialService:
 
         return await self._build_group_view(group, requester_id=user.id)
 
+    async def leave_study_group(self, *, user: UserRecord, group_id: UUID) -> dict[str, bool]:
+        """Remove the authenticated learner from a study group (archives if sole owner leaves)."""
+        group = await self._session.get(StudyGroup, group_id)
+        if group is None:
+            raise AppError(
+                status_code=404, code="study_group_not_found", message="Study group not found."
+            )
+        membership = (
+            await self._session.execute(
+                select(StudyGroupMember).where(
+                    StudyGroupMember.group_id == group_id,
+                    StudyGroupMember.user_id == user.id,
+                )
+            )
+        ).scalar_one_or_none()
+        if membership is None:
+            raise AppError(
+                status_code=404,
+                code="study_group_membership_not_found",
+                message="You are not a member of this study group.",
+            )
+        await self._session.execute(
+            delete(StudyGroupMember).where(
+                StudyGroupMember.group_id == group_id,
+                StudyGroupMember.user_id == user.id,
+            )
+        )
+        if group.owner_user_id == user.id:
+            remaining = (
+                await self._session.execute(
+                    select(StudyGroupMember)
+                    .where(StudyGroupMember.group_id == group_id)
+                    .order_by(StudyGroupMember.joined_at.asc())
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            if remaining is None:
+                group.is_archived = True
+            else:
+                group.owner_user_id = remaining.user_id
+                remaining.role = "owner"
+        await self._session.commit()
+        return {"left": True}
+
     async def list_my_study_groups(self, user: UserRecord) -> list[StudyGroupView]:
         rows = (
             await self._session.execute(

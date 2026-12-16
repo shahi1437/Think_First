@@ -77,6 +77,11 @@ AS $$
 DECLARE
     active_owned integer;
 BEGIN
+    PERFORM 1
+    FROM public.profiles
+    WHERE id = NEW.owner_user_id
+    FOR UPDATE;
+
     SELECT COUNT(*) INTO active_owned
     FROM public.study_groups
     WHERE owner_user_id = NEW.owner_user_id
@@ -106,7 +111,8 @@ DECLARE
 BEGIN
     SELECT max_members INTO allowed_max
     FROM public.study_groups
-    WHERE id = NEW.group_id;
+    WHERE id = NEW.group_id
+    FOR UPDATE;
 
     SELECT COUNT(*) INTO current_members
     FROM public.study_group_members
@@ -220,27 +226,39 @@ CREATE POLICY social_privacy_settings_own ON public.social_privacy_settings
     USING ((SELECT auth.uid()) = user_id)
     WITH CHECK ((SELECT auth.uid()) = user_id);
 
+-- RLS helper avoiding self-referential policy recursion on study_group_members
+CREATE OR REPLACE FUNCTION public.is_study_group_member(
+    p_group_id uuid,
+    p_user_id uuid
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.study_group_members m
+        WHERE m.group_id = p_group_id
+          AND m.user_id = p_user_id
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.is_study_group_member(uuid, uuid)
+    FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_study_group_member(uuid, uuid)
+    TO authenticated, service_role;
+
 DROP POLICY IF EXISTS study_group_members_read_own_groups ON public.study_group_members;
 CREATE POLICY study_group_members_read_own_groups ON public.study_group_members
     FOR SELECT TO authenticated
-    USING (
-        EXISTS (
-            SELECT 1 FROM public.study_group_members m
-            WHERE m.group_id = study_group_members.group_id
-              AND m.user_id = (SELECT auth.uid())
-        )
-    );
+    USING (public.is_study_group_member(study_group_members.group_id, (SELECT auth.uid())));
 
 DROP POLICY IF EXISTS study_groups_read_member ON public.study_groups;
 CREATE POLICY study_groups_read_member ON public.study_groups
     FOR SELECT TO authenticated
-    USING (
-        EXISTS (
-            SELECT 1 FROM public.study_group_members m
-            WHERE m.group_id = study_groups.id
-              AND m.user_id = (SELECT auth.uid())
-        )
-    );
+    USING (public.is_study_group_member(study_groups.id, (SELECT auth.uid())));
 
 DROP POLICY IF EXISTS social_blocks_own ON public.social_blocks;
 CREATE POLICY social_blocks_own ON public.social_blocks

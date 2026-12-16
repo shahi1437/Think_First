@@ -80,6 +80,16 @@ async def join_study_group(
     return await service.join_study_group(user=user, invite_code=payload.invite_code)
 
 
+@social_router.post("/study-groups/{group_id}/leave")
+async def leave_study_group(
+    group_id: UUID,
+    user: UserRecord = Depends(_ANY_ROLE),
+    service: SocialService = Depends(get_social_service),
+) -> dict[str, bool]:
+    """Leave a study group (transfers ownership or archives if empty)."""
+    return await service.leave_study_group(user=user, group_id=group_id)
+
+
 @social_router.post("/blocks", status_code=status.HTTP_201_CREATED)
 async def block_social_user(
     payload: SocialBlockRequest,

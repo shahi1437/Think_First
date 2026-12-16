@@ -449,11 +449,13 @@ def get_notification_service(
     notification_repo: NotificationRepository = Depends(get_notification_repository),
     classroom_repo: ClassroomRepository = Depends(get_classroom_repository),
     growth_repo: GrowthRepository = Depends(get_growth_repository),
+    push_service: PushNotificationService = Depends(get_push_notification_service),
 ) -> NotificationService:
     return NotificationService(
         notification_repo=notification_repo,
         classroom_repo=classroom_repo,
         growth_repo=growth_repo,
+        push_service=push_service,
     )
 
 
