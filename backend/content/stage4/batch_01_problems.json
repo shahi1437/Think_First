@@ -1,0 +1,442 @@
+{
+  "problems": [
+    {
+      "slug": "tea-stall-total-bill",
+      "title": "Tea Stall Total Bill",
+      "statement_md": "## English\nA neighborhood tea stall sells **milk tea** for `15` taka per cup and **biscuits** for `10` taka per packet.\nGiven two non-negative integers `cups` and `packets` on separate lines, print the total bill in taka.\n\n**Hints:**\n- Read two integers using `int(input())`.\n- Multiply `cups` by `15` and `packets` by `10`, then add them.\n\n---\n\n## বাংলা\nপাড়ার একটি চায়ের দোকানে প্রতি কাপ **দুধ চা** `15` টাকা এবং প্রতি প্যাকেট **বিস্কুট** `10` টাকা।\nদুই লাইনে দুটি অঋণাত্মক পূর্ণসংখ্যা `cups` ও `packets` দেওয়া থাকবে। মোট বিল (টাকায়) প্রিন্ট করো।\n\n**ইঙ্গিত:**\n- `int(input())` দিয়ে দুটি সংখ্যা পড়ো।\n- `cups * 15 + packets * 10` হিসাব করে প্রিন্ট করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": ["arithmetic", "variables", "input_output"],
+      "skills": ["variables", "input_output"],
+      "prerequisites": ["programming_basics"],
+      "learning_objectives": [
+        "Read multiple integer inputs from standard input",
+        "Compute a linear total using integer variables and arithmetic"
+      ],
+      "examples": [
+        {
+          "input": "2\n3\n",
+          "output": "60",
+          "explanation": "2 * 15 + 3 * 10 = 30 + 30 = 60 taka. (২ কাপ চা ৩০ টাকা + ৩ প্যাকেট বিস্কুট ৩০ টাকা = ৬০ টাকা।)"
+        },
+        {
+          "input": "0\n4\n",
+          "output": "40",
+          "explanation": "0 cups of tea and 4 biscuit packets cost 40 taka."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "cups = int(input())\npackets = int(input())\n# Print the total bill in taka\n",
+          "reference_solution": "cups = int(input())\npackets = int(input())\nprint(cups * 15 + packets * 10)\n"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "two_cups_three_packets", "input_data": "2\n3\n", "expected_output": "60", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "zero_tea_only_biscuits", "input_data": "0\n4\n", "expected_output": "40", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "zero_order", "input_data": "0\n0\n", "expected_output": "0", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "only_tea", "input_data": "5\n0\n", "expected_output": "75", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "group_order", "input_data": "12\n7\n", "expected_output": "250", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "large_order", "input_data": "100\n50\n", "expected_output": "2000", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "rickshaw-fare-estimator",
+      "title": "Rickshaw Fare Estimator",
+      "statement_md": "## English\nA local rickshaw charges a **base fare of `30` taka** for any trip up to `2` km. For every additional km beyond `2` km, it charges `12` taka per km.\nGiven a positive integer `distance_km`, print the total fare in taka.\n\n**Hints:**\n- If `distance_km <= 2`, the fare is always `30`.\n- Otherwise, add `(distance_km - 2) * 12` to `30`.\n\n---\n\n## বাংলা\nএকটি রিকশার **সর্বনিম্ন ভাড়া `30` টাকা** (সর্বোচ্চ `2` কিমি পর্যন্ত)। `2` কিমির বেশি হলে প্রতি অতিরিক্ত কিমির জন্য `12` টাকা করে যোগ হয়।\nএকটি ধনাত্মক পূর্ণসংখ্যা `distance_km` দেওয়া থাকলে মোট ভাড়া (টাকায়) প্রিন্ট করো।\n\n**ইঙ্গিত:**\n- `distance_km <= 2` হলে ভাড়া সবসময় `30`।\n- নাহলে `30 + (distance_km - 2) * 12` হিসাব করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": ["conditions", "branching"],
+      "skills": ["conditions"],
+      "prerequisites": ["variables", "input_output"],
+      "learning_objectives": [
+        "Apply conditional branching with a clear boundary threshold",
+        "Avoid charging extra rate on the included base distance"
+      ],
+      "examples": [
+        {
+          "input": "2\n",
+          "output": "30",
+          "explanation": "2 km is within the base fare limit, so total fare is 30 taka."
+        },
+        {
+          "input": "5\n",
+          "output": "66",
+          "explanation": "30 + (5 - 2) * 12 = 30 + 36 = 66 taka. (৩ কিমি অতিরিক্ত = ৩৬ টাকা, মোট ৬৬ টাকা।)"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "distance_km = int(input())\n# Compute and print the rickshaw fare\n",
+          "reference_solution": "distance_km = int(input())\nif distance_km <= 2:\n    print(30)\nelse:\n    print(30 + (distance_km - 2) * 12)\n"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "exact_base_boundary", "input_data": "2\n", "expected_output": "30", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "five_km_trip", "input_data": "5\n", "expected_output": "66", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "short_one_km", "input_data": "1\n", "expected_output": "30", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "just_above_base", "input_data": "3\n", "expected_output": "42", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "ten_km_trip", "input_data": "10\n", "expected_output": "126", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "twenty_five_km", "input_data": "25\n", "expected_output": "306", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "cricket-over-run-counter",
+      "title": "Cricket Over Run Counter",
+      "statement_md": "## English\nYou are given the runs scored on each ball of a cricket over (space-separated non-negative integers on one line).\nPrint two integers separated by a space: the **total runs** and the **number of dot balls** (balls with `0` runs).\n\n**Hints:**\n- Split the line with `list(map(int, input().split()))`.\n- Loop through each ball, add to `total`, and increment `dots` when `r == 0`.\n\n---\n\n## বাংলা\nএকটি ক্রিকেট ওভারের প্রতিটি বলে হওয়া রান এক লাইনে স্পেস দিয়ে আলাদা করা পূর্ণসংখ্যা হিসেবে দেওয়া আছে।\nস্পেস দিয়ে আলাদা করে দুটি সংখ্যা প্রিন্ট করো: **মোট রান** এবং **ডট বলের সংখ্যা** (যে বলগুলোতে `0` রান হয়েছে)।\n\n**ইঙ্গিত:**\n- `list(map(int, input().split()))` দিয়ে সব বলের রান পড়ো।\n- লুপ চালিয়ে মোট রান যোগ করো এবং `r == 0` হলে ডট বল গুনো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": ["loops", "counting"],
+      "skills": ["loops"],
+      "prerequisites": ["variables", "conditions"],
+      "learning_objectives": [
+        "Iterate over a list of integers parsed from a single line",
+        "Maintain two accumulators (sum and conditional count) in one pass"
+      ],
+      "examples": [
+        {
+          "input": "0 4 1 0 6 2\n",
+          "output": "13 2",
+          "explanation": "Total runs = 0+4+1+0+6+2 = 13, and there are 2 dot balls (zeros)."
+        },
+        {
+          "input": "0 0 0 0 0 0\n",
+          "output": "0 6",
+          "explanation": "A maiden over: 0 total runs and 6 dot balls."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "balls = list(map(int, input().split()))\n# Print: total_runs dot_balls\n",
+          "reference_solution": "balls = list(map(int, input().split()))\ntotal = 0\ndots = 0\nfor runs in balls:\n    total += runs\n    if runs == 0:\n        dots += 1\nprint(total, dots)\n"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "mixed_over", "input_data": "0 4 1 0 6 2\n", "expected_output": "13 2", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "maiden_over", "input_data": "0 0 0 0 0 0\n", "expected_output": "0 6", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "no_dots_big_over", "input_data": "4 6 4 6 4 6\n", "expected_output": "30 0", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "extra_ball_over", "input_data": "1 0 2 0 1 4 0\n", "expected_output": "8 3", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "single_ball", "input_data": "0\n", "expected_output": "0 1", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "single_six", "input_data": "6\n", "expected_output": "6 0", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "debug-school-pass-threshold",
+      "title": "Debug: School Pass & Honor Threshold",
+      "statement_md": "## English\nA school exam has the following grade rules for an integer score (`0` to `100`):\n- `score >= 80`: print `A+`\n- `score >= 40`: print `Pass`\n- Otherwise: print `Fail`\n\nThe starter code has **two boundary/ordering bugs**. Find and fix them without rewriting from scratch.\n\n**Hints:**\n- What happens when `score` is exactly `80` or `40`?\n- Check the order of `if` and `elif` branches carefully!\n\n---\n\n## বাংলা\nএকটি স্কুল পরীক্ষায় পূর্ণসংখ্যা নম্বর (`0` থেকে `100`) অনুযায়ী ফলাফলের নিয়ম:\n- `score >= 80` হলে `A+` প্রিন্ট করবে\n- `score >= 40` হলে `Pass` প্রিন্ট করবে\n- নাহলে `Fail` প্রিন্ট করবে\n\nস্টার্টার কোডে **দুটি বাউন্ডারি/অর্ডার বাগ** আছে। সেগুলো খুঁজে বের করে ঠিক করো।\n\n**ইঙ্গিত:**\n- নম্বর ঠিক `80` বা `40` হলে কোড কী প্রিন্ট করছে দেখো।\n- `if` ও `elif`-এর ক্রম (order) ঠিক আছে কি না যাচাই করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "debugging",
+      "topics": ["conditions", "debugging"],
+      "skills": ["conditions", "debugging_basics"],
+      "prerequisites": ["conditions"],
+      "learning_objectives": [
+        "Spot shadowed conditional branches caused by wrong condition ordering",
+        "Fix strict vs inclusive inequality boundaries (> vs >=)"
+      ],
+      "examples": [
+        {
+          "input": "80\n",
+          "output": "A+",
+          "explanation": "80 meets the >= 80 threshold for A+."
+        },
+        {
+          "input": "40\n",
+          "output": "Pass",
+          "explanation": "40 meets the >= 40 passing mark."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "score = int(input())\nif score > 40:\n    print('Pass')\nelif score > 80:\n    print('A+')\nelse:\n    print('Fail')\n",
+          "buggy_starter_code": "score = int(input())\nif score > 40:\n    print('Pass')\nelif score > 80:\n    print('A+')\nelse:\n    print('Fail')\n",
+          "debugging_prompt": "Test with 80, 95, and 40. Why does 95 print 'Pass' and 40 print 'Fail'?",
+          "reference_solution": "score = int(input())\nif score >= 80:\n    print('A+')\nelif score >= 40:\n    print('Pass')\nelse:\n    print('Fail')\n",
+          "expected_bug_summary": "Checks > 40 before > 80 (shadowing A+) and uses strict > instead of >= on boundaries 80 and 40.",
+          "expected_failure_category": "wrong_condition_order_and_boundary"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "exact_a_plus", "input_data": "80\n", "expected_output": "A+", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "exact_pass", "input_data": "40\n", "expected_output": "Pass", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "high_a_plus", "input_data": "95\n", "expected_output": "A+", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "just_below_a_plus", "input_data": "79\n", "expected_output": "Pass", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "just_below_pass", "input_data": "39\n", "expected_output": "Fail", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "zero_score", "input_data": "0\n", "expected_output": "Fail", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "bus-seat-window-checker",
+      "title": "Bus Seat Window Checker",
+      "statement_md": "## English\nA highway bus has rows of **4 seats** numbered left-to-right starting from `1`:\n- Row 1: `1` (Window), `2` (Aisle), `3` (Aisle), `4` (Window)\n- Row 2: `5` (Window), `6` (Aisle), `7` (Aisle), `8` (Window), and so on.\n\nGiven a list of seat numbers on one line, print `Window` or `Aisle` for each seat on its own line.\n\n**Hints:**\n- Look at `seat % 4`: which remainders correspond to window seats?\n- Seats with `seat % 4 == 1` or `seat % 4 == 0` are window seats.\n\n---\n\n## বাংলা\nএকটি হাইওয়ে বাসের প্রতিটি সারিতে বাম থেকে ডানে **৪টি করে সিট** আছে (`1` থেকে শুরু):\n- সারি ১: `1` (Window), `2` (Aisle), `3` (Aisle), `4` (Window)\n- সারি ২: `5` (Window), `6` (Aisle), `7` (Aisle), `8` (Window), এভাবে চলতে থাকবে।\n\nএক লাইনে কয়েকটি সিট নম্বর দেওয়া থাকবে। প্রতিটি সিটের জন্য আলাদা লাইনে `Window` অথবা `Aisle` প্রিন্ট করো।\n\n**ইঙ্গিত:**\n- `seat % 4`-এর ভাগশেষ দেখো: `1` বা `0` হলে সেটি জানালার পাশের (`Window`) সিট।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": ["modulo", "indexing", "conditions"],
+      "skills": ["indexing", "conditions"],
+      "prerequisites": ["conditions", "loops"],
+      "learning_objectives": [
+        "Use modulo arithmetic to map 1-based positions to repeating row slots",
+        "Process multiple queries cleanly in a loop"
+      ],
+      "examples": [
+        {
+          "input": "1 2 4 7\n",
+          "output": "Window\nAisle\nWindow\nAisle",
+          "explanation": "1 and 4 are on row edges (Window); 2 and 7 are inner seats (Aisle)."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "seats = list(map(int, input().split()))\n# Print Window or Aisle for each seat\n",
+          "reference_solution": "seats = list(map(int, input().split()))\nfor s in seats:\n    rem = s % 4\n    if rem == 1 or rem == 0:\n        print('Window')\n    else:\n        print('Aisle')\n"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "sample_four_seats", "input_data": "1 2 4 7\n", "expected_output": "Window\nAisle\nWindow\nAisle", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "second_row_all", "input_data": "5 6 7 8\n", "expected_output": "Window\nAisle\nAisle\nWindow", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "single_window", "input_data": "40\n", "expected_output": "Window", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "single_aisle", "input_data": "19\n", "expected_output": "Aisle", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "last_row_seats", "input_data": "37 38 39 40\n", "expected_output": "Window\nAisle\nAisle\nWindow", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "mixed_high_numbers", "input_data": "100 101 102 103\n", "expected_output": "Window\nWindow\nAisle\nAisle", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "taka-note-breakdown",
+      "title": "Minimum Taka Notes Breakdown",
+      "statement_md": "## English\nUsing standard Bangladeshi taka notes `[500, 100, 50, 20, 10, 5, 2, 1]`, find the **minimum total number of notes/coins** needed to make an exact non-negative amount `N`.\nPrint a single integer: the minimum number of notes.\n\n**Hints:**\n- Because each denomination cleanly greedily reduces `N`, iterate from `500` down to `1`.\n- Add `N // note` to your count and update `N = N % note`.\n\n---\n\n## বাংলা\nবাংলাদেশের প্রচলিত টাকার নোট ও কয়েন `[500, 100, 50, 20, 10, 5, 2, 1]` ব্যবহার করে একটি অঋণাত্মক পরিমাণ `N` টাকা বানাতে **সর্বনিম্ন মোট কতটি নোট/কয়েন** লাগবে তা বের করো।\nশুধু সর্বনিম্ন সংখ্যাটি প্রিন্ট করো।\n\n**ইঙ্গিত:**\n- `500` থেকে `1` পর্যন্ত বড় থেকে ছোট নোট ধরে এগোও।\n- প্রতি ধাপে `N // note` যোগ করো এবং `N = N % note` দিয়ে অবশিষ্ট টাকা আপডেট করো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": ["greedy", "loops", "arithmetic"],
+      "skills": ["loops", "variables"],
+      "prerequisites": ["variables", "loops"],
+      "learning_objectives": [
+        "Use integer division (//) and remainder (%) in a loop over denominations",
+        "Handle zero and exact-denomination edge cases cleanly"
+      ],
+      "examples": [
+        {
+          "input": "675\n",
+          "output": "5",
+          "explanation": "500 + 100 + 50 + 20 + 5 = 675 -> 5 notes."
+        },
+        {
+          "input": "0\n",
+          "output": "0",
+          "explanation": "0 taka needs 0 notes."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "amount = int(input())\nnotes = [500, 100, 50, 20, 10, 5, 2, 1]\n# Print minimum number of notes\n",
+          "reference_solution": "amount = int(input())\nnotes = [500, 100, 50, 20, 10, 5, 2, 1]\ncount = 0\nfor n in notes:\n    count += amount // n\n    amount %= n\nprint(count)\n"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "mixed_675", "input_data": "675\n", "expected_output": "5", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "zero_amount", "input_data": "0\n", "expected_output": "0", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "exact_500", "input_data": "500\n", "expected_output": "1", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "small_coins_9", "input_data": "9\n", "expected_output": "3", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "amount_999", "input_data": "999\n", "expected_output": "11", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "large_2347", "input_data": "2347\n", "expected_output": "11", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "debug-attendance-streak",
+      "title": "Debug: Longest Present Streak",
+      "statement_md": "## English\nA student's daily attendance record is given as a space-separated sequence of `P` (Present) and `A` (Absent).\nWe want to print the length of the **longest consecutive streak of `P`**.\n\nThe starter code has a subtle bug when the longest streak ends at the **very last day** (or resets incorrectly). Find and fix it!\n\n**Hints:**\n- Trace the code on `A P P P` step by step.\n- When does `best` get updated in the starter code?\n\n---\n\n## বাংলা\nএকজন শিক্ষার্থীর প্রতিদিনের উপস্থিতি এক লাইনে স্পেস দিয়ে আলাদা করে `P` (উপস্থিত) এবং `A` (অনুপস্থিত) হিসেবে দেওয়া আছে।\n**টানা সর্বোচ্চ কত দিন `P` ছিল** তা প্রিন্ট করতে হবে।\n\nস্টার্টার কোডে একটি সূক্ষ্ম বাগ আছে—সর্বোচ্চ টানা `P` যদি **একদম শেষ দিনে** শেষ হয় তাহলে এটি ভুল উত্তর দেয়। বাগটি খুঁজে ঠিক করো।\n\n**ইঙ্গিত:**\n- `A P P P` ইনপুট দিয়ে কোডটি লাইন বাই লাইন ট্রেস করো।\n- `best` ভ্যারিয়েবল কখন আপডেট হচ্ছে দেখো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "debugging",
+      "topics": ["loops", "streaks", "debugging"],
+      "skills": ["loops", "debugging_basics"],
+      "prerequisites": ["loops"],
+      "learning_objectives": [
+        "Trace loop state at the end of input to catch trailing-streak bugs",
+        "Update running maximum inside the active branch or after loop exit"
+      ],
+      "examples": [
+        {
+          "input": "P P A P P P\n",
+          "output": "3",
+          "explanation": "The longest consecutive run of P is 3 at the end."
+        },
+        {
+          "input": "A A A\n",
+          "output": "0",
+          "explanation": "No P days at all -> longest streak is 0."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "days = input().split()\ncur = 0\nbest = 0\nfor d in days:\n    if d == 'P':\n        cur += 1\n    else:\n        if cur > best:\n            best = cur\n        cur = 0\nprint(best)\n",
+          "buggy_starter_code": "days = input().split()\ncur = 0\nbest = 0\nfor d in days:\n    if d == 'P':\n        cur += 1\n    else:\n        if cur > best:\n            best = cur\n        cur = 0\nprint(best)\n",
+          "debugging_prompt": "Run with 'P P A P P P'. Why does it print 2 instead of 3?",
+          "reference_solution": "days = input().split()\ncur = 0\nbest = 0\nfor d in days:\n    if d == 'P':\n        cur += 1\n        if cur > best:\n            best = cur\n    else:\n        cur = 0\nprint(best)\n",
+          "expected_bug_summary": "Only updates best inside the else branch when encountering 'A', missing any streak that reaches the end of the list.",
+          "expected_failure_category": "missing_trailing_loop_update"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "trailing_longest", "input_data": "P P A P P P\n", "expected_output": "3", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "all_absent", "input_data": "A A A\n", "expected_output": "0", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "all_present", "input_data": "P P P P P\n", "expected_output": "5", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "middle_longest", "input_data": "A P P P P A P\n", "expected_output": "4", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "single_present", "input_data": "P\n", "expected_output": "1", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "alternating", "input_data": "P A P A P A P\n", "expected_output": "1", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "library-fine-calculator",
+      "title": "Tiered Library Late Fine",
+      "statement_md": "## English\nA university library calculates overdue fines per book by **progressive tiers** based on `days_late`:\n- Days `1` to `5`: `2` taka/day\n- Days `6` to `10`: `5` taka/day\n- Days `11` and above: `10` taka/day\n- If `days_late <= 0`: `0` taka\n\nGiven an integer `N` followed by `N` lines each containing `days_late` for one book, write a helper function `book_fine(days)` and print the **total fine across all `N` books**.\n\n**Hints:**\n- For `days = 7`, the first 5 days cost `5 * 2 = 10` and the next 2 days cost `2 * 5 = 10`, total `20`.\n- Keep `book_fine(days)` pure and sum its return values.\n\n---\n\n## বাংলা\nএকটি বিশ্ববিদ্যালয়ের লাইব্রেরিতে বই ফেরত দিতে দেরি হলে ধাপ অনুযায়ী (`days_late`) জরিমানা ধরা হয়:\n- `1` থেকে `5` দিন: প্রতিদিন `2` টাকা\n- `6` থেকে `10` দিন: প্রতিদিন `5` টাকা\n- `11` দিন বা তার বেশি: প্রতিদিন `10` টাকা\n- `days_late <= 0` হলে: `0` টাকা\n\nপ্রথম লাইনে বইয়ের সংখ্যা `N` এবং পরের `N` লাইনে প্রতিটি বইয়ের `days_late` দেওয়া থাকবে। `book_fine(days)` ফাংশন লিখে সব বইয়ের **মোট জরিমানা** প্রিন্ট করো।\n\n**ইঙ্গিত:**\n- `7` দিন দেরি হলে প্রথম ৫ দিন `5 * 2 = 10` এবং পরের ২ দিন `2 * 5 = 10`, মোট `20` টাকা।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": ["functions", "tiered_rates", "conditions"],
+      "skills": ["functions", "conditions"],
+      "prerequisites": ["conditions", "loops", "functions"],
+      "learning_objectives": [
+        "Encapsulate tiered calculation logic in a reusable pure function",
+        "Compute marginal tier amounts instead of multiplying the whole total by the top tier"
+      ],
+      "examples": [
+        {
+          "input": "2\n7\n0\n",
+          "output": "20",
+          "explanation": "Book 1: 5*2 + 2*5 = 20. Book 2: 0. Total = 20."
+        },
+        {
+          "input": "1\n12\n",
+          "output": "55",
+          "explanation": "5*2 + 5*5 + 2*10 = 10 + 25 + 20 = 55."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "def book_fine(days: int) -> int:\n    # Return fine for one book\n    return 0\n\nn = int(input())\ntotal = 0\nfor _ in range(n):\n    total += book_fine(int(input()))\nprint(total)\n",
+          "reference_solution": "def book_fine(days: int) -> int:\n    if days <= 0:\n        return 0\n    if days <= 5:\n        return days * 2\n    if days <= 10:\n        return 5 * 2 + (days - 5) * 5\n    return 5 * 2 + 5 * 5 + (days - 10) * 10\n\nn = int(input())\ntotal = 0\nfor _ in range(n):\n    total += book_fine(int(input()))\nprint(total)\n"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "two_books_tier2_and_zero", "input_data": "2\n7\n0\n", "expected_output": "20", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "single_book_tier3", "input_data": "1\n12\n", "expected_output": "55", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "exact_boundaries", "input_data": "3\n5\n10\n11\n", "expected_output": "90", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "negative_and_zero", "input_data": "2\n-3\n0\n", "expected_output": "0", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "zero_books", "input_data": "0\n", "expected_output": "0", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "five_books_mixed", "input_data": "5\n1\n6\n10\n15\n20\n", "expected_output": "272", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "bus-stop-peak-crowd",
+      "title": "Bus Stop Peak Passenger Count",
+      "statement_md": "## English\nA city bus starts empty (`0` passengers) and visits `N` stops. At each stop `i`, `off` passengers get off first, and then `on` passengers board.\nGiven `N` on the first line, followed by `N` lines each with two integers `off on`, print two integers separated by a space:\n1. The **maximum number of passengers** on the bus after any stop.\n2. The **1-based stop number** where that maximum was **first** reached (if the maximum is `0`, print `0 0`).\n\n**Hints:**\n- Track `current = current - off + on` at each stop `1..N`.\n- Update `best` and `best_stop` ONLY when `current > best` (strict `>`) so ties keep the first stop.\n\n---\n\n## বাংলা\nএকটি সিটি বাস খালি (`0` যাত্রী) অবস্থায় যাত্রা শুরু করে `N`টি স্টপেজে থামে। প্রতিটি স্টপেজে প্রথমে `off` জন যাত্রী নামে, এরপর `on` জন যাত্রী ওঠে।\nপ্রথম লাইনে `N` এবং পরের `N` লাইনে `off on` দেওয়া থাকবে। স্পেস দিয়ে দুটি সংখ্যা প্রিন্ট করো:\n১. যেকোনো স্টপেজের পর বাসে **সর্বোচ্চ কতজন যাত্রী** ছিল।\n২. প্রথম কোন স্টপেজে (`1` থেকে শুরু) সেই সর্বোচ্চ সংখ্যা পৌঁছায় (সর্বোচ্চ `0` হলে `0 0` প্রিন্ট করো)।\n\n**ইঙ্গিত:**\n- প্রতি স্টপেজে `current = current - off + on` হিসাব করো।\n- সমান হলে প্রথম স্টপেজ রাখতে শুধু `current > best` হলেই আপডেট করো।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": ["prefix_sum", "indexing", "loops"],
+      "skills": ["indexing", "loops"],
+      "prerequisites": ["loops", "indexing"],
+      "learning_objectives": [
+        "Simulate a running balance across sequential events",
+        "Preserve earliest-index tie-breaking using strict greater-than comparison"
+      ],
+      "examples": [
+        {
+          "input": "4\n0 10\n3 8\n5 5\n10 2\n",
+          "output": "15 2",
+          "explanation": "Counts after stops 1..4: 10, 15, 15, 7. Max is 15, first reached at stop 2."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "n = int(input())\n# Print: max_passengers first_peak_stop\n",
+          "reference_solution": "n = int(input())\ncurrent = 0\nbest = 0\nbest_stop = 0\nfor stop in range(1, n + 1):\n    off, on = map(int, input().split())\n    current = current - off + on\n    if current > best:\n        best = current\n        best_stop = stop\nprint(best, best_stop)\n"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "tie_at_stop_2_and_3", "input_data": "4\n0 10\n3 8\n5 5\n10 2\n", "expected_output": "15 2", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "empty_bus_all_stops", "input_data": "2\n0 0\n0 0\n", "expected_output": "0 0", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "peak_at_first_stop", "input_data": "3\n0 25\n10 2\n5 1\n", "expected_output": "25 1", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "peak_at_last_stop", "input_data": "3\n0 5\n2 4\n1 10\n", "expected_output": "16 3", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "empty_then_refill", "input_data": "4\n0 12\n12 0\n0 12\n2 5\n", "expected_output": "15 4", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "single_stop", "input_data": "1\n0 7\n", "expected_output": "7 1", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "train-platform-conflict-count",
+      "title": "Minimum Train Platforms Needed",
+      "statement_md": "## English\nAt Kamalapur station, `N` trains have arrival and departure times in minutes from midnight (`0 <= arrival < departure <= 1440`).\nIf one train departs at minute `t` and another arrives at minute `t`, they **can share** the same platform (`departure <= arrival` does NOT conflict).\n\nGiven `N` on the first line, followed by `N` lines of `arrival departure`, print the **minimum number of platforms** required so no train ever waits.\n\n**Hints:**\n- Sort all arrival times and all departure times separately, OR use a sweep-line of events `(time, type)` where departures at time `t` are processed **before** arrivals at time `t`.\n- Track the maximum concurrent trains at any moment.\n\n---\n\n## বাংলা\nকমলাপুর স্টেশনে `N`টি ট্রেনের আগমন (`arrival`) ও প্রস্থান (`departure`) সময় মিনিটে দেওয়া আছে (`0 <= arrival < departure <= 1440`)।\nএকটি ট্রেন `t` মিনিটে চলে গেলে এবং অন্য ট্রেন ঠিক `t` মিনিটে এলে তারা **একই প্ল্যাটফর্ম ব্যবহার করতে পারবে** (`departure <= arrival` হলে সংঘর্ষ নেই)।\n\nপ্রথম লাইনে `N` এবং পরের `N` লাইনে `arrival departure` দেওয়া থাকবে। কোনো ট্রেনকে অপেক্ষা করতে না হলে **সর্বনিম্ন কতটি প্ল্যাটফর্ম** লাগবে তা প্রিন্ট করো।\n\n**ইঙ্গিত:**\n- সব আগমন ও প্রস্থান ইভেন্ট সময় অনুযায়ী সাজাও (একই সময়ে প্রস্থানকে আগমনের আগে ধরো)।\n- যেকোনো মুহূর্তে একসাথে সর্বোচ্চ যতগুলো ট্রেন স্টেশনে আছে, সেটিই উত্তর।",
+      "difficulty": "advanced",
+      "track_slug": "advanced",
+      "mode": "coding",
+      "topics": ["sorting", "sweep_line", "intervals"],
+      "skills": ["functions", "indexing", "loops"],
+      "prerequisites": ["functions", "indexing", "loops"],
+      "learning_objectives": [
+        "Model interval overlap concurrency with a sweep-line event sort",
+        "Handle exact boundary departure-equals-arrival cleanly without off-by-one conflicts"
+      ],
+      "examples": [
+        {
+          "input": "3\n60 120\n90 150\n120 180\n",
+          "output": "2",
+          "explanation": "Train 1 leaves at 120 when Train 3 arrives, so they reuse a platform; max concurrent is 2."
+        },
+        {
+          "input": "3\n10 50\n20 60\n30 70\n",
+          "output": "3",
+          "explanation": "All three trains overlap between minutes 30 and 50."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "def min_platforms(schedules: list[tuple[int, int]]) -> int:\n    # Return minimum platforms needed\n    return 0\n\nn = int(input())\nschedules = [tuple(map(int, input().split())) for _ in range(n)]\nprint(min_platforms(schedules))\n",
+          "reference_solution": "def min_platforms(schedules: list[tuple[int, int]]) -> int:\n    events: list[tuple[int, int]] = []\n    for arr, dep in schedules:\n        events.append((arr, 1))\n        events.append((dep, -1))\n    # Sort by time; -1 (departure) sorts before +1 (arrival) at the same minute\n    events.sort()\n    cur = 0\n    best = 0\n    for _, delta in events:\n        cur += delta\n        if cur > best:\n            best = cur\n    return best\n\nn = int(input())\nschedules = []\nfor _ in range(n):\n    a, d = map(int, input().split())\n    schedules.append((a, d))\nprint(min_platforms(schedules))\n"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "touching_boundary_reuse", "input_data": "3\n60 120\n90 150\n120 180\n", "expected_output": "2", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "all_three_overlap", "input_data": "3\n10 50\n20 60\n30 70\n", "expected_output": "3", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "zero_trains", "input_data": "0\n", "expected_output": "0", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "back_to_back_chain", "input_data": "4\n10 20\n20 30\n30 40\n40 50\n", "expected_output": "1", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "unsorted_input_nested", "input_data": "4\n100 500\n200 300\n150 250\n220 240\n", "expected_output": "4", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "same_arrival_and_departure_mix", "input_data": "5\n10 30\n10 20\n20 40\n30 50\n25 35\n", "expected_output": "3", "is_hidden": true, "weight": 1}
+      ]
+    }
+  ]
+}
