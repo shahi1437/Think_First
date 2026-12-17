@@ -1,4 +1,10 @@
 import {
+  parseLocale,
+  TF_LANG_COOKIE,
+  translateErrorCode,
+  type Locale,
+} from "@/i18n";
+import {
   clearRequestWaking,
   reportRequestWaking,
 } from "@/lib/api/cold-start-store";
@@ -18,13 +24,26 @@ export class ApiClientError extends Error {
   }
 }
 
+function getActiveBrowserLocale(): Locale {
+  if (typeof document === "undefined") return "en";
+  const match = document.cookie
+    .split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith(`${TF_LANG_COOKIE}=`));
+  if (!match) return "en";
+  return parseLocale(decodeURIComponent(match.slice(TF_LANG_COOKIE.length + 1))) ?? "en";
+}
+
 export class BackendUnavailableError extends Error {
   readonly code = "BACKEND_UNAVAILABLE";
 
-  constructor(
-    message = "Unable to connect to the Think_First learning service right now. Please try again in a moment.",
-  ) {
-    super(message);
+  constructor(message?: string) {
+    const resolved =
+      message ??
+      (getActiveBrowserLocale() === "bn"
+        ? translateErrorCode("bn", "BACKEND_UNAVAILABLE")
+        : "Unable to connect to the Think_First learning service right now. Please try again in a moment.");
+    super(resolved);
     this.name = "BackendUnavailableError";
   }
 }
@@ -595,22 +614,27 @@ export function safeFetch(
 }
 
 export async function parseErrorResponse(response: Response): Promise<ApiClientError> {
+  const locale = getActiveBrowserLocale();
   try {
     const data = (await response.json()) as {
       code?: string;
       message?: string;
     };
-    return new ApiClientError(
-      data.message || `Request failed with HTTP ${response.status}`,
-      response.status,
-      data.code || `HTTP_${response.status}`,
-    );
+    const code = data.code || `HTTP_${response.status}`;
+    const rawMessage = data.message || `Request failed with HTTP ${response.status}`;
+    const message =
+      locale === "bn"
+        ? translateErrorCode("bn", code, rawMessage, response.status)
+        : rawMessage;
+    return new ApiClientError(message, response.status, code);
   } catch {
-    return new ApiClientError(
-      `Request failed with HTTP ${response.status}`,
-      response.status,
-      `HTTP_${response.status}`,
-    );
+    const code = `HTTP_${response.status}`;
+    const rawMessage = `Request failed with HTTP ${response.status}`;
+    const message =
+      locale === "bn"
+        ? translateErrorCode("bn", code, rawMessage, response.status)
+        : rawMessage;
+    return new ApiClientError(message, response.status, code);
   }
 }
 

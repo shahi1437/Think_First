@@ -474,5 +474,22 @@
   "· Max AI hints allowed:": "· সর্বোচ্চ AI হিন্ট:",
   "· Monaco Workspace": "· কোড লেখার জায়গা",
   "· No Hints)": "· হিন্ট নেই)",
-  "→ Current Editor": "→ এখনকার কোড"
+  "→ Current Editor": "→ এখনকার কোড",
+  "Understand": "বোঝো",
+  "Predict": "অনুমান",
+  "Run": "চালান",
+  "Investigate": "খুঁজে দেখো",
+  "Explain": "ব্যাখ্যা",
+  "Fix": "ঠিক করো",
+  "Verify": "যাচাই",
+  "Problem": "সমস্যা",
+  "Editor": "এডিটর",
+  "Results": "ফলাফল",
+  "Solo": "একা",
+  "debugging": "ডিবাগিং",
+  "coding": "কোডিং",
+  "beginner": "শুরুর স্তর",
+  "basic": "মৌলিক",
+  "intermediate": "মাঝারি",
+  "advanced": "উন্নত"
 }
