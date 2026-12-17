@@ -491,5 +491,11 @@
   "beginner": "শুরুর স্তর",
   "basic": "মৌলিক",
   "intermediate": "মাঝারি",
-  "advanced": "উন্নত"
+  "advanced": "উন্নত",
+  "Execution Results": "ফলাফল",
+  "Custom Input": "নিজস্ব ইনপুট",
+  "Solo Challenge (Unlocked)": "একক চ্যালেঞ্জ (খোলা)",
+  "Solo Challenge": "একক চ্যালেঞ্জ",
+  "Submissions": "জমা দেওয়া কোড",
+  "Revisions": "সংস্করণসমূহ"
 }

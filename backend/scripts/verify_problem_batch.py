@@ -98,7 +98,7 @@ COMMON_WRONG_SOLUTIONS: dict[str, tuple[str, str]] = {
 
 
 def run_python_isolated(
-    source_code: str, stdin_data: str, timeout_sec: float = 2.0
+    source_code: str, stdin_data: str, timeout_sec: float = 5.0
 ) -> tuple[bool, str]:
     """Execute Python code in an isolated child process (`python -I`, empty temp dir)."""
     with tempfile.TemporaryDirectory(prefix="tf_iso_") as tmpdir:

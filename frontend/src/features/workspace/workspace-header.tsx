@@ -54,17 +54,17 @@ export function WorkspaceHeader({
   const tx = useTx();
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href="/student/problems"
-            className="tf-btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="tf-btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>{tx("Problems")}</span>
           </Link>
 
-          <h1 className="text-lg font-bold text-slate-900 sm:text-xl">
+          <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 sm:text-xl">
             {problem.title}
           </h1>
 
@@ -81,7 +81,7 @@ export function WorkspaceHeader({
           </Badge>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+        <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600 dark:text-slate-300">
           {executionStatus ? (
             <div className="flex items-center gap-1.5">
               <Badge
@@ -105,7 +105,7 @@ export function WorkspaceHeader({
                   type="button"
                   disabled={refreshingRunnerStatus}
                   onClick={onRefreshRunnerStatus}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                   title={tx("Recheck code execution availability")}
                 >
                   <RefreshCw
@@ -129,16 +129,16 @@ export function WorkspaceHeader({
       {hasAcceptedSubmit ? (
         <div
           role="status"
-          className="tf-celebrate-pop flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-5 py-3.5 text-sm text-emerald-950"
+          className="tf-celebrate-pop flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-5 py-3.5 text-sm text-emerald-950 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-100"
         >
           <div className="flex items-center gap-2.5">
             <CheckCircle2
-              className="h-5 w-5 shrink-0 text-emerald-700"
+              className="h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400"
               aria-hidden="true"
             />
             <div>
               <p className="font-bold">{tx("Accepted! Your solution works.")}</p>
-              <p className="text-emerald-900">
+              <p className="text-emerald-900 dark:text-emerald-200">
                 {transferChallenge?.unlocked &&
                 transferChallenge.latest_attempt?.outcome !==
                   "verified_independent"
@@ -172,7 +172,7 @@ export function WorkspaceHeader({
       {isDebugging ? (
         <nav
           aria-label={tx("Debugging workflow steps")}
-          className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/60 px-4 py-2.5"
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/60 px-4 py-2.5 dark:border-indigo-800/70 dark:bg-indigo-950/40"
         >
           {debuggingSteps.map((step, idx) => (
             <div key={step.label} className="flex items-center gap-1.5 text-xs">
@@ -180,7 +180,7 @@ export function WorkspaceHeader({
                 className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold ${
                   step.done
                     ? "bg-indigo-600 text-white"
-                    : "border border-indigo-300 bg-white text-indigo-700"
+                    : "border border-indigo-300 bg-white text-indigo-700 dark:border-indigo-700 dark:bg-slate-900 dark:text-indigo-300"
                 }`}
               >
                 {idx + 1}
@@ -188,14 +188,14 @@ export function WorkspaceHeader({
               <span
                 className={
                   step.done
-                    ? "font-semibold text-indigo-950"
-                    : "text-indigo-800/80"
+                    ? "font-semibold text-indigo-950 dark:text-indigo-100"
+                    : "text-indigo-800/80 dark:text-indigo-300/90"
                 }
               >
                 {tx(step.label)}
               </span>
               {idx < debuggingSteps.length - 1 ? (
-                <span className="mx-1 text-indigo-300" aria-hidden="true">
+                <span className="mx-1 text-indigo-300 dark:text-indigo-600" aria-hidden="true">
                   →
                 </span>
               ) : null}
@@ -207,7 +207,7 @@ export function WorkspaceHeader({
       <div
         role="tablist"
         aria-label={tx("Workspace panels")}
-        className="grid grid-cols-5 gap-1 rounded-xl border border-slate-200 bg-white p-1 lg:hidden"
+        className="grid grid-cols-5 gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900 lg:hidden"
       >
         {(
           [
@@ -233,7 +233,7 @@ export function WorkspaceHeader({
             className={`truncate rounded-lg px-1.5 py-2 text-[11px] font-semibold transition sm:text-xs ${
               mobileTab === tabKey
                 ? "bg-indigo-600 text-white"
-                : "text-slate-600 hover:bg-slate-100"
+                : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
             }`}
           >
             {tx(label)}

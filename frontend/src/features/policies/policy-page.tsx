@@ -27,7 +27,7 @@ export function PolicyPage({
         {notice ? (
           <p
             role="status"
-            className="mb-6 rounded-2xl bg-[#d8f5e8] px-4 py-3 text-base font-semibold text-[#0b5d47]"
+            className="mb-6 rounded-2xl bg-[#d8f5e8] px-4 py-3 text-base font-semibold text-[#0b5d47] dark:border dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-200"
           >
             {isBn
               ? "তোমার অ্যাকাউন্ট ও তথ্য মুছে ফেলা হয়েছে।"
