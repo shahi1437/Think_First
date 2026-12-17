@@ -5,6 +5,7 @@ import {
   Plus_Jakarta_Sans,
 } from "next/font/google";
 import { Providers } from "@/components/providers";
+import iosScreens from "@/lib/pwa/ios-screens.json";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -63,8 +64,13 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    // "black-translucent" draws a white clock over our white header.
+    statusBarStyle: "default",
     title: "Think First",
+    startupImage: iosScreens.map(([width, height, ratio]) => ({
+      url: `/icons/splash/${width * ratio}x${height * ratio}.png`,
+      media: `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait)`,
+    })),
   },
   formatDetection: {
     telephone: false,

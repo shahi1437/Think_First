@@ -792,3 +792,12 @@ html[lang="bn"] .font-mono {
   line-height: 1.55;
 }
 
+/* iPhone zooms the whole page into any field whose text is smaller than 16px and stays there.
+   Only iOS knows -webkit-touch-callout, so other devices keep their sizes. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  select,
+  textarea:not(.inputarea) {
+    font-size: 16px !important;
+  }
+}

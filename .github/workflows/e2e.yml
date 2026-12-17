@@ -123,14 +123,14 @@ jobs:
           SPEC: ${{ inputs.spec }}
           REPEAT: ${{ inputs.repeat || '1' }}
         run: |
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
           set -o pipefail
           npx playwright test ${SPEC:+"$SPEC"} --repeat-each="$REPEAT" --reporter=list 2>&1 | tee /tmp/playwright.log
 
       - name: Summary
         if: always()
         run: |
-          { echo '```'; grep -E "^\s+[0-9]+ (passed|failed|flaky|skipped|did not run)|^\s+\[chromium" /tmp/playwright.log || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '```'; grep -E "^\s+[0-9]+ (passed|failed|flaky|skipped|did not run)|^\s+\[(chromium|iphone)" /tmp/playwright.log || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           tail -60 /tmp/backend.log || true
 
       - uses: actions/upload-artifact@v4

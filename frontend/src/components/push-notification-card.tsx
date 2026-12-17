@@ -6,6 +6,7 @@ import {
   isCapacitorNative,
   registerNativeFcmPush,
 } from "@/lib/pwa/capacitor-bridge";
+import { usePwa } from "@/components/pwa/pwa-provider";
 import { useI18n } from "@/i18n/provider";
 import {
   deletePushSubscription,
@@ -28,14 +29,11 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   return outputArray;
 }
 
-function detectIosNonStandalone(): boolean {
-  if (typeof window === "undefined") return false;
-  const ua = window.navigator.userAgent || "";
-  const isIos = /iPad|iPhone|iPod/.test(ua);
-  const isStandalone =
-    window.matchMedia?.("(display-mode: standalone)").matches ||
-    (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-  return isIos && !isStandalone;
+/** The account setting covers every device, so ask this browser whether it is signed up itself. */
+async function findDeviceSubscription(): Promise<PushSubscription | null> {
+  if (!("serviceWorker" in navigator)) return null;
+  const registration = await navigator.serviceWorker.getRegistration();
+  return (await registration?.pushManager?.getSubscription()) ?? null;
 }
 
 export function PushNotificationCard({
@@ -48,7 +46,10 @@ export function PushNotificationCard({
   const [vapidPublicKey, setVapidPublicKey] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [iosNeedsHomeScreen] = useState<boolean>(() => detectIosNonStandalone());
+  const { platformInfo, isInstalled } = usePwa();
+  const [onThisDevice, setOnThisDevice] = useState(false);
+  const iosNeedsHomeScreen = platformInfo.platform === "ios" && !isInstalled;
+  const isOn = Boolean(prefs?.push_enabled) && onThisDevice;
 
   useEffect(() => {
     let active = true;
@@ -58,6 +59,14 @@ export function PushNotificationCard({
       })
       .catch(() => {
         // Offline or backend unavailable
+      });
+    // The Android app has no browser subscription to look at; there the account setting decides.
+    Promise.resolve(isCapacitorNative() || findDeviceSubscription().then(Boolean))
+      .then((found) => {
+        if (active) setOnThisDevice(found);
+      })
+      .catch(() => {
+        // Push is not available in this browser
       });
     fetchPushPublicConfig()
       .then((cfg) => {
@@ -78,22 +87,28 @@ export function PushNotificationCard({
     setBusy(true);
     setStatusMsg(null);
     try {
-      const currentlyOn = Boolean(prefs?.push_enabled);
-      if (currentlyOn) {
-        if ("serviceWorker" in navigator) {
-          const reg = await navigator.serviceWorker.ready;
-          const existing = await reg.pushManager?.getSubscription();
-          if (existing) {
-            await deletePushSubscription(accessToken, existing.endpoint).catch(
-              () => undefined,
+      if (isOn) {
+        const existing = await findDeviceSubscription().catch(() => null);
+        if (existing) {
+          await deletePushSubscription(accessToken, existing.endpoint);
+          await existing.unsubscribe().catch(() => undefined);
+          setOnThisDevice(false);
+          const others = await fetchNotificationPreferences(accessToken);
+          if (others.active_subscriptions_count > 0) {
+            setPrefs(others);
+            setStatusMsg(
+              isBn
+                ? "এই ডিভাইসে বন্ধ হয়েছে। তোমার অন্য ডিভাইসে চালু আছে।"
+                : "Turned off on this device. Your other devices still get reminders.",
             );
-            await existing.unsubscribe().catch(() => undefined);
+            return;
           }
         }
         const next = await updateNotificationPreferences(accessToken, {
           push_enabled: false,
         });
         setPrefs(next);
+        setOnThisDevice(false);
         setStatusMsg(
           isBn
             ? "পুশ নোটিফিকেশন বন্ধ করা হয়েছে।"
@@ -116,6 +131,7 @@ export function PushNotificationCard({
             push_enabled: true,
           }),
         );
+        setOnThisDevice(true);
         setStatusMsg(
           isBn ? "রিমাইন্ডার চালু হয়েছে!" : "Push reminders enabled!",
         );
@@ -136,6 +152,14 @@ export function PushNotificationCard({
         !("serviceWorker" in navigator) ||
         !("PushManager" in window)
       ) {
+        if (iosNeedsHomeScreen) {
+          setStatusMsg(
+            isBn
+              ? "iPhone-এ আগে Share থেকে Add to Home Screen করো। তারপর Home Screen-এর আইকন দিয়ে খুলে এখানে এসে চালু করো।"
+              : "On iPhone, use Share > Add to Home Screen first. Then open Think First from its icon and turn this on there.",
+          );
+          return;
+        }
         setStatusMsg(
           isBn
             ? "এই ব্রাউজারটি ওয়েব পুশ নোটিফিকেশন সমর্থন করে না।"
@@ -148,7 +172,7 @@ export function PushNotificationCard({
       if (permission !== "granted") {
         setStatusMsg(
           isBn
-            ? "ব্রাউজার অনুমতি দেয়নি। ব্রাউজার সেটিংস থেকে অনুমতি চালু করতে পারেন।"
+            ? "ব্রাউজার অনুমতি দেয়নি। ব্রাউজার সেটিংস থেকে অনুমতি চালু করতে পারো।"
             : "Notification permission was not granted. You can enable it in browser settings anytime.",
         );
         return;
@@ -174,6 +198,7 @@ export function PushNotificationCard({
         push_enabled: true,
       });
       setPrefs(next);
+      setOnThisDevice(true);
       setStatusMsg(
         isBn
           ? "পুশ রিমাইন্ডার চালু হয়েছে!"
@@ -232,7 +257,7 @@ export function PushNotificationCard({
           </div>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             {isBn
-              ? "টানা দিন, স্মরণ পরীক্ষা ও অ্যাসাইনমেন্টের জন্য বিনামূল্যে রিমাইন্ডার পান। নিরব সময় (রাত ১০টা–সকাল ৭টা) মেনে চলে।"
+              ? "টানা দিন, স্মরণ পরীক্ষা ও অ্যাসাইনমেন্টের জন্য বিনামূল্যে রিমাইন্ডার পাও। নিরব সময় (রাত ১০টা–সকাল ৭টা) মেনে চলে।"
               : "Get free opt-in reminders for streaks, reviews, and assignments. Quiet hours (22:00–07:00) are always respected."}
           </p>
         </div>
@@ -240,23 +265,23 @@ export function PushNotificationCard({
         <button
           type="button"
           role="switch"
-          aria-checked={Boolean(prefs?.push_enabled)}
+          aria-checked={isOn}
           aria-label="Toggle Push notifications"
           disabled={busy}
           onClick={handleTogglePush}
           className={`inline-flex min-h-[48px] shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition ${
-            prefs?.push_enabled
+            isOn
               ? "border-indigo-500 bg-indigo-600 text-white hover:bg-indigo-700"
               : "border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           }`}
         >
-          {prefs?.push_enabled ? (
+          {isOn ? (
             <Bell className="h-4 w-4" aria-hidden="true" />
           ) : (
             <BellOff className="h-4 w-4" aria-hidden="true" />
           )}
           <span>
-            {prefs?.push_enabled
+            {isOn
               ? isBn
                 ? "চালু · On"
                 : "On"
@@ -275,10 +300,18 @@ export function PushNotificationCard({
           <Smartphone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p>
             {isBn
-              ? "iPhone/iPad Safari-তে পুশ নোটিফিকেশন পেতে প্রথমে Share বোতাম থেকে “Add to Home Screen” করে অ্যাপটি ইনস্টল করুন।"
+              ? "iPhone/iPad Safari-তে পুশ নোটিফিকেশন পেতে প্রথমে Share বোতাম থেকে “Add to Home Screen” করে অ্যাপটি বসাও, তারপর আইকন দিয়ে খোলো।"
               : "On iOS Safari, tap Share → “Add to Home Screen” first to enable push notifications."}
           </p>
         </div>
+      )}
+
+      {prefs?.push_enabled && !onThisDevice && !statusMsg && (
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          {isBn
+            ? "তোমার অন্য একটি ডিভাইসে রিমাইন্ডার চালু আছে, এটাতে নয়।"
+            : "Reminders are on for another device of yours, not for this one."}
+        </p>
       )}
 
       {statusMsg && (

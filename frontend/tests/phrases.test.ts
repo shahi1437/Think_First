@@ -5,8 +5,8 @@ import shared from "@/i18n/messages/bn-phrases.json";
 import staff from "@/i18n/messages/bn-staff-phrases.json";
 
 const files = readdirSync("src", { recursive: true, encoding: "utf8" })
-  .filter((file) => file.endsWith(".tsx"))
-  .map((file) => readFileSync(join("src", file), "utf8"));
+  .filter((file) => /\.tsx?$/.test(file))
+  .map((file) => readFileSync(join("src", file), "utf8").replaceAll('\\"', '"'));
 const staffFiles = files.filter((text) => text.includes('"@/i18n/staff-phrases"'));
 const sharedFiles = files.filter((text) => !staffFiles.includes(text));
 
