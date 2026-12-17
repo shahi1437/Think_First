@@ -1,0 +1,905 @@
+{
+  "problems": [
+    {
+      "slug": "multiples-sum-up-to-n",
+      "title": "Sum of Multiples of 3 or 5",
+      "statement_md": "## English\nGiven a non-negative integer `N`, print the sum of all integers `k` (`1 <= k <= N`) that are divisible by `3` OR `5`.\n\n**Hints:** Be careful not to double-count multiples of `15`!\n\n---\n\n## বাংলা\nএকটি অঋণাত্মক পূর্ণসংখ্যা `N` দেওয়া থাকবে। `1` থেকে `N` পর্যন্ত যে সংখ্যাগুলো `3` অথবা `5` দিয়ে বিভাজ্য, তাদের যোগফল প্রিন্ট করো।\n\n**ইঙ্গিত:** `15`-এর গুণিতক যেন দুবার যোগ না হয়!",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": [
+        "loops",
+        "divisibility"
+      ],
+      "skills": [
+        "loops",
+        "conditions"
+      ],
+      "prerequisites": [
+        "loops"
+      ],
+      "learning_objectives": [
+        "Sum filtered values across an inclusive range without double counting"
+      ],
+      "examples": [
+        {
+          "input": "10\n",
+          "output": "33",
+          "explanation": "3 + 5 + 6 + 9 + 10 = 33"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "n = int(input())\n# Print sum of multiples of 3 or 5 up to n\n",
+          "reference_solution": "n = int(input())\nprint(sum(k for k in range(1, n + 1) if k % 3 == 0 or k % 5 == 0))\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "up_to_10",
+          "input_data": "10\n",
+          "expected_output": "33",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "up_to_15",
+          "input_data": "15\n",
+          "expected_output": "60",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "zero",
+          "input_data": "0\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "below_3",
+          "input_data": "2\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "up_to_30",
+          "input_data": "30\n",
+          "expected_output": "225",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "up_to_100",
+          "input_data": "100\n",
+          "expected_output": "2418",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "digit-sum-and-count",
+      "title": "Digit Sum and Digit Count",
+      "statement_md": "## English\nGiven a non-negative integer `N`, print two integers separated by a space: the **number of digits** and the **sum of its digits**.\n\n**Hints:** Remember `N = 0` has `1` digit and sum `0`!\n\n---\n\n## বাংলা\nএকটি অঋণাত্মক পূর্ণসংখ্যা `N` দেওয়া থাকবে। স্পেস দিয়ে দুটি সংখ্যা প্রিন্ট করো: **মোট অঙ্কের সংখ্যা** এবং **অঙ্কগুলোর যোগফল**।\n\n**ইঙ্গিত:** `N = 0`-এর অঙ্ক সংখ্যা `1` এবং যোগফল `0`।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": [
+        "loops",
+        "digits"
+      ],
+      "skills": [
+        "loops",
+        "variables"
+      ],
+      "prerequisites": [
+        "loops"
+      ],
+      "learning_objectives": [
+        "Extract digits reliably including the zero edge case"
+      ],
+      "examples": [
+        {
+          "input": "409\n",
+          "output": "3 13",
+          "explanation": "3 digits: 4+0+9 = 13"
+        },
+        {
+          "input": "0\n",
+          "output": "1 0",
+          "explanation": "Zero has 1 digit"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "s = input().strip()\n# Print: digit_count digit_sum\n",
+          "reference_solution": "s = str(int(input().strip()))\nprint(len(s), sum(int(ch) for ch in s))\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "three_digits",
+          "input_data": "409\n",
+          "expected_output": "3 13",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "zero",
+          "input_data": "0\n",
+          "expected_output": "1 0",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "single_nine",
+          "input_data": "9\n",
+          "expected_output": "1 9",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "power_ten",
+          "input_data": "10000\n",
+          "expected_output": "5 1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "all_nines",
+          "input_data": "9999\n",
+          "expected_output": "4 36",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "large_num",
+          "input_data": "123456789\n",
+          "expected_output": "9 45",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "multiplication-table-line",
+      "title": "Times Table Row Builder",
+      "statement_md": "## English\nGiven positive integers `k` and `m` on one line, print the first `m` multiples of `k` (`k*1, k*2, ..., k*m`) on a single line separated by spaces.\n\n**Hints:** Use `range(1, m + 1)`.\n\n---\n\n## বাংলা\nএক লাইনে দুটি ধনাত্মক পূর্ণসংখ্যা `k` ও `m` দেওয়া থাকবে। `k`-এর প্রথম `m`টি গুণিতক এক লাইনে স্পেস দিয়ে প্রিন্ট করো।\n\n**ইঙ্গিত:** `range(1, m + 1)` ব্যবহার করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": [
+        "loops",
+        "formatting"
+      ],
+      "skills": [
+        "loops"
+      ],
+      "prerequisites": [
+        "loops"
+      ],
+      "learning_objectives": [
+        "Generate a formatted sequence from 1 to m inclusive"
+      ],
+      "examples": [
+        {
+          "input": "4 5\n",
+          "output": "4 8 12 16 20",
+          "explanation": "First 5 multiples of 4"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "k, m = map(int, input().split())\n# Print first m multiples of k\n",
+          "reference_solution": "k, m = map(int, input().split())\nprint(' '.join(str(k * i) for i in range(1, m + 1)))\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "four_five",
+          "input_data": "4 5\n",
+          "expected_output": "4 8 12 16 20",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "seven_three",
+          "input_data": "7 3\n",
+          "expected_output": "7 14 21",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "one_term",
+          "input_data": "9 1\n",
+          "expected_output": "9",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "ones",
+          "input_data": "1 6\n",
+          "expected_output": "1 2 3 4 5 6",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "ten_four",
+          "input_data": "10 4\n",
+          "expected_output": "10 20 30 40",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "twelve_five",
+          "input_data": "12 5\n",
+          "expected_output": "12 24 36 48 60",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "factorial-trailing-step",
+      "title": "Small Factorial Calculator",
+      "statement_md": "## English\nGiven an integer `N` (`0 <= N <= 12`), print `N!` (`N` factorial). Remember `0! = 1`.\n\n**Hints:** Initialize `ans = 1` and multiply by `2..N`.\n\n---\n\n## বাংলা\n`N` (`0 <= N <= 12`) দেওয়া থাকলে `N!` (ফ্যাক্টোরিয়াল) প্রিন্ট করো। মনে রেখো `0! = 1`।\n\n**ইঙ্গিত:** `ans = 1` দিয়ে শুরু করে `2` থেকে `N` পর্যন্ত গুণ করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": [
+        "loops",
+        "math"
+      ],
+      "skills": [
+        "loops",
+        "variables"
+      ],
+      "prerequisites": [
+        "loops"
+      ],
+      "learning_objectives": [
+        "Compute iterative products with multiplicative identity 1"
+      ],
+      "examples": [
+        {
+          "input": "5\n",
+          "output": "120",
+          "explanation": "5*4*3*2*1 = 120"
+        },
+        {
+          "input": "0\n",
+          "output": "1",
+          "explanation": "0! = 1"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "n = int(input())\n# Print N!\n",
+          "reference_solution": "n = int(input())\nans = 1\nfor i in range(2, n + 1):\n    ans *= i\nprint(ans)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "five",
+          "input_data": "5\n",
+          "expected_output": "120",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "zero",
+          "input_data": "0\n",
+          "expected_output": "1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "one",
+          "input_data": "1\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "six",
+          "input_data": "6\n",
+          "expected_output": "720",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "ten",
+          "input_data": "10\n",
+          "expected_output": "3628800",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "twelve",
+          "input_data": "12\n",
+          "expected_output": "479001600",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "prime-number-check",
+      "title": "Prime Number Detector",
+      "statement_md": "## English\nGiven an integer `N` (`0 <= N <= 100000`), print `Prime` if `N` is a prime number, otherwise print `Not Prime`.\n\n**Hints:** Numbers `< 2` are NOT prime. Check divisors `d` from `2` up to `int(N ** 0.5)`.\n\n---\n\n## বাংলা\nএকটি পূর্ণসংখ্যা `N` (`0 <= N <= 100000`) দেওয়া থাকবে। মৌলিক সংখ্যা হলে `Prime`, নাহলে `Not Prime` প্রিন্ট করো।\n\n**ইঙ্গিত:** `2`-এর ছোট সংখ্যা মৌলিক নয়। `2` থেকে `sqrt(N)` পর্যন্ত ভাজক আছে কি না দেখো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "loops",
+        "math",
+        "primality"
+      ],
+      "skills": [
+        "loops",
+        "conditions"
+      ],
+      "prerequisites": [
+        "loops"
+      ],
+      "learning_objectives": [
+        "Test primality in O(sqrt(N)) and handle 0, 1, 2 properly"
+      ],
+      "examples": [
+        {
+          "input": "17\n",
+          "output": "Prime",
+          "explanation": "17 has no divisors other than 1 and 17"
+        },
+        {
+          "input": "1\n",
+          "output": "Not Prime",
+          "explanation": "1 is not prime"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "n = int(input())\n# Print Prime or Not Prime\n",
+          "reference_solution": "n = int(input())\nif n < 2:\n    print('Not Prime')\nelse:\n    d = 2\n    ok = True\n    while d * d <= n:\n        if n % d == 0:\n            ok = False\n            break\n        d += 1\n    print('Prime' if ok else 'Not Prime')\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "prime_17",
+          "input_data": "17\n",
+          "expected_output": "Prime",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "one_not_prime",
+          "input_data": "1\n",
+          "expected_output": "Not Prime",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "two_prime",
+          "input_data": "2\n",
+          "expected_output": "Prime",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "square_25",
+          "input_data": "25\n",
+          "expected_output": "Not Prime",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "zero_not_prime",
+          "input_data": "0\n",
+          "expected_output": "Not Prime",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "large_prime",
+          "input_data": "99991\n",
+          "expected_output": "Prime",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "collatz-step-counter",
+      "title": "Hailstone Sequence Step Count",
+      "statement_md": "## English\nStarting from positive integer `N`, repeatedly apply:\n- if `N` is even: `N = N // 2`\n- if `N` is odd: `N = 3 * N + 1`\nStop when `N == 1` and print the **number of steps** taken (for `N = 1`, print `0`).\n\n**Hints:** Use a `while n != 1:` loop.\n\n---\n\n## বাংলা\nধনাত্মক পূর্ণসংখ্যা `N` থেকে শুরু করে জোড় হলে `N // 2`, বিজোড় হলে `3 * N + 1` করতে থাকো যতক্ষণ না `N == 1` হয়। মোট কতটি ধাপ লাগল প্রিন্ট করো (`N = 1` হলে `0`)।\n\n**ইঙ্গিত:** `while n != 1:` লুপ ব্যবহার করো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "loops",
+        "while_loop"
+      ],
+      "skills": [
+        "loops",
+        "conditions"
+      ],
+      "prerequisites": [
+        "loops"
+      ],
+      "learning_objectives": [
+        "Write a while loop with conditional state transitions"
+      ],
+      "examples": [
+        {
+          "input": "6\n",
+          "output": "8",
+          "explanation": "6->3->10->5->16->8->4->2->1 (8 steps)"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "n = int(input())\n# Print steps to reach 1\n",
+          "reference_solution": "n = int(input())\nsteps = 0\nwhile n != 1:\n    n = n // 2 if n % 2 == 0 else 3 * n + 1\n    steps += 1\nprint(steps)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "six",
+          "input_data": "6\n",
+          "expected_output": "8",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "one",
+          "input_data": "1\n",
+          "expected_output": "0",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "two",
+          "input_data": "2\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "three",
+          "input_data": "3\n",
+          "expected_output": "7",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "seven",
+          "input_data": "7\n",
+          "expected_output": "16",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "twenty_seven",
+          "input_data": "27\n",
+          "expected_output": "111",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "star-staircase-pattern",
+      "title": "Right-Aligned Hash Staircase",
+      "statement_md": "## English\nGiven positive integer `N` (`1 <= N <= 20`), print a **right-aligned** staircase of height `N` using `#` characters, padded with leading spaces.\n\n**Hints:** Row `i` (`1..N`) has `(N - i)` spaces followed by `i` `#` characters.\n\n---\n\n## বাংলা\n`N` (`1 <= N <= 20`) দেওয়া থাকলে `#` দিয়ে `N` উচ্চতার **ডানদিকে সারিবদ্ধ** সিঁড়ি প্রিন্ট করো।\n\n**ইঙ্গিত:** `i`-তম লাইনে `(N - i)`টি স্পেস এবং `i`টি `#` থাকবে।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "loops",
+        "patterns"
+      ],
+      "skills": [
+        "loops"
+      ],
+      "prerequisites": [
+        "loops"
+      ],
+      "learning_objectives": [
+        "Construct exact spacing in row-by-row pattern loops"
+      ],
+      "examples": [
+        {
+          "input": "3\n",
+          "output": "  #\n ##\n###",
+          "explanation": "Height 3 right-aligned staircase"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "n = int(input())\n# Print right-aligned staircase\n",
+          "reference_solution": "n = int(input())\nfor i in range(1, n + 1):\n    print(' ' * (n - i) + '#' * i)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "height_3",
+          "input_data": "3\n",
+          "expected_output": "  #\n ##\n###",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "height_1",
+          "input_data": "1\n",
+          "expected_output": "#",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "height_2",
+          "input_data": "2\n",
+          "expected_output": " #\n##",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "height_4",
+          "input_data": "4\n",
+          "expected_output": "   #\n  ##\n ###\n####",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "height_5",
+          "input_data": "5\n",
+          "expected_output": "    #\n   ##\n  ###\n ####\n#####",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "height_6",
+          "input_data": "6\n",
+          "expected_output": "     #\n    ##\n   ###\n  ####\n #####\n######",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "palindrome-number-check",
+      "title": "Mirror Number Checker",
+      "statement_md": "## English\nGiven a non-negative integer `N`, print `Yes` if it reads the same forwards and backwards (e.g. `1221`, `0`, `7`), else `No`.\n\n**Hints:** Compare string `s` with `s[::-1]` (or reverse digits mathematically).\n\n---\n\n## বাংলা\nএকটি অঋণাত্মক পূর্ণসংখ্যা `N` সামনে ও পেছন থেকে পড়লে একই হলে `Yes`, নাহলে `No` প্রিন্ট করো।\n\n**ইঙ্গিত:** সংখ্যাটির স্ট্রিং `s` আর `s[::-1]` সমান কি না দেখো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "loops",
+        "strings"
+      ],
+      "skills": [
+        "loops",
+        "indexing"
+      ],
+      "prerequisites": [
+        "loops"
+      ],
+      "learning_objectives": [
+        "Check symmetry cleanly including single-digit and zero cases"
+      ],
+      "examples": [
+        {
+          "input": "1221\n",
+          "output": "Yes",
+          "explanation": "1221 reversed is 1221"
+        },
+        {
+          "input": "120\n",
+          "output": "No",
+          "explanation": "120 reversed is 021"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "n = int(input())\n# Print Yes or No\n",
+          "reference_solution": "s = str(int(input()))\nprint('Yes' if s == s[::-1] else 'No')\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "even_pal",
+          "input_data": "1221\n",
+          "expected_output": "Yes",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "trailing_zero",
+          "input_data": "120\n",
+          "expected_output": "No",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "zero",
+          "input_data": "0\n",
+          "expected_output": "Yes",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "odd_pal",
+          "input_data": "13531\n",
+          "expected_output": "Yes",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "non_pal",
+          "input_data": "1231\n",
+          "expected_output": "No",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "single_digit",
+          "input_data": "8\n",
+          "expected_output": "Yes",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "gcd-euclid-divisor",
+      "title": "Greatest Common Tile Size",
+      "statement_md": "## English\nTo tile a rectangular courtyard of `A x B` meters with the **largest possible square tiles** without cutting any tile, compute `gcd(A, B)` for two positive integers `A B`.\n\n**Hints:** Euclid's algorithm: `while b: a, b = b, a % b`.\n\n---\n\n## বাংলা\n`A x B` মিটারের একটি উঠোন না কেটে **সবচেয়ে বড় বর্গাকার টাইলস** দিয়ে ঢাকতে চাইলে টাইলসের বাহুর দৈর্ঘ্য `gcd(A, B)` বের করো।\n\n**ইঙ্গিত:** ইউক্লিডের অ্যালগরিদম: `while b: a, b = b, a % b`।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": [
+        "loops",
+        "math",
+        "gcd"
+      ],
+      "skills": [
+        "loops",
+        "functions"
+      ],
+      "prerequisites": [
+        "loops"
+      ],
+      "learning_objectives": [
+        "Implement Euclidean GCD loop cleanly"
+      ],
+      "examples": [
+        {
+          "input": "12 18\n",
+          "output": "6",
+          "explanation": "Largest square tile is 6x6"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "a, b = map(int, input().split())\n# Print gcd(a, b)\n",
+          "reference_solution": "a, b = map(int, input().split())\nwhile b:\n    a, b = b, a % b\nprint(a)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "twelve_eighteen",
+          "input_data": "12 18\n",
+          "expected_output": "6",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "coprime",
+          "input_data": "17 25\n",
+          "expected_output": "1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "equal",
+          "input_data": "42 42\n",
+          "expected_output": "42",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "one_divides_other",
+          "input_data": "15 45\n",
+          "expected_output": "15",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "large_numbers",
+          "input_data": "1071 462\n",
+          "expected_output": "21",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "with_one",
+          "input_data": "1 999\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "run-length-text-compress",
+      "title": "Simple Run-Length String Encoder",
+      "statement_md": "## English\nGiven a non-empty string of letters on one line, compress consecutive identical characters as `<char><count>` (e.g., `aaabbc` -> `a3b2c1`).\n\n**Hints:** Track the current character and run length, and flush the final run after the loop!\n\n---\n\n## বাংলা\nএক লাইনে একটি স্ট্রিং দেওয়া থাকবে। পরপর একই অক্ষরগুলো `<অক্ষর><সংখ্যা>` আকারে সংকুচিত করো (যেমন `aaabbc` -> `a3b2c1`)।\n\n**ইঙ্গিত:** লুপ শেষে একদম শেষ গ্রুপটি যোগ করতে ভুলো না!",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": [
+        "loops",
+        "strings",
+        "encoding"
+      ],
+      "skills": [
+        "loops",
+        "indexing"
+      ],
+      "prerequisites": [
+        "loops"
+      ],
+      "learning_objectives": [
+        "Encode consecutive runs and flush trailing run state after loop exit"
+      ],
+      "examples": [
+        {
+          "input": "aaabbc\n",
+          "output": "a3b2c1",
+          "explanation": "3 a's, 2 b's, 1 c"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "s = input().strip()\n# Print run-length encoded string\n",
+          "reference_solution": "s = input().strip()\nout = []\ncur = s[0]\ncnt = 1\nfor ch in s[1:]:\n    if ch == cur:\n        cnt += 1\n    else:\n        out.append(f'{cur}{cnt}')\n        cur = ch\n        cnt = 1\nout.append(f'{cur}{cnt}')\nprint(''.join(out))\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "mixed_runs",
+          "input_data": "aaabbc\n",
+          "expected_output": "a3b2c1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "single_char",
+          "input_data": "z\n",
+          "expected_output": "z1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "all_same",
+          "input_data": "xxxxx\n",
+          "expected_output": "x5",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "alternating",
+          "input_data": "abab\n",
+          "expected_output": "a1b1a1b1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "reappearing_char",
+          "input_data": "aabaa\n",
+          "expected_output": "a2b1a2",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "ten_run",
+          "input_data": "aaaaaaaaaa\n",
+          "expected_output": "a10",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

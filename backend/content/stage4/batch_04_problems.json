@@ -1,0 +1,921 @@
+{
+  "problems": [
+    {
+      "slug": "triangle-validity-type",
+      "title": "Triangle Validity and Type",
+      "statement_md": "## English\nGiven three positive integers `a b c` on one line, print:\n- `Invalid` if they cannot form a triangle (sum of any two must be strictly greater than the third)\n- `Equilateral` if all three sides are equal\n- `Isosceles` if exactly two sides are equal\n- `Scalene` otherwise.\n\n**Hints:** Sort `a, b, c` first so validity is simply `x + y > z`.\n\n---\n\n## বাংলা\nএক লাইনে তিনটি ধনাত্মক পূর্ণসংখ্যা `a b c` দেওয়া থাকবে। ত্রিভুজ না হলে `Invalid`, তিন বাহু সমান হলে `Equilateral`, দুই বাহু সমান হলে `Isosceles`, নাহলে `Scalene` প্রিন্ট করো।\n\n**ইঙ্গিত:** `a, b, c` ছোট থেকে বড় সাজালে `x + y > z` হলেই ত্রিভুজ বৈধ।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": [
+        "conditions",
+        "geometry"
+      ],
+      "skills": [
+        "conditions"
+      ],
+      "prerequisites": [
+        "variables"
+      ],
+      "learning_objectives": [
+        "Validate triangle inequality before classifying triangle type"
+      ],
+      "examples": [
+        {
+          "input": "3 3 3\n",
+          "output": "Equilateral",
+          "explanation": "All sides equal"
+        },
+        {
+          "input": "1 2 3\n",
+          "output": "Invalid",
+          "explanation": "1 + 2 is not > 3"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "a, b, c = map(int, input().split())\n# Print Invalid, Equilateral, Isosceles, or Scalene\n",
+          "reference_solution": "x, y, z = sorted(map(int, input().split()))\nif x + y <= z:\n    print('Invalid')\nelif x == z:\n    print('Equilateral')\nelif x == y or y == z:\n    print('Isosceles')\nelse:\n    print('Scalene')\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "equilateral",
+          "input_data": "3 3 3\n",
+          "expected_output": "Equilateral",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "degenerate_invalid",
+          "input_data": "1 2 3\n",
+          "expected_output": "Invalid",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "isosceles_unsorted",
+          "input_data": "5 3 5\n",
+          "expected_output": "Isosceles",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "scalene",
+          "input_data": "3 4 5\n",
+          "expected_output": "Scalene",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "invalid_large",
+          "input_data": "10 2 3\n",
+          "expected_output": "Invalid",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "isosceles_invalid",
+          "input_data": "2 2 5\n",
+          "expected_output": "Invalid",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "scholarship-eligibility-rule",
+      "title": "University Merit Scholarship Checker",
+      "statement_md": "## English\nA student qualifies for a scholarship if their `cgpa_x100` (e.g. `375` means 3.75) is `>= 375` AND `attendance_pct >= 80` AND `disciplinary_flags == 0`.\nGiven three integers `cgpa_x100 attendance_pct disciplinary_flags` on one line, print `Eligible` or `Not Eligible`.\n\n**Hints:** Combine all three checks with `and`.\n\n---\n\n## বাংলা\nএকজন শিক্ষার্থী বৃত্তি পাবে যদি `cgpa_x100 >= 375`, `attendance_pct >= 80`, এবং `disciplinary_flags == 0` হয়।\nতিনটি পূর্ণসংখ্যা দেওয়া থাকলে `Eligible` অথবা `Not Eligible` প্রিন্ট করো।\n\n**ইঙ্গিত:** তিনটি শর্ত `and` দিয়ে যুক্ত করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": [
+        "conditions",
+        "boolean_logic"
+      ],
+      "skills": [
+        "conditions"
+      ],
+      "prerequisites": [
+        "variables"
+      ],
+      "learning_objectives": [
+        "Combine multiple boolean requirements with logical AND"
+      ],
+      "examples": [
+        {
+          "input": "380 85 0\n",
+          "output": "Eligible",
+          "explanation": "All three rules met"
+        },
+        {
+          "input": "390 85 1\n",
+          "output": "Not Eligible",
+          "explanation": "Has disciplinary flag"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "cgpa, att, flags = map(int, input().split())\n# Print Eligible or Not Eligible\n",
+          "reference_solution": "cgpa, att, flags = map(int, input().split())\nif cgpa >= 375 and att >= 80 and flags == 0:\n    print('Eligible')\nelse:\n    print('Not Eligible')\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "all_met",
+          "input_data": "380 85 0\n",
+          "expected_output": "Eligible",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "has_flag",
+          "input_data": "390 85 1\n",
+          "expected_output": "Not Eligible",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "exact_boundary",
+          "input_data": "375 80 0\n",
+          "expected_output": "Eligible",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "low_cgpa",
+          "input_data": "374 95 0\n",
+          "expected_output": "Not Eligible",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "low_attendance",
+          "input_data": "400 79 0\n",
+          "expected_output": "Not Eligible",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "all_fail",
+          "input_data": "250 50 2\n",
+          "expected_output": "Not Eligible",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "umbrella-weather-advisor",
+      "title": "Monsoon Commute Advisor",
+      "statement_md": "## English\nGiven `rain_chance` (0..100) and `wind_kph` (>= 0) on one line:\n- If `rain_chance >= 70` and `wind_kph >= 40`: print `Raincoat`\n- Else if `rain_chance >= 40`: print `Umbrella`\n- Else: print `Clear`\n\n**Hints:** Check the strong-wind raincoat case first!\n\n---\n\n## বাংলা\nএক লাইনে `rain_chance` (0..100) ও `wind_kph` (>= 0) দেওয়া থাকবে:\n- `rain_chance >= 70` এবং `wind_kph >= 40` হলে `Raincoat`\n- নাহলে `rain_chance >= 40` হলে `Umbrella`\n- নাহলে `Clear` প্রিন্ট করো।\n\n**ইঙ্গিত:** প্রবল বাতাসের `Raincoat` শর্তটি সবার আগে যাচাই করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": [
+        "conditions",
+        "branching"
+      ],
+      "skills": [
+        "conditions"
+      ],
+      "prerequisites": [
+        "variables"
+      ],
+      "learning_objectives": [
+        "Order specific compound conditions before broader fallback branches"
+      ],
+      "examples": [
+        {
+          "input": "80 45\n",
+          "output": "Raincoat",
+          "explanation": "Heavy rain + strong wind"
+        },
+        {
+          "input": "80 15\n",
+          "output": "Umbrella",
+          "explanation": "Rainy but calm wind"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "rain, wind = map(int, input().split())\n# Print Raincoat, Umbrella, or Clear\n",
+          "reference_solution": "rain, wind = map(int, input().split())\nif rain >= 70 and wind >= 40:\n    print('Raincoat')\nelif rain >= 40:\n    print('Umbrella')\nelse:\n    print('Clear')\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "raincoat_case",
+          "input_data": "80 45\n",
+          "expected_output": "Raincoat",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "umbrella_high_rain_low_wind",
+          "input_data": "80 15\n",
+          "expected_output": "Umbrella",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "exact_raincoat",
+          "input_data": "70 40\n",
+          "expected_output": "Raincoat",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "exact_umbrella",
+          "input_data": "40 60\n",
+          "expected_output": "Umbrella",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "clear_windy",
+          "input_data": "39 80\n",
+          "expected_output": "Clear",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "clear_calm",
+          "input_data": "0 0\n",
+          "expected_output": "Clear",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "cinema-ticket-age-pricing",
+      "title": "Weekend Cinema Ticket Pricing",
+      "statement_md": "## English\nA cinema charges `250` taka for adults (`age >= 18`), `150` taka for youth (`5 <= age <= 17`), and `0` taka for toddlers (`age < 5`). On weekends (`is_weekend == 1`), paid tickets get a `+50` taka surcharge (toddlers remain `0`).\nGiven `age is_weekend` on one line, print the ticket price.\n\n**Hints:** Do not add the weekend surcharge when base price is `0`!\n\n---\n\n## বাংলা\nসিনেমা টিকিট: বয়স `>= 18` হলে `250` টাকা, `5..17` হলে `150` টাকা, `< 5` হলে `0` টাকা। সপ্তাহান্তে (`is_weekend == 1`) পেইড টিকিটে `+50` টাকা যোগ হয় (শিশুদের `0`ই থাকে)।\n`age is_weekend` দেওয়া থাকলে টিকিটের দাম প্রিন্ট করো।\n\n**ইঙ্গিত:** ফ্রি টিকিটে (`age < 5`) সপ্তাহান্তের ৫০ টাকা যোগ হবে না।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": [
+        "conditions",
+        "pricing"
+      ],
+      "skills": [
+        "conditions"
+      ],
+      "prerequisites": [
+        "variables"
+      ],
+      "learning_objectives": [
+        "Handle conditional surcharges without mutating free-tier exemptions"
+      ],
+      "examples": [
+        {
+          "input": "22 1\n",
+          "output": "300",
+          "explanation": "250 + 50 weekend"
+        },
+        {
+          "input": "3 1\n",
+          "output": "0",
+          "explanation": "Toddlers stay free"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "age, is_weekend = map(int, input().split())\n# Print ticket price\n",
+          "reference_solution": "age, wk = map(int, input().split())\nif age < 5:\n    price = 0\nelif age <= 17:\n    price = 150 + (50 if wk == 1 else 0)\nelse:\n    price = 250 + (50 if wk == 1 else 0)\nprint(price)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "adult_weekend",
+          "input_data": "22 1\n",
+          "expected_output": "300",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "toddler_weekend",
+          "input_data": "3 1\n",
+          "expected_output": "0",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "youth_weekday",
+          "input_data": "12 0\n",
+          "expected_output": "150",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "youth_boundary_17_wk",
+          "input_data": "17 1\n",
+          "expected_output": "200",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "adult_boundary_18_wd",
+          "input_data": "18 0\n",
+          "expected_output": "250",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "child_boundary_5_wk",
+          "input_data": "5 1\n",
+          "expected_output": "200",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "middle-of-three-scores",
+      "title": "Median of Three Judges",
+      "statement_md": "## English\nThree judges give integer scores `a b c` on one line. Print the **middle (median)** score.\n\n**Hints:** Sort the three values and print index `1`.\n\n---\n\n## বাংলা\nতিনজন বিচারকের নম্বর `a b c` এক লাইনে দেওয়া থাকবে। **মাঝের (median)** নম্বরটি প্রিন্ট করো।\n\n**ইঙ্গিত:** তিনটি সংখ্যা সাজিয়ে মাঝেরটি (`[1]`) প্রিন্ট করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": [
+        "conditions",
+        "sorting"
+      ],
+      "skills": [
+        "conditions",
+        "indexing"
+      ],
+      "prerequisites": [
+        "variables"
+      ],
+      "learning_objectives": [
+        "Find the median of three numbers including duplicates and negatives"
+      ],
+      "examples": [
+        {
+          "input": "10 30 20\n",
+          "output": "20",
+          "explanation": "Sorted: 10, 20, 30 -> 20"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "a, b, c = map(int, input().split())\n# Print the middle value\n",
+          "reference_solution": "vals = sorted(map(int, input().split()))\nprint(vals[1])\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "distinct",
+          "input_data": "10 30 20\n",
+          "expected_output": "20",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "duplicates",
+          "input_data": "5 5 9\n",
+          "expected_output": "5",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "all_same",
+          "input_data": "7 7 7\n",
+          "expected_output": "7",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "negatives",
+          "input_data": "-10 -2 -5\n",
+          "expected_output": "-5",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "descending",
+          "input_data": "100 50 1\n",
+          "expected_output": "50",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "two_high_tie",
+          "input_data": "2 8 8\n",
+          "expected_output": "8",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "quadrant-coordinate-finder",
+      "title": "Map Grid Quadrant Finder",
+      "statement_md": "## English\nGiven integer coordinates `x y` on one line, print:\n- `Origin` if `x == 0` and `y == 0`\n- `Axis` if either `x == 0` or `y == 0` (not both)\n- `Q1`, `Q2`, `Q3`, or `Q4` for the standard 4 Cartesian quadrants.\n\n**Hints:** Check `Origin` and `Axis` before the four quadrants.\n\n---\n\n## বাংলা\nপূর্ণসংখ্যা স্থানাঙ্ক `x y` দেওয়া থাকবে: `(0,0)` হলে `Origin`, যেকোনো অক্ষের ওপর থাকলে `Axis`, নাহলে `Q1`, `Q2`, `Q3`, বা `Q4` প্রিন্ট করো।\n\n**ইঙ্গিত:** আগে `Origin` ও `Axis` যাচাই করো, তারপর চতুর্ভাগ।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "conditions",
+        "coordinates"
+      ],
+      "skills": [
+        "conditions"
+      ],
+      "prerequisites": [
+        "conditions"
+      ],
+      "learning_objectives": [
+        "Classify 2D points including origin and axes without overlap"
+      ],
+      "examples": [
+        {
+          "input": "3 -4\n",
+          "output": "Q4",
+          "explanation": "x > 0 and y < 0"
+        },
+        {
+          "input": "0 5\n",
+          "output": "Axis",
+          "explanation": "Lies on Y-axis"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "x, y = map(int, input().split())\n# Print Origin, Axis, Q1, Q2, Q3, or Q4\n",
+          "reference_solution": "x, y = map(int, input().split())\nif x == 0 and y == 0:\n    print('Origin')\nelif x == 0 or y == 0:\n    print('Axis')\nelif x > 0 and y > 0:\n    print('Q1')\nelif x < 0 and y > 0:\n    print('Q2')\nelif x < 0 and y < 0:\n    print('Q3')\nelse:\n    print('Q4')\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "q4",
+          "input_data": "3 -4\n",
+          "expected_output": "Q4",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "y_axis",
+          "input_data": "0 5\n",
+          "expected_output": "Axis",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "origin",
+          "input_data": "0 0\n",
+          "expected_output": "Origin",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "q1",
+          "input_data": "2 8\n",
+          "expected_output": "Q1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "q2",
+          "input_data": "-3 7\n",
+          "expected_output": "Q2",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "q3",
+          "input_data": "-1 -9\n",
+          "expected_output": "Q3",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "password-strength-checker",
+      "title": "Simple Password Strength Classifier",
+      "statement_md": "## English\nGiven a password string on one line (no spaces), classify it:\n- `Weak` if length `< 8`\n- `Strong` if length `>= 8` AND contains at least one uppercase letter, one lowercase letter, AND one digit\n- `Medium` otherwise (length `>= 8` but missing one of the 3 character types).\n\n**Hints:** Use `any(c.isupper() for c in pw)` etc.\n\n---\n\n## বাংলা\nএকটি পাসওয়ার্ড দেওয়া থাকবে: দৈর্ঘ্য `< 8` হলে `Weak`; দৈর্ঘ্য `>= 8` এবং বড় হাতের অক্ষর, ছোট হাতের অক্ষর ও সংখ্যা তিনটিই থাকলে `Strong`; নাহলে `Medium` প্রিন্ট করো।\n\n**ইঙ্গিত:** `isupper()`, `islower()`, `isdigit()` দিয়ে যাচাই করো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "strings",
+        "conditions"
+      ],
+      "skills": [
+        "conditions",
+        "loops"
+      ],
+      "prerequisites": [
+        "conditions",
+        "loops"
+      ],
+      "learning_objectives": [
+        "Validate multiple character-class predicates on a string"
+      ],
+      "examples": [
+        {
+          "input": "Dhaka2026\n",
+          "output": "Strong",
+          "explanation": "Len >= 8 with upper, lower, digit"
+        },
+        {
+          "input": "abcdefgh\n",
+          "output": "Medium",
+          "explanation": "Len 8 but no upper/digit"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "pw = input().strip()\n# Print Weak, Medium, or Strong\n",
+          "reference_solution": "pw = input().strip()\nif len(pw) < 8:\n    print('Weak')\nelif any(c.isupper() for c in pw) and any(c.islower() for c in pw) and any(c.isdigit() for c in pw):\n    print('Strong')\nelse:\n    print('Medium')\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "strong_pw",
+          "input_data": "Dhaka2026\n",
+          "expected_output": "Strong",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "medium_lower_only",
+          "input_data": "abcdefgh\n",
+          "expected_output": "Medium",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "weak_short",
+          "input_data": "Ab1\n",
+          "expected_output": "Weak",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "medium_no_digit",
+          "input_data": "ThinkFirst\n",
+          "expected_output": "Medium",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "medium_no_upper",
+          "input_data": "think2026\n",
+          "expected_output": "Medium",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "exact_len_8_strong",
+          "input_data": "Abcdef12\n",
+          "expected_output": "Strong",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "parcel-courier-zone-fee",
+      "title": "Courier Parcel Weight and Zone Fee",
+      "statement_md": "## English\nA courier service charges by zone (`inside` = inside Dhaka, `outside` = outside Dhaka) and integer weight `kg` (`>= 1`):\n- `inside`: `60` taka for first `1` kg, `+20` taka per extra kg.\n- `outside`: `110` taka for first `1` kg, `+30` taka per extra kg.\nGiven `zone kg` on one line, print the delivery fee.\n\n**Hints:** Extra kg is `kg - 1`.\n\n---\n\n## বাংলা\nকুরিয়ার চার্জ: `inside` হলে প্রথম ১ কেজি `60` টাকা ও পরের প্রতি কেজি `+20` টাকা; `outside` হলে প্রথম ১ কেজি `110` টাকা ও পরের প্রতি কেজি `+30` টাকা।\n`zone kg` দেওয়া থাকলে চার্জ প্রিন্ট করো।\n\n**ইঙ্গিত:** অতিরিক্ত ওজন হলো `kg - 1`।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "conditions",
+        "pricing"
+      ],
+      "skills": [
+        "conditions",
+        "variables"
+      ],
+      "prerequisites": [
+        "conditions"
+      ],
+      "learning_objectives": [
+        "Compute zone-dependent base plus marginal weight pricing"
+      ],
+      "examples": [
+        {
+          "input": "inside 3\n",
+          "output": "100",
+          "explanation": "60 + 2*20 = 100"
+        },
+        {
+          "input": "outside 1\n",
+          "output": "110",
+          "explanation": "Base 110 for 1 kg"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "zone, kg_str = input().split()\nkg = int(kg_str)\n# Print delivery fee\n",
+          "reference_solution": "zone, kg_str = input().split()\nkg = int(kg_str)\nif zone == 'inside':\n    print(60 + (kg - 1) * 20)\nelse:\n    print(110 + (kg - 1) * 30)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "inside_3kg",
+          "input_data": "inside 3\n",
+          "expected_output": "100",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "outside_1kg",
+          "input_data": "outside 1\n",
+          "expected_output": "110",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "inside_1kg",
+          "input_data": "inside 1\n",
+          "expected_output": "60",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "outside_4kg",
+          "input_data": "outside 4\n",
+          "expected_output": "200",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "inside_10kg",
+          "input_data": "inside 10\n",
+          "expected_output": "240",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "outside_10kg",
+          "input_data": "outside 10\n",
+          "expected_output": "380",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "rock-paper-scissors-round",
+      "title": "Rock Paper Scissors Match Winner",
+      "statement_md": "## English\nTwo friends play `N` rounds of Rock-Paper-Scissors (`R`, `P`, `S`).\nGiven `N` on line 1, followed by `N` lines of `p1 p2`, print `Player 1`, `Player 2`, or `Draw` based on who won more rounds.\n\n**Hints:** `R` beats `S`, `S` beats `P`, `P` beats `R`.\n\n---\n\n## বাংলা\nদুই বন্ধু `N` রাউন্ড রক-পেপার-সিজার্স (`R`, `P`, `S`) খেলে। যে বেশি রাউন্ড জিতবে তার নাম `Player 1`, `Player 2`, অথবা সমান হলে `Draw` প্রিন্ট করো।\n\n**ইঙ্গিত:** `R` হারায় `S`-কে, `S` হারায় `P`-কে, `P` হারায় `R`-কে।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": [
+        "conditions",
+        "simulation"
+      ],
+      "skills": [
+        "conditions",
+        "loops"
+      ],
+      "prerequisites": [
+        "conditions",
+        "loops"
+      ],
+      "learning_objectives": [
+        "Simulate multi-round rule evaluation and tally wins"
+      ],
+      "examples": [
+        {
+          "input": "3\nR S\nP R\nS S\n",
+          "output": "Player 1",
+          "explanation": "P1 wins 2, P2 wins 0"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "n = int(input())\n# Print Player 1, Player 2, or Draw\n",
+          "reference_solution": "n = int(input())\nwins1 = wins2 = 0\nbeats = {('R', 'S'), ('S', 'P'), ('P', 'R')}\nfor _ in range(n):\n    a, b = input().split()\n    if a == b:\n        continue\n    if (a, b) in beats:\n        wins1 += 1\n    else:\n        wins2 += 1\nif wins1 > wins2:\n    print('Player 1')\nelif wins2 > wins1:\n    print('Player 2')\nelse:\n    print('Draw')\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "p1_wins",
+          "input_data": "3\nR S\nP R\nS S\n",
+          "expected_output": "Player 1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "draw_tie",
+          "input_data": "2\nR P\nP R\n",
+          "expected_output": "Draw",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "p2_wins",
+          "input_data": "3\nR P\nS R\nP S\n",
+          "expected_output": "Player 2",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "all_draws",
+          "input_data": "3\nR R\nP P\nS S\n",
+          "expected_output": "Draw",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "single_round",
+          "input_data": "1\nS P\n",
+          "expected_output": "Player 1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "five_rounds",
+          "input_data": "5\nR S\nS R\nP S\nR P\nP R\n",
+          "expected_output": "Player 2",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "date-calendar-days-in-month",
+      "title": "Days in a Given Month and Year",
+      "statement_md": "## English\nGiven `year month` (`1 <= month <= 12`) on one line, print the exact number of days in that month (handling leap-year February correctly).\n\n**Hints:** Months `4, 6, 9, 11` have `30` days; month `2` has `29` in a leap year else `28`; others have `31`.\n\n---\n\n## বাংলা\nএক লাইনে `year month` (`1..12`) দেওয়া থাকবে। সেই মাসে মোট কত দিন আছে তা প্রিন্ট করো (লিপ ইয়ারে ফেব্রুয়ারি ২৯ দিন)।\n\n**ইঙ্গিত:** ৪, ৬, ৯, ১১ মাসে ৩০ দিন; ২ মাসে লিপ ইয়ারে ২৯ নাহলে ২৮ দিন; বাকিগুলো ৩১ দিন।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": [
+        "conditions",
+        "calendar"
+      ],
+      "skills": [
+        "conditions",
+        "functions"
+      ],
+      "prerequisites": [
+        "conditions"
+      ],
+      "learning_objectives": [
+        "Combine month lookup with full Gregorian leap-year rules"
+      ],
+      "examples": [
+        {
+          "input": "2024 2\n",
+          "output": "29",
+          "explanation": "2024 is a leap year"
+        },
+        {
+          "input": "1900 2\n",
+          "output": "28",
+          "explanation": "1900 is not a leap year"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "year, month = map(int, input().split())\n# Print days in month\n",
+          "reference_solution": "year, month = map(int, input().split())\nif month in (4, 6, 9, 11):\n    print(30)\nelif month == 2:\n    is_leap = (year % 400 == 0) or (year % 4 == 0 and year % 100 != 0)\n    print(29 if is_leap else 28)\nelse:\n    print(31)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "leap_feb",
+          "input_data": "2024 2\n",
+          "expected_output": "29",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "century_non_leap_feb",
+          "input_data": "1900 2\n",
+          "expected_output": "28",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "century_leap_feb",
+          "input_data": "2000 2\n",
+          "expected_output": "29",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "april_30",
+          "input_data": "2025 4\n",
+          "expected_output": "30",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "december_31",
+          "input_data": "2025 12\n",
+          "expected_output": "31",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "normal_feb",
+          "input_data": "2025 2\n",
+          "expected_output": "28",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

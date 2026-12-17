@@ -1,0 +1,907 @@
+{
+  "problems": [
+    {
+      "slug": "max-subarray-profit",
+      "title": "Best Contiguous Shop Profit Streak",
+      "statement_md": "## English\nGiven space-separated daily net profits/losses (integers, may all be negative) on one line, print the **maximum sum of any non-empty contiguous subarray**.\n\n**Hints:** Kadane's algorithm: `cur = max(x, cur + x)`, initialized from `nums[0]` (NOT `0`!).\n\n---\n\n## বাংলা\nএক লাইনে প্রতিদিনের লাভ/ক্ষতির সংখ্যা (সব ঋণাত্মকও হতে পারে) দেওয়া থাকবে। যেকোনো **অখালি টানা অংশের সর্বোচ্চ যোগফল** প্রিন্ট করো।\n\n**ইঙ্গিত:** `nums[0]` দিয়ে শুরু করে Kadane অ্যালগরিদম চালাও (`0` দিয়ে শুরু করলে সব ঋণাত্মক সংখ্যায় ভুল হবে)।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": [
+        "dynamic_programming",
+        "kadane"
+      ],
+      "skills": [
+        "loops",
+        "indexing"
+      ],
+      "prerequisites": [
+        "loops",
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Apply Kadane's algorithm safely when all array elements are negative"
+      ],
+      "examples": [
+        {
+          "input": "-2 5 -1 4 -6 2\n",
+          "output": "8",
+          "explanation": "5 + (-1) + 4 = 8"
+        },
+        {
+          "input": "-5 -2 -9\n",
+          "output": "-2",
+          "explanation": "Best non-empty subarray is [-2]"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "nums = list(map(int, input().split()))\n# Print maximum contiguous subarray sum\n",
+          "reference_solution": "nums = list(map(int, input().split()))\ncur = best = nums[0]\nfor x in nums[1:]:\n    cur = x if x > cur + x else cur + x\n    if cur > best:\n        best = cur\nprint(best)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "mixed",
+          "input_data": "-2 5 -1 4 -6 2\n",
+          "expected_output": "8",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "all_negative",
+          "input_data": "-5 -2 -9\n",
+          "expected_output": "-2",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "single_neg",
+          "input_data": "-7\n",
+          "expected_output": "-7",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "all_positive",
+          "input_data": "1 2 3 4\n",
+          "expected_output": "10",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "restart_mid",
+          "input_data": "3 -10 4 5 -1 2\n",
+          "expected_output": "10",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "zeros_and_negs",
+          "input_data": "-3 0 -2\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "merge-overlapping-study-slots",
+      "title": "Merge Overlapping Study Intervals",
+      "statement_md": "## English\nGiven `N` (`>= 1`) study intervals `start end` (`start <= end`), merge all overlapping or touching intervals (`next_start <= cur_end`) and print the **number of merged intervals**.\n\n**Hints:** Sort by `(start, end)` first, then merge greedily.\n\n---\n\n## বাংলা\n`N`টি পড়ার সময়সীমা `start end` দেওয়া থাকবে। ওভারল্যাপ করা বা লাগোয়া (`next_start <= cur_end`) সময়সীমাগুলো একত্রিত করলে মোট কতটি অংশ থাকবে তা প্রিন্ট করো।\n\n**ইঙ্গিত:** `(start, end)` অনুযায়ী সাজিয়ে একত্রিত করো।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": [
+        "intervals",
+        "sorting"
+      ],
+      "skills": [
+        "functions",
+        "indexing"
+      ],
+      "prerequisites": [
+        "functions",
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Sort and merge overlapping/touching intervals in O(N log N)"
+      ],
+      "examples": [
+        {
+          "input": "4\n1 3\n2 6\n8 10\n10 12\n",
+          "output": "2",
+          "explanation": "[1,6] and [8,12] -> 2 merged intervals"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "n = int(input())\n# Print count of merged intervals\n",
+          "reference_solution": "n = int(input())\nivs = sorted(tuple(map(int, input().split())) for _ in range(n))\nmerged = [list(ivs[0])]\nfor s, e in ivs[1:]:\n    if s <= merged[-1][1]:\n        if e > merged[-1][1]:\n            merged[-1][1] = e\n    else:\n        merged.append([s, e])\nprint(len(merged))\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "touching_merge",
+          "input_data": "4\n1 3\n2 6\n8 10\n10 12\n",
+          "expected_output": "2",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "nested_interval",
+          "input_data": "3\n1 10\n2 3\n4 8\n",
+          "expected_output": "1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "disjoint",
+          "input_data": "3\n1 2\n4 5\n7 8\n",
+          "expected_output": "3",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "unsorted",
+          "input_data": "3\n10 15\n1 5\n4 11\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "single",
+          "input_data": "1\n5 9\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "two_groups",
+          "input_data": "4\n20 25\n1 4\n2 3\n24 30\n",
+          "expected_output": "2",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "longest-unique-substring-len",
+      "title": "Longest Distinct-Character Segment",
+      "statement_md": "## English\nGiven a string on one line (may contain spaces or symbols), print the length of the **longest contiguous substring** with all distinct characters.\n\n**Hints:** Sliding window with `last_seen[ch]` dictionary moving `left = max(left, last_seen[ch] + 1)`.\n\n---\n\n## বাংলা\nএক লাইনে একটি স্ট্রিং দেওয়া থাকবে। কোনো অক্ষরের পুনরাবৃত্তি ছাড়া **সবচেয়ে বড় টানা সাবস্ট্রিং**-এর দৈর্ঘ্য প্রিন্ট করো।\n\n**ইঙ্গিত:** স্লাইডিং উইন্ডো ও `last_seen` ডিকশনারি ব্যবহার করো।",
+      "difficulty": "advanced",
+      "track_slug": "advanced",
+      "mode": "coding",
+      "topics": [
+        "sliding_window",
+        "hashing",
+        "strings"
+      ],
+      "skills": [
+        "indexing",
+        "loops"
+      ],
+      "prerequisites": [
+        "indexing",
+        "loops"
+      ],
+      "learning_objectives": [
+        "Maintain a two-pointer sliding window in O(N) without retreating left pointer"
+      ],
+      "examples": [
+        {
+          "input": "abcabcbb\n",
+          "output": "3",
+          "explanation": "Longest unique substring is 'abc' (len 3)"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "s = input()\n# Print length of longest substring without repeating characters\n",
+          "reference_solution": "s = input()\nlast: dict[str, int] = {}\nleft = 0\nbest = 0\nfor right, ch in enumerate(s):\n    if ch in last and last[ch] >= left:\n        left = last[ch] + 1\n    last[ch] = right\n    if right - left + 1 > best:\n        best = right - left + 1\nprint(best)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "repeating_abc",
+          "input_data": "abcabcbb\n",
+          "expected_output": "3",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "all_same",
+          "input_data": "bbbbb\n",
+          "expected_output": "1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "abba_left_trap",
+          "input_data": "abba\n",
+          "expected_output": "2",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "all_unique",
+          "input_data": "abcdef\n",
+          "expected_output": "6",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "pwwkew",
+          "input_data": "pwwkew\n",
+          "expected_output": "3",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "single",
+          "input_data": "x\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "min-coins-exact-change",
+      "title": "Minimum Coins for Arbitrary Denominations",
+      "statement_md": "## English\nGiven coin denominations (positive integers) on line 1 and target amount `T` (`0 <= T <= 5000`) on line 2, print the **minimum number of coins** to make `T`, or `-1` if impossible.\n\n**Hints:** Greedy fails for arbitrary coins like `[1, 3, 4]` with `T = 6` (`3 + 3 = 2` coins, not `4 + 1 + 1 = 3`)! Use 1D dynamic programming `dp[0..T]`.\n\n---\n\n## বাংলা\nপ্রথম লাইনে কয়েনের মান এবং দ্বিতীয় লাইনে লক্ষ্যমাত্রা `T` দেওয়া থাকবে। `T` বানাতে **সর্বনিম্ন কতটি কয়েন** লাগবে (অসম্ভব হলে `-1`) প্রিন্ট করো।\n\n**ইঙ্গিত:** `[1, 3, 4]` দিয়ে `6` বানাতে গ্রিডি ভুল করে (`4+1+1=3`), কিন্তু DP দেয় `3+3=2`!",
+      "difficulty": "advanced",
+      "track_slug": "advanced",
+      "mode": "coding",
+      "topics": [
+        "dynamic_programming",
+        "coin_change"
+      ],
+      "skills": [
+        "functions",
+        "loops"
+      ],
+      "prerequisites": [
+        "functions",
+        "loops"
+      ],
+      "learning_objectives": [
+        "Recognize when greedy fails and apply bottom-up 1D DP"
+      ],
+      "examples": [
+        {
+          "input": "1 3 4\n6\n",
+          "output": "2",
+          "explanation": "3 + 3 = 6 uses 2 coins"
+        },
+        {
+          "input": "2 4\n5\n",
+          "output": "-1",
+          "explanation": "Odd amount impossible"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "coins = list(map(int, input().split()))\ntarget = int(input())\n# Print minimum coins or -1\n",
+          "reference_solution": "coins = list(map(int, input().split()))\ntarget = int(input())\ninf = target + 1\ndp = [inf] * (target + 1)\ndp[0] = 0\nfor amt in range(1, target + 1):\n    for c in coins:\n        if c <= amt and dp[amt - c] + 1 < dp[amt]:\n            dp[amt] = dp[amt - c] + 1\nprint(dp[target] if dp[target] <= target else -1)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "non_greedy_6",
+          "input_data": "1 3 4\n6\n",
+          "expected_output": "2",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "impossible_odd",
+          "input_data": "2 4\n5\n",
+          "expected_output": "-1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "zero_target",
+          "input_data": "2 5\n0\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "single_coin_exact",
+          "input_data": "7\n21\n",
+          "expected_output": "3",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "coin_larger_than_target",
+          "input_data": "10 20\n5\n",
+          "expected_output": "-1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "dp_trap_18",
+          "input_data": "1 6 10\n12\n",
+          "expected_output": "2",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "shortest-grid-path-bfs",
+      "title": "Campus Map Shortest Walk (BFS)",
+      "statement_md": "## English\nGiven `R C` on line 1 followed by an `R x C` grid of `.` (open) and `#` (wall), print the **minimum number of 4-directional steps** from top-left `(0, 0)` to bottom-right `(R-1, C-1)`, or `-1` if blocked.\n\n**Hints:** Use Breadth-First Search (`collections.deque`) and check if `(0, 0)` or `(R-1, C-1)` is `#`.\n\n---\n\n## বাংলা\n`R C` এবং একটি `R x C` গ্রিড (`.` খোলা, `#` দেয়াল) দেওয়া থাকবে। `(0, 0)` থেকে `(R-1, C-1)`-এ পৌঁছানোর **সর্বনিম্ন ধাপ** (অসম্ভব হলে `-1`) প্রিন্ট করো।\n\n**ইঙ্গিত:** `collections.deque` দিয়ে BFS চালাও।",
+      "difficulty": "advanced",
+      "track_slug": "advanced",
+      "mode": "coding",
+      "topics": [
+        "graphs",
+        "bfs",
+        "grid"
+      ],
+      "skills": [
+        "functions",
+        "indexing"
+      ],
+      "prerequisites": [
+        "functions",
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Implement 4-neighbor grid BFS for shortest unweighted paths"
+      ],
+      "examples": [
+        {
+          "input": "3 3\n..#\n.#.\n...\n",
+          "output": "4",
+          "explanation": "Shortest path takes 4 steps"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "r, c = map(int, input().split())\ngrid = [input().strip() for _ in range(r)]\n# Print shortest steps or -1\n",
+          "reference_solution": "from collections import deque\nr, c = map(int, input().split())\ngrid = [input().strip() for _ in range(r)]\nif grid[0][0] == '#' or grid[r - 1][c - 1] == '#':\n    print(-1)\nelse:\n    q = deque([(0, 0, 0)])\n    vis = {(0, 0)}\n    ans = -1\n    while q:\n        x, y, d = q.popleft()\n        if x == r - 1 and y == c - 1:\n            ans = d\n            break\n        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n            nx, ny = x + dx, y + dy\n            if 0 <= nx < r and 0 <= ny < c and grid[nx][ny] == '.' and (nx, ny) not in vis:\n                vis.add((nx, ny))\n                q.append((nx, ny, d + 1))\n    print(ans)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "open_3x3",
+          "input_data": "3 3\n..#\n.#.\n...\n",
+          "expected_output": "4",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "blocked",
+          "input_data": "2 2\n.#\n#.\n",
+          "expected_output": "-1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "single_cell",
+          "input_data": "1 1\n.\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "start_blocked",
+          "input_data": "2 2\n#.\n..\n",
+          "expected_output": "-1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "detour_required",
+          "input_data": "3 4\n.#..\n.#.#\n....\n",
+          "expected_output": "5",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "straight_line",
+          "input_data": "1 5\n.....\n",
+          "expected_output": "4",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "kth-smallest-pair-distance-check",
+      "title": "Count Pairs With Difference Exactly K",
+      "statement_md": "## English\nGiven space-separated **distinct** integers on line 1 and positive integer `K` on line 2, count how many unordered pairs `(a, b)` satisfy `|a - b| == K`.\n\n**Hints:** Put all numbers in a `set` and count how many `x` have `x + K` also in the set.\n\n---\n\n## বাংলা\nপ্রথম লাইনে কয়েকটি **স্বতন্ত্র** পূর্ণসংখ্যা এবং দ্বিতীয় লাইনে ধনাত্মক `K` দেওয়া থাকবে। কতগুলো জোড়া `(a, b)`-এর পার্থক্য `|a - b| == K` তা গুনো।\n\n**ইঙ্গিত:** সব সংখ্যা `set`-এ রেখে `x + K` সেটে আছে কি না গুনো।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": [
+        "sets",
+        "hashing"
+      ],
+      "skills": [
+        "loops",
+        "functions"
+      ],
+      "prerequisites": [
+        "loops"
+      ],
+      "learning_objectives": [
+        "Count exact-difference pairs in O(N) without double-counting"
+      ],
+      "examples": [
+        {
+          "input": "1 5 3 4 2\n2\n",
+          "output": "3",
+          "explanation": "Pairs: (1,3), (2,4), (3,5) -> 3"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "nums = list(map(int, input().split()))\nk = int(input())\n# Print count of pairs with |a - b| == K\n",
+          "reference_solution": "nums = set(map(int, input().split()))\nk = int(input())\nprint(sum(1 for x in nums if (x + k) in nums))\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "five_nums_k2",
+          "input_data": "1 5 3 4 2\n2\n",
+          "expected_output": "3",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "no_pairs",
+          "input_data": "1 10 20\n5\n",
+          "expected_output": "0",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "negatives",
+          "input_data": "-4 -2 0 2\n2\n",
+          "expected_output": "3",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "single_num",
+          "input_data": "7\n1\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "k_one_chain",
+          "input_data": "10 11 12 13\n1\n",
+          "expected_output": "3",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "unsorted_gaps",
+          "input_data": "100 50 75 25\n25\n",
+          "expected_output": "3",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "next-greater-element-right",
+      "title": "Next Higher Temperature Day",
+      "statement_md": "## English\nGiven space-separated daily temperatures on one line, for each day print the **next strictly higher temperature** to its right, or `-1` if no warmer day comes later (space-separated).\n\n**Hints:** Use a monotonic decreasing stack of indices for O(N) time.\n\n---\n\n## বাংলা\nএক লাইনে প্রতিদিনের তাপমাত্রা দেওয়া থাকবে। প্রতিটি দিনের পরের **প্রথম বড় তাপমাত্রাটি** (না থাকলে `-1`) স্পেস দিয়ে প্রিন্ট করো।\n\n**ইঙ্গিত:** মনোটোনিক স্ট্যাক দিয়ে O(N)-এ বের করা যায়।",
+      "difficulty": "advanced",
+      "track_slug": "advanced",
+      "mode": "coding",
+      "topics": [
+        "stack",
+        "monotonic_stack"
+      ],
+      "skills": [
+        "indexing",
+        "loops"
+      ],
+      "prerequisites": [
+        "indexing",
+        "loops"
+      ],
+      "learning_objectives": [
+        "Solve next-greater-element queries with a monotonic stack"
+      ],
+      "examples": [
+        {
+          "input": "20 25 22 30 28\n",
+          "output": "25 30 30 -1 -1",
+          "explanation": "Next higher for each day"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "temps = list(map(int, input().split()))\n# Print next higher temperature for each day or -1\n",
+          "reference_solution": "temps = list(map(int, input().split()))\nans = [-1] * len(temps)\nstack: list[int] = []\nfor i, t in enumerate(temps):\n    while stack and temps[stack[-1]] < t:\n        ans[stack.pop()] = t\n    stack.append(i)\nprint(' '.join(map(str, ans)))\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "mixed_temps",
+          "input_data": "20 25 22 30 28\n",
+          "expected_output": "25 30 30 -1 -1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "strictly_decreasing",
+          "input_data": "30 25 20 15\n",
+          "expected_output": "-1 -1 -1 -1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "duplicates",
+          "input_data": "20 20 25\n",
+          "expected_output": "25 25 -1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "single_day",
+          "input_data": "33\n",
+          "expected_output": "-1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "increasing",
+          "input_data": "10 20 30 40\n",
+          "expected_output": "20 30 40 -1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "negatives",
+          "input_data": "-5 -8 -2 -3\n",
+          "expected_output": "-2 -2 -1 -1",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "subarray-sum-equals-k-count",
+      "title": "Count Contiguous Subarrays Summing to K",
+      "statement_md": "## English\nGiven space-separated integers (may include zeros and negatives) on line 1 and target `K` on line 2, print the **number of contiguous subarrays** whose sum equals `K`.\n\n**Hints:** Track prefix sum frequencies in `seen = {0: 1}` and add `seen.get(pref - K, 0)` at each step.\n\n---\n\n## বাংলা\nপ্রথম লাইনে পূর্ণসংখ্যার তালিকা (শূন্য ও ঋণাত্মক থাকতে পারে) এবং দ্বিতীয় লাইনে `K` দেওয়া থাকবে। কতগুলো **টানা সাবঅ্যারের যোগফল `K`** তা প্রিন্ট করো।\n\n**ইঙ্গিত:** প্রিফিক্স সাম ডিকশনারি `seen = {0: 1}` রেখে `seen.get(pref - K, 0)` যোগ করো।",
+      "difficulty": "advanced",
+      "track_slug": "advanced",
+      "mode": "coding",
+      "topics": [
+        "prefix_sum",
+        "hashing"
+      ],
+      "skills": [
+        "functions",
+        "loops"
+      ],
+      "prerequisites": [
+        "indexing",
+        "loops"
+      ],
+      "learning_objectives": [
+        "Count target-sum subarrays with negatives in O(N) via prefix-sum hashing"
+      ],
+      "examples": [
+        {
+          "input": "1 2 3 -3 3\n3\n",
+          "output": "5",
+          "explanation": "[1,2], [3], [3,-3,3], [1,2,3,-3], [3]"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "nums = list(map(int, input().split()))\nk = int(input())\n# Print count of contiguous subarrays summing to K\n",
+          "reference_solution": "nums = list(map(int, input().split()))\nk = int(input())\nseen = {0: 1}\npref = 0\ncount = 0\nfor x in nums:\n    pref += x\n    count += seen.get(pref - k, 0)\n    seen[pref] = seen.get(pref, 0) + 1\nprint(count)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "with_negative",
+          "input_data": "1 2 3 -3 3\n3\n",
+          "expected_output": "5",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "all_zeros",
+          "input_data": "0 0 0\n0\n",
+          "expected_output": "6",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "no_match",
+          "input_data": "2 4 6\n5\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "single_match",
+          "input_data": "7\n7\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "neg_target",
+          "input_data": "-1 -1 1\n-1\n",
+          "expected_output": "3",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "alternating",
+          "input_data": "1 -1 1 -1\n0\n",
+          "expected_output": "4",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "connected-study-clusters",
+      "title": "Count Connected Friend Clusters",
+      "statement_md": "## English\nThere are `N` students numbered `0` to `N - 1` and `M` undirected friendships `u v`.\nGiven `N M` on line 1 and `M` lines of `u v`, print the **number of connected components (clusters)**.\n\n**Hints:** Build an adjacency list and run BFS/DFS from each unvisited student `0..N-1`.\n\n---\n\n## বাংলা\n`0` থেকে `N - 1` নম্বরধারী `N` জন শিক্ষার্থী এবং `M`টি বন্ধুত্বের সংযোগ `u v` দেওয়া থাকবে। মোট কতটি **সংযুক্ত গ্রুপ (connected components)** আছে তা প্রিন্ট করো।\n\n**ইঙ্গিত:** প্রতিটি অদেখা নোড থেকে BFS/DFS চালিয়ে কম্পোনেন্ট গুনো।",
+      "difficulty": "advanced",
+      "track_slug": "advanced",
+      "mode": "coding",
+      "topics": [
+        "graphs",
+        "dfs",
+        "components"
+      ],
+      "skills": [
+        "functions",
+        "loops"
+      ],
+      "prerequisites": [
+        "functions",
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Count undirected graph connected components including isolated vertices"
+      ],
+      "examples": [
+        {
+          "input": "5 3\n0 1\n1 2\n3 4\n",
+          "output": "2",
+          "explanation": "Clusters: {0,1,2} and {3,4}"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "n, m = map(int, input().split())\n# Print number of connected clusters\n",
+          "reference_solution": "n, m = map(int, input().split())\nadj: list[list[int]] = [[] for _ in range(n)]\nfor _ in range(m):\n    u, v = map(int, input().split())\n    adj[u].append(v)\n    adj[v].append(u)\nvis = [False] * n\ncomps = 0\nfor i in range(n):\n    if not vis[i]:\n        comps += 1\n        stack = [i]\n        vis[i] = True\n        while stack:\n            cur = stack.pop()\n            for nxt in adj[cur]:\n                if not vis[nxt]:\n                    vis[nxt] = True\n                    stack.append(nxt)\nprint(comps)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "two_clusters",
+          "input_data": "5 3\n0 1\n1 2\n3 4\n",
+          "expected_output": "2",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "no_edges",
+          "input_data": "4 0\n",
+          "expected_output": "4",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "fully_connected",
+          "input_data": "4 4\n0 1\n1 2\n2 3\n3 0\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "one_isolated",
+          "input_data": "4 3\n0 1\n1 2\n2 0\n",
+          "expected_output": "2",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "single_node",
+          "input_data": "1 0\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "three_clusters",
+          "input_data": "6 3\n0 2\n1 4\n3 5\n",
+          "expected_output": "3",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "longest-increasing-subseq-len",
+      "title": "Longest Strictly Increasing Progress Streak",
+      "statement_md": "## English\nGiven space-separated integer scores on one line (`1 <= N <= 500`), print the length of the **longest strictly increasing subsequence** (elements need NOT be adjacent, only in order).\n\n**Hints:** Use DP `dp[i] = 1 + max(dp[j] for j < i if a[j] < a[i])`.\n\n---\n\n## বাংলা\nএক লাইনে কয়েকটি নম্বর দেওয়া থাকবে। **সবচেয়ে বড় ক্রমবর্ধমান সাবসিকোয়েন্সের** (পাশাপাশি হতে হবে না, শুধু ক্রম ঠিক থাকবে) দৈর্ঘ্য প্রিন্ট করো।\n\n**ইঙ্গিত:** `dp[i] = 1 + max(dp[j] for j < i if a[j] < a[i])` ব্যবহার করো।",
+      "difficulty": "advanced",
+      "track_slug": "advanced",
+      "mode": "coding",
+      "topics": [
+        "dynamic_programming",
+        "subsequence"
+      ],
+      "skills": [
+        "functions",
+        "indexing",
+        "loops"
+      ],
+      "prerequisites": [
+        "functions",
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Compute longest strictly increasing subsequence length with DP"
+      ],
+      "examples": [
+        {
+          "input": "10 9 2 5 3 7 101 18\n",
+          "output": "4",
+          "explanation": "Subsequence 2, 3, 7, 18 has length 4"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "nums = list(map(int, input().split()))\n# Print length of longest strictly increasing subsequence\n",
+          "reference_solution": "nums = list(map(int, input().split()))\ndp = [1] * len(nums)\nfor i in range(len(nums)):\n    for j in range(i):\n        if nums[j] < nums[i] and dp[j] + 1 > dp[i]:\n            dp[i] = dp[j] + 1\nprint(max(dp))\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "classic_lis",
+          "input_data": "10 9 2 5 3 7 101 18\n",
+          "expected_output": "4",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "all_equal",
+          "input_data": "7 7 7 7\n",
+          "expected_output": "1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "strictly_decreasing",
+          "input_data": "9 7 5 3 1\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "strictly_increasing",
+          "input_data": "1 2 3 4 5\n",
+          "expected_output": "5",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "single_elem",
+          "input_data": "42\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "negatives_mix",
+          "input_data": "-5 -2 -3 0 -1 4\n",
+          "expected_output": "4",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}
