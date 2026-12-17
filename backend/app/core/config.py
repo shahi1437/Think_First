@@ -85,7 +85,7 @@ class Settings(BaseSettings):
         raise ValueError("CORS_ORIGINS must be a JSON array or comma-separated list of origins.")
 
     database_url: str = "postgresql+asyncpg://codementor:codementor_dev@localhost:5432/codementor"
-    # Sized for Supabase free Supavisor pooler (15 session clients, 200 transaction) and 512MB Render
+    # Sized for Supabase free pooler (15 session / 200 txn clients) & 512MB Render
     db_pool_size: int = 8
     db_max_overflow: int = 7
     db_health_timeout_seconds: float = 5.0

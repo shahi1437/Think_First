@@ -21,7 +21,7 @@ CREATE OR REPLACE FUNCTION public.invoke_think_first_keep_awake()
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, extensions, net, vault
+SET search_path = public, extensions, net, vault, pg_temp
 AS $$
 DECLARE
     v_base_url text;
@@ -51,7 +51,7 @@ CREATE OR REPLACE FUNCTION public.invoke_think_first_reminders()
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, extensions, net, vault
+SET search_path = public, extensions, net, vault, pg_temp
 AS $$
 DECLARE
     v_base_url text;
