@@ -100,6 +100,10 @@ test("a learner can use Think First on an iPhone", async ({ page, request }) => 
   await test.step("code really runs", async () => {
     await page.goto("/student/problems");
     await page.locator('a[href^="/student/problems/"]').first().click();
+    // On a phone the problem, the code and the results are separate tabs.
+    await page
+      .getByRole("tab", { name: "Editor", exact: true })
+      .click({ timeout: 30_000 });
     const run = page.getByRole("button", { name: /Run Code/i }).first();
     await expect(run).toBeEnabled({ timeout: 30_000 });
     await expectFits(page);
