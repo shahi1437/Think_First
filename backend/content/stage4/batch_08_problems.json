@@ -1,0 +1,908 @@
+{
+  "problems": [
+    {
+      "slug": "anagram-word-pair",
+      "title": "Case-Insensitive Anagram Checker",
+      "statement_md": "## English\nGiven two words on separate lines, print `Yes` if they are anagrams of each other (ignoring case), else `No`.\n\n**Hints:** Compare `sorted(a.lower()) == sorted(b.lower())`.\n\n---\n\n## বাংলা\nদুই লাইনে দুটি শব্দ দেওয়া থাকবে। বড়/ছোট হাতের অক্ষর নির্বিশেষে তারা একে অপরের অ্যানাগ্রাম (একই অক্ষরের পুনর্বিন্যাস) হলে `Yes`, নাহলে `No` প্রিন্ট করো।\n\n**ইঙ্গিত:** `sorted(a.lower()) == sorted(b.lower())` যাচাই করো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "strings",
+        "sorting",
+        "functions"
+      ],
+      "skills": [
+        "functions",
+        "indexing"
+      ],
+      "prerequisites": [
+        "functions"
+      ],
+      "learning_objectives": [
+        "Compare normalized character multisets cleanly"
+      ],
+      "examples": [
+        {
+          "input": "Listen\nSilent\n",
+          "output": "Yes",
+          "explanation": "Same letters ignoring case"
+        },
+        {
+          "input": "hello\nworld\n",
+          "output": "No",
+          "explanation": "Different letters"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "a = input().strip()\nb = input().strip()\n# Print Yes or No\n",
+          "reference_solution": "a = input().strip().lower()\nb = input().strip().lower()\nprint('Yes' if sorted(a) == sorted(b) else 'No')\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "listen_silent",
+          "input_data": "Listen\nSilent\n",
+          "expected_output": "Yes",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "hello_world",
+          "input_data": "hello\nworld\n",
+          "expected_output": "No",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "diff_counts",
+          "input_data": "aab\nabb\n",
+          "expected_output": "No",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "same_word",
+          "input_data": "Dhaka\ndhaka\n",
+          "expected_output": "Yes",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "diff_len",
+          "input_data": "abc\nabcd\n",
+          "expected_output": "No",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "single_char",
+          "input_data": "X\nx\n",
+          "expected_output": "Yes",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "first-non-repeating-char",
+      "title": "First Unique Character in Ticket Code",
+      "statement_md": "## English\nGiven a non-empty string on one line, print the **first character that appears exactly once**, or `NONE` if every character repeats.\n\n**Hints:** Count frequencies in a dict first, then scan the string in order.\n\n---\n\n## বাংলা\nএক লাইনে একটি স্ট্রিং দেওয়া থাকবে। যে অক্ষরটি **মাত্র একবার** এসেছে তাদের মধ্যে **প্রথমটি** প্রিন্ট করো; এমন কোনো অক্ষর না থাকলে `NONE` প্রিন্ট করো।\n\n**ইঙ্গিত:** আগে ডিকশনারিতে ফ্রিকোয়েন্সি গুনে তারপর শুরু থেকে স্ক্যান করো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "dictionaries",
+        "strings"
+      ],
+      "skills": [
+        "functions",
+        "loops"
+      ],
+      "prerequisites": [
+        "loops"
+      ],
+      "learning_objectives": [
+        "Use a two-pass frequency dictionary to preserve first-appearance order"
+      ],
+      "examples": [
+        {
+          "input": "swiss\n",
+          "output": "w",
+          "explanation": "w appears once first"
+        },
+        {
+          "input": "aabb\n",
+          "output": "NONE",
+          "explanation": "All characters repeat"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "s = input().strip()\n# Print first unique character or NONE\n",
+          "reference_solution": "s = input().strip()\nfreq: dict[str, int] = {}\nfor ch in s:\n    freq[ch] = freq.get(ch, 0) + 1\nans = 'NONE'\nfor ch in s:\n    if freq[ch] == 1:\n        ans = ch\n        break\nprint(ans)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "swiss",
+          "input_data": "swiss\n",
+          "expected_output": "w",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "all_repeat",
+          "input_data": "aabb\n",
+          "expected_output": "NONE",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "first_char_unique",
+          "input_data": "abcdef\n",
+          "expected_output": "a",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "last_char_unique",
+          "input_data": "aabbccz\n",
+          "expected_output": "z",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "single_char",
+          "input_data": "q\n",
+          "expected_output": "q",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "case_distinct",
+          "input_data": "aAb\n",
+          "expected_output": "a",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "class-vote-majority-winner",
+      "title": "Class Captain Election Winner",
+      "statement_md": "## English\nGiven space-separated candidate names (votes) on one line, print the **winner's name**. If there is a tie for the highest votes, print the **alphabetically smallest** tied name.\n\n**Hints:** Sort `counts.items()` by `(-count, name)`.\n\n---\n\n## বাংলা\nএক লাইনে ভোটের তালিকা দেওয়া থাকবে। সর্বোচ্চ ভোট পাওয়া প্রার্থীর নাম প্রিন্ট করো; সমান ভোট হলে বর্ণানুক্রমে ছোট নামটি প্রিন্ট করো।\n\n**ইঙ্গিত:** `(-count, name)` অনুযায়ী সাজাও।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "dictionaries",
+        "sorting"
+      ],
+      "skills": [
+        "functions",
+        "loops"
+      ],
+      "prerequisites": [
+        "functions"
+      ],
+      "learning_objectives": [
+        "Tally votes in a dictionary and apply deterministic tie-breaking"
+      ],
+      "examples": [
+        {
+          "input": "Rafi Lima Rafi Sara Lima\n",
+          "output": "Lima",
+          "explanation": "Lima and Rafi tie at 2; Lima < Rafi"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "votes = input().split()\n# Print winning candidate\n",
+          "reference_solution": "votes = input().split()\ncounts: dict[str, int] = {}\nfor v in votes:\n    counts[v] = counts.get(v, 0) + 1\nwinner = min(counts.items(), key=lambda kv: (-kv[1], kv[0]))[0]\nprint(winner)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "tie_alpha",
+          "input_data": "Rafi Lima Rafi Sara Lima\n",
+          "expected_output": "Lima",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "clear_winner",
+          "input_data": "A B A C A\n",
+          "expected_output": "A",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "single_vote",
+          "input_data": "Nadia\n",
+          "expected_output": "Nadia",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "all_tied",
+          "input_data": "Zara Aman Mina\n",
+          "expected_output": "Aman",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "late_winner",
+          "input_data": "X Y Y Z Y\n",
+          "expected_output": "Y",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "two_way_tie",
+          "input_data": "Tanvir Anik Anik Tanvir\n",
+          "expected_output": "Anik",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "grocery-receipt-lookup",
+      "title": "Market Price Lookup Receipt",
+      "statement_md": "## English\nGiven `M` item price lines (`<item> <price>`), then `K` shopping lines (`<item> <qty>`), print the total bill. Ignore any shopping item not in the price table.\n\n**Hints:** Store prices in a dictionary `prices[item] = price` and use `prices.get(item, 0)`.\n\n---\n\n## বাংলা\n`M` লাইনে পণ্যের দাম (`<item> <price>`) এবং `K` লাইনে কেনার তালিকা (`<item> <qty>`) দেওয়া থাকবে। মোট বিল প্রিন্ট করো (তালিকায় না থাকা পণ্য বাদ দাও)।\n\n**ইঙ্গিত:** ডিকশনারিতে দাম রেখে `prices.get(item, 0)` ব্যবহার করো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "dictionaries",
+        "arithmetic"
+      ],
+      "skills": [
+        "functions",
+        "loops"
+      ],
+      "prerequisites": [
+        "functions"
+      ],
+      "learning_objectives": [
+        "Use safe dictionary lookups with default zero for missing keys"
+      ],
+      "examples": [
+        {
+          "input": "2\nrice 70\ndal 130\n3\nrice 2\ndal 1\nunknown 5\n",
+          "output": "270",
+          "explanation": "2*70 + 1*130 = 270"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "m = int(input())\n# Build price dict and sum K shopping items\n",
+          "reference_solution": "m = int(input())\nprices: dict[str, int] = {}\nfor _ in range(m):\n    item, p = input().split()\n    prices[item] = int(p)\nk = int(input())\ntotal = 0\nfor _ in range(k):\n    item, qty = input().split()\n    total += prices.get(item, 0) * int(qty)\nprint(total)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "with_unknown",
+          "input_data": "2\nrice 70\ndal 130\n3\nrice 2\ndal 1\nunknown 5\n",
+          "expected_output": "270",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "zero_items",
+          "input_data": "2\ntea 15\nmilk 90\n0\n",
+          "expected_output": "0",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "repeat_item",
+          "input_data": "1\negg 12\n2\negg 4\negg 6\n",
+          "expected_output": "120",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "all_unknown",
+          "input_data": "1\noil 180\n2\nsalt 2\nsugar 1\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "price_update_last",
+          "input_data": "2\npen 10\npen 15\n1\npen 3\n",
+          "expected_output": "45",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "three_items",
+          "input_data": "3\na 10\nb 20\nc 30\n3\na 1\nb 2\nc 3\n",
+          "expected_output": "140",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "balanced-brackets-validator",
+      "title": "Code Editor Bracket Balance Checker",
+      "statement_md": "## English\nGiven a string containing `()[]{}` (and possibly other characters), print `Balanced` if all brackets are properly nested and closed, otherwise `Unbalanced`.\n\n**Hints:** Use a list as a stack: push opening brackets, and on a closing bracket verify the top matches.\n\n---\n\n## বাংলা\nএকটি স্ট্রিংয়ে `()[]{}` (ও অন্যান্য অক্ষর) থাকতে পারে। সব বন্ধনী সঠিকভাবে খোলা ও বন্ধ হলে `Balanced`, নাহলে `Unbalanced` প্রিন্ট করো।\n\n**ইঙ্গিত:** স্ট্যাক (লিস্ট) ব্যবহার করে প্রতিটি ক্লোজিং ব্র্যাকেটের সাথে টপ মেলাও।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": [
+        "stack",
+        "strings"
+      ],
+      "skills": [
+        "functions",
+        "indexing"
+      ],
+      "prerequisites": [
+        "functions",
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Validate nested bracket matching with a stack"
+      ],
+      "examples": [
+        {
+          "input": "([a+b]{c})\n",
+          "output": "Balanced",
+          "explanation": "Properly nested"
+        },
+        {
+          "input": "([)]\n",
+          "output": "Unbalanced",
+          "explanation": "Crossed nesting"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "expr = input()\n# Print Balanced or Unbalanced\n",
+          "reference_solution": "expr = input()\npairs = {')': '(', ']': '[', '}': '{'}\nstack: list[str] = []\nok = True\nfor ch in expr:\n    if ch in '([{':\n        stack.append(ch)\n    elif ch in pairs:\n        if not stack or stack.pop() != pairs[ch]:\n            ok = False\n            break\nprint('Balanced' if ok and not stack else 'Unbalanced')\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "nested_expr",
+          "input_data": "([a+b]{c})\n",
+          "expected_output": "Balanced",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "crossed_brackets",
+          "input_data": "([)]\n",
+          "expected_output": "Unbalanced",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "unclosed_open",
+          "input_data": "(([]\n",
+          "expected_output": "Unbalanced",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "extra_close",
+          "input_data": "())\n",
+          "expected_output": "Unbalanced",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "no_brackets",
+          "input_data": "x + y = 5\n",
+          "expected_output": "Balanced",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "deep_valid",
+          "input_data": "{[()()]}\n",
+          "expected_output": "Balanced",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "two-sum-pair-exists",
+      "title": "Gift Voucher Exact Pair Check",
+      "statement_md": "## English\nGiven space-separated item prices on line 1 and voucher value `target` on line 2, print `Yes` if **two distinct items** (at different indices) sum to `target`, else `No`.\n\n**Hints:** Keep a `seen` set as you scan each price `p`, checking if `target - p in seen`.\n\n---\n\n## বাংলা\nপ্রথম লাইনে পণ্যের দাম এবং দ্বিতীয় লাইনে ভাউচারের মান `target` দেওয়া থাকবে। **ভিন্ন দুটি পণ্যের** দামের যোগফল `target` হলে `Yes`, নাহলে `No` প্রিন্ট করো।\n\n**ইঙ্গিত:** একটি `seen` সেট রেখে `target - p in seen` যাচাই করো।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": [
+        "sets",
+        "hashing"
+      ],
+      "skills": [
+        "functions",
+        "loops"
+      ],
+      "prerequisites": [
+        "loops"
+      ],
+      "learning_objectives": [
+        "Check pair sums in O(N) without pairing an element with itself"
+      ],
+      "examples": [
+        {
+          "input": "10 25 15 40\n35\n",
+          "output": "Yes",
+          "explanation": "10 + 25 = 35"
+        },
+        {
+          "input": "10 20\n20\n",
+          "output": "No",
+          "explanation": "Cannot reuse the same 10 twice"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "prices = list(map(int, input().split()))\ntarget = int(input())\n# Print Yes or No\n",
+          "reference_solution": "prices = list(map(int, input().split()))\ntarget = int(input())\nseen: set[int] = set()\nfound = False\nfor p in prices:\n    if (target - p) in seen:\n        found = True\n        break\n    seen.add(p)\nprint('Yes' if found else 'No')\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "valid_pair",
+          "input_data": "10 25 15 40\n35\n",
+          "expected_output": "Yes",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "self_pair_trap",
+          "input_data": "10 20\n20\n",
+          "expected_output": "No",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "duplicate_half_valid",
+          "input_data": "10 10 5\n20\n",
+          "expected_output": "Yes",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "negative_prices",
+          "input_data": "-5 8 12\n7\n",
+          "expected_output": "Yes",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "single_item",
+          "input_data": "10\n20\n",
+          "expected_output": "No",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "no_pair",
+          "input_data": "1 2 3 4\n10\n",
+          "expected_output": "No",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "caesar-shift-message",
+      "title": "Lowercase Caesar Cipher Encoder",
+      "statement_md": "## English\nGiven a string on line 1 and non-negative integer shift `K` on line 2, shift every **lowercase English letter** (`a-z`) forward by `K` positions wrapping around `z -> a`, leaving all other characters unchanged.\n\n**Hints:** `chr((ord(ch) - ord('a') + k) % 26 + ord('a'))`.\n\n---\n\n## বাংলা\nপ্রথম লাইনে একটি টেক্সট এবং দ্বিতীয় লাইনে `K` দেওয়া থাকবে। শুধু **ছোট হাতের ইংরেজি অক্ষর** (`a-z`) `K` ঘর সামনে সরিয়ে (`z`-এর পর `a`) প্রিন্ট করো; বাকি সব অক্ষর অপরিবর্তিত রাখো।\n\n**ইঙ্গিত:** `(ord(ch) - ord('a') + k) % 26` ব্যবহার করো।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": [
+        "strings",
+        "modulo",
+        "functions"
+      ],
+      "skills": [
+        "functions",
+        "loops"
+      ],
+      "prerequisites": [
+        "functions"
+      ],
+      "learning_objectives": [
+        "Transform character codes cleanly with modulo 26 wrap-around"
+      ],
+      "examples": [
+        {
+          "input": "abc-z!\n2\n",
+          "output": "cde-b!",
+          "explanation": "z wraps to b; punctuation unchanged"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "text = input()\nk = int(input())\n# Print shifted string\n",
+          "reference_solution": "text = input()\nk = int(input()) % 26\nout = []\nfor ch in text:\n    if 'a' <= ch <= 'z':\n        out.append(chr((ord(ch) - 97 + k) % 26 + 97))\n    else:\n        out.append(ch)\nprint(''.join(out))\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "wrap_z",
+          "input_data": "abc-z!\n2\n",
+          "expected_output": "cde-b!",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "zero_shift",
+          "input_data": "hello 123\n0\n",
+          "expected_output": "hello 123",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "shift_26",
+          "input_data": "bangla\n26\n",
+          "expected_output": "bangla",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "large_shift",
+          "input_data": "xyz\n29\n",
+          "expected_output": "abc",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "uppercase_kept",
+          "input_data": "AbC xyZ\n1\n",
+          "expected_output": "AcC yzZ",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "only_symbols",
+          "input_data": "123-!@#\n5\n",
+          "expected_output": "123-!@#",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "csv-student-average-report",
+      "title": "Top Student From Score Records",
+      "statement_md": "## English\nGiven `N` lines of `<name>,<score1>,<score2>,<score3>`, print the name of the student with the **highest total score** (ties broken by **first appearance** in input).\n\n**Hints:** Split each line by `,`, sum the 3 scores, and update best only on strict `>`.\n\n---\n\n## বাংলা\n`N` লাইনে `<name>,<s1>,<s2>,<s3>` দেওয়া থাকবে। **সর্বোচ্চ মোট নম্বর** পাওয়া শিক্ষার্থীর নাম প্রিন্ট করো (সমান হলে যে আগে এসেছে)।\n\n**ইঙ্গিত:** কমা দিয়ে ভাগ করে তিন নম্বর যোগ করো এবং শুধু `total > best` হলেই আপডেট করো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "strings",
+        "parsing",
+        "functions"
+      ],
+      "skills": [
+        "functions",
+        "loops"
+      ],
+      "prerequisites": [
+        "functions"
+      ],
+      "learning_objectives": [
+        "Parse comma-separated records and apply strict tie-breaking"
+      ],
+      "examples": [
+        {
+          "input": "3\nRafi,10,20,30\nLima,20,20,20\nSara,15,15,10\n",
+          "output": "Rafi",
+          "explanation": "Rafi and Lima tie at 60; Rafi is first"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "n = int(input())\n# Print name of top student\n",
+          "reference_solution": "n = int(input())\nbest_name = ''\nbest_total = -1\nfor _ in range(n):\n    parts = input().strip().split(',')\n    total = int(parts[1]) + int(parts[2]) + int(parts[3])\n    if total > best_total:\n        best_total = total\n        best_name = parts[0]\nprint(best_name)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "tie_first_wins",
+          "input_data": "3\nRafi,10,20,30\nLima,20,20,20\nSara,15,15,10\n",
+          "expected_output": "Rafi",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "last_wins",
+          "input_data": "2\nA,5,5,5\nB,10,10,10\n",
+          "expected_output": "B",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "single_student",
+          "input_data": "1\nMina,0,0,0\n",
+          "expected_output": "Mina",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "zero_scores_tie",
+          "input_data": "2\nX,0,0,0\nY,0,0,0\n",
+          "expected_output": "X",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "high_scores",
+          "input_data": "3\nP,90,95,100\nQ,99,99,99\nR,80,80,80\n",
+          "expected_output": "Q",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "four_students",
+          "input_data": "4\nA,10,10,10\nB,20,10,10\nC,15,15,10\nD,10,10,21\n",
+          "expected_output": "D",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "recursive-power-mod",
+      "title": "Fast Modular Power Calculator",
+      "statement_md": "## English\nGiven non-negative integers `base exp mod` (`mod >= 1`) on one line, compute `(base ** exp) % mod` using **binary exponentiation** (or `pow(base, exp, mod)`).\n\n**Hints:** Remember `base^0 % mod = 1 % mod` (so if `mod == 1`, the answer is `0`!).\n\n---\n\n## বাংলা\nএক লাইনে তিনটি অঋণাত্মক পূর্ণসংখ্যা `base exp mod` (`mod >= 1`) দেওয়া থাকবে। `(base ** exp) % mod` বের করে প্রিন্ট করো।\n\n**ইঙ্গিত:** `mod == 1` হলে যেকোনো সংখ্যার ভাগশেষ `0`।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": [
+        "math",
+        "recursion",
+        "modular_arithmetic"
+      ],
+      "skills": [
+        "functions"
+      ],
+      "prerequisites": [
+        "functions"
+      ],
+      "learning_objectives": [
+        "Compute modular exponentiation cleanly including mod=1 and exp=0"
+      ],
+      "examples": [
+        {
+          "input": "2 10 1000\n",
+          "output": "24",
+          "explanation": "1024 % 1000 = 24"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "base, exp, mod = map(int, input().split())\n# Print (base ** exp) % mod\n",
+          "reference_solution": "def mod_pow(base: int, exp: int, mod: int) -> int:\n    if mod == 1:\n        return 0\n    res = 1\n    base %= mod\n    while exp > 0:\n        if exp & 1:\n            res = (res * base) % mod\n        base = (base * base) % mod\n        exp >>= 1\n    return res\n\nb, e, m = map(int, input().split())\nprint(mod_pow(b, e, m))\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "two_ten",
+          "input_data": "2 10 1000\n",
+          "expected_output": "24",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "zero_exp",
+          "input_data": "5 0 7\n",
+          "expected_output": "1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "mod_one",
+          "input_data": "9 5 1\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "large_exp",
+          "input_data": "3 1000000 1000000007\n",
+          "expected_output": "64935414",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "zero_base",
+          "input_data": "0 5 10\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "zero_zero_mod_one",
+          "input_data": "0 0 1\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "group-words-by-length",
+      "title": "Word Length Bucket Summary",
+      "statement_md": "## English\nGiven space-separated words on one line, group them by length and print `<length>: <count>` for each distinct length in **ascending order of length**.\n\n**Hints:** Use a dict mapping `len(w)` -> count, then iterate `sorted(counts)`.\n\n---\n\n## বাংলা\nএক লাইনে কয়েকটি শব্দ দেওয়া থাকবে। শব্দের দৈর্ঘ্য অনুযায়ী গুনে ছোট থেকে বড় দৈর্ঘ্যের ক্রমে `<length>: <count>` প্রিন্ট করো।\n\n**ইঙ্গিত:** দৈর্ঘ্যকে key করে ডিকশনারিতে গুনো এবং `sorted(counts)` দিয়ে প্রিন্ট করো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "dictionaries",
+        "sorting"
+      ],
+      "skills": [
+        "functions",
+        "loops"
+      ],
+      "prerequisites": [
+        "functions"
+      ],
+      "learning_objectives": [
+        "Aggregate item counts by computed key and print in sorted key order"
+      ],
+      "examples": [
+        {
+          "input": "hi code is fun now\n",
+          "output": "2: 2\n3: 2\n4: 1",
+          "explanation": "Length 2: hi, is; 3: fun, now; 4: code"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "words = input().split()\n# Print length: count in ascending length order\n",
+          "reference_solution": "words = input().split()\nbuckets: dict[int, int] = {}\nfor w in words:\n    buckets[len(w)] = buckets.get(len(w), 0) + 1\nfor k in sorted(buckets):\n    print(f'{k}: {buckets[k]}')\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "mixed_lengths",
+          "input_data": "hi code is fun now\n",
+          "expected_output": "2: 2\n3: 2\n4: 1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "single_word",
+          "input_data": "python\n",
+          "expected_output": "6: 1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "same_length",
+          "input_data": "cat dog bat\n",
+          "expected_output": "3: 3",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "descending_input",
+          "input_data": "elephant tiger cat a\n",
+          "expected_output": "1: 1\n3: 1\n5: 1\n8: 1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "two_lengths",
+          "input_data": "a bb c dd e\n",
+          "expected_output": "1: 3\n2: 2",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "long_word",
+          "input_data": "programming is great\n",
+          "expected_output": "2: 1\n5: 1\n11: 1",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}
