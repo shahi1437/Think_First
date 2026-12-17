@@ -21,7 +21,7 @@ export function PublicNavbar() {
   const { t } = useT();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-[#070d1a]/95 text-white backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-[#070d1a]/95 pt-[env(safe-area-inset-top,0px)] text-white backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-6">
         <Link href="/" className="flex min-w-0 shrink-0 items-center gap-2">
           <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-600 font-mono text-xs font-semibold tracking-tight text-white ring-1 ring-inset ring-white/15">

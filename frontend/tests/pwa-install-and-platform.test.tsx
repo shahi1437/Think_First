@@ -61,7 +61,7 @@ describe("Web App Manifest", () => {
     expect(data.short_name).toBe("Think First");
     expect(data.display).toBe("standalone");
     expect(data.scope).toBe("/");
-    expect(data.start_url).toBe("/?source=pwa");
+    expect(data.start_url).toBe("/login?source=pwa");
 
     const icons = data.icons ?? [];
     expect(icons).toEqual(

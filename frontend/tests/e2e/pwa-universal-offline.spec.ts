@@ -11,7 +11,7 @@ test.describe("Universal PWA, Offline IndexedDB & Responsive Security E2E", () =
     expect(manifest.short_name).toBe("Think First");
     expect(manifest.display).toBe("standalone");
     expect(manifest.scope).toBe("/");
-    expect(manifest.start_url).toBe("/?source=pwa");
+    expect(manifest.start_url).toBe("/login?source=pwa");
 
     const iconUrls = [
       ...manifest.icons.map((icon: { src: string }) => icon.src),
