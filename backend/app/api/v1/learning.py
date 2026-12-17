@@ -150,7 +150,7 @@ async def get_student_dashboard_bundle(
         already_synced_evidence=True,
         preloaded_skill_graph=dashboard.skill_graph,
     )
-    dna_profile = await dna_service.compute_and_persist_profile(
+    dna_profile = await dna_service.get_profile_for_read(
         current_user,
         language_slug=dashboard.language_slug,
         track_status=dashboard.track_status,
@@ -162,6 +162,7 @@ async def get_student_dashboard_bundle(
         track_status=dashboard.track_status,
         skill_graph=dashboard.skill_graph,
         retention_overview=retention_overview,
+        include_history=False,
     )
     enrolled_classes = await course_service.list_student_courses(current_user)
     student_assignments = await assignment_service.list_student_assignments(

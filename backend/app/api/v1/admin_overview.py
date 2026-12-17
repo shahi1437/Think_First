@@ -1,6 +1,7 @@
 """Admin-only Phase 8 Overview, Audit Log & Phase 9 Operations Health routes."""
 
 import asyncio
+import os
 import time
 from datetime import UTC, datetime, timedelta
 
@@ -16,6 +17,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import DatabaseManager, get_db_manager
 from app.core.errors import AppError
 from app.core.http_client import shared_http_client
+from app.core.ttl_cache import ops_health_cache
 from app.integrations.judge0.client import build_judge0_auth_headers, is_judge0_configured
 from app.integrations.onlinecompiler.client import (
     CloudReadinessSnapshot,
@@ -58,11 +60,22 @@ async def get_admin_overview(
 
 @admin_overview_router.get("/operations/health", response_model=AdminOperationsHealthResponse)
 async def get_admin_operations_health(
+    refresh: bool = Query(default=False),
     _admin: UserRecord = Depends(require_roles("admin")),
     settings: Settings = Depends(get_settings),
     db_manager: DatabaseManager = Depends(get_db_manager),
 ) -> AdminOperationsHealthResponse:
     """Measure live PostgreSQL, ML artifact, Judge0 CE, and LLM readiness without leaking keys."""
+    is_pytest = bool(os.environ.get("PYTEST_CURRENT_TEST"))
+    cache_key = (
+        f"admin:ops_health:{settings.app_env}:{settings.judge0_base_url}:"
+        f"{bool(settings.judge0_rapidapi_key)}:{settings.onlinecompiler_base_url}:"
+        f"{bool(settings.onlinecompiler_api_key)}"
+    )
+    if not refresh and settings.app_env != "test" and not is_pytest:
+        cached_health = ops_health_cache.get(cache_key)
+        if cached_health is not None:
+            return cached_health  # type: ignore[no-any-return]
     checks: list[OperationalCheckStatus] = []
 
     async def _probe_db() -> tuple[bool, OperationalCheckStatus]:
@@ -229,7 +242,7 @@ async def get_admin_operations_health(
         oc_client = HttpOnlineCompilerClient(settings, db_manager=db_manager)
         (hc_ok, hc_lat, hc_detail), readiness = await asyncio.gather(
             oc_client.check_health(),
-            oc_client.verify_readiness(force_probe=True),
+            oc_client.verify_readiness(force_probe=(refresh or settings.app_env == "test")),
         )
         usage_snap = readiness.usage
         effective_lat = readiness.latency_ms if readiness.latency_ms is not None else hc_lat
@@ -532,7 +545,7 @@ async def get_admin_operations_health(
 
     execution_available = cloud_ok or judge0_ok or piston_ok
     overall_ok = db_ok and execution_available
-    return AdminOperationsHealthResponse(
+    response_payload = AdminOperationsHealthResponse(
         overall_status="ok" if overall_ok else "degraded",
         environment=settings.app_env,
         rate_limit_enabled=settings.rate_limit_enabled,
@@ -544,6 +557,9 @@ async def get_admin_operations_health(
         activity_overview=activity_overview,
         cloud_execution=cloud_telemetry,
     )
+    if settings.app_env != "test" and not is_pytest:
+        ops_health_cache.set(cache_key, response_payload, ttl_seconds=30.0)
+    return response_payload
 
 
 @admin_overview_router.get("/audit-logs", response_model=PaginatedResponse[AdminAuditLogItem])

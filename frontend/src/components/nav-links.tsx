@@ -25,12 +25,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { LogoutButton } from "@/components/logout-button";
 import type { MessageKey } from "@/i18n";
 import { useT } from "@/i18n/provider";
 import { PORTAL_LABELS, PORTAL_PATHS } from "@/lib/auth/roles";
 import { isFeatureEnabled } from "@/lib/feature-flags";
+import { useLowData } from "@/lib/low-data";
+import { useOptionalRouter } from "@/lib/use-optional-router";
 import type { RoleName } from "@/types/identity";
 
 const HREF_TO_I18N_KEY: Record<string, MessageKey> = {
@@ -129,8 +131,34 @@ export function NavLinks({
   layout = "topbar",
 }: NavLinksProps) {
   const pathname = usePathname() ?? "";
+  const router = useOptionalRouter();
+  const { lowData } = useLowData();
+  const prefetchedRef = useRef<Set<string>>(new Set());
   const { isBn, tHint } = useT();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const handleIntentPrefetch = useCallback(
+    (href: string) => {
+      if (lowData || typeof window === "undefined") return;
+      if (isNavLinkActive(pathname, href) || prefetchedRef.current.has(href)) {
+        return;
+      }
+      if (typeof navigator !== "undefined") {
+        if (navigator.onLine === false) return;
+        const nav = navigator as Navigator & {
+          connection?: { saveData?: boolean };
+        };
+        if (nav.connection?.saveData) return;
+      }
+      prefetchedRef.current.add(href);
+      try {
+        router?.prefetch(href);
+      } catch {
+        // Best-effort prefetch on user intent
+      }
+    },
+    [lowData, pathname, router],
+  );
 
   function renderNavLabel(item: AppNavLink) {
     if (!isBn) return <span>{item.label}</span>;
@@ -190,6 +218,7 @@ export function NavLinks({
                       <Link
                         key={portal}
                         href={PORTAL_PATHS[portal]}
+                        prefetch={false}
                         onClick={() => handleNavClick(PORTAL_PATHS[portal])}
                         aria-current={isActivePortal ? "true" : undefined}
                         className={`rounded-md px-2 py-1.5 text-center text-xs font-semibold transition-colors ${isActivePortal
@@ -224,6 +253,9 @@ export function NavLinks({
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={false}
+                    onMouseEnter={() => handleIntentPrefetch(item.href)}
+                    onTouchStart={() => handleIntentPrefetch(item.href)}
                     onClick={() => handleNavClick(item.href)}
                     aria-current={active ? "page" : undefined}
                     aria-busy={isPending || undefined}
@@ -330,6 +362,7 @@ export function NavLinks({
                       <Link
                         key={portal}
                         href={PORTAL_PATHS[portal]}
+                        prefetch={false}
                         onClick={() => handleNavClick(PORTAL_PATHS[portal])}
                         aria-current={isActivePortal ? "true" : undefined}
                         className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${isActivePortal
@@ -356,6 +389,8 @@ export function NavLinks({
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={false}
+                    onTouchStart={() => handleIntentPrefetch(item.href)}
                     onClick={() => handleNavClick(item.href)}
                     aria-current={active ? "page" : undefined}
                     className={`flex items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-[15px] font-medium transition ${active

@@ -71,6 +71,74 @@ class LearningDnaService:
         self._lessons = lessons_service
         self._skill_graph = skill_graph_service
 
+    async def get_profile_for_read(
+        self,
+        user: UserRecord,
+        *,
+        language_slug: str | None = None,
+        track_status: StudentTrackStatus | None = None,
+        skill_graph: SkillGraphView | None = None,
+    ) -> LearningDnaProfileView:
+        """Return the latest persisted Learning DNA snapshot without write-on-read.
+
+        Only computes and persists a fresh snapshot when no snapshot exists yet
+        for this student + language (or when the selected track has changed).
+        """
+        lang = resolve_user_language(user, language_slug)
+        recent = await self._growth_repo.list_dna_snapshots(
+            student_id=user.id, limit=6, language_slug=lang
+        )
+        latest_snap = recent[0] if recent else None
+        if latest_snap is not None and (
+            track_status is None
+            or latest_snap.selected_track_slug == track_status.selected_track_slug
+        ):
+            raw_dims = list(latest_snap.dimensions_json or [])
+            if raw_dims:
+                try:
+                    parsed_dims = [LearningDnaDimensionView.model_validate(d) for d in raw_dims]
+                    return LearningDnaProfileView(
+                        snapshot_id=latest_snap.id,
+                        language_slug=lang,
+                        computed_at=latest_snap.computed_at,
+                        selected_track_slug=latest_snap.selected_track_slug,
+                        dimensions=parsed_dims,
+                        skill_state_summary=dict(latest_snap.skill_state_summary or {}),
+                        strengths=list(latest_snap.strengths or []),
+                        growth_areas=list(latest_snap.growth_areas or []),
+                        source_counts={
+                            str(k): int(v) for k, v in dict(latest_snap.source_counts or {}).items()
+                        },
+                        methodology_note_en=(
+                            "My Skills uses four fixed levels (Unobserved, Emerging, Developing, Verified) "
+                            "based on your Level Tests, code runs, debugging work, Solo Challenges, "
+                            "and Quick Reviews. Saying you know a skill never raises its level."
+                        ),
+                        methodology_note_bn=(
+                            "আমার দক্ষতা কোনো অনুমানভিত্তিক নম্বর তৈরি করে না; এটি লেভেল টেস্ট, Judge0 এক্সিকিউশন, "
+                            "ডিবাগিং রিভিশন, একা চেষ্টা এবং ২৪ ঘণ্টা পরের ঝালাই প্রমাণের ওপর ভিত্তি করে নির্ণীত।"
+                        ),
+                        recent_snapshots=[
+                            LearningDnaSnapshotSummaryView(
+                                id=s.id,
+                                selected_track_slug=s.selected_track_slug,
+                                computed_at=s.computed_at,
+                                strengths=list(s.strengths or []),
+                                growth_areas=list(s.growth_areas or []),
+                            )
+                            for s in recent
+                        ],
+                    )
+                except Exception:
+                    # Fall back to full recomputation if legacy snapshot JSON is incompatible
+                    pass
+        return await self.compute_and_persist_profile(
+            user,
+            language_slug=lang,
+            track_status=track_status,
+            skill_graph=skill_graph,
+        )
+
     async def compute_and_persist_profile(
         self,
         user: UserRecord,
