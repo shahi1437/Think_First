@@ -12,6 +12,7 @@ from app.api.v1.health import meta_router
 from app.api.v1.learning import phase5_learning_router
 from app.api.v1.mentor import mentor_router
 from app.api.v1.notifications import notifications_router, teacher_announcements_router
+from app.api.v1.problem_comments import problem_comments_router
 from app.api.v1.problems import languages_router, problems_router
 from app.api.v1.profiles import router as profiles_router
 from app.api.v1.social import social_router
@@ -32,6 +33,7 @@ api_v1_router.include_router(admin_users_router)
 api_v1_router.include_router(admin_teachers_router)
 api_v1_router.include_router(languages_router)
 api_v1_router.include_router(problems_router)
+api_v1_router.include_router(problem_comments_router)
 api_v1_router.include_router(submissions_router)
 api_v1_router.include_router(execution_status_router)
 api_v1_router.include_router(execution_worker_router)
