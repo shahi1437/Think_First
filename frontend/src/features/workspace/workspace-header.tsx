@@ -74,10 +74,10 @@ export function WorkspaceHeader({
             ) : (
               <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            <span className="capitalize">{problem.mode}{" "}{tx("Mode")}</span>
+            <span className="capitalize">{tx(problem.mode)}{" "}{tx("Mode")}</span>
           </Badge>
           <Badge variant="neutral">
-            <span className="capitalize">{problem.difficulty}</span>
+            <span className="capitalize">{tx(problem.difficulty)}</span>
           </Badge>
         </div>
 
@@ -192,7 +192,7 @@ export function WorkspaceHeader({
                     : "text-indigo-800/80"
                 }
               >
-                {step.label}
+                {tx(step.label)}
               </span>
               {idx < debuggingSteps.length - 1 ? (
                 <span className="mx-1 text-indigo-300" aria-hidden="true">
@@ -236,7 +236,7 @@ export function WorkspaceHeader({
                 : "text-slate-600 hover:bg-slate-100"
             }`}
           >
-            {label}
+            {tx(label)}
           </button>
         ))}
       </div>

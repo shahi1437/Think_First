@@ -126,16 +126,39 @@ export function translateWithHint(
 
 const KNOWN_ERROR_CODE_KEYS: Record<string, MessageKey> = {
   UNAUTHORIZED: "errors.UNAUTHORIZED",
+  HTTP_401: "errors.UNAUTHORIZED",
   SESSION_EXPIRED: "errors.SESSION_EXPIRED",
   FORBIDDEN: "errors.FORBIDDEN",
+  HTTP_403: "errors.FORBIDDEN",
   NOT_FOUND: "errors.NOT_FOUND",
+  HTTP_404: "errors.NOT_FOUND",
   CONFLICT: "errors.CONFLICT",
+  HTTP_409: "errors.CONFLICT",
   RATE_LIMITED: "errors.RATE_LIMITED",
+  RATE_LIMIT_EXCEEDED: "errors.RATE_LIMITED",
+  HTTP_429: "errors.RATE_LIMITED",
   VALIDATION_ERROR: "errors.VALIDATION_ERROR",
+  REQUEST_VALIDATION_ERROR: "errors.VALIDATION_ERROR",
+  HTTP_400: "errors.VALIDATION_ERROR",
+  HTTP_422: "errors.VALIDATION_ERROR",
   BACKEND_UNAVAILABLE: "errors.BACKEND_UNAVAILABLE",
+  HTTP_502: "errors.BACKEND_UNAVAILABLE",
+  HTTP_503: "errors.BACKEND_UNAVAILABLE",
+  HTTP_504: "errors.BACKEND_UNAVAILABLE",
   EXECUTION_SERVICE_UNAVAILABLE: "errors.EXECUTION_SERVICE_UNAVAILABLE",
+  EXECUTION_UNAVAILABLE: "errors.EXECUTION_SERVICE_UNAVAILABLE",
+  ONLINE_COMPILER_QUOTA_EXCEEDED: "errors.ONLINE_COMPILER_QUOTA_EXCEEDED",
   TRANSFER_LOCKED: "errors.TRANSFER_LOCKED",
   INVITE_INVALID: "errors.INVITE_INVALID",
+  INVALID_INVITE_CODE: "errors.INVITE_INVALID",
+  STUDY_GROUP_FULL: "errors.STUDY_GROUP_FULL",
+  STUDY_GROUP_OWNER_LIMIT_REACHED: "errors.STUDY_GROUP_OWNER_LIMIT_REACHED",
+  ALREADY_MEMBER: "errors.ALREADY_MEMBER",
+  PROFANITY_REJECTED: "errors.PROFANITY_REJECTED",
+  BLOCKED_USER: "errors.BLOCKED_USER",
+  UNSUPPORTED_LANGUAGE: "errors.UNSUPPORTED_LANGUAGE",
+  HTTP_500: "errors.SERVER_ERROR",
+  INTERNAL_SERVER_ERROR: "errors.SERVER_ERROR",
   API_ERROR: "errors.API_ERROR",
 };
 
@@ -143,9 +166,12 @@ export function translateErrorCode(
   locale: Locale,
   code: string | null | undefined,
   fallbackMessage?: string,
+  httpStatus?: number,
 ): string {
   const normalized = (code || "").trim().toUpperCase();
-  const key = KNOWN_ERROR_CODE_KEYS[normalized];
+  const key =
+    KNOWN_ERROR_CODE_KEYS[normalized] ??
+    (httpStatus ? KNOWN_ERROR_CODE_KEYS[`HTTP_${httpStatus}`] : undefined);
   if (key) {
     return translate(locale, key);
   }
