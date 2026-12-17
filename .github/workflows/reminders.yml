@@ -1,9 +1,6 @@
-name: Scheduled Learning Reminders (Free Push)
+name: Manual Learning Reminders Dispatch (Fallback)
 
 on:
-  schedule:
-    # Twice daily: 13:00 UTC (19:00 Asia/Dhaka) and 03:00 UTC (09:00 Asia/Dhaka)
-    - cron: "0 3,13 * * *"
   workflow_dispatch:
 
 permissions:

@@ -553,6 +553,7 @@ class DailyPlanService:
         skill_graph: SkillGraphView | None = None,
         diag_sessions: list[DiagnosticSessionView] | None = None,
         retention_overview: RetentionOverviewView | None = None,
+        include_history: bool = True,
     ) -> DailyPlanWorkspaceView:
         lang = resolve_user_language(user, language_slug)
         today = datetime.now(UTC).date()
@@ -589,8 +590,12 @@ class DailyPlanService:
                 reuse_if_active_exists=True,
             )
 
-        history = await self._growth_repo.list_daily_plan_history(
-            student_id=user.id, limit=14, language_slug=lang
+        history = (
+            await self._growth_repo.list_daily_plan_history(
+                student_id=user.id, limit=14, language_slug=lang
+            )
+            if include_history
+            else []
         )
         return DailyPlanWorkspaceView(
             active_plan=_plan_to_view(active),

@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LanguageSwitch } from "@/components/language-switch";
 import { isNavLinkActive } from "@/components/nav-links";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -28,6 +28,8 @@ import type { MessageKey } from "@/i18n";
 import { useT } from "@/i18n/provider";
 import { PORTAL_LABELS, PORTAL_PATHS } from "@/lib/auth/roles";
 import { isFeatureEnabled } from "@/lib/feature-flags";
+import { useLowData } from "@/lib/low-data";
+import { useOptionalRouter } from "@/lib/use-optional-router";
 import type { RoleName } from "@/types/identity";
 
 interface TabDef {
@@ -90,9 +92,29 @@ export function MobileBottomNav({
   authorizedPortals = [],
 }: MobileBottomNavProps) {
   const pathname = usePathname() ?? "";
+  const router = useOptionalRouter();
+  const { lowData } = useLowData();
+  const prefetchedRef = useRef<Set<string>>(new Set());
   const { t, tHint, isBn } = useT();
   const [moreOpen, setMoreOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  const handleIntentPrefetch = useCallback(
+    (href: string) => {
+      if (lowData || typeof window === "undefined") return;
+      if (isNavLinkActive(pathname, href) || prefetchedRef.current.has(href)) {
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      prefetchedRef.current.add(href);
+      try {
+        router?.prefetch(href);
+      } catch {
+        // Best-effort prefetch
+      }
+    },
+    [lowData, pathname, router],
+  );
 
   const enabled =
     isFeatureEnabled("FF_BOTTOM_NAV") &&
@@ -160,6 +182,9 @@ export function MobileBottomNav({
               <Link
                 key={tab.href}
                 href={tab.href}
+                prefetch={false}
+                onMouseEnter={() => handleIntentPrefetch(tab.href)}
+                onTouchStart={() => handleIntentPrefetch(tab.href)}
                 aria-current={active ? "page" : undefined}
                 className={`tf-btn-press relative flex min-h-[60px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 ${
                   active
@@ -225,6 +250,8 @@ export function MobileBottomNav({
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={false}
+                    onTouchStart={() => handleIntentPrefetch(item.href)}
                     onClick={() => setMoreOpen(false)}
                     className={`flex min-h-[48px] items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors ${
                       active

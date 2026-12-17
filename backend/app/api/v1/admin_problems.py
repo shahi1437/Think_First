@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request, status
 
 from app.api.v1.deps import get_problem_service, require_roles
+from app.core.ttl_cache import invalidate_public_catalog_cache
 from app.repositories.identity import UserRecord
 from app.schemas.common import PaginatedResponse
 from app.schemas.problems import (
@@ -33,7 +34,9 @@ async def sync_judge0_languages(
 ) -> AdminLanguageSyncResponse:
     """Fetch live Judge0 language IDs and sync the platform language registry (Admin only)."""
     request_id = getattr(request.state, "request_id", None)
-    return await service.sync_languages_from_judge0(actor=admin_user, request_id=request_id)
+    result = await service.sync_languages_from_judge0(actor=admin_user, request_id=request_id)
+    invalidate_public_catalog_cache()
+    return result
 
 
 @admin_problems_router.get("", response_model=PaginatedResponse[AdminProblemListItem])

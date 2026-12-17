@@ -638,6 +638,25 @@ class PushNotificationService:
 
             locale = subs[0].locale if subs[0].locale in ("en", "bn") else "en"
             msg = build_localized_reminder(reminder_kind, locale)
+
+            # Idempotency guard: never send the same reminder category twice within 6 hours
+            # (prevents duplicate pushes on cron retries while allowing 03:00 & 13:00 UTC runs).
+            # Skip the extra query when sent_last_24h == 0 since no push was sent recently.
+            if int(sent_last_24h or 0) > 0:
+                dedupe_since = now_utc - timedelta(hours=6)
+                already_sent_recently = (
+                    await self._session.execute(
+                        select(func.count(PushDeliveryLog.id)).where(
+                            PushDeliveryLog.user_id == pref.user_id,
+                            PushDeliveryLog.category == msg["category"],
+                            PushDeliveryLog.sent_at >= dedupe_since,
+                        )
+                    )
+                ).scalar_one()
+                if int(already_sent_recently or 0) > 0:
+                    skipped_cap += 1
+                    continue
+
             sent_n, revoked_n = await self.send_best_effort_to_user(
                 user_id=pref.user_id,
                 title=msg["title"],

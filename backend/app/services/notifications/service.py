@@ -8,7 +8,9 @@ from uuid import UUID
 
 from fastapi import status
 
+from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.ttl_cache import notification_sync_throttle
 from app.repositories.classroom import ClassroomRepository
 from app.repositories.growth import GrowthRepository
 from app.repositories.identity import UserRecord
@@ -377,10 +379,19 @@ class NotificationService:
                 status_code=status.HTTP_403_FORBIDDEN,
             )
 
+        should_throttle = get_settings().app_env != "test"
         if effective_role in (None, "student") and "student" in user.roles:
-            await self._sync_student_notifications(user)
+            sync_key = f"notif:student:{user.id}"
+            if not should_throttle or notification_sync_throttle.get(sync_key) is None:
+                await self._sync_student_notifications(user)
+                if should_throttle:
+                    notification_sync_throttle.set(sync_key, 1.0, ttl_seconds=60.0)
         if effective_role in (None, "teacher") and "teacher" in user.roles:
-            await self._sync_teacher_notifications(user)
+            sync_key = f"notif:teacher:{user.id}"
+            if not should_throttle or notification_sync_throttle.get(sync_key) is None:
+                await self._sync_teacher_notifications(user)
+                if should_throttle:
+                    notification_sync_throttle.set(sync_key, 1.0, ttl_seconds=60.0)
 
         rows, total, unread_count = await self._repo.list_notifications(
             recipient_user_id=user.id,
