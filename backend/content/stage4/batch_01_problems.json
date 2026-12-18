@@ -425,8 +425,8 @@
       "variants": [
         {
           "language_slug": "python",
-          "starter_code": "def min_platforms(schedules: list[tuple[int, int]]) -> int:\n    # Return minimum platforms needed\n    return 0\n\nn = int(input())\nschedules = [tuple(map(int, input().split())) for _ in range(n)]\nprint(min_platforms(schedules))\n",
-          "reference_solution": "def min_platforms(schedules: list[tuple[int, int]]) -> int:\n    events: list[tuple[int, int]] = []\n    for arr, dep in schedules:\n        events.append((arr, 1))\n        events.append((dep, -1))\n    # Sort by time; -1 (departure) sorts before +1 (arrival) at the same minute\n    events.sort()\n    cur = 0\n    best = 0\n    for _, delta in events:\n        cur += delta\n        if cur > best:\n            best = cur\n    return best\n\nn = int(input())\nschedules = []\nfor _ in range(n):\n    a, d = map(int, input().split())\n    schedules.append((a, d))\nprint(min_platforms(schedules))\n"
+          "starter_code": "from __future__ import annotations\n\ndef min_platforms(schedules: list[tuple[int, int]]) -> int:\n    # Return minimum platforms needed\n    return 0\n\nn = int(input())\nschedules = [tuple(map(int, input().split())) for _ in range(n)]\nprint(min_platforms(schedules))\n",
+          "reference_solution": "from __future__ import annotations\n\ndef min_platforms(schedules: list[tuple[int, int]]) -> int:\n    events: list[tuple[int, int]] = []\n    for arr, dep in schedules:\n        events.append((arr, 1))\n        events.append((dep, -1))\n    # Sort by time; -1 (departure) sorts before +1 (arrival) at the same minute\n    events.sort()\n    cur = 0\n    best = 0\n    for _, delta in events:\n        cur += delta\n        if cur > best:\n            best = cur\n    return best\n\nn = int(input())\nschedules = []\nfor _ in range(n):\n    a, d = map(int, input().split())\n    schedules.append((a, d))\nprint(min_platforms(schedules))\n"
         }
       ],
       "test_cases": [

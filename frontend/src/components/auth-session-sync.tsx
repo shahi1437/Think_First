@@ -8,6 +8,7 @@ import {
   AUTH_LOGOUT_CHANNEL,
   AUTH_LOGOUT_STORAGE_KEY,
   clearClientAuthCaches,
+  isAccountDeletionRedirectPending,
 } from "@/lib/auth/auth-helpers";
 import { clearApiClientTokenCache } from "@/lib/api-client";
 import { clearOfflineStoreForLogout } from "@/lib/pwa/offline-store";
@@ -47,7 +48,7 @@ export function AuthSessionSync({ activeRole }: AuthSessionSyncProps) {
       void clearOfflineStoreForLogout();
       const target =
         reason === "expired" ? `${loginPath}?error=session_expired` : "/login";
-      router.replace(target);
+      if (!isAccountDeletionRedirectPending()) router.replace(target);
     };
 
     const verifyActiveSession = async () => {

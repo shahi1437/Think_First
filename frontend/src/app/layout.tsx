@@ -1,32 +1,31 @@
 import type { Metadata, Viewport } from "next";
-import {
-  JetBrains_Mono,
-  Noto_Sans_Bengali,
-  Plus_Jakarta_Sans,
-} from "next/font/google";
+import localFont from "next/font/local";
 import { Providers } from "@/components/providers";
 import iosScreens from "@/lib/pwa/ios-screens.json";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+// Vendored OFL-licensed WOFF2 variable fonts make builds independent of Google Fonts.
+const plusJakarta = localFont({
+  src: "./fonts/plus-jakarta-sans.woff2",
+  weight: "200 800",
   display: "swap",
   variable: "--font-sans",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const jetbrainsMono = localFont({
+  src: "./fonts/jetbrains-mono.woff2",
+  weight: "100 800",
   display: "swap",
   variable: "--font-mono",
+  adjustFontFallback: false,
 });
 
-const notoSansBengali = Noto_Sans_Bengali({
-  subsets: ["bengali"],
-  weight: ["400", "500", "600", "700"],
+const notoSansBengali = localFont({
+  src: "./fonts/noto-sans-bengali.woff2",
+  weight: "100 900",
   display: "swap",
   variable: "--font-bengali",
+  adjustFontFallback: false,
 });
 
 export const metadata: Metadata = {

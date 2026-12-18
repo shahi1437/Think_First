@@ -61,7 +61,18 @@ function settleAfterNavigation(page: Page): void {
   page.goto = async (url, options) => {
     // A late image/font or client-side redirect can abort the load event in
     // Firefox. Wait for the HTML document and our React streaming guard instead.
-    const response = await goto(url, { waitUntil: "domcontentloaded", ...options });
+    const navigationOptions = { waitUntil: "domcontentloaded" as const, ...options };
+    // Firefox can abort a document navigation while a previous client redirect
+    // or refresh is finishing. Retry only the aborted idempotent GET once;
+    // destination/content assertions in each spec still have to pass.
+    let response;
+    try {
+      response = await goto(url, navigationOptions);
+    } catch (error) {
+      if (page.context().browser()?.browserType().name() !== "firefox" ||
+          !String(error).includes("NS_BINDING_ABORTED")) throw error;
+      response = await goto(url, navigationOptions);
+    }
     if (isHtml(response?.headers()["content-type"])) {
       await expectStreamingSettled(page);
     }
@@ -75,7 +86,14 @@ function settleAfterNavigation(page: Page): void {
     return response;
   };
   page.waitForURL = async (url, options) => {
-    await waitForURL(url, { waitUntil: "domcontentloaded", ...options });
+    const navigationOptions = { waitUntil: "domcontentloaded" as const, ...options };
+    try {
+      await waitForURL(url, navigationOptions);
+    } catch (error) {
+      if (page.context().browser()?.browserType().name() !== "firefox" ||
+          !String(error).includes("NS_BINDING_ABORTED")) throw error;
+      await waitForURL(url, navigationOptions);
+    }
     await expectStreamingSettled(page);
   };
 }

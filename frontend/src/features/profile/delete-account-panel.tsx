@@ -11,6 +11,7 @@ import {
 import {
   broadcastLogoutEvent,
   clearClientAuthCaches,
+  setAccountDeletionRedirectPending,
 } from "@/lib/auth/auth-helpers";
 import { clearOfflineStoreForLogout } from "@/lib/pwa/offline-store";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -41,16 +42,21 @@ export function DeleteAccountPanel({ accessToken }: { accessToken: string }) {
       setBusy(false);
       return;
     }
-    // The login no longer exists, so only this device needs clearing.
-    await createSupabaseBrowserClient()
-      .auth.signOut({ scope: "local" })
-      .catch(() => undefined);
-    clearApiClientTokenCache();
-    clearClientAuthCaches();
-    clearServiceWorkerRuntimeCache();
-    await clearOfflineStoreForLogout();
-    broadcastLogoutEvent();
-    window.location.replace("/delete-account?done=1");
+    // The server has deleted the account. Do not race the receipt navigation
+    // against the generic SIGNED_OUT redirect in this same tab.
+    setAccountDeletionRedirectPending(true);
+    try {
+      await createSupabaseBrowserClient()
+        .auth.signOut({ scope: "local" })
+        .catch(() => undefined);
+      clearApiClientTokenCache();
+      clearClientAuthCaches();
+      clearServiceWorkerRuntimeCache();
+      await clearOfflineStoreForLogout();
+    } finally {
+      broadcastLogoutEvent();
+      window.location.replace("/delete-account?done=1");
+    }
   }
 
   if (!open) {

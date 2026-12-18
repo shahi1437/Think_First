@@ -1,4 +1,37 @@
+import { createServer, request as forwardRequest } from "node:http";
 import { expect, test } from "./support";
+
+// Firefox network emulation may leave service-worker fetches online. Test an
+// actual failed origin connection, without modifying application behavior.
+async function startOfflineProxy(baseURL: string) {
+  const target = new URL(baseURL);
+  if (!["localhost", "127.0.0.1"].includes(target.hostname) || target.protocol !== "http:") {
+    throw new Error("Offline fault injection only supports the disposable local frontend");
+  }
+  let offline = false;
+  const server = createServer((req, res) => {
+    if (offline) { req.socket.destroy(); return; }
+    const requested = new URL(req.url || "/", target);
+    if (requested.origin !== target.origin) { res.writeHead(400).end(); return; }
+    const upstream = forwardRequest(requested, { method: req.method, headers: { ...req.headers, host: target.host } }, (response) => {
+      res.writeHead(response.statusCode || 502, response.headers);
+      response.pipe(res);
+    });
+    upstream.on("error", () => res.destroy());
+    req.pipe(upstream);
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const addr = server.address();
+  if (!addr || typeof addr === "string") throw new Error("Offline test proxy unavailable");
+  return {
+    origin: `http://127.0.0.1:${addr.port}`,
+    setOffline(value: boolean) { offline = value; },
+    close() { server.closeAllConnections(); return new Promise<void>((resolve) => server.close(() => resolve())); },
+  };
+}
 
 test.describe("Universal PWA, Offline IndexedDB & Responsive Security E2E", () => {
   test("serves valid manifest, icons, and strict service-worker headers", async ({
@@ -35,13 +68,22 @@ test.describe("Universal PWA, Offline IndexedDB & Responsive Security E2E", () =
   test("registers service worker, enforces no-private-cache offline fallback, and validates all 7 responsive viewports", async ({
     page,
     context,
+    baseURL,
   }) => {
-    const consoleErrors: string[] = [];
+    if (!baseURL) throw new Error("Missing local frontend URL");
+    const proxy = await startOfflineProxy(baseURL);
+    const at = (path: string) => new URL(path, proxy.origin).href;
+    try {
+    const onlineConsoleErrors: string[] = [];
+    const offlineConsoleErrors: string[] = [];
+    let intentionallyOffline = false;
     page.on("console", (msg) => {
-      if (msg.type() === "error") consoleErrors.push(msg.text());
+      if (msg.type() === "error") {
+        (intentionallyOffline ? offlineConsoleErrors : onlineConsoleErrors).push(msg.text());
+      }
     });
 
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto(at("/"), { waitUntil: "networkidle" });
 
     // Verify Install Think First buttons on desktop (hero, navbar, install section)
     await expect(page.getByTestId("install-app-btn-hero")).toBeVisible();
@@ -113,6 +155,7 @@ test.describe("Universal PWA, Offline IndexedDB & Responsive Security E2E", () =
 
     // Reload once under SW control so public shell is cached via Network-First
     await page.reload({ waitUntil: "networkidle" });
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
 
     // Confirm CacheStorage NEVER contains protected portal or auth paths
     const cachedUrls = await page.evaluate(async () => {
@@ -143,8 +186,10 @@ test.describe("Universal PWA, Offline IndexedDB & Responsive Security E2E", () =
 
     // Go offline and verify:
     // 1. Public homepage still loads offline
+    intentionallyOffline = true;
+    proxy.setOffline(true);
     await context.setOffline(true);
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto(at("/"), { waitUntil: "domcontentloaded" });
     await expect(
       page.getByRole("heading", {
         name: /Write code, find your mistake, learn by thinking/i,
@@ -152,21 +197,32 @@ test.describe("Universal PWA, Offline IndexedDB & Responsive Security E2E", () =
     ).toBeVisible();
 
     // 2. Protected route (/student) serves public /offline fallback and NEVER exposes private dashboard
-    await page.goto("/student", { waitUntil: "domcontentloaded" });
+    const privateFallback = await page.goto(at("/student"), { waitUntil: "domcontentloaded" });
+    expect(privateFallback?.status()).toBe(503);
+    expect(privateFallback?.headers()["cache-control"]).toContain("no-store");
     await expect(
       page.getByRole("heading", { name: /You Are Offline/i }),
     ).toBeVisible();
     await expect(page.getByText(/Requires Internet Connection/i)).toBeVisible();
 
-    // 3. Reconnect cleanly
+    // 3. Reconnect cleanly. Wait until offline resources have settled first.
+    await page.waitForLoadState("load");
+    proxy.setOffline(false);
     await context.setOffline(false);
-    await page.goto("/offline", { waitUntil: "domcontentloaded" });
+    intentionallyOffline = false;
+    await page.goto(at("/offline"), { waitUntil: "domcontentloaded" });
     await expect(page.getByText(/Connection Restored/i)).toBeVisible();
 
-    // No unexpected console errors while online
-    expect(
-      consoleErrors.filter((msg) => !msg.includes("ERR_INTERNET_DISCONNECTED")),
-    ).toEqual([]);
+    // Online console checks remain strict. The deliberate offline phase can
+    // emit only browser resource errors or the verified 503 fallback.
+    expect(onlineConsoleErrors).toEqual([]);
+    expect(offlineConsoleErrors.filter((msg) =>
+      !/^Failed to load resource: (?:the server responded with a status of 503(?: \(.*\))?|net::ERR_(?:INTERNET_DISCONNECTED|FAILED))$/.test(msg),
+    )).toEqual([]);
+    } finally {
+      await context.setOffline(false);
+      await proxy.close();
+    }
   });
 
   test("persists downloaded lessons and offline progress queue in IndexedDB across offline reloads and cleans up on removal", async ({

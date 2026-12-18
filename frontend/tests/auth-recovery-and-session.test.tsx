@@ -16,6 +16,7 @@ import {
   formatRecoveryRequestError,
   mapAuthPageError,
   sanitizeCallbackNextPath,
+  setAccountDeletionRedirectPending,
 } from "@/lib/auth/auth-helpers";
 import { proxy } from "@/proxy";
 
@@ -1002,6 +1003,25 @@ describe("LogoutButton, AuthSessionSync & proxy session protection", () => {
       expect(replaceMock).toHaveBeenCalledWith("/login");
     });
     expect(refreshMock).not.toHaveBeenCalled();
+  });
+
+  it("clears session state without racing the account-deletion receipt", async () => {
+    const queryClient = new QueryClient();
+    const clearSpy = vi.spyOn(queryClient, "clear");
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthSessionSync activeRole="student" />
+      </QueryClientProvider>,
+    );
+    const onAuthChange = mockOnAuthStateChange.mock.calls.at(-1)![0];
+    setAccountDeletionRedirectPending(true);
+    try {
+      act(() => onAuthChange("SIGNED_OUT", null));
+      expect(clearSpy).toHaveBeenCalled();
+      expect(replaceMock).not.toHaveBeenCalled();
+    } finally {
+      setAccountDeletionRedirectPending(false);
+    }
   });
 
   it("synchronizes logout across tabs via storage event", async () => {

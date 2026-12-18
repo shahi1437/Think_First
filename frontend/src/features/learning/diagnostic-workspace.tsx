@@ -418,7 +418,12 @@ export function DiagnosticWorkspace({
         </div>
       ) : session.status === "in_progress" && session.current_question ? (
         /* Active Question Card */
-        <div className="tf-scale-in space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+        <div
+          data-testid="active-diagnostic-question"
+          data-question-id={session.current_question.id}
+          data-question-type={session.current_question.question_type}
+          className="tf-scale-in space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7"
+        >
           <div className="space-y-3 border-b border-slate-100 pb-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">

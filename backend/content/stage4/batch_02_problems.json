@@ -289,10 +289,10 @@
       "variants": [
         {
           "language_slug": "python",
-          "starter_code": "def trimmed_average(scores: list[int]) -> int:\n    low = min(scores)\n    kept = [s for s in scores if s != low]\n    return sum(kept) // len(kept)\n\nnums = list(map(int, input().split()))\nprint(trimmed_average(nums))\n",
-          "buggy_starter_code": "def trimmed_average(scores: list[int]) -> int:\n    low = min(scores)\n    kept = [s for s in scores if s != low]\n    return sum(kept) // len(kept)\n\nnums = list(map(int, input().split()))\nprint(trimmed_average(nums))\n",
+          "starter_code": "from __future__ import annotations\n\ndef trimmed_average(scores: list[int]) -> int:\n    low = min(scores)\n    kept = [s for s in scores if s != low]\n    return sum(kept) // len(kept)\n\nnums = list(map(int, input().split()))\nprint(trimmed_average(nums))\n",
+          "buggy_starter_code": "from __future__ import annotations\n\ndef trimmed_average(scores: list[int]) -> int:\n    low = min(scores)\n    kept = [s for s in scores if s != low]\n    return sum(kept) // len(kept)\n\nnums = list(map(int, input().split()))\nprint(trimmed_average(nums))\n",
           "debugging_prompt": "What happens on '5 5 10' and on '8 8 8'? Why does it crash or return the wrong answer?",
-          "reference_solution": "def trimmed_average(scores: list[int]) -> int:\n    return (sum(scores) - min(scores)) // (len(scores) - 1)\n\nnums = list(map(int, input().split()))\nprint(trimmed_average(nums))\n",
+          "reference_solution": "from __future__ import annotations\n\ndef trimmed_average(scores: list[int]) -> int:\n    return (sum(scores) - min(scores)) // (len(scores) - 1)\n\nnums = list(map(int, input().split()))\nprint(trimmed_average(nums))\n",
           "expected_bug_summary": "Filters out ALL occurrences of min(scores) instead of dropping a single copy, causing wrong average on duplicate lows and ZeroDivisionError when all scores are equal.",
           "expected_failure_category": "duplicate_min_removal_and_zero_division"
         }
@@ -415,8 +415,8 @@
       "variants": [
         {
           "language_slug": "python",
-          "starter_code": "def max_bookings(intervals: list[tuple[int, int]]) -> int:\n    # Return maximum non-overlapping bookings\n    return 0\n\nn = int(input())\nintervals = []\nfor _ in range(n):\n    s, e = map(int, input().split())\n    intervals.append((s, e))\nprint(max_bookings(intervals))\n",
-          "reference_solution": "def max_bookings(intervals: list[tuple[int, int]]) -> int:\n    ordered = sorted(intervals, key=lambda pair: (pair[1], pair[0]))\n    count = 0\n    last_end = -1\n    for start, end in ordered:\n        if start >= last_end:\n            count += 1\n            last_end = end\n    return count\n\nn = int(input())\nintervals = []\nfor _ in range(n):\n    s, e = map(int, input().split())\n    intervals.append((s, e))\nprint(max_bookings(intervals))\n"
+          "starter_code": "from __future__ import annotations\n\ndef max_bookings(intervals: list[tuple[int, int]]) -> int:\n    # Return maximum non-overlapping bookings\n    return 0\n\nn = int(input())\nintervals = []\nfor _ in range(n):\n    s, e = map(int, input().split())\n    intervals.append((s, e))\nprint(max_bookings(intervals))\n",
+          "reference_solution": "from __future__ import annotations\n\ndef max_bookings(intervals: list[tuple[int, int]]) -> int:\n    ordered = sorted(intervals, key=lambda pair: (pair[1], pair[0]))\n    count = 0\n    last_end = -1\n    for start, end in ordered:\n        if start >= last_end:\n            count += 1\n            last_end = end\n    return count\n\nn = int(input())\nintervals = []\nfor _ in range(n):\n    s, e = map(int, input().split())\n    intervals.append((s, e))\nprint(max_bookings(intervals))\n"
         }
       ],
       "test_cases": [

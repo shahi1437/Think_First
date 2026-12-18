@@ -136,7 +136,8 @@ test.describe("Admin Teacher Management & Verified Invitation Workflow", () => {
     await teacherPage.getByLabel(/Email address/i).fill(invitedTeacherEmail);
     await teacherPage.getByLabel(/Password/i).fill(password);
     await teacherPage.getByRole("button", { name: /Sign in/i }).click();
-    await teacherPage.waitForURL("**/student**", { timeout: 25_000 });
+    await teacherPage.waitForURL("**/student/onboarding", { timeout: 25_000 });
+    await expect(teacherPage.getByLabel(/Full name/i)).toBeVisible();
 
     await teacherPage.goto(acceptPath!);
     await expect(

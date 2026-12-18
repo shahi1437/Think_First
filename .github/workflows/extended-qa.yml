@@ -8,6 +8,8 @@ on:
       - ".github/workflows/extended-qa.yml"
       - "frontend/playwright.extended.config.ts"
       - "scripts/perf/**"
+      - "frontend/tests/e2e/**"
+      - "frontend/public/sw.js"
   # The two-hour suite is intentionally opt-in for routine feature changes.
   workflow_dispatch:
 
@@ -25,6 +27,7 @@ jobs:
       suite: ${{ matrix.suite }}
 
   endurance:
+    if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/e2e.yml
     with:
       suite: soak
