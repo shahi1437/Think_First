@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { ExamModeBanner } from "@/features/classroom/exam-mode-banner";
 import {
   archiveTeacherAssignment,
   gradeStudentSubmission,
@@ -135,6 +136,14 @@ export function TeacherAssignmentReviewClient({
 
   return (
     <div className="space-y-6">
+      {!detail.assignment.allow_ai_hints &&
+      detail.assignment.opens_at &&
+      detail.assignment.due_at ? (
+        <ExamModeBanner
+          startsAtIso={detail.assignment.opens_at}
+          endsAtIso={detail.assignment.due_at}
+        />
+      ) : null}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <Link
           href="/teacher/assignments"

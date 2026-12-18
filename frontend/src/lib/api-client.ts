@@ -20,4 +20,5 @@ export * from "@/lib/api/notifications";
 export * from "@/lib/api/teacher";
 export * from "@/lib/api/classroom";
 export * from "@/lib/api/social";
+export * from "@/lib/api/stage6";
 export * from "@/lib/api/admin";

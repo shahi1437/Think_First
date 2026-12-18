@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BanglaReadAloudButton } from "@/components/bangla-read-aloud-button";
 import {
   parseLessonSteps,
   type LessonMarkdownStep,
@@ -185,7 +186,14 @@ export function LessonPlayer({
               ? `ধাপ ${safeIndex + 1} / ${cards.length}`
               : `Step ${safeIndex + 1} of ${cards.length}`}
           </span>
-          <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
+          <span className="inline-flex items-center gap-2 text-slate-500 dark:text-slate-400">
+            <BanglaReadAloudButton
+              text={
+                activeCard.type === "section"
+                  ? `${activeCard.step.heading}. ${activeCard.step.bodyMd}`
+                  : contentBnMd
+              }
+            />
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
               {isLast

@@ -15,6 +15,7 @@ export type BottomTab =
   | "custom"
   | "mentor"
   | "verify"
+  | "qa"
   | "submissions"
   | "revisions";
 

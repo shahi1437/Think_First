@@ -26,6 +26,10 @@ import {
   CodeEditor,
   type CodeEditorHandle,
 } from "@/features/workspace/code-editor";
+import {
+  ProblemQaPanel,
+  type ProblemCommentView,
+} from "@/features/workspace/problem-qa-panel";
 import { MobileCodeToolbar } from "@/features/workspace/mobile-code-toolbar";
 import {
   CustomInputTab,
@@ -45,11 +49,16 @@ import type {
 } from "@/features/workspace/workspace-types";
 import {
   ApiClientError,
+  blockSocialUser,
   cancelSubmission,
+  createProblemComment,
   createSubmission,
+  deleteProblemComment,
   fetchExecutionStatus,
+  fetchProblemComments,
   fetchSubmissionDetail,
   fetchTransferChallenge,
+  reportProblemComment,
   runCustomInput,
   saveWorkspaceRevision,
 } from "@/lib/api-client";
@@ -172,6 +181,26 @@ export function CodingWorkspace({
   const [compareRevisionId, setCompareRevisionId] = useState<string | null>(
     null,
   );
+  const [qaComments, setQaComments] = useState<ProblemCommentView[]>([]);
+  const [qaLoaded, setQaLoaded] = useState(false);
+
+  useEffect(() => {
+    if (bottomTab !== "qa" || qaLoaded) return;
+    let cancelled = false;
+    fetchProblemComments(accessToken, problem.problem_id)
+      .then((res) => {
+        if (!cancelled) {
+          setQaComments(res.items);
+          setQaLoaded(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setQaLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bottomTab, qaLoaded, accessToken, problem.problem_id]);
 
   const deferredCode = useDeferredValue(code);
 
@@ -816,6 +845,7 @@ export function CodingWorkspace({
                       ? tx("Solo Challenge (Unlocked)")
                       : tx("Solo Challenge"),
                   ],
+                  ["qa", tx("Q&A")],
                   ["submissions", `${tx("Submissions")} (${submissions.length})`],
                   ["revisions", `${tx("Revisions")} (${revisions.length})`],
                 ] as const
@@ -926,6 +956,49 @@ export function CodingWorkspace({
                     }
                   }}
                 />
+              ) : bottomTab === "qa" ? (
+                !qaLoaded ? (
+                  <div className="flex items-center gap-2 py-6 text-xs text-slate-500 dark:text-slate-400">
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <span>{tx("Loading...")}</span>
+                  </div>
+                ) : (
+                  <ProblemQaPanel
+                    comments={qaComments}
+                    onPost={async (body, isSpoiler) => {
+                      const created = await createProblemComment(
+                        accessToken,
+                        problem.problem_id,
+                        { body, is_spoiler: isSpoiler },
+                      );
+                      setQaComments((prev) => [created, ...prev]);
+                    }}
+                    onReport={async (commentId, reason) => {
+                      await reportProblemComment(
+                        accessToken,
+                        problem.problem_id,
+                        commentId,
+                        reason,
+                      );
+                    }}
+                    onBlockUser={async (userId) => {
+                      await blockSocialUser(accessToken, userId);
+                      setQaComments((prev) =>
+                        prev.filter((c) => c.author_user_id !== userId),
+                      );
+                    }}
+                    onDelete={async (commentId) => {
+                      await deleteProblemComment(
+                        accessToken,
+                        problem.problem_id,
+                        commentId,
+                      );
+                      setQaComments((prev) =>
+                        prev.filter((c) => c.id !== commentId),
+                      );
+                    }}
+                  />
+                )
               ) : bottomTab === "submissions" ? (
                 <SubmissionsHistoryTab
                   submissions={submissions}

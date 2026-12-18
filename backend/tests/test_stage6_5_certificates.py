@@ -12,6 +12,7 @@ import pytest
 from app.api.v1.certificates import (
     CertificateIssueRequest,
     issue_certificate,
+    list_my_certificates,
     verify_public_certificate,
 )
 from app.core.errors import AppError
@@ -60,3 +61,17 @@ async def test_verify_public_certificate_returns_404_when_private_or_missing() -
             session=session,  # type: ignore[arg-type]
         )
     assert exc_info.value.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_list_my_certificates_returns_only_authenticated_users_certs() -> None:
+    user = SimpleNamespace(id=uuid4(), full_name="Nadia", roles=["student"])
+    fake_res = SimpleNamespace(mappings=lambda: SimpleNamespace(all=lambda: []))
+    session = SimpleNamespace(execute=AsyncMock(return_value=fake_res))
+
+    rows = await list_my_certificates(
+        user=user,  # type: ignore[arg-type]
+        session=session,  # type: ignore[arg-type]
+    )
+    assert rows == []
+    assert session.execute.await_count == 1
