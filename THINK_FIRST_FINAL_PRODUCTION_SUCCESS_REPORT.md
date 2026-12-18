@@ -251,7 +251,7 @@ No skip suppresses a known assertion failure. Live integration and local Postgre
 | Supabase project | `THINKFIRST` (`vsmrwfoqqjvomtjpypyv`) |
 | Applied migrations | `20261203000015`, `20261203000016`, `20261203000017` |
 | Migration verification | All 17 local migrations match all 17 remote migrations |
-| Vercel production deployment | `2VYQBpENm9deheZj6kFYjiTSno8Z` |
+| Vercel production deployment | `dpl_2VYQBpENm9deheZj6kFYjiTSno8Z` (for merge commit `8a7551f602d4706b379827dd4ec39941a9f5210f`) |
 | Vercel production URL | `https://think-first-pi.vercel.app/` |
 | Latest Vercel production deployment alias | `https://think-first-drk8brk2q-staysafe.vercel.app` |
 | Render readiness after merge | HTTP `200`, `620 ms` warm |
@@ -266,7 +266,7 @@ No skip suppresses a known assertion failure. Live integration and local Postgre
 - Render cold readiness was measured post-merge at `40.026 s` on one cold probe; warm readiness was `620 ms` in the post-merge check.
 - Render deployment ID could not be retrieved without an authorized Render API/CLI credential in this session.
 
-The merged deployment is live and migration-synchronized. The minimum action required for final live acceptance is an authorized manual sign-in in the open browser to verify Student, Teacher, Admin, navigation, AI Mentor, assignments, notifications, and all five execution languages.
+Vercel production deployment `dpl_2VYQBpENm9deheZj6kFYjiTSno8Z` (production alias `https://think-first-drk8brk2q-staysafe.vercel.app`, serving `https://think-first-pi.vercel.app/`) is confirmed for merge commit `8a7551f602d4706b379827dd4ec39941a9f5210f`, and all 17 Supabase migrations are synchronized. Because an exact Render deployment ID and container commit SHA could not be retrieved without an authorized Render API credential, the live Render revision is not yet confirmed from public health checks alone. The minimum action required for final live acceptance is an authorized manual sign-in in the open browser to verify Student, Teacher, Admin, navigation, AI Mentor, assignments, notifications, and all five execution languages.
 
 ---
 
