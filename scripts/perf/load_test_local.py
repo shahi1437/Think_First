@@ -21,6 +21,8 @@ ALLOWED_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 def _assert_localhost(url: str) -> None:
     parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"} or parsed.username or parsed.password:
+        raise SystemExit("REFUSED: expected a plain local HTTP(S) URL")
     host = (parsed.hostname or "").lower()
     if host not in ALLOWED_HOSTS:
         raise SystemExit(
@@ -45,8 +47,12 @@ async def _run_tier(
     users: int,
     rounds_per_user: int,
     token: str | None = None,
+    include_ready: bool = False,
 ) -> dict[str, object]:
+    _assert_localhost(base_url)
     paths = ["/health/live", "/api/v1/meta"]
+    if include_ready:
+        paths.append("/health/ready")
     if token:
         paths.extend(
             [
@@ -63,7 +69,8 @@ async def _run_tier(
 
     limits = httpx.Limits(max_connections=users + 20, max_keepalive_connections=users)
     async with httpx.AsyncClient(
-        base_url=base_url, timeout=15.0, limits=limits, headers=headers
+        base_url=base_url, timeout=15.0, limits=limits, headers=headers,
+        trust_env=False, follow_redirects=False,
     ) as client:
 
         async def _virtual_user(uid: int) -> None:
@@ -76,9 +83,9 @@ async def _run_tier(
                     elapsed = (time.perf_counter() - t0) * 1000.0
                     latencies_ms.append(elapsed)
                     status_counts[resp.status_code] = status_counts.get(resp.status_code, 0) + 1
-                    if resp.status_code >= 500:
+                    if not 200 <= resp.status_code < 300:
                         errors += 1
-                except Exception:
+                except httpx.RequestError:
                     elapsed = (time.perf_counter() - t0) * 1000.0
                     latencies_ms.append(elapsed)
                     errors += 1
@@ -115,6 +122,9 @@ async def main() -> None:
     _assert_localhost(args.base_url)
     tiers = [int(t.strip()) for t in args.tiers.split(",") if t.strip()]
 
+    if args.rounds <= 0 or not tiers or any(t <= 0 for t in tiers):
+        parser.error("rounds and tiers must be positive")
+    failed = False
     for tier in tiers:
         res = await _run_tier(
             args.base_url,
@@ -122,11 +132,15 @@ async def main() -> None:
             rounds_per_user=args.rounds,
             token=args.token,
         )
+        failed = failed or res["error_count"] != 0
         print(
             f"[tier={tier:3d} users] reqs={res['total_requests']} wall={res['wall_seconds']}s "
             f"rps={res['rps']} avg={res['mean_ms']}ms p50={res['p50_ms']}ms p95={res['p95_ms']}ms "
             f"p99={res['p99_ms']}ms err={res['error_rate_pct']}% statuses={res['status_counts']}"
         )
+
+    if failed:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

@@ -7,6 +7,18 @@ on:
     branches: ["v2/**"]
   pull_request:
     branches: [main, develop]
+  workflow_call:
+    inputs:
+      suite:
+        description: "default, firefox, edge or soak"
+        type: string
+        default: "default"
+      spec:
+        type: string
+        default: ""
+      repeat:
+        type: string
+        default: "1"
   workflow_dispatch:
     inputs:
       spec:
@@ -22,7 +34,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: e2e-${{ github.ref }}-${{ inputs.suite || 'default' }}
   cancel-in-progress: true
 
 env:
@@ -32,7 +44,7 @@ env:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: ${{ inputs.suite == 'soak' && 180 || 60 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -96,10 +108,12 @@ jobs:
         working-directory: backend
         run: |
           nohup .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8100 > /tmp/backend.log 2>&1 &
+          echo $! > /tmp/backend.pid
           for i in $(seq 60); do curl -fsS http://127.0.0.1:8100/health/ready && exit 0; sleep 2; done
           tail -80 /tmp/backend.log; exit 1
 
       - name: Build and start frontend
+        if: inputs.suite != 'soak'
         working-directory: frontend
         env:
           NEXT_PUBLIC_APP_URL: http://localhost:3100
@@ -114,18 +128,52 @@ jobs:
           tail -80 /tmp/frontend.log; exit 1
 
       - name: Run Playwright
+        if: inputs.suite != 'soak'
         working-directory: frontend
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:3100
           NEXT_PUBLIC_API_BASE_URL: http://localhost:8100
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.LOCAL_ANON_KEY }}
+          QA_SUITE: ${{ inputs.suite || 'default' }}
           SPEC: ${{ inputs.spec }}
           REPEAT: ${{ inputs.repeat || '1' }}
         run: |
-          npx playwright install --with-deps chromium webkit
           set -o pipefail
-          npx playwright test ${SPEC:+"$SPEC"} --repeat-each="$REPEAT" --reporter=list 2>&1 | tee /tmp/playwright.log
+          case "$QA_SUITE" in
+            default)
+              npx playwright install --with-deps chromium webkit
+              npx playwright test ${SPEC:+"$SPEC"} --repeat-each="$REPEAT" --reporter=list 2>&1 | tee /tmp/playwright.log
+              ;;
+            firefox|edge)
+              if [ "$QA_SUITE" = "edge" ]; then
+                npx playwright install --with-deps msedge
+              else
+                npx playwright install --with-deps firefox
+              fi
+              npx playwright test --config=playwright.extended.config.ts --project="$QA_SUITE" ${SPEC:+"$SPEC"} --repeat-each="$REPEAT" --reporter=list 2>&1 | tee /tmp/playwright.log
+              ;;
+            *) echo "Unknown QA suite: $QA_SUITE"; exit 1 ;;
+          esac
+
+      - name: Two-hour local API endurance test
+        if: inputs.suite == 'soak'
+        env:
+          LOCAL_ANON_KEY: ${{ env.LOCAL_ANON_KEY }}
+        run: |
+          backend/.venv/bin/python scripts/perf/soak_test_local.py \
+            --base-url http://127.0.0.1:8100 \
+            --auth-url http://127.0.0.1:54321 \
+            --duration 7200 --users 10 --rounds 6 --interval 10 \
+            --backend-pid "$(cat /tmp/backend.pid)" --output /tmp/soak.jsonl
+
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.suite == 'soak'
+        with:
+          name: endurance-results
+          path: /tmp/soak.jsonl
+          retention-days: 14
+
 
       - name: Summary
         if: always()
@@ -136,7 +184,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ inputs.suite || 'default' }}
           path: |
             frontend/test-results
             /tmp/*.log

@@ -1,0 +1,30 @@
+name: Extended browser and endurance QA
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - ".github/workflows/e2e.yml"
+      - ".github/workflows/extended-qa.yml"
+      - "frontend/playwright.extended.config.ts"
+      - "scripts/perf/**"
+  # The two-hour suite is intentionally opt-in for routine feature changes.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [firefox, edge]
+    uses: ./.github/workflows/e2e.yml
+    with:
+      suite: ${{ matrix.suite }}
+
+  endurance:
+    uses: ./.github/workflows/e2e.yml
+    with:
+      suite: soak
