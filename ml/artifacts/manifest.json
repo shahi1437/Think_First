@@ -4,6 +4,7 @@
     "error_classifier_v1.joblib": {
       "sha256": "ac86360fa776f42354171fbc4169a9d5db6f351f72c1977565a6f124015c10ac",
       "model_version": "error-clf-v1.1.0",
+      "sklearn_version": "1.9.1",
       "language_slug": "python",
       "production_approved": true
     },

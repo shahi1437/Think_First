@@ -4,7 +4,7 @@ from functools import lru_cache
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
@@ -85,12 +85,14 @@ class Settings(BaseSettings):
         raise ValueError("CORS_ORIGINS must be a JSON array or comma-separated list of origins.")
 
     database_url: str = "postgresql+asyncpg://codementor:codementor_dev@localhost:5432/codementor"
-    db_pool_size: int = 12
-    db_max_overflow: int = 15
+    # Sized for Supabase free pooler (15 session / 200 txn clients) & 512MB Render
+    db_pool_size: int = 8
+    db_max_overflow: int = 7
     db_health_timeout_seconds: float = 5.0
 
     # Phase 2+ Supabase settings (validated when auth endpoints are enabled)
     supabase_url: str | None = None
+    supabase_service_role_key: SecretStr | None = Field(default=None, repr=False)
     supabase_jwt_audience: str = "authenticated"
     jwks_cache_ttl_seconds: int = 3600
     jwks_fetch_timeout_seconds: float = 5.0
@@ -157,6 +159,18 @@ class Settings(BaseSettings):
     onlinecompiler_api_key: str | None = None
     onlinecompiler_base_url: str = "https://api.onlinecompiler.io"
     onlinecompiler_http_timeout_seconds: float = 25.0
+
+    # V2 Phase 7 Free Push Notifications (Web Push VAPID + FCM v1 + Cron Reminders)
+    # Any long random secret works here; the public key is worked out from it.
+    vapid_private_key: SecretStr | None = Field(default=None, repr=False)
+    vapid_subject: str = "https://think-first-pi.vercel.app"
+    fcm_service_account_json: SecretStr | None = Field(default=None, repr=False)
+    reminder_cron_secret: SecretStr | None = Field(default=None, repr=False)
+    push_daily_max_per_user: int = Field(default=3, ge=1, le=10)
+
+    # V2 Phase 8 Public Demo Sandbox Guardrails (protect free OnlineCompiler quota)
+    demo_ip_rate_limit_per_10m: int = Field(default=5, ge=1, le=30)
+    demo_global_daily_cap: int = Field(default=150, ge=10, le=2000)
     onlinecompiler_max_retries: int = 1
     onlinecompiler_monthly_hard_quota_limit: int = Field(default=90000, ge=1, le=1000000)
     onlinecompiler_max_concurrent_requests: int = Field(default=4, ge=1, le=16)
@@ -188,6 +202,8 @@ class Settings(BaseSettings):
     trusted_proxy_cidrs: Annotated[list[str], NoDecode] = Field(default_factory=list)
     trusted_proxy_hops: int = Field(default=1, ge=1, le=10)
     trusted_proxy_client_ip_header: str | None = None
+    # Optional error reporting (Sentry free plan). Empty means off.
+    sentry_dsn: SecretStr | None = None
     max_request_body_bytes: int = 2_097_152
     slow_request_threshold_ms: float = 2500.0
 

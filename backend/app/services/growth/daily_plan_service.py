@@ -202,15 +202,15 @@ class DailyPlanService:
                     "skill_slug": sched.skill_slug,
                     "target_id": str(sched.id),
                     "target_slug": sched.problem_slug,
-                    "title_en": f"Retention Check: {sched.skill_title_en}",
-                    "title_bn": f"রিটেনশন যাচাই: {sched.skill_title_bn}",
+                    "title_en": f"Quick Review: {sched.skill_title_en}",
+                    "title_bn": f"ঝালাই: {sched.skill_title_bn}",
                     "reason_en": (
-                        f"Your {sched.interval_hours}h spaced retention window for "
-                        f"'{sched.skill_title_en}' is now due. Pass Judge0 to earn Retained."
+                        f"Your {sched.interval_hours}h review of "
+                        f"'{sched.skill_title_en}' is ready. Pass it to show you still remember."
                     ),
                     "reason_bn": (
-                        f"'{sched.skill_title_bn}' দক্ষতার {sched.interval_hours} ঘণ্টার রিটেনশন যাচাই "
-                        "এখন উন্মুক্ত। Judge0 পাস করে Retained অর্জন করো।"
+                        f"'{sched.skill_title_bn}' দক্ষতার {sched.interval_hours} ঘণ্টার ঝালাই "
+                        "ঝালাই করার সময় হয়েছে। পাস করে দেখাও মনে আছে।"
                     ),
                     "href": "/student/retention",
                     "estimated_minutes": est,
@@ -243,7 +243,7 @@ class DailyPlanService:
                         "target_id": f"diagnostic-8-domain-{language_slug}",
                         "target_slug": "diagnostic-8-domain",
                         "title_en": f"Complete 8-Domain {lang_name} Adaptive Diagnostic",
-                        "title_bn": f"৮-ডোমেইন {lang_name} অ্যাডাপ্টিভ ডায়াগনস্টিক সম্পন্ন করো",
+                        "title_bn": f"৮-ডোমেইন {lang_name} অ্যাডাপ্টিভ লেভেল টেস্ট সম্পন্ন করো",
                         "reason_en": (
                             f"Establishes evidence-backed track placement across 8 {lang_name} domains "
                             "instead of relying on self-reported experience."
@@ -337,14 +337,14 @@ class DailyPlanService:
                     "title_en": f"Lesson: {lsn.title_en}",
                     "title_bn": f"লেসন: {lsn.title_bn}",
                     "reason_en": (
-                        f"Targets a diagnostic gap in '{lsn.skill_slug}' (state: {cur_state}) "
-                        "with a real Judge0 guided exercise."
+                        f"Helps with a gap found in your Level Test: '{lsn.skill_slug}' (state: {cur_state}) "
+                        "with a practice exercise."
                         if is_gap
                         else f"Prerequisite-ready lesson for your {track_status.selected_track_slug.replace('_', ' ')} "
                         f"track (state: {cur_state})."
                     ),
                     "reason_bn": (
-                        f"ডায়াগনস্টিকে '{lsn.title_bn}' বিষয়ে ঘাটতি পাওয়া গেছে; Judge0 অনুশীলনসহ সম্পন্ন করো।"
+                        f"লেভেল টেস্টে '{lsn.title_bn}' বিষয়ে ঘাটতি পাওয়া গেছে; অনুশীলনসহ সম্পন্ন করো।"
                         if is_gap
                         else f"তোমার নির্বাচিত ট্র্যাকের পূর্বশর্ত-সম্পন্ন পরবর্তী লেসন: {lsn.title_bn}।"
                     ),
@@ -359,20 +359,62 @@ class DailyPlanService:
         problems, _ = await self._problem_repo.list_published_problems(
             language=language_slug, limit=20, offset=0
         )
-        for prob, ver in problems:
+        candidate_problems = [
+            (prob, ver) for prob, ver in problems if not prob.slug.startswith("transfer-")
+        ]
+        candidate_ids = [prob.id for prob, _ in candidate_problems]
+
+        batch_accepted_fn = getattr(self._mentor_repo, "list_accepted_submit_problem_ids", None)
+        accepted_ids: set[UUID] | None = (
+            await batch_accepted_fn(student_id=user.id, problem_ids=candidate_ids)
+            if batch_accepted_fn is not None
+            else None
+        )
+        batch_links_fn = getattr(
+            self._mentor_repo, "list_active_verification_links_by_source", None
+        )
+        links_by_source = (
+            await batch_links_fn(candidate_ids) if batch_links_fn is not None else None
+        )
+        batch_attempts_fn = getattr(
+            self._mentor_repo, "list_latest_verification_attempts_by_links", None
+        )
+        attempts_by_link = (
+            await batch_attempts_fn(
+                student_id=user.id,
+                verification_link_ids=[tup[0].id for tup in links_by_source.values()],
+            )
+            if batch_attempts_fn is not None and links_by_source is not None
+            else None
+        )
+
+        for prob, ver in candidate_problems:
             if used_minutes >= available_minutes or len(tasks) >= 5:
                 break
-            if prob.slug.startswith("transfer-"):
-                continue
-            accepted = await self._mentor_repo.has_accepted_submit(
-                student_id=user.id, problem_id=prob.id
+            accepted_flag = (
+                prob.id in accepted_ids
+                if accepted_ids is not None
+                else (
+                    await self._mentor_repo.has_accepted_submit(
+                        student_id=user.id, problem_id=prob.id
+                    )
+                )
+                is not None
             )
-            link_tuple = await self._mentor_repo.get_verification_link_for_source_problem(prob.id)
+            link_tuple = (
+                links_by_source.get(prob.id)
+                if links_by_source is not None
+                else await self._mentor_repo.get_verification_link_for_source_problem(prob.id)
+            )
 
-            if accepted is not None and link_tuple is not None:
+            if accepted_flag and link_tuple is not None:
                 link, _, transfer_ver = link_tuple
-                latest_att = await self._mentor_repo.get_latest_verification_attempt(
-                    student_id=user.id, verification_link_id=link.id
+                latest_att = (
+                    attempts_by_link.get(link.id)
+                    if attempts_by_link is not None
+                    else await self._mentor_repo.get_latest_verification_attempt(
+                        student_id=user.id, verification_link_id=link.id
+                    )
                 )
                 if latest_att is None or latest_att.outcome != "verified_independent":
                     est = 20
@@ -392,16 +434,16 @@ class DailyPlanService:
                                     strip_prefixes=("Transfer",),
                                 ),
                                 "title_bn": _format_task_title(
-                                    "স্বাধীন ট্রান্সফার যাচাই",
+                                    "একা চেষ্টা",
                                     transfer_ver.title,
                                     strip_prefixes=("Transfer Check", "Transfer"),
                                 ),
                                 "reason_en": (
                                     f"Unlocked after fixing '{ver.title}'. Solve with 0 AI hints "
-                                    "to prove independent transfer on Judge0."
+                                    "to show you can do it alone."
                                 ),
                                 "reason_bn": (
-                                    f"'{ver.title}' সমাধানের পর আনলক হয়েছে। শূন্য হিন্টে Judge0-তে "
+                                    f"'{ver.title}' সমাধানের পর আনলক হয়েছে। কোনো হিন্ট ছাড়া "
                                     "স্বাধীন প্রয়োগ প্রমাণ করো।"
                                 ),
                                 "href": f"/student/problems/{prob.id}",
@@ -411,7 +453,7 @@ class DailyPlanService:
                         used_minutes += est
                     continue
 
-            if accepted is None:
+            if not accepted_flag:
                 est = 20 if ver.mode == "debugging" else 15
                 if not can_fit(est):
                     continue
@@ -433,14 +475,14 @@ class DailyPlanService:
                             strip_prefixes=("Debug", "Solve"),
                         ),
                         "reason_en": (
-                            f"Practice Judge0 debugging with ML diagnosis & Socratic AI Mentor on '{ver.title}'."
+                            f"Practise debugging with the AI Helper on '{ver.title}'."
                             if is_debug
-                            else f"Build independent Judge0 coding evidence on '{ver.title}'."
+                            else f"Show what you can do alone on '{ver.title}'."
                         ),
                         "reason_bn": (
-                            f"Judge0, ML ডায়াগনোসিস ও Socratic AI Mentor দিয়ে '{ver.title}' ডিবাগ করো।"
+                            f"AI সহকারীর সাহায্যে '{ver.title}' ডিবাগ করো।"
                             if is_debug
-                            else f"Judge0-তে স্বাধীন কোডিং দক্ষতার প্রমাণ তৈরি করতে '{ver.title}' সমাধান করো।"
+                            else f"একা পারো কি না দেখতে '{ver.title}' সমাধান করো।"
                         ),
                         "href": f"/student/problems/{prob.id}",
                         "estimated_minutes": est,
@@ -462,14 +504,14 @@ class DailyPlanService:
                     "skill_slug": sched.skill_slug,
                     "target_id": str(sched.id),
                     "target_slug": sched.problem_slug,
-                    "title_en": f"Upcoming Retention Prep: {sched.skill_title_en}",
-                    "title_bn": f"আসন্ন রিটেনশন প্রস্তুতি: {sched.skill_title_bn}",
+                    "title_en": f"Get ready to review: {sched.skill_title_en}",
+                    "title_bn": f"সামনের ঝালাই: {sched.skill_title_bn}",
                     "reason_en": (
                         f"Scheduled for delayed verification in ~{sched.hours_until_eligible:.1f}h "
-                        "(retention unlocks only after 24h elapsed)."
+                        "(it only counts after 24 hours)."
                     ),
                     "reason_bn": (
-                        f"প্রায় {sched.hours_until_eligible:.1f} ঘণ্টা পর ২৪ ঘণ্টার রিটেনশন যাচাই উন্মুক্ত হবে।"
+                        f"প্রায় {sched.hours_until_eligible:.1f} ঘণ্টা পর ২৪ ঘণ্টার ঝালাই উন্মুক্ত হবে।"
                     ),
                     "href": "/student/retention",
                     "estimated_minutes": 10,
@@ -479,8 +521,8 @@ class DailyPlanService:
 
         reason_en = (
             f"Tailored for your {track_status.selected_track_slug.replace('_', ' ')} track "
-            f"({available_minutes} min budget): {len(due_retentions)} due retention check(s), "
-            f"{len(gap_skills)} diagnostic gap skill(s), and prerequisite-ready next steps."
+            f"({available_minutes} min budget): {len(due_retentions)} review(s) due, "
+            f"{len(gap_skills)} skill gap(s), and your next steps."
         )
         reason_bn = (
             f"তোমার {track_status.selected_track_slug.replace('_', ' ')} ট্র্যাক এবং {available_minutes} মিনিট "
@@ -511,6 +553,7 @@ class DailyPlanService:
         skill_graph: SkillGraphView | None = None,
         diag_sessions: list[DiagnosticSessionView] | None = None,
         retention_overview: RetentionOverviewView | None = None,
+        include_history: bool = True,
     ) -> DailyPlanWorkspaceView:
         lang = resolve_user_language(user, language_slug)
         today = datetime.now(UTC).date()
@@ -547,8 +590,12 @@ class DailyPlanService:
                 reuse_if_active_exists=True,
             )
 
-        history = await self._growth_repo.list_daily_plan_history(
-            student_id=user.id, limit=14, language_slug=lang
+        history = (
+            await self._growth_repo.list_daily_plan_history(
+                student_id=user.id, limit=14, language_slug=lang
+            )
+            if include_history
+            else []
         )
         return DailyPlanWorkspaceView(
             active_plan=_plan_to_view(active),

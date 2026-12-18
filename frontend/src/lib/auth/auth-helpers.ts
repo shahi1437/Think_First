@@ -132,9 +132,9 @@ export function mapAuthPageError(errorCode?: string | null): string | undefined 
     case "auth_callback_failed":
       return "Authentication link verification failed or expired. Please request a fresh link or sign in again.";
     case "recovery_expired":
-      return "Your password recovery link is invalid, expired, or has already been used. Please request a new reset link below.";
+      return "Your password recovery session or verification code is invalid, expired, or has already been used. Please request a new 6-digit verification code.";
     case "recovery_missing":
-      return "No active password recovery link was detected. Please request a fresh password reset email to continue.";
+      return "No active password recovery session was detected. Please request and verify a 6-digit verification code to continue.";
     case "session_expired":
       return "Your session expired or was signed out. Please sign in again to continue.";
     case "verification_unavailable":
@@ -154,7 +154,7 @@ export function formatRecoveryRequestError(rawMessage: string): string {
     normalized.includes("only request this after") ||
     normalized.includes("429")
   ) {
-    return "Too many recovery requests were sent recently. Please wait a minute and check your inbox (including spam) before requesting another link.";
+    return "Too many recovery requests were sent recently. Please wait a minute and check your inbox (including spam) before requesting another verification code.";
   }
   if (
     normalized.includes("smtp") ||
@@ -162,7 +162,7 @@ export function formatRecoveryRequestError(rawMessage: string): string {
     normalized.includes("error sending") ||
     normalized.includes("mailer")
   ) {
-    return "Our email delivery service could not send the recovery email right now. Please try again shortly or contact your administrator.";
+    return "Our email delivery service could not send the verification code right now. Please try again shortly or contact your administrator.";
   }
   if (
     normalized.includes("failed to fetch") ||
@@ -170,7 +170,39 @@ export function formatRecoveryRequestError(rawMessage: string): string {
   ) {
     return "Unable to reach the authentication service. Please check your internet connection and try again.";
   }
-  return rawMessage || "Unable to request password reset right now.";
+  return rawMessage || "Unable to request a verification code right now.";
+}
+
+export function formatRecoveryOtpError(rawMessage: string): string {
+  const normalized = rawMessage.toLowerCase();
+  if (
+    normalized.includes("rate limit") ||
+    normalized.includes("too many requests") ||
+    normalized.includes("only request this after") ||
+    normalized.includes("429")
+  ) {
+    return "Too many verification attempts. Please wait a moment or request a new 6-digit verification code.";
+  }
+  if (normalized.includes("expired") || normalized.includes("otp_expired")) {
+    return "This 6-digit verification code has expired. Please request a new code.";
+  }
+  if (
+    normalized.includes("invalid") ||
+    normalized.includes("token") ||
+    normalized.includes("otp") ||
+    normalized.includes("not found") ||
+    normalized.includes("incorrect") ||
+    normalized.includes("mismatch")
+  ) {
+    return "That verification code is invalid or has already been used. Check the 6-digit code in your email or request a new one.";
+  }
+  if (
+    normalized.includes("failed to fetch") ||
+    normalized.includes("network")
+  ) {
+    return "Unable to reach the authentication service. Please check your internet connection and try again.";
+  }
+  return rawMessage || "Unable to verify your 6-digit code right now. Please try again.";
 }
 
 export function clearClientAuthCaches(): void {

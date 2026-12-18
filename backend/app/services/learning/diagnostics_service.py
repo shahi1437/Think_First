@@ -115,20 +115,20 @@ def _summarize_domain_evidence(
         if attempts == 0:
             ev_status = "insufficient_evidence"
             note_en = "Not yet observed in this session."
-            note_bn = "এই সেশনে এখনো পর্যবেক্ষিত হয়নি।"
+            note_bn = "এই সেশনে এখনো শুরু হয়নি।"
         elif exec_verified and correct == attempts:
             ev_status = "demonstrated_strong"
             domains_demonstrated += 1
             domains_strong_exec += 1
-            note_en = f"Passed all {attempts} checks including real Judge0 execution."
-            note_bn = f"আসল Judge0 কোড এক্সিকিউশনসহ {attempts}টি যাচাইয়ের সবকটি পাস করেছে।"
+            note_en = f"Passed all {attempts} checks, including code that really ran."
+            note_bn = f"আসল কোড চালানোসহ {attempts}টি যাচাইয়ের সবকটি পাস করেছে।"
         elif correct == attempts:
             ev_status = "demonstrated_basic"
             domains_demonstrated += 1
-            note_en = f"Answered {correct}/{attempts} diagnostic checks correctly (execution transfer not yet verified)."
-            note_bn = (
-                f"{attempts}টির মধ্যে {correct}টি সঠিক উত্তর দিয়েছে (স্বাধীন কোড ট্রান্সফার এখনো যাচাই হয়নি)।"
+            note_en = (
+                f"Answered {correct}/{attempts} checks correctly. Solving alone is not tested yet."
             )
+            note_bn = f"{attempts}টির মধ্যে {correct}টি সঠিক উত্তর দিয়েছে (একা চেষ্টা এখনো বাকি)।"
         elif correct > 0 and not missed_foundation:
             ev_status = "guided_needed"
             note_en = f"Mixed evidence ({correct}/{attempts} correct); targeted guided practice recommended."
@@ -228,6 +228,8 @@ class DiagnosticAssessmentService:
         self,
         session: DiagnosticSession,
         last_feedback: DiagnosticResponseFeedback | None = None,
+        *,
+        preloaded_questions: dict[UUID, DiagnosticQuestion] | None = None,
     ) -> DiagnosticSessionView:
         queue = list(session.question_queue or [])
         answered = len(session.responses)
@@ -236,7 +238,10 @@ class DiagnosticAssessmentService:
         current_q: DiagnosticQuestionPublicView | None = None
         if session.status == "in_progress" and session.current_index < len(queue):
             qid = UUID(queue[session.current_index])
-            q_row = await self._learning_repo.get_diagnostic_question_with_answer(qid)
+            if preloaded_questions is not None:
+                q_row = preloaded_questions.get(qid)
+            else:
+                q_row = await self._learning_repo.get_diagnostic_question_with_answer(qid)
             if q_row is not None:
                 current_q = _to_public_question(q_row)
 
@@ -260,7 +265,7 @@ class DiagnosticAssessmentService:
                     target_slug="lessons",
                     href="/student/lessons",
                     cta_label_en=f"Start {lang_label} Guided Lessons →",
-                    cta_label_bn=f"{lang_label} গাইডেড লেসন শুরু করো →",
+                    cta_label_bn=f"{lang_label} লেসন শুরু করো →",
                     title_en=f"Recommended {lang_label} Guided Lessons",
                     title_bn=f"প্রস্তাবিত {lang_label} গাইডেড লেসনসমূহ",
                     reason_en="Start with prerequisite-ready lessons targeted to your diagnostic findings.",
@@ -385,7 +390,19 @@ class DiagnosticAssessmentService:
         rows = await self._learning_repo.list_student_diagnostic_sessions(
             student_id=user.id, limit=10, language_slug=lang
         )
-        return [await self._build_session_view(r) for r in rows]
+        needed_qids: list[UUID] = []
+        for r in rows:
+            queue = list(r.question_queue or [])
+            if r.status == "in_progress" and r.current_index < len(queue):
+                needed_qids.append(UUID(queue[r.current_index]))
+
+        batch_loader = getattr(self._learning_repo, "list_diagnostic_questions_by_ids", None)
+        preloaded_questions = (
+            await batch_loader(needed_qids) if needed_qids and callable(batch_loader) else None
+        )
+        return [
+            await self._build_session_view(r, preloaded_questions=preloaded_questions) for r in rows
+        ]
 
     async def submit_answer(
         self,
@@ -535,7 +552,7 @@ class DiagnosticAssessmentService:
                     stdin=str(tc.get("input_data", "")),
                     expected_output=str(tc.get("expected_output", "")),
                     cpu_time_limit_seconds=2.0,
-                    memory_limit_kb=131072,
+                    memory_limit_kb=524288,
                 )
                 if out.verdict == "accepted":
                     passed_tests += 1
@@ -594,7 +611,7 @@ class DiagnosticAssessmentService:
                     queue.append(str(cand.id))
                     followups_added += 1
                     adaptive_action = (
-                        f"Added adaptive Judge0 execution check in '{question.domain_slug}' "
+                        f"Added a code check in '{question.domain_slug}' "
                         "to verify practical coding readiness beyond MCQ recognition."
                     )
 

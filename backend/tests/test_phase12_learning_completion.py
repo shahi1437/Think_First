@@ -292,8 +292,10 @@ class _FakeClassroomRepo:
             for uid in user_ids
         }
 
-    async def list_attempts_for_courses(self, _course_ids: list[UUID]) -> list[Any]:
-        return [
+    async def list_attempts_for_courses(
+        self, _course_ids: list[UUID], *, student_id: UUID | None = None
+    ) -> list[Any]:
+        rows = [
             SimpleNamespace(
                 course_id=self.course_id,
                 student_id=self.student_id,
@@ -301,6 +303,9 @@ class _FakeClassroomRepo:
                 hints_used=1,
             )
         ]
+        if student_id is not None:
+            return [r for r in rows if r.student_id == student_id]
+        return rows
 
     async def count_misconceptions_for_students(self, _sids: list[UUID]) -> list[tuple[str, int]]:
         return [("loop_boundary_error", 2)]

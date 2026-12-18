@@ -1313,3 +1313,228 @@ async def test_three_tier_failover_and_never_fallback_on_student_verdict() -> No
     )
     assert res_fb.verdict == "accepted"
     assert res_fb.execution_provider == "piston"
+
+
+@pytest.mark.asyncio
+async def test_usage_probe_accepts_null_per_key_remaining_and_live_oom_zeroed_memory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Live OnlineCompiler /api/usage/ returns key.remaining=null when no per-key cap is set,
+    and cgroup OOM kills return memory=0 with sandbox OOM stderr + Caught fatal signal 9."""
+    settings = _make_settings()
+    reset_onlinecompiler_guards()
+
+    def _null_key_cap_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/health/":
+            return httpx.Response(200, json={"status": "ok"})
+        if request.url.path == "/api/usage/":
+            return httpx.Response(
+                200,
+                json={
+                    "month": "2026-12",
+                    "submissions": 27,
+                    "monthly_limit": 100000,
+                    "remaining": 99973,
+                    "resets_at": "2027-01-01T00:00:00Z",
+                    "submissions_per_minute": 60,
+                    "running_submissions": 4,
+                    "max_memory_mb": 512,
+                    "key": {"remaining": None, "secret": _TEST_OC_KEY},
+                },
+            )
+        return httpx.Response(404)
+
+    _patch_httpx(monkeypatch, _null_key_cap_handler)
+    client = HttpOnlineCompilerClient(settings)
+    snap = await client.verify_readiness(force_probe=True)
+    assert snap.state == "healthy"
+    assert snap.ready is True
+    assert snap.usage is not None
+    assert snap.usage.remaining == 99973
+    assert snap.usage.monthly_limit == 100000
+    assert _TEST_OC_KEY not in snap.detail
+
+    # Non-null invalid key.remaining types must still fail closed as degraded.
+    for bad_rem in ("100", False, -5):
+        reset_onlinecompiler_guards()
+        _patch_httpx(
+            monkeypatch,
+            lambda req, br=bad_rem: (
+                httpx.Response(200, json={"status": "ok"})
+                if req.url.path == "/api/health/"
+                else httpx.Response(
+                    200,
+                    json={
+                        "month": "2026-12",
+                        "submissions": 27,
+                        "monthly_limit": 100000,
+                        "remaining": 99973,
+                        "key": {"remaining": br},
+                    },
+                )
+            ),
+        )
+        bad_snap = await HttpOnlineCompilerClient(settings).verify_readiness(force_probe=True)
+        assert bad_snap.state == "degraded"
+        assert bad_snap.ready is False
+
+    # Live OnlineCompiler cgroup OOM kill: status 12, memory=0, signal 9 + sandbox OOM stderr
+    reset_onlinecompiler_guards()
+    _patch_httpx(
+        monkeypatch,
+        lambda _req: httpx.Response(
+            201,
+            json={
+                "token": "t-oom-zero",
+                "status": {"id": 12, "description": "Runtime Error (Other)"},
+                "time": "0.0000",
+                "memory": 0,
+                "stderr": _b64(
+                    "Memory limit exceeded: the run went over the sandbox's 512 MB of memory, "
+                    "so the sandbox stopped it.\n"
+                ),
+                "message": _b64("Caught fatal signal 9"),
+            },
+        ),
+    )
+    res_oom = await HttpOnlineCompilerClient(settings).execute_test_case(
+        source_code="a = bytearray(600 * 1024 * 1024)",
+        judge0_language_id=71,
+        stdin="",
+        expected_output="1",
+        cpu_time_limit_seconds=2.0,
+        memory_limit_kb=ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB,
+    )
+    assert res_oom.verdict == "memory_limit_exceeded"
+    assert res_oom.execution_provider == "onlinecompiler"
+
+    # Non-OOM signal 9 with memory=0 and unrelated stderr must remain runtime_error
+    reset_onlinecompiler_guards()
+    _patch_httpx(
+        monkeypatch,
+        lambda _req: httpx.Response(
+            201,
+            json={
+                "token": "t-sig9-other",
+                "status": {"id": 12, "description": "Runtime Error (Other)"},
+                "time": "0.0100",
+                "memory": 0,
+                "stderr": _b64("fork failed: resource temporarily unavailable\n"),
+                "message": _b64("Caught fatal signal 9"),
+            },
+        ),
+    )
+    res_sig9 = await HttpOnlineCompilerClient(settings).execute_test_case(
+        source_code="import os; os.fork()",
+        judge0_language_id=71,
+        stdin="",
+        expected_output="1",
+        cpu_time_limit_seconds=2.0,
+        memory_limit_kb=ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB,
+    )
+    assert res_sig9.verdict == "runtime_error"
+
+
+@pytest.mark.asyncio
+async def test_lessons_and_diagnostics_use_cloud_compatible_512mb_memory_limit() -> None:
+    """Guided lessons and coding diagnostics must request 524288 KB so they run PC-independently."""
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from app.services.learning.lessons_service import LessonsAndTracksService
+
+    captured_limits: list[int] = []
+
+    class _RecordingJudge0:
+        async def execute_test_case(
+            self,
+            *,
+            source_code: str,
+            judge0_language_id: int,
+            stdin: str,
+            expected_output: str,
+            cpu_time_limit_seconds: float,
+            memory_limit_kb: int,
+        ) -> Judge0ExecutionOutcome:
+            captured_limits.append(memory_limit_kb)
+            assert can_onlinecompiler_enforce_limits(
+                cpu_time_limit_seconds=cpu_time_limit_seconds,
+                memory_limit_kb=memory_limit_kb,
+            )
+            return Judge0ExecutionOutcome(
+                token="oc-lesson",
+                status_id=3,
+                status_description="Accepted",
+                verdict="accepted",
+                stdout=expected_output,
+                stderr=None,
+                compile_output=None,
+                runtime_ms=32,
+                memory_kb=15000,
+                execution_provider="onlinecompiler",
+            )
+
+    lesson_id = uuid4()
+    version_id = uuid4()
+    fake_lesson = SimpleNamespace(
+        id=lesson_id,
+        slug="intro-to-programming",
+        language_slug="python",
+        skill_slug="python_basics",
+        current_published_version_id=version_id,
+    )
+    fake_version = SimpleNamespace(
+        id=version_id,
+        title_en="Intro",
+        guided_exercise={
+            "prompt_en": "Print 42",
+            "prompt_bn": "Print 42",
+            "language_slug": "python",
+            "starter_code": "print(42)\n",
+            "test_cases": [{"name": "Case 1", "input_data": "", "expected_output": "42\n"}],
+        },
+    )
+    fake_learning_repo = MagicMock()
+    fake_learning_repo.get_published_lesson_by_id = AsyncMock(
+        return_value=(fake_lesson, fake_version)
+    )
+    fake_learning_repo.get_lesson_progress = AsyncMock(
+        return_value=SimpleNamespace(
+            status="in_progress", reading_completed=True, exercise_attempts=0, exercise_passed=False
+        )
+    )
+    fake_learning_repo.upsert_lesson_progress = AsyncMock(
+        return_value=SimpleNamespace(
+            status="completed", reading_completed=True, exercise_attempts=1, exercise_passed=True
+        )
+    )
+    fake_learning_repo.list_published_lessons = AsyncMock(return_value=[])
+    fake_learning_repo.list_student_lesson_progress = AsyncMock(return_value={})
+    fake_learning_repo.count_completed_diagnostics_by_language = AsyncMock(return_value={})
+    fake_problem_repo = MagicMock()
+    fake_problem_repo.reserve_execution_quota = None
+    fake_problem_repo.get_quota_counts = AsyncMock(return_value=(0, 0))
+    fake_problem_repo.get_language_by_slug = AsyncMock(
+        return_value=SimpleNamespace(slug="python", judge0_language_id=71, is_enabled=True)
+    )
+    fake_mentor_repo = MagicMock()
+    fake_mentor_repo.record_learning_event = AsyncMock()
+    fake_skill_graph = MagicMock()
+    fake_skill_graph.record_evidence = AsyncMock(return_value="guided")
+
+    svc = LessonsAndTracksService(
+        learning_repo=fake_learning_repo,
+        problem_repo=fake_problem_repo,
+        mentor_repo=fake_mentor_repo,
+        judge0=_RecordingJudge0(),  # type: ignore[arg-type]
+        skill_graph=fake_skill_graph,
+    )
+    resp = await svc.run_guided_exercise(
+        user=_make_user(["student"]),
+        lesson_id=lesson_id,
+        source_code="print(42)\n",
+    )
+    assert resp.exercise_passed is True
+    assert resp.execution_provider == "onlinecompiler"
+    assert resp.verdict == "accepted"
+    assert captured_limits == [ONLINECOMPILER_FREE_ENFORCED_MEMORY_KB]

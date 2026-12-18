@@ -1,4 +1,18 @@
-# THINK_FIRST — FINAL PRODUCTION SUCCESS & VERIFICATION REPORT
+# THINK_FIRST — HISTORICAL PRODUCTION VERIFICATION REPORT
+
+> ## Current PR #25 continuation status
+>
+> **Current verdict: profile release not yet approved for production.** This status supersedes the historical release verdict below; the older sections record prior work and must not be interpreted as acceptance of the current profile release.
+>
+> - PR [#25](https://github.com/shahi1437/Think_First/pull/25) remains a draft against `develop`, at remote head `f1d366508fca50c4906a4c822979c5a791bedbe8`. No merge, production migration, or deployment occurred in this continuation.
+> - Backend, frontend, PostgreSQL/RLS, Secret Hygiene, and Vercel Preview checks pass on this head. CodeRabbit reviewed it and identified two additional retry-safety issues; surgical fixes and regression tests are local and await a new push/review. The earlier 26 threads were verified and resolved; only these two new threads remain open.
+> - Two read-only security reviews reported no vulnerabilities: one reviewed prior PR head `62b529640f41af94d5a621bc1738be568e7bda6f`; one reviewed the avatar-hardening diff committed as `f1d3665`.
+> - Local verification after the two additional fixes: backend pytest **197 passed, 16 skipped** (12 live-provider tests and four PostgreSQL tests require configured external/local integration services); frontend Vitest **123 passed** with one worker; Ruff check/format and MyPy passed for changed backend modules; ESLint, TypeScript, and Next.js production build passed. Focused regressions: backend private profiles **28 passed** and frontend avatar editor **4 passed**. A coding-workspace test timed out twice with two workers but passed alone and within the full one-worker run.
+> - All 20 repository migrations and the avatar Storage/RLS behavior checks passed against a disposable local PostgreSQL instance. This does not verify production Supabase persistence or Storage.
+> - Unauthenticated production checks: the three login routes returned HTTP 200; Render readiness returned HTTP 200 with database `ok` after one earlier 30-second timeout (the successful retry took 0.9 seconds). CORS preflight returned HTTP 200 with the exact official Vercel origin; an unauthorized origin received HTTP 400 with no allow-origin header.
+> - No authorized role session was established. Production profile CRUD, private avatar upload/signing/removal, cross-user denial, deployed source SHA, Vercel/Render environment values, Render logs, production migration history, and complete pre-migration backup/restore remain unverified. Migrations 0018–0020 were not applied to production.
+>
+> Keep the PR in draft and do not merge or deploy until the authenticated acceptance, real Supabase/Storage integration, backup/restore, production configuration, and fresh review gates pass.
 
 > **Final Release Verdict:** **`PRODUCTION RELEASE VERIFIED & LIVE`**
 > **Report Timestamp (UTC):** `2026-12-03T04:53:00Z`
@@ -237,7 +251,7 @@ No skip suppresses a known assertion failure. Live integration and local Postgre
 | Supabase project | `THINKFIRST` (`vsmrwfoqqjvomtjpypyv`) |
 | Applied migrations | `20261203000015`, `20261203000016`, `20261203000017` |
 | Migration verification | All 17 local migrations match all 17 remote migrations |
-| Vercel production deployment | `2VYQBpENm9deheZj6kFYjiTSno8Z` |
+| Vercel production deployment | `dpl_2VYQBpENm9deheZj6kFYjiTSno8Z` (for merge commit `8a7551f602d4706b379827dd4ec39941a9f5210f`) |
 | Vercel production URL | `https://think-first-pi.vercel.app/` |
 | Latest Vercel production deployment alias | `https://think-first-drk8brk2q-staysafe.vercel.app` |
 | Render readiness after merge | HTTP `200`, `620 ms` warm |
@@ -252,4 +266,60 @@ No skip suppresses a known assertion failure. Live integration and local Postgre
 - Render cold readiness was measured post-merge at `40.026 s` on one cold probe; warm readiness was `620 ms` in the post-merge check.
 - Render deployment ID could not be retrieved without an authorized Render API/CLI credential in this session.
 
-The merged deployment is live and migration-synchronized. The minimum action required for final live acceptance is an authorized manual sign-in in the open browser to verify Student, Teacher, Admin, navigation, AI Mentor, assignments, notifications, and all five execution languages.
+Vercel production deployment `dpl_2VYQBpENm9deheZj6kFYjiTSno8Z` (production alias `https://think-first-drk8brk2q-staysafe.vercel.app`, serving `https://think-first-pi.vercel.app/`) is confirmed for merge commit `8a7551f602d4706b379827dd4ec39941a9f5210f`, and all 17 Supabase migrations are synchronized. Because an exact Render deployment ID and container commit SHA could not be retrieved without an authorized Render API credential, the live Render revision is not yet confirmed from public health checks alone. The minimum action required for final live acceptance is an authorized manual sign-in in the open browser to verify Student, Teacher, Admin, navigation, AI Mentor, assignments, notifications, and all five execution languages.
+
+---
+
+## L. Post-Merge Acceptance and Database Restoration Evidence (2026-12-05)
+
+### 1. Public Deployment Verification
+
+| Check | Result |
+| :--- | :--- |
+| Vercel production URL | `https://think-first-pi.vercel.app/` — HTTP `200`, `340 ms` |
+| Vercel production deployment ID | `dpl_2VYQBpENm9deheZj6kFYjiTSno8Z` |
+| Vercel production alias deployment | `think-first-drk8brk2q-staysafe.vercel.app` |
+| Vercel deployment status | `READY`, target `production` |
+| Merge commit | `8a7551f602d4706b379827dd4ec39941a9f5210f` |
+| Vercel merge status | GitHub Vercel status reported success against the merge commit |
+| Render readiness | HTTP `200`, `822 ms` warm |
+| Render metadata | HTTP `200`, app `0.1.0`, environment `production` |
+| Render cold readiness baseline | `40.026 s` in one cold post-merge probe |
+| Piston runtime | HTTP `200`, `/api/v2/runtimes` available |
+| Judge0 languages endpoint | HTTP `401` without credentials, confirming authentication protection |
+
+An exact Render deployment ID and exact Render container source commit could not be retrieved because no authorized Render API credential or deploy event was available. The public health and API metadata endpoints confirm the service is live, but do not expose the container commit.
+
+### 2. Current Database Backup and Disposable Restore
+
+| Artifact | Result |
+| :--- | :--- |
+| Backup file | `thinkfirst-current-backup.sql` |
+| Backup location | Copilot session artifact directory outside the Git repository |
+| Backup size | `209,218 bytes` |
+| Backup method | Supabase CLI `db dump --remote` |
+| Backup point | **Post-migration current production backup**, not a pre-migration backup |
+| Restore target | Disposable local database `thinkfirst_restore_test` |
+| Restore method | Supabase local PostgreSQL container with a template database plus disposable Supabase auth compatibility stubs |
+| Restore result | Completed successfully with no restore errors |
+| Restored public tables | `59` |
+| Restore validation | `profiles`, `problems`, `submissions`, `execution_jobs`, and `cloud_execution_monthly_usage` restored as queryable tables |
+| Disposable database cleanup | Removed after validation |
+
+No production row or migration was changed during backup/restore validation.
+
+### 3. Authenticated Production Acceptance Status
+
+The integrated browser cannot establish an authorized production session; navigating `/student` redirects to `/login/student?next=%2Fstudent`.
+
+Therefore the following remain unverified and must not be reported as achieved:
+
+- Student login-to-dashboard timing.
+- Teacher and Admin login timing.
+- Sidebar navigation and cached revisits.
+- Live Python, JavaScript, C, C++, and Java Run/Submit behavior.
+- Cloud-only OnlineCompiler execution.
+- AI Mentor, assignments, grading, and notification persistence.
+- Live Admin cloud telemetry.
+
+The exact minimum blocker is an authorized Student, Teacher, or Admin session in the production browser.

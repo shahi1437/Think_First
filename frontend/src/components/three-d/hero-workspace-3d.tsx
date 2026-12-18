@@ -30,7 +30,7 @@ const SAMPLES: LangSample[] = [
     id: "python",
     label: "Python",
     file: "sum_range.py",
-    runtime: "Python 3 · Judge0 CE",
+    runtime: "Python 3",
     lines: [
       "def sum_up_to(n):",
       "    total = 0",
@@ -50,7 +50,7 @@ const SAMPLES: LangSample[] = [
     id: "javascript",
     label: "JS",
     file: "sumRange.js",
-    runtime: "Node.js · Judge0 CE",
+    runtime: "Node.js",
     lines: [
       "function sumUpTo(n) {",
       "  let total = 0;",
@@ -72,7 +72,7 @@ const SAMPLES: LangSample[] = [
     id: "c",
     label: "C",
     file: "sum_range.c",
-    runtime: "GCC C · Judge0 CE",
+    runtime: "GCC C",
     lines: [
       "int sum_up_to(int n) {",
       "    int total = 0;",
@@ -94,7 +94,7 @@ const SAMPLES: LangSample[] = [
     id: "cpp",
     label: "C++",
     file: "sum_range.cpp",
-    runtime: "GCC C++ · Judge0 CE",
+    runtime: "GCC C++",
     lines: [
       "int sumUpTo(int n) {",
       "    int total = 0;",
@@ -116,7 +116,7 @@ const SAMPLES: LangSample[] = [
     id: "java",
     label: "Java",
     file: "Main.java",
-    runtime: "OpenJDK · Judge0 CE",
+    runtime: "OpenJDK",
     lines: [
       "static int sumUpTo(int n) {",
       "    int total = 0;",
@@ -138,6 +138,7 @@ const SAMPLES: LangSample[] = [
 
 export function HeroWorkspace3D() {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const rafRef = useRef<number | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [activeLang, setActiveLang] = useState<DemoLang>("python");
   const [showMentorHint, setShowMentorHint] = useState(true);
@@ -189,6 +190,10 @@ export function HeroWorkspace3D() {
     }
 
     return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
       reduced?.removeEventListener?.("change", syncPrefs);
       finePointer?.removeEventListener?.("change", syncPrefs);
       document.removeEventListener("visibilitychange", onVisibility);
@@ -199,15 +204,22 @@ export function HeroWorkspace3D() {
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (!allowMotion || paused || !containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
-    const nx = (e.clientX - rect.left) / rect.width - 0.5;
-    const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({
-      rx: Number((-ny * 7).toFixed(2)),
-      ry: Number((nx * 8).toFixed(2)),
+    const rx = Number((-((e.clientY - rect.top) / rect.height - 0.5) * 7).toFixed(2));
+    const ry = Number((((e.clientX - rect.left) / rect.width - 0.5) * 8).toFixed(2));
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+    }
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      setTilt({ rx, ry });
     });
   }
 
   function handlePointerLeave() {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
     setTilt({ rx: 0, ry: 0 });
   }
 
@@ -218,7 +230,7 @@ export function HeroWorkspace3D() {
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       className="tf-scene-3d relative mx-auto w-full max-w-xl select-none"
-      aria-label="Interactive multi-language workspace and Socratic AI Mentor preview"
+      aria-label="Interactive multi-language workspace and AI Helper preview"
     >
       <div
         className="tf-stage-3d relative min-h-[456px] rounded-2xl border border-slate-700/80 bg-[#0d1629] p-4 shadow-2xl sm:p-5"
@@ -369,7 +381,7 @@ export function HeroWorkspace3D() {
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-300">
               <MessageSquareText className="h-3.5 w-3.5" aria-hidden="true" />
-              Socratic AI Mentor (EN / বাংলা)
+              AI Helper (EN / বাংলা)
             </span>
             <button
               type="button"

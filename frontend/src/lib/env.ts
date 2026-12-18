@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+// Disable Zod v4's Function("") JIT probe so strict production CSP (no unsafe-eval)
+// never emits securitypolicyviolation events on client module initialization.
+z.config({ jitless: true });
+
 export function normalizeBaseUrl(raw: string, stripApiPrefix = false): string {
   let cleaned = raw.trim().replace(/\/+$/, "");
   if (stripApiPrefix) {

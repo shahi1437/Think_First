@@ -14,8 +14,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { PullToRefresh } from "@/components/pull-to-refresh";
 import { Badge } from "@/components/ui/badge";
-import { fetchProblems } from "@/lib/api-client";
+import { CardListSkeleton } from "@/components/ui/skeleton";
+import { PracticeKindTile } from "@/features/problems/practice-kind-tile";
+import { useI18n } from "@/i18n/provider";
+import { fetchProblems, getAccessTokenSubject } from "@/lib/api-client";
 import type {
   Difficulty,
   ProblemCompletionStatus,
@@ -50,6 +54,7 @@ export function ProblemBankClient({
 }: ProblemBankClientProps) {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const isBn = useI18n().locale === "bn";
   const [mode, setMode] = useState<ProblemMode | "">("");
   const [difficulty, setDifficulty] = useState<Difficulty | "">("");
   const [languageFilter, setLanguageFilter] = useState<string>("");
@@ -88,6 +93,11 @@ export function ProblemBankClient({
     recommendedOnly,
   );
 
+  const accountId = useMemo(
+    () => getAccessTokenSubject(accessToken) ?? "anonymous",
+    [accessToken],
+  );
+
   const {
     data,
     isLoading,
@@ -102,6 +112,8 @@ export function ProblemBankClient({
   } = useInfiniteQuery({
     queryKey: [
       "problems",
+      accountId,
+      activeLanguageSlug ?? "",
       debouncedSearch,
       mode,
       difficulty,
@@ -111,7 +123,7 @@ export function ProblemBankClient({
       recommendedOnly,
     ],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) =>
+    queryFn: ({ pageParam, signal }) =>
       fetchProblems(accessToken, {
         search: debouncedSearch || undefined,
         mode: mode || undefined,
@@ -122,6 +134,7 @@ export function ProblemBankClient({
         recommended_only: recommendedOnly || undefined,
         limit: PAGE_SIZE,
         offset: pageParam,
+        signal,
       }),
     getNextPageParam: (lastPage, allPages) => {
       const loaded = allPages.reduce((sum, p) => sum + p.items.length, 0);
@@ -154,12 +167,15 @@ export function ProblemBankClient({
   const latestPage = data?.pages?.[data.pages.length - 1];
   const totalCount = latestPage?.total ?? initialTotal;
   const hasMore = Boolean(hasNextPage);
-  const solvedCount = initialProblems.filter(
-    (p) => p.completion_status === "solved",
-  ).length;
-  const recommendedCount = initialProblems.filter(
-    (p) => p.is_recommended,
-  ).length;
+  const { solvedCount, recommendedCount } = useMemo(() => {
+    let solved = 0;
+    let recommended = 0;
+    for (const p of initialProblems) {
+      if (p.completion_status === "solved") solved += 1;
+      if (p.is_recommended) recommended += 1;
+    }
+    return { solvedCount: solved, recommendedCount: recommended };
+  }, [initialProblems]);
 
   function clearAllFilters() {
     setSearch("");
@@ -173,39 +189,42 @@ export function ProblemBankClient({
   }
 
   return (
+    <PullToRefresh onRefresh={async () => { await refetch(); }}>
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6">
-        <div>
-          <p className="text-xs font-semibold text-teal-700">
-            Smart Adaptive Problem Bank
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">
-            Practice &amp; Debugging Challenges
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Every challenge runs in an isolated sandbox with verified public and
-            hidden tests, ranked using your real Skill Graph and execution
-            history.
-          </p>
-        </div>
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+          {isBn ? "অনুশীলন" : "Practice"}
+        </h1>
+        <p className="mt-1 text-sm text-slate-600">
+          {isBn
+            ? `${totalCount}টি সমস্যা, ${solvedCount}টি পেরেছ। তোমার জন্য বাছাই ${recommendedCount}টি।`
+            : `${totalCount} problems, ${solvedCount} solved. ${recommendedCount} recommended for you.`}
+        </p>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
-          <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-medium text-emerald-800">
-            {solvedCount} solved
-          </span>
-          <span className="rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1 font-medium text-teal-800">
-            {recommendedCount} recommended
-          </span>
-          <span className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-600">
-            Showing {items.length} of {totalCount}
-          </span>
-        </div>
+      <div
+        role="group"
+        aria-label={isBn ? "ধরন বাছো" : "Choose a kind of practice"}
+        className="grid grid-cols-2 gap-3"
+      >
+        <PracticeKindTile
+          kind="coding"
+          selected={mode === "coding"}
+          onSelect={() => setMode(mode === "coding" ? "" : "coding")}
+          isBn={isBn}
+        />
+        <PracticeKindTile
+          kind="debugging"
+          selected={mode === "debugging"}
+          onSelect={() => setMode(mode === "debugging" ? "" : "debugging")}
+          isBn={isBn}
+        />
       </div>
 
       {/* Filters & Weak-Concept Adaptive Toggle */}
       <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="grid gap-3 sm:grid-cols-12">
-          <div className="relative sm:col-span-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-12 sm:gap-3">
+          <div className="relative col-span-2 sm:col-span-4">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
@@ -217,7 +236,7 @@ export function ProblemBankClient({
               autoComplete="off"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by title, slug, or concept..."
+              placeholder={isBn ? "সমস্যা খোঁজো" : "Search problems"}
               aria-label="Search problems"
               className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
             />
@@ -347,17 +366,7 @@ export function ProblemBankClient({
       </div>
 
       {isLoading ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-600"
-        >
-          <Loader2
-            className="h-5 w-5 animate-spin text-teal-700"
-            aria-hidden="true"
-          />
-          <span>Loading published problems...</span>
-        </div>
+        <CardListSkeleton count={4} label="Loading published problems..." />
       ) : isError && items.length === 0 ? (
         <div
           role="alert"
@@ -465,7 +474,7 @@ export function ProblemBankClient({
               </div>
 
               <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-                <span className="font-mono text-xs text-slate-400">
+                <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
                   {problem.slug}
                 </span>
                 <Link
@@ -536,5 +545,6 @@ export function ProblemBankClient({
         </div>
       ) : null}
     </div>
+    </PullToRefresh>
   );
 }

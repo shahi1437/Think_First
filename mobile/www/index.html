@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Think First · Offline</title>
+    <style>
+      :root {
+        color-scheme: dark light;
+        --bg: #0b1120;
+        --card: #111a2e;
+        --border: #26334d;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --accent: #4f46e5;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        font-family: system-ui, -apple-system, "Noto Sans Bengali", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .card {
+        width: 100%;
+        max-width: 420px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 28px 24px;
+        text-align: center;
+      }
+      h1 {
+        margin: 12px 0 8px;
+        font-size: 22px;
+      }
+      p {
+        margin: 8px 0;
+        font-size: 14px;
+        line-height: 1.7;
+        color: var(--muted);
+      }
+      button {
+        margin-top: 18px;
+        width: 100%;
+        min-height: 48px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--accent);
+        color: #fff;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>You are offline · আপনি অফলাইনে আছেন</h1>
+      <p>
+        Think First needs an internet connection to load the latest workspace.
+        Please check your mobile data or Wi-Fi and try again.
+      </p>
+      <p lang="bn">
+        সর্বশেষ পাঠ ও ওয়ার্কস্পেস লোড করতে ইন্টারনেট সংযোগ প্রয়োজন। মোবাইল ডেটা
+        অথবা ওয়াই-ফাই চালু করে আবার চেষ্টা করুন।
+      </p>
+      <button type="button" onclick="window.location.reload()">
+        Retry · আবার চেষ্টা করুন
+      </button>
+    </main>
+  </body>
+</html>

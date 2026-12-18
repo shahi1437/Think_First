@@ -40,6 +40,7 @@ from app.services.execution.worker_service import ExecutionWorkerService, is_wor
 from app.services.growth.daily_plan_service import DailyPlanService
 from app.services.growth.debugging_timeline_service import DebuggingTimelineService
 from app.services.growth.dna_service import LearningDnaService
+from app.services.growth.engagement_service import EngagementService
 from app.services.growth.history_service import LearningHistoryService
 from app.services.growth.retention_service import RetentionVerificationService
 from app.services.growth.verified_progress_service import VerifiedProgressService
@@ -52,8 +53,10 @@ from app.services.learning.skill_graph import SkillGraphService
 from app.services.mentor.ml_inference import MLErrorClassifierService
 from app.services.mentor.rag_service import RagKnowledgeService
 from app.services.mentor.socratic_agent import SocraticMentorService
+from app.services.notifications.push_service import PushNotificationService
 from app.services.notifications.service import NotificationService
 from app.services.problems.service import ProblemService
+from app.services.social.service import SocialService
 from app.services.verification.service import VerificationService
 
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -416,21 +419,43 @@ def get_verified_progress_service(
     )
 
 
+def get_engagement_service(
+    session: AsyncSession = Depends(get_db_session),
+    growth_repo: GrowthRepository = Depends(get_growth_repository),
+) -> EngagementService:
+    return EngagementService(session=session, growth_repo=growth_repo)
+
+
 def get_notification_repository(
     session: AsyncSession = Depends(get_db_session),
 ) -> NotificationRepository:
     return SQLAlchemyNotificationRepository(session)
 
 
+def get_push_notification_service(
+    session: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_settings),
+) -> PushNotificationService:
+    return PushNotificationService(session=session, settings=settings)
+
+
+def get_social_service(
+    session: AsyncSession = Depends(get_db_session),
+) -> SocialService:
+    return SocialService(session=session)
+
+
 def get_notification_service(
     notification_repo: NotificationRepository = Depends(get_notification_repository),
     classroom_repo: ClassroomRepository = Depends(get_classroom_repository),
     growth_repo: GrowthRepository = Depends(get_growth_repository),
+    push_service: PushNotificationService = Depends(get_push_notification_service),
 ) -> NotificationService:
     return NotificationService(
         notification_repo=notification_repo,
         classroom_repo=classroom_repo,
         growth_repo=growth_repo,
+        push_service=push_service,
     )
 
 

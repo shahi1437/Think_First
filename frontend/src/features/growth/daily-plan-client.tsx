@@ -11,12 +11,19 @@ import {
   RefreshCw,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
+  BackendUnavailableError,
   regenerateDailyPlan,
   updateDailyPlanTaskStatus,
 } from "@/lib/api-client";
+import {
+  enqueueOfflineProgressEvent,
+  extractAccountIdFromToken,
+  isIndexedDbAvailable,
+} from "@/lib/pwa/offline-store";
+import { requestBackgroundSync } from "@/lib/pwa/sync-engine";
 import type {
   DailyLearningPlanView,
   DailyPlanWorkspaceView,
@@ -55,13 +62,18 @@ export function DailyPlanClient({
     initialWorkspace.active_plan.available_minutes,
   );
   const [regenerating, setRegenerating] = useState(false);
-  const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
+  const [updatingTaskIds, setUpdatingTaskIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const updatingTaskIdsRef = useRef<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
   const isBn = lang === "bn";
 
   const plan: DailyLearningPlanView = workspace.active_plan;
 
   async function handleRegenerate() {
+    if (regenerating) return;
     setError(null);
     setRegenerating(true);
     try {
@@ -76,10 +88,77 @@ export function DailyPlanClient({
     }
   }
 
+  async function queueTaskOffline(
+    taskId: string,
+    nextStatus: DailyTaskStatus,
+  ): Promise<boolean> {
+    const accountId = extractAccountIdFromToken(accessToken);
+    if (!accountId || !isIndexedDbAvailable()) {
+      return false;
+    }
+    await enqueueOfflineProgressEvent({
+      accountId,
+      type: "daily_plan_task_status",
+      dedupeKey: `${accountId}:daily_task:${taskId}`,
+      payload: { taskId, status: nextStatus },
+    });
+    await requestBackgroundSync();
+    setWorkspace((prev) => {
+      const nextTasks = prev.active_plan.tasks.map((t) =>
+        t.id === taskId ? { ...t, status: nextStatus } : t,
+      );
+      const completedTasks = nextTasks.filter(
+        (t) => t.status === "completed",
+      ).length;
+      return {
+        ...prev,
+        active_plan: {
+          ...prev.active_plan,
+          tasks: nextTasks,
+          completed_tasks: completedTasks,
+        },
+      };
+    });
+    setOfflineNotice(
+      "Saved task update offline — it will synchronize automatically when you reconnect.",
+    );
+    return true;
+  }
+
   async function handleToggleTask(taskId: string, nextStatus: DailyTaskStatus) {
+    if (updatingTaskIdsRef.current.has(taskId)) return;
+    const previousTaskStatus =
+      workspace.active_plan.tasks.find((t) => t.id === taskId)?.status ??
+      (nextStatus === "completed" ? "pending" : "completed");
+
     setError(null);
-    setUpdatingTaskId(taskId);
+    setOfflineNotice(null);
+    updatingTaskIdsRef.current.add(taskId);
+    setUpdatingTaskIds(new Set(updatingTaskIdsRef.current));
     try {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        const queued = await queueTaskOffline(taskId, nextStatus);
+        if (queued) return;
+      }
+
+      // Optimistic per-task status update (concurrent-safe functional rollback on error)
+      setWorkspace((prev) => {
+        const nextTasks = prev.active_plan.tasks.map((t) =>
+          t.id === taskId ? { ...t, status: nextStatus } : t,
+        );
+        const completedTasks = nextTasks.filter(
+          (t) => t.status === "completed",
+        ).length;
+        return {
+          ...prev,
+          active_plan: {
+            ...prev.active_plan,
+            tasks: nextTasks,
+            completed_tasks: completedTasks,
+          },
+        };
+      });
+
       const updatedPlan = await updateDailyPlanTaskStatus(
         accessToken,
         taskId,
@@ -99,23 +178,57 @@ export function DailyPlanClient({
         ),
       }));
     } catch (err) {
+      if (
+        err instanceof BackendUnavailableError ||
+        (typeof navigator !== "undefined" && navigator.onLine === false)
+      ) {
+        const queued = await queueTaskOffline(taskId, nextStatus);
+        if (queued) return;
+      }
+      // Roll back ONLY this failed task without clobbering concurrent toggles
+      setWorkspace((prev) => {
+        const revertedTasks = prev.active_plan.tasks.map((t) =>
+          t.id === taskId ? { ...t, status: previousTaskStatus } : t,
+        );
+        const completedTasks = revertedTasks.filter(
+          (t) => t.status === "completed",
+        ).length;
+        return {
+          ...prev,
+          active_plan: {
+            ...prev.active_plan,
+            tasks: revertedTasks,
+            completed_tasks: completedTasks,
+          },
+        };
+      });
       setError(
         err instanceof Error ? err.message : "Could not update task status.",
       );
     } finally {
-      setUpdatingTaskId(null);
+      updatingTaskIdsRef.current.delete(taskId);
+      setUpdatingTaskIds(new Set(updatingTaskIdsRef.current));
     }
   }
 
   return (
     <div className="tf-animate-enter space-y-6" lang={lang}>
+      {offlineNotice ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900"
+        >
+          {offlineNotice}
+        </p>
+      ) : null}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-teal-700">
               <Calendar className="h-4 w-4" aria-hidden="true" />
               <span>
-                {isBn ? "অ্যাডাপ্টিভ দৈনিক পরিকল্পনা" : "Adaptive Daily Learning Plan"}
+                {isBn ? "আজকের কাজ" : "Today's tasks"}
               </span>
             </p>
             <h1 className="mt-1.5 text-2xl font-bold text-slate-900 sm:text-3xl">
@@ -219,10 +332,10 @@ export function DailyPlanClient({
       </section>
 
       {/* Active Plan Task List */}
-      <section aria-label="Daily Plan Tasks" className="space-y-3">
+      <section aria-label="Today’s Tasks Tasks" className="space-y-3">
         {plan.tasks.map((task) => {
           const isDone = task.status === "completed";
-          const isBusy = updatingTaskId === task.id;
+          const isBusy = updatingTaskIds.has(task.id);
           return (
             <article
               key={task.id}

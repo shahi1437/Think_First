@@ -16,7 +16,13 @@ export default defineConfig({
   },
   projects: [
     {
+      name: "iphone",
+      testMatch: /iphone\.spec\.ts/,
+      use: { ...devices["iPhone 15"] },
+    },
+    {
       name: "chromium-desktop",
+      testIgnore: /iphone\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
     },
   ],

@@ -20,6 +20,7 @@ from fastapi import status
 
 from app.core.errors import AppError
 from app.models.growth import RetentionSchedule
+from app.models.problems import Problem, ProblemVersion
 from app.repositories.growth import GrowthRepository
 from app.repositories.identity import UserRecord
 from app.repositories.learning import LearningRepository
@@ -61,13 +62,20 @@ class RetentionVerificationService:
         self._execution = execution_service
 
     async def _pick_problem_for_skill(
-        self, skill_slug: str, *, language_slug: str = "python"
+        self,
+        skill_slug: str,
+        *,
+        language_slug: str = "python",
+        preloaded_problems: list[tuple[Problem, ProblemVersion]] | None = None,
     ) -> UUID | None:
-        problems, _ = await self._problem_repo.list_published_problems(
-            language=language_slug, limit=40, offset=0
-        )
-        if not problems:
-            problems, _ = await self._problem_repo.list_published_problems(limit=40, offset=0)
+        if preloaded_problems is not None:
+            problems = preloaded_problems
+        else:
+            problems, _ = await self._problem_repo.list_published_problems(
+                language=language_slug, limit=40, offset=0
+            )
+            if not problems:
+                problems, _ = await self._problem_repo.list_published_problems(limit=40, offset=0)
         if not problems:
             return None
         # Prefer a problem matching the skill topic/slug
@@ -101,14 +109,22 @@ class RetentionVerificationService:
         now = datetime.now(UTC)
         mutated = False
 
-        # Refresh `scheduled` -> `due` when due_at has arrived
-        for sched in existing:
-            if sched.status == "scheduled" and sched.due_at <= now:
-                await self._growth_repo.update_retention_schedule(schedule=sched, status="due")
-                mutated = True
+        # Refresh `scheduled` -> `due` when due_at has arrived (1 bulk UPDATE instead of N)
+        overdue_scheduled = [s for s in existing if s.status == "scheduled" and s.due_at <= now]
+        if overdue_scheduled:
+            bulk_mark_due = getattr(self._growth_repo, "bulk_mark_retention_schedules_due", None)
+            if callable(bulk_mark_due):
+                updated_count = await bulk_mark_due(student_id=user.id, language_slug=lang, now=now)
+                if updated_count > 0:
+                    mutated = True
+            else:
+                for sched in overdue_scheduled:
+                    await self._growth_repo.update_retention_schedule(schedule=sched, status="due")
+                    mutated = True
 
         # Create a 24h retention schedule only for independently verified/transferred skills
         # (which have first_verified_at set, preventing guided -> retained deadlocks: CR-26).
+        preloaded_problems: list[tuple[Problem, ProblemVersion]] | None = None
         for st in skill_states:
             if st.skill_slug in existing_by_skill:
                 continue
@@ -116,7 +132,20 @@ class RetentionVerificationService:
                 continue
             if st.first_verified_at is None:
                 continue
-            prob_id = await self._pick_problem_for_skill(st.skill_slug, language_slug=lang)
+            if preloaded_problems is None:
+                fetched, _ = await self._problem_repo.list_published_problems(
+                    language=lang, limit=40, offset=0
+                )
+                if not fetched:
+                    fetched, _ = await self._problem_repo.list_published_problems(
+                        limit=40, offset=0
+                    )
+                preloaded_problems = fetched
+            prob_id = await self._pick_problem_for_skill(
+                st.skill_slug,
+                language_slug=lang,
+                preloaded_problems=preloaded_problems,
+            )
             if prob_id is None:
                 continue
             verified_at = st.first_verified_at
@@ -172,8 +201,22 @@ class RetentionVerificationService:
         schedule_views: list[RetentionScheduleView] = []
         due_count = 0
 
+        # Batch-load all referenced published problems + variants (2 SQL queries instead of 3N)
+        batch_problems_loader = getattr(self._problem_repo, "get_published_problems_by_ids", None)
+        problems_by_id: dict[UUID, tuple[Problem, ProblemVersion]] | None = None
+        if callable(batch_problems_loader) and schedules:
+            problems_by_id = await batch_problems_loader(
+                [sched.problem_id for sched in schedules],
+                include_variants=True,
+                include_test_cases=False,
+            )
+
         for sched in schedules:
-            loaded = await self._problem_repo.get_published_problem(sched.problem_id)
+            loaded = (
+                problems_by_id.get(sched.problem_id)
+                if problems_by_id is not None
+                else await self._problem_repo.get_published_problem(sched.problem_id)
+            )
             if loaded is None:
                 continue
             prob, ver = loaded
@@ -241,11 +284,11 @@ class RetentionVerificationService:
             due_count=due_count,
             retained_skills_count=retained_skills_count,
             policy_note_en=(
-                "A skill reaches 'Retained' ONLY after passing a real Judge0 full test suite at least "
-                "24 hours after initial verification. Earlier passes are logged as practice without inflating retention."
+                "A skill counts as remembered only when you pass all tests at least "
+                "24 hours after you first proved it. Earlier passes are saved as practice."
             ),
             policy_note_bn=(
-                "প্রাথমিক যাচাইয়ের কমপক্ষে ২৪ ঘণ্টা পর আসল Judge0-তে সব টেস্ট পাস করলেই কেবল দক্ষতা "
+                "প্রাথমিক যাচাইয়ের কমপক্ষে ২৪ ঘণ্টা পর সব টেস্ট পাস করলেই কেবল দক্ষতা "
                 "'Retained' হিসেবে চিহ্নিত হয়। এর আগে পাস করলে তা অনুশীলন হিসেবে সংরক্ষিত হয়।"
             ),
         )
@@ -261,26 +304,26 @@ class RetentionVerificationService:
         if sched is None:
             raise AppError(
                 code="RETENTION_SCHEDULE_NOT_FOUND",
-                message="Retention schedule was not found.",
+                message="This review was not found.",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
         if sched.student_id != user.id:
             raise AppError(
                 code="FORBIDDEN",
-                message="You cannot submit an attempt for another student's retention schedule.",
+                message="You cannot submit an attempt for another student's review.",
                 status_code=status.HTTP_403_FORBIDDEN,
             )
         if sched.status == "passed_retained":
             raise AppError(
                 code="RETENTION_ALREADY_VERIFIED",
-                message="This retention check has already been verified as retained.",
+                message="You have already passed this review.",
                 status_code=status.HTTP_409_CONFLICT,
             )
         if sched.language_slug and payload.language_slug != sched.language_slug:
             raise AppError(
                 code="RETENTION_LANGUAGE_MISMATCH",
                 message=(
-                    f"This retention check must be solved in '{sched.language_slug}', "
+                    f"This review must be solved in '{sched.language_slug}', "
                     f"not '{payload.language_slug}'."
                 ),
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -301,7 +344,7 @@ class RetentionVerificationService:
         if submission_resp.status in ("queued", "running") or submission_resp.verdict == "pending":
             raise AppError(
                 code="EXECUTION_STILL_PENDING",
-                message="Retention code execution is still queued. Please retry shortly.",
+                message="Your code is still waiting to run. Please retry shortly.",
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
@@ -319,8 +362,8 @@ class RetentionVerificationService:
         if passed_all and elapsed_hours >= required_hours:
             outcome = "retained_verified"
             summary = (
-                f"Retention verified! Passed {submission_resp.passed_tests}/{submission_resp.total_tests} "
-                f"Judge0 tests {elapsed_hours:.1f}h after initial verification."
+                f"You still remember it! Passed {submission_resp.passed_tests}/{submission_resp.total_tests} "
+                f"tests {elapsed_hours:.1f}h after you first proved it."
             )
             await self._growth_repo.update_retention_schedule(
                 schedule=sched,
@@ -335,17 +378,15 @@ class RetentionVerificationService:
                 evidence_source="phase6_retention_verification",
                 evidence_ref_id=str(submission_resp.id),
                 reason=summary,
-                uncertainty_note=(
-                    f"Re-verified independently on Judge0 {elapsed_hours:.1f}h after initial mastery."
-                ),
+                uncertainty_note=(f"Passed again alone {elapsed_hours:.1f}h after the first time."),
             )
         elif passed_all:
             outcome = "passed_too_early"
             remaining = max(0.0, required_hours - elapsed_hours)
             summary = (
-                f"Passed {submission_resp.passed_tests}/{submission_resp.total_tests} Judge0 tests, "
+                f"Passed {submission_resp.passed_tests}/{submission_resp.total_tests} tests, "
                 f"but only {elapsed_hours:.1f}h elapsed since initial verification. Wait {remaining:.1f}h "
-                "more to prove long-term retention (Skill Graph NOT prematurely marked Retained)."
+                "more before it counts as remembered."
             )
             await self._growth_repo.update_retention_schedule(
                 schedule=sched,
@@ -355,9 +396,9 @@ class RetentionVerificationService:
         else:
             outcome = "needs_review"
             summary = (
-                f"Judge0 verdict: {submission_resp.verdict} "
+                f"Result: {submission_resp.verdict} "
                 f"({submission_resp.passed_tests}/{submission_resp.total_tests} tests passed). "
-                "Review the concept and retry this retention check."
+                "Review the concept and retry this review."
             )
             await self._growth_repo.update_retention_schedule(
                 schedule=sched,

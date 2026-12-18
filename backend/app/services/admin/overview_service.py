@@ -29,12 +29,30 @@ class AdminOverviewService:
     async def get_overview(self) -> AdminDashboardOverview:
         problem_rows = await self._repo.get_latest_problem_status_rows()
         lesson_rows = await self._repo.list_lesson_overview_rows()
-        diagnostic_published, diagnostic_stretch = await self._repo.get_diagnostic_question_counts()
         tracks = await self._repo.list_tracks()
-        knowledge_approved, knowledge_total = await self._repo.list_knowledge_status_counts()
-        skill_nodes_count = await self._repo.count_skill_nodes()
-        platform_counts = await self._repo.get_role_and_classroom_counts()
-        audit_rows, _ = await self._repo.list_audit_logs(limit=15, offset=0)
+        agg_fn = getattr(self._repo, "get_overview_aggregate_counts", None)
+        if agg_fn is not None:
+            agg = await agg_fn()
+            diagnostic_published = agg["diagnostic_published"]
+            diagnostic_stretch = agg["diagnostic_stretch"]
+            knowledge_approved = agg["knowledge_approved"]
+            knowledge_total = agg["knowledge_total"]
+            skill_nodes_count = agg["skill_nodes_count"]
+            platform_counts = agg
+        else:
+            (
+                diagnostic_published,
+                diagnostic_stretch,
+            ) = await self._repo.get_diagnostic_question_counts()
+            knowledge_approved, knowledge_total = await self._repo.list_knowledge_status_counts()
+            skill_nodes_count = await self._repo.count_skill_nodes()
+            platform_counts = await self._repo.get_role_and_classroom_counts()
+        try:
+            audit_rows, _ = await self._repo.list_audit_logs(
+                limit=15, offset=0, include_total=False
+            )
+        except TypeError:
+            audit_rows, _ = await self._repo.list_audit_logs(limit=15, offset=0)
 
         published = sum(
             1 for p, pv in problem_rows if not p.is_archived and pv.status == "published"

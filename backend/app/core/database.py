@@ -1,9 +1,12 @@
 import asyncio
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from contextvars import ContextVar, Token
+from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -16,6 +19,59 @@ from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+@dataclass(slots=True)
+class RequestSqlMetrics:
+    """Lightweight per-request SQL query count and cumulative DB execution duration."""
+
+    query_count: int = 0
+    db_ms: float = 0.0
+
+
+_request_sql_metrics: ContextVar[RequestSqlMetrics | None] = ContextVar(
+    "request_sql_metrics", default=None
+)
+
+
+def begin_request_sql_metrics() -> tuple[RequestSqlMetrics, Token[RequestSqlMetrics | None]]:
+    metrics = RequestSqlMetrics()
+    token = _request_sql_metrics.set(metrics)
+    return metrics, token
+
+
+def end_request_sql_metrics(token: Token[RequestSqlMetrics | None]) -> None:
+    _request_sql_metrics.reset(token)
+
+
+def _attach_sql_metrics_listeners(engine: AsyncEngine) -> None:
+    @event.listens_for(engine.sync_engine, "before_cursor_execute")
+    def _before_cursor_execute(
+        conn: Any,
+        cursor: Any,
+        statement: str,
+        parameters: Any,
+        context: Any,
+        executemany: bool,
+    ) -> None:
+        if _request_sql_metrics.get() is not None:
+            conn.info["_sql_start"] = time.perf_counter()
+
+    @event.listens_for(engine.sync_engine, "after_cursor_execute")
+    def _after_cursor_execute(
+        conn: Any,
+        cursor: Any,
+        statement: str,
+        parameters: Any,
+        context: Any,
+        executemany: bool,
+    ) -> None:
+        metrics = _request_sql_metrics.get()
+        if metrics is not None:
+            metrics.query_count += 1
+            started = conn.info.pop("_sql_start", None)
+            if isinstance(started, float):
+                metrics.db_ms += (time.perf_counter() - started) * 1000.0
 
 
 def _extract_safe_db_error_context(exc: Exception) -> dict[str, Any]:
@@ -92,14 +148,17 @@ class DatabaseManager:
             settings.database_url
         )
         connect_args.setdefault("timeout", max(settings.db_health_timeout_seconds, 5.0))
+        connect_args.setdefault("command_timeout", 30.0)
         self._engine: AsyncEngine = create_async_engine(
             normalized_url,
             pool_size=settings.db_pool_size,
             max_overflow=settings.db_max_overflow,
+            pool_timeout=10,
             pool_pre_ping=True,
             pool_recycle=300,
             connect_args=connect_args,
         )
+        _attach_sql_metrics_listeners(self._engine)
         self._session_factory: async_sessionmaker[AsyncSession] = async_sessionmaker(
             bind=self._engine,
             expire_on_commit=False,

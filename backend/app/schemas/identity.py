@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 RoleName = Literal["student", "teacher", "admin"]
 ProgrammingExperience = Literal["none", "beginner", "basic", "intermediate", "advanced"]
@@ -17,6 +17,12 @@ LearningGoal = Literal[
 ExplanationLanguage = Literal["en", "bn"]
 StartingPreference = Literal["guided_beginner", "diagnostic_assessment"]
 RecommendedEntryTrack = Literal["foundation_lessons", "diagnostic_assessment"]
+
+
+class AccountDeletionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    password: SecretStr = Field(min_length=1, max_length=200)
 
 
 class UserPreferencesResponse(BaseModel):

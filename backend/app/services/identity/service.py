@@ -834,6 +834,9 @@ class IdentityService:
         invitation_id: UUID,
         request_id: str | None,
     ) -> TeacherInvitationMutationResponse:
+        lock_fn = getattr(self._repo, "acquire_advisory_lock", None)
+        if lock_fn is not None:
+            await lock_fn(f"teacher_invite:{invitation_id}")
         inv = await self._fold_single_teacher_invitation(invitation_id)
         if inv is None:
             raise AppError(
@@ -903,6 +906,9 @@ class IdentityService:
         invitation_id: UUID,
         request_id: str | None,
     ) -> TeacherInvitationMutationResponse:
+        lock_fn = getattr(self._repo, "acquire_advisory_lock", None)
+        if lock_fn is not None:
+            await lock_fn(f"teacher_invite:{invitation_id}")
         inv = await self._fold_single_teacher_invitation(invitation_id)
         if inv is None:
             raise AppError(
@@ -977,6 +983,12 @@ class IdentityService:
                 message="Invalid or unrecognized teacher invitation token.",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
+        lock_fn = getattr(self._repo, "acquire_advisory_lock", None)
+        if lock_fn is not None:
+            await lock_fn(f"teacher_invite:{inv.id}")
+            refetched = await self._fold_single_teacher_invitation(inv.id)
+            if refetched is not None:
+                inv = refetched
 
         if inv.status == "revoked":
             msg = "This teacher invitation has been revoked by an administrator."
@@ -1014,6 +1026,12 @@ class IdentityService:
                 message="Invalid or unrecognized teacher invitation token.",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
+        lock_fn = getattr(self._repo, "acquire_advisory_lock", None)
+        if lock_fn is not None:
+            await lock_fn(f"teacher_invite:{inv.id}")
+            refetched = await self._fold_single_teacher_invitation(inv.id)
+            if refetched is not None:
+                inv = refetched
 
         if inv.status == "revoked":
             raise AppError(

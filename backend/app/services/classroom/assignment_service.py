@@ -112,7 +112,7 @@ class AssignmentService:
         self, items: list[AssignmentProblemInput]
     ) -> list[tuple[UUID, UUID, Decimal]]:
         seen: set[UUID] = set()
-        resolved: list[tuple[UUID, UUID, Decimal]] = []
+        ordered_ids: list[UUID] = []
         for item in items:
             if item.problem_id in seen:
                 raise AppError(
@@ -121,7 +121,22 @@ class AssignmentService:
                     status_code=status.HTTP_400_BAD_REQUEST,
                 )
             seen.add(item.problem_id)
-            loaded = await self._problem_repo.get_published_problem(item.problem_id)
+            ordered_ids.append(item.problem_id)
+
+        batch_loader = getattr(self._problem_repo, "get_published_problems_by_ids", None)
+        problems_by_id = (
+            await batch_loader(ordered_ids, include_variants=False, include_test_cases=False)
+            if callable(batch_loader)
+            else None
+        )
+
+        resolved: list[tuple[UUID, UUID, Decimal]] = []
+        for item in items:
+            loaded = (
+                problems_by_id.get(item.problem_id)
+                if problems_by_id is not None
+                else await self._problem_repo.get_published_problem(item.problem_id)
+            )
             if loaded is None:
                 raise AppError(
                     code="UNAPPROVED_PROBLEM",

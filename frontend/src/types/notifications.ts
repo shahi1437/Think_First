@@ -53,3 +53,25 @@ export const teacherAnnouncementResponseSchema = z.object({
 export type TeacherAnnouncementResponse = z.infer<
   typeof teacherAnnouncementResponseSchema
 >;
+
+export const pushPublicConfigSchema = z.object({
+  vapid_public_key: z.string().nullable(),
+  web_push_enabled: z.boolean(),
+});
+export type PushPublicConfig = z.infer<typeof pushPublicConfigSchema>;
+
+export const notificationPreferencesSchema = z.object({
+  push_enabled: z.boolean(),
+  streak_reminders: z.boolean(),
+  retention_reminders: z.boolean(),
+  assignment_reminders: z.boolean(),
+  announcement_alerts: z.boolean(),
+  quiet_hours_start: z.number(),
+  quiet_hours_end: z.number(),
+  timezone: z.string(),
+  daily_push_limit: z.number(),
+  active_subscriptions_count: z.number(),
+});
+export type NotificationPreferencesView = z.infer<
+  typeof notificationPreferencesSchema
+>;

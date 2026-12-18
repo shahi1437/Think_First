@@ -15,6 +15,7 @@ Key invariants:
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from app.repositories.learning import LearningRepository
@@ -39,39 +40,39 @@ STATE_RANK: dict[str, int] = {
 SKILL_STATE_LEGEND: list[dict[str, str]] = [
     {
         "state": "unobserved",
-        "label_en": "Not Yet Observed",
-        "label_bn": "এখনো পর্যবেক্ষিত হয়নি",
-        "meaning": "No direct execution or assessment evidence recorded yet.",
+        "label_en": "Not started",
+        "label_bn": "এখনো শুরু হয়নি",
+        "meaning": "Nothing recorded yet.",
     },
     {
         "state": "introduced",
         "label_en": "Introduced",
         "label_bn": "পরিচিত হয়েছে",
-        "meaning": "Concept exposed via lesson reading or diagnostic attempt (NOT mastery).",
+        "meaning": "Read in a lesson or seen in a Level Test. This is only the start.",
     },
     {
         "state": "guided",
         "label_en": "Guided",
         "label_bn": "নির্দেশিত অনুশীলন",
-        "meaning": "Passed guided Judge0 exercise or solved with AI Mentor hints.",
+        "meaning": "Passed a guided exercise, or solved it with AI Helper hints.",
     },
     {
         "state": "independent",
         "label_en": "Independent",
         "label_bn": "স্বাধীন সমাধান",
-        "meaning": "Verified via zero-hint Judge0 execution (transfer not yet proven).",
+        "meaning": "Solved without hints. A new problem is the next step.",
     },
     {
         "state": "transferred",
-        "label_en": "Transferred",
+        "label_en": "Can do alone",
         "label_bn": "নতুন সমস্যায় প্রয়োগ",
-        "meaning": "Passed an unseen Phase 4 Transfer Challenge on Judge0 with 0 hints.",
+        "meaning": "Solved a new problem alone, without hints.",
     },
     {
         "state": "retained",
-        "label_en": "Retained",
+        "label_en": "Remembered",
         "label_bn": "দীর্ঘমেয়াদী দক্ষতা",
-        "meaning": "Re-verified independently at least 24 hours after initial verification.",
+        "meaning": "Solved again alone, at least 24 hours later.",
     },
 ]
 
@@ -197,30 +198,90 @@ class SkillGraphService:
         self, student_id: UUID, *, language_slug: str = "python"
     ) -> None:
         """Project existing Phase 3 Judge0 & Phase 4 Transfer Verification evidence into Skill Graph."""
-        attempts = await self._mentor_repo.list_verification_attempts(student_id=student_id)
-        for att in attempts:
-            if att.outcome != "verified_independent":
-                continue
-            sub = (
-                await self._problem_repo.get_submission_by_id(att.transfer_submission_id)
-                if att.transfer_submission_id
-                else None
+        zero_hint_loader = getattr(
+            self._mentor_repo, "list_zero_hint_accepted_submissions_with_skills", None
+        )
+        zero_hint_subs: list[tuple[Any, list[str], list[str]]] = (
+            await zero_hint_loader(student_id=student_id, language_slug=language_slug)
+            if callable(zero_hint_loader)
+            else []
+        )
+
+        batched_loader = getattr(
+            self._mentor_repo, "list_verified_independent_attempts_with_context", None
+        )
+        attempt_contexts: list[tuple[Any, str]] = []
+        if callable(batched_loader):
+            attempt_contexts = await batched_loader(
+                student_id=student_id, language_slug=language_slug
             )
-            att_lang = sub.language_slug if sub is not None else "python"
-            if att_lang != language_slug:
-                continue
-            link_tuple = await self._mentor_repo.get_verification_link_by_id(
-                att.verification_link_id
+        else:
+            attempts = await self._mentor_repo.list_verification_attempts(student_id=student_id)
+            for att in attempts:
+                if att.outcome != "verified_independent":
+                    continue
+                sub = (
+                    await self._problem_repo.get_submission_by_id(att.transfer_submission_id)
+                    if att.transfer_submission_id
+                    else None
+                )
+                att_lang = sub.language_slug if sub is not None else "python"
+                if att_lang != language_slug:
+                    continue
+                link_tuple = await self._mentor_repo.get_verification_link_by_id(
+                    att.verification_link_id
+                )
+                if link_tuple is None:
+                    continue
+                attempt_contexts.append((att, link_tuple[0].skill_focus))
+
+        if not zero_hint_subs and not attempt_contexts:
+            return
+
+        # Preload existing student skill states once (1 query instead of N)
+        existing_states = {
+            st.skill_slug: st.state
+            for st in await self._learning_repo.list_student_skill_states(
+                student_id, language_slug=language_slug
             )
-            if link_tuple is None:
-                continue
-            link = link_tuple[0]
-            node_slug = SKILL_FOCUS_TO_NODE.get(link.skill_focus, "mixed_problem_solving")
-            existing = await self._learning_repo.get_student_skill_state(
-                student_id=student_id, skill_slug=node_slug, language_slug=language_slug
-            )
-            if existing is None or STATE_RANK[existing.state] < STATE_RANK["transferred"]:
-                await self.record_evidence(
+        }
+
+        # 1. Project Phase 3 zero-hint accepted Judge0 full submits -> `independent`
+        for sub, skills, topics in zero_hint_subs:
+            mapped_nodes: list[str] = []
+            for raw in [*skills, *topics]:
+                node_slug = SKILL_FOCUS_TO_NODE.get(str(raw).strip().lower())
+                if node_slug and node_slug not in mapped_nodes:
+                    mapped_nodes.append(node_slug)
+            if not mapped_nodes:
+                mapped_nodes = ["mixed_problem_solving"]
+            for node_slug in mapped_nodes:
+                current_state = existing_states.get(node_slug)
+                if current_state is None or STATE_RANK[current_state] < STATE_RANK["independent"]:
+                    upgraded = await self.record_evidence(
+                        student_id=student_id,
+                        language_slug=language_slug,
+                        skill_slug=node_slug,
+                        target_state="independent",
+                        evidence_source="phase3_zero_hint_submit",
+                        evidence_ref_id=str(sub.id),
+                        reason=(
+                            f"Passed all hidden tests ({sub.passed_tests}/"
+                            f"{sub.total_tests}) in {language_slug} with 0 AI hints."
+                        ),
+                        uncertainty_note=(
+                            "Independent execution verified without AI hints; unseen transfer "
+                            "and >=24h retention still require separate verification."
+                        ),
+                    )
+                    existing_states[node_slug] = upgraded
+
+        # 2. Project Phase 4 unseen Transfer Verification passes -> `transferred`
+        for att, skill_focus in attempt_contexts:
+            node_slug = SKILL_FOCUS_TO_NODE.get(skill_focus, "mixed_problem_solving")
+            current_state = existing_states.get(node_slug)
+            if current_state is None or STATE_RANK[current_state] < STATE_RANK["transferred"]:
+                upgraded = await self.record_evidence(
                     student_id=student_id,
                     language_slug=language_slug,
                     skill_slug=node_slug,
@@ -228,7 +289,7 @@ class SkillGraphService:
                     evidence_source="phase4_transfer_verification",
                     evidence_ref_id=str(att.id),
                     reason=(
-                        f"Passed unseen Transfer Challenge ({att.passed_tests}/{att.total_tests} "
+                        f"Passed Solo Challenge ({att.passed_tests}/{att.total_tests} "
                         f"sandbox tests) in {language_slug} with {att.hints_used} hints."
                     ),
                     uncertainty_note=(
@@ -236,6 +297,7 @@ class SkillGraphService:
                         "long-term retention requires later re-verification."
                     ),
                 )
+                existing_states[node_slug] = upgraded
 
     async def get_student_skill_graph(
         self, student_id: UUID, *, language_slug: str = "python"

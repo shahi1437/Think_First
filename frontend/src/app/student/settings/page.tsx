@@ -1,3 +1,5 @@
+import { DevicePreferencesCard } from "@/components/device-preferences-card";
+import { PushNotificationCard } from "@/components/push-notification-card";
 import { OnboardingForm } from "@/features/onboarding/onboarding-form";
 import { requireAuthenticatedUser } from "@/lib/auth/server-guard";
 
@@ -21,6 +23,10 @@ export default async function StudentSettingsPage() {
           language whenever you need.
         </p>
       </div>
+
+      <DevicePreferencesCard accessToken={accessToken} />
+
+      <PushNotificationCard accessToken={accessToken} />
 
       <OnboardingForm
         mode="settings"

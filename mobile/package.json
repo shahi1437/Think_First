@@ -1,0 +1,27 @@
+{
+  "name": "think-first-mobile",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Capacitor Android wrapper for Think First (CodeMentor AI) — shares the single SSR web codebase",
+  "scripts": {
+    "prepare:assets": "node scripts/prepare-assets.mjs",
+    "assets:generate": "npx @capacitor/assets generate --android",
+    "sync": "npx cap sync android",
+    "open:android": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/app": "^7.0.1",
+    "@capacitor/core": "^7.4.0",
+    "@capacitor/network": "^7.0.1",
+    "@capacitor/push-notifications": "^7.0.1",
+    "@capacitor/splash-screen": "^7.0.1",
+    "@capacitor/status-bar": "^7.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.4.0",
+    "sharp": "^0.34.0",
+    "typescript": "^5.8.3"
+  }
+}

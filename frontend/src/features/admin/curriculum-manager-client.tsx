@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/staff-phrases";
 import {
   AlertCircle,
   BookOpen,
@@ -38,6 +39,7 @@ export function CurriculumManagerClient({
   initialTracks,
   initialLessons,
 }: CurriculumManagerClientProps) {
+  const tx = useTx();
   const [tracks, setTracks] = useState<LearningTrackView[]>(initialTracks);
   const [lessons, setLessons] =
     useState<AdminLessonDetailView[]>(initialLessons);
@@ -244,17 +246,9 @@ export function CurriculumManagerClient({
   return (
     <div className="space-y-6">
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
-          Curriculum &amp; Track Governance
-        </p>
-        <h1 className="mt-1 text-2xl font-bold text-slate-900">
-          Learning Tracks &amp; Bilingual Lesson Catalog
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Manage all 4 learner tracks, inspect Intermediate &amp; Advanced
-          curriculum ({lessons.length} lessons total), and validate guided Judge0
-          exercises.
-        </p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">{tx("Curriculum & Track Governance")}</p>
+        <h1 className="mt-1 text-2xl font-bold text-slate-900">{tx("Learning Tracks & Bilingual Lesson Catalog")}</h1>
+        <p className="mt-1 text-sm text-slate-600">{tx("Manage all 4 learner tracks, inspect Intermediate & Advanced curriculum (")}{lessons.length}{" "}{tx("lessons total), and validate guided Judge0 exercises.")}</p>
       </section>
 
       {errorMsg ? (
@@ -279,8 +273,7 @@ export function CurriculumManagerClient({
 
       {/* Learning Tracks Editor */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-base font-bold text-slate-900">
-          Learner Tracks ({tracks.length})
+        <h2 className="text-base font-bold text-slate-900">{tx("Learner Tracks (")}{tracks.length})
         </h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {tracks.map((track) => (
@@ -301,12 +294,9 @@ export function CurriculumManagerClient({
                   type="button"
                   onClick={() => openTrackEditor(track)}
                   className="shrink-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                >
-                  Edit
-                </button>
+                >{tx("Edit")}</button>
               </div>
-              <p className="mt-2 font-mono text-[11px] text-indigo-700">
-                Focus skills: {track.recommended_focus_skills.join(", ")}
+              <p className="mt-2 font-mono text-[11px] text-indigo-700">{tx("Focus skills:")}{" "}{track.recommended_focus_skills.join(", ")}
               </p>
             </div>
           ))}
@@ -314,61 +304,60 @@ export function CurriculumManagerClient({
 
         {editingTrackSlug ? (
           <div className="mt-4 space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 text-xs">
-            <p className="font-bold text-indigo-950">
-              Editing Track: {editingTrackSlug}
+            <p className="font-bold text-indigo-950">{tx("Editing Track:")}{" "}{editingTrackSlug}
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <input
                 id="curriculum-track-title-en"
                 name="trackTitleEn"
-                aria-label="Track title (English)"
+                aria-label={tx("Track title (English)")}
                 type="text"
                 autoComplete="off"
                 value={trackTitleEn}
                 onChange={(e) => setTrackTitleEn(e.target.value)}
-                placeholder="Title (EN)"
+                placeholder={tx("Title (EN)")}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2"
               />
               <input
                 id="curriculum-track-title-bn"
                 name="trackTitleBn"
-                aria-label="Track title (Bangla)"
+                aria-label={tx("Track title (Bangla)")}
                 type="text"
                 autoComplete="off"
                 value={trackTitleBn}
                 onChange={(e) => setTrackTitleBn(e.target.value)}
-                placeholder="Title (BN)"
+                placeholder={tx("Title (BN)")}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2"
               />
               <textarea
                 id="curriculum-track-summary-en"
                 name="trackSummaryEn"
-                aria-label="Track summary (English)"
+                aria-label={tx("Track summary (English)")}
                 rows={2}
                 value={trackSummaryEn}
                 onChange={(e) => setTrackSummaryEn(e.target.value)}
-                placeholder="Summary (EN)"
+                placeholder={tx("Summary (EN)")}
                 className="rounded-lg border border-slate-300 bg-white p-2"
               />
               <textarea
                 id="curriculum-track-summary-bn"
                 name="trackSummaryBn"
-                aria-label="Track summary (Bangla)"
+                aria-label={tx("Track summary (Bangla)")}
                 rows={2}
                 value={trackSummaryBn}
                 onChange={(e) => setTrackSummaryBn(e.target.value)}
-                placeholder="Summary (BN)"
+                placeholder={tx("Summary (BN)")}
                 className="rounded-lg border border-slate-300 bg-white p-2"
               />
               <input
                 id="curriculum-track-skills-csv"
                 name="trackSkillsCsv"
-                aria-label="Focus skill slugs CSV"
+                aria-label={tx("Focus skill slugs CSV")}
                 type="text"
                 autoComplete="off"
                 value={trackSkillsCsv}
                 onChange={(e) => setTrackSkillsCsv(e.target.value)}
-                placeholder="Focus skill slugs CSV"
+                placeholder={tx("Focus skill slugs CSV")}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 sm:col-span-2"
               />
             </div>
@@ -377,17 +366,13 @@ export function CurriculumManagerClient({
                 type="button"
                 onClick={() => setEditingTrackSlug(null)}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold"
-              >
-                Cancel
-              </button>
+              >{tx("Cancel")}</button>
               <button
                 type="button"
                 disabled={busyKey !== null}
                 onClick={() => void handleSaveTrack()}
                 className="rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white"
-              >
-                Save Track
-              </button>
+              >{tx("Save Track")}</button>
             </div>
           </div>
         ) : null}
@@ -397,13 +382,13 @@ export function CurriculumManagerClient({
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
           <Plus className="h-4 w-4 text-indigo-600" />
-          <span>Author / Update Bilingual Lesson</span>
+          <span>{tx("Author / Update Bilingual Lesson")}</span>
         </h2>
         <div className="mt-4 grid gap-3 text-xs sm:grid-cols-3">
           <input
             id="curriculum-lesson-slug"
             name="lessonSlug"
-            aria-label="Lesson slug"
+            aria-label={tx("Lesson slug")}
             type="text"
             autoComplete="off"
             value={slug}
@@ -414,86 +399,86 @@ export function CurriculumManagerClient({
           <input
             id="curriculum-lesson-skill-slug"
             name="lessonSkillSlug"
-            aria-label="Lesson skill slug"
+            aria-label={tx("Lesson skill slug")}
             type="text"
             autoComplete="off"
             value={skillSlug}
             onChange={(e) => setSkillSlug(e.target.value)}
-            placeholder="skill_slug (e.g. recursion_fundamentals)"
+            placeholder={tx("skill_slug (e.g. recursion_fundamentals)")}
             className="rounded-lg border border-slate-300 px-3 py-2"
           />
           <input
             id="curriculum-lesson-display-order"
             name="lessonDisplayOrder"
-            aria-label="Display order"
+            aria-label={tx("Display order")}
             type="number"
             value={displayOrder}
             onChange={(e) => setDisplayOrder(e.target.value)}
-            placeholder="Display order"
+            placeholder={tx("Display order")}
             className="rounded-lg border border-slate-300 px-3 py-2"
           />
           <input
             id="curriculum-lesson-title-en"
             name="lessonTitleEn"
-            aria-label="Lesson title (English)"
+            aria-label={tx("Lesson title (English)")}
             type="text"
             autoComplete="off"
             value={titleEn}
             onChange={(e) => setTitleEn(e.target.value)}
-            placeholder="Lesson Title (English)"
+            placeholder={tx("Lesson Title (English)")}
             className="rounded-lg border border-slate-300 px-3 py-2 sm:col-span-2"
           />
           <input
             id="curriculum-lesson-title-bn"
             name="lessonTitleBn"
-            aria-label="Lesson title (Bangla)"
+            aria-label={tx("Lesson title (Bangla)")}
             type="text"
             autoComplete="off"
             value={titleBn}
             onChange={(e) => setTitleBn(e.target.value)}
-            placeholder="Lesson Title (বাংলা)"
+            placeholder={tx("Lesson Title (বাংলা)")}
             className="rounded-lg border border-slate-300 px-3 py-2"
           />
           <input
             id="curriculum-lesson-summary-en"
             name="lessonSummaryEn"
-            aria-label="Lesson summary (English)"
+            aria-label={tx("Lesson summary (English)")}
             type="text"
             autoComplete="off"
             value={summaryEn}
             onChange={(e) => setSummaryEn(e.target.value)}
-            placeholder="Summary (English)"
+            placeholder={tx("Summary (English)")}
             className="rounded-lg border border-slate-300 px-3 py-2 sm:col-span-2"
           />
           <input
             id="curriculum-lesson-summary-bn"
             name="lessonSummaryBn"
-            aria-label="Lesson summary (Bangla)"
+            aria-label={tx("Lesson summary (Bangla)")}
             type="text"
             autoComplete="off"
             value={summaryBn}
             onChange={(e) => setSummaryBn(e.target.value)}
-            placeholder="Summary (বাংলা)"
+            placeholder={tx("Summary (বাংলা)")}
             className="rounded-lg border border-slate-300 px-3 py-2"
           />
           <textarea
             id="curriculum-lesson-content-en"
             name="lessonContentEn"
-            aria-label="Lesson Markdown content (English)"
+            aria-label={tx("Lesson Markdown content (English)")}
             rows={3}
             value={contentEn}
             onChange={(e) => setContentEn(e.target.value)}
-            placeholder="Markdown Content (English)"
+            placeholder={tx("Markdown Content (English)")}
             className="rounded-lg border border-slate-300 p-2 sm:col-span-2"
           />
           <textarea
             id="curriculum-lesson-content-bn"
             name="lessonContentBn"
-            aria-label="Lesson Markdown content (Bangla)"
+            aria-label={tx("Lesson Markdown content (Bangla)")}
             rows={3}
             value={contentBn}
             onChange={(e) => setContentBn(e.target.value)}
-            placeholder="Markdown Content (বাংলা)"
+            placeholder={tx("Markdown Content (বাংলা)")}
             className="rounded-lg border border-slate-300 p-2"
           />
           <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
@@ -501,11 +486,11 @@ export function CurriculumManagerClient({
               htmlFor="curriculum-lesson-language"
               className="inline-flex items-center gap-1.5 font-semibold text-slate-700"
             >
-              <span>Language:</span>
+              <span>{tx("Language:")}</span>
               <select
                 id="curriculum-lesson-language"
                 name="lessonLangSlug"
-                aria-label="Lesson programming language"
+                aria-label={tx("Lesson programming language")}
                 value={lessonLangSlug}
                 onChange={(e) => setLessonLangSlug(e.target.value)}
                 className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium"
@@ -517,7 +502,7 @@ export function CurriculumManagerClient({
                 <option value="java">Java</option>
               </select>
             </label>
-            <span className="font-semibold text-slate-700">Tracks:</span>
+            <span className="font-semibold text-slate-700">{tx("Tracks:")}</span>
             {ALL_TRACKS.map((trk) => {
               const active = selectedTracks.includes(trk);
               return (
@@ -547,33 +532,33 @@ export function CurriculumManagerClient({
           <textarea
             id="curriculum-lesson-starter-code"
             name="lessonStarterCode"
-            aria-label="Guided exercise starter code"
+            aria-label={tx("Guided exercise starter code")}
             rows={2}
             value={starterCode}
             onChange={(e) => setStarterCode(e.target.value)}
-            placeholder="Guided exercise starter code"
+            placeholder={tx("Guided exercise starter code")}
             className="rounded-lg border border-slate-300 bg-slate-50 p-2 font-mono"
           />
           <input
             id="curriculum-lesson-test-input"
             name="lessonTestInput"
-            aria-label="Guided check stdin"
+            aria-label={tx("Guided check stdin")}
             type="text"
             autoComplete="off"
             value={testInput}
             onChange={(e) => setTestInput(e.target.value)}
-            placeholder="Guided check stdin"
+            placeholder={tx("Guided check stdin")}
             className="rounded-lg border border-slate-300 p-2 font-mono"
           />
           <input
             id="curriculum-lesson-test-output"
             name="lessonTestOutput"
-            aria-label="Expected stdout"
+            aria-label={tx("Expected stdout")}
             type="text"
             autoComplete="off"
             value={testOutput}
             onChange={(e) => setTestOutput(e.target.value)}
-            placeholder="Expected stdout"
+            placeholder={tx("Expected stdout")}
             className="rounded-lg border border-slate-300 p-2 font-mono"
           />
         </div>
@@ -583,17 +568,13 @@ export function CurriculumManagerClient({
             disabled={busyKey !== null || !slug.trim() || !titleEn.trim()}
             onClick={() => void handleCreateLesson(false)}
             className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
-          >
-            Save Draft
-          </button>
+          >{tx("Save Draft")}</button>
           <button
             type="button"
             disabled={busyKey !== null || !slug.trim() || !titleEn.trim()}
             onClick={() => void handleCreateLesson(true)}
             className="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-          >
-            Publish Lesson
-          </button>
+          >{tx("Publish Lesson")}</button>
         </div>
       </section>
 
@@ -602,20 +583,19 @@ export function CurriculumManagerClient({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <BookOpen className="h-4 w-4 text-teal-600" />
-            <h2 className="text-base font-bold text-slate-900">
-              Curriculum Lessons ({visibleLessons.length})
+            <h2 className="text-base font-bold text-slate-900">{tx("Curriculum Lessons (")}{visibleLessons.length})
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select
               id="curriculum-filter-language"
               name="languageFilter"
-              aria-label="Filter lessons by language"
+              aria-label={tx("Filter lessons by language")}
               value={languageFilter}
               onChange={(e) => setLanguageFilter(e.target.value)}
               className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
             >
-              <option value="all">All Languages</option>
+              <option value="all">{tx("All Languages")}</option>
               <option value="python">Python 3</option>
               <option value="javascript">JavaScript</option>
               <option value="c">C</option>
@@ -625,12 +605,12 @@ export function CurriculumManagerClient({
             <select
               id="curriculum-filter-track"
               name="trackFilter"
-              aria-label="Filter lessons by track"
+              aria-label={tx("Filter lessons by track")}
               value={trackFilter}
               onChange={(e) => setTrackFilter(e.target.value)}
               className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
             >
-              <option value="all">All Tracks ({lessons.length})</option>
+              <option value="all">{tx("All Tracks (")}{lessons.length})</option>
               {ALL_TRACKS.map((t) => (
                 <option key={t} value={t}>
                   {t}
@@ -644,9 +624,7 @@ export function CurriculumManagerClient({
           <label
             htmlFor="curriculum-ref-solution-input"
             className="block font-semibold text-slate-700"
-          >
-            Reference Solution for On-Demand Lesson Exercise Validation
-          </label>
+          >{tx("Reference Solution for On-Demand Lesson Exercise Validation")}</label>
           <textarea
             id="curriculum-ref-solution-input"
             name="refSolutionInput"
@@ -709,7 +687,7 @@ export function CurriculumManagerClient({
                   ) : (
                     <FlaskConical className="h-3 w-3" />
                   )}
-                  <span>Validate Exercise</span>
+                  <span>{tx("Validate Exercise")}</span>
                 </button>
                 {lesson.status !== "published" ? (
                   <button
@@ -719,9 +697,7 @@ export function CurriculumManagerClient({
                       void handleLessonStatus(lesson.lesson_id, "published")
                     }
                     className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
-                  >
-                    Publish
-                  </button>
+                  >{tx("Publish")}</button>
                 ) : (
                   <button
                     type="button"
@@ -730,9 +706,7 @@ export function CurriculumManagerClient({
                       void handleLessonStatus(lesson.lesson_id, "archived")
                     }
                     className="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    Archive
-                  </button>
+                  >{tx("Archive")}</button>
                 )}
               </div>
             </div>

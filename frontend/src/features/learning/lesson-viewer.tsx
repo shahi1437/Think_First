@@ -13,10 +13,16 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { parseLessonSteps } from "@/features/learning/lesson-parser";
+import { LessonPlayer } from "@/features/learning/lesson-player";
+import { LessonOfflineButton } from "@/features/learning/offline-lesson-controls";
 import { CodeEditor } from "@/features/workspace/code-editor";
+import { useI18n } from "@/i18n/provider";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 import {
+  BackendUnavailableError,
   markLessonReadingComplete,
   runLessonGuidedExercise,
 } from "@/lib/api-client";
@@ -24,6 +30,13 @@ import {
   getLanguageDisplayName,
   getMonacoLanguageForSlug,
 } from "@/lib/languages";
+import {
+  enqueueOfflineProgressEvent,
+  extractAccountIdFromToken,
+  isIndexedDbAvailable,
+  markDownloadedLessonReadingLocally,
+} from "@/lib/pwa/offline-store";
+import { requestBackgroundSync } from "@/lib/pwa/sync-engine";
 import type {
   LessonDetailView,
   LessonExerciseRunResponse,
@@ -50,8 +63,17 @@ export function LessonViewer({
   onRunExercise,
 }: LessonViewerProps) {
   const router = useRouter();
+  const { locale: globalLocale, setLocale: setGlobalLocale } = useI18n();
   const [lesson, setLesson] = useState<LessonDetailView>(initialLesson);
-  const [lang, setLang] = useState<"en" | "bn">(initialLanguage);
+  const [localLangOverride, setLocalLangOverride] = useState<"en" | "bn" | null>(
+    initialLanguage === "bn" ? "bn" : null,
+  );
+  const lang = localLangOverride ?? globalLocale;
+  const setLang = (next: "en" | "bn") => {
+    setLocalLangOverride(next);
+    setGlobalLocale(next);
+  };
+  const guidedExerciseRef = useRef<HTMLElement | null>(null);
   const [code, setCode] = useState<string>(
     initialLesson.last_code ?? initialLesson.guided_exercise.starter_code,
   );
@@ -61,6 +83,7 @@ export function LessonViewer({
     null,
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [offlineQueuedMsg, setOfflineQueuedMsg] = useState<string | null>(null);
 
   const isBn = lang === "bn";
   const exerciseLanguageSlug =
@@ -68,16 +91,75 @@ export function LessonViewer({
   const exerciseLanguageLabel = getLanguageDisplayName(exerciseLanguageSlug);
   const monacoLanguage = getMonacoLanguageForSlug(exerciseLanguageSlug);
 
+  async function queueReadingOffline(): Promise<boolean> {
+    const accountId = extractAccountIdFromToken(accessToken);
+    if (!accountId || !isIndexedDbAvailable()) {
+      return false;
+    }
+    await enqueueOfflineProgressEvent({
+      accountId,
+      type: "lesson_reading_complete",
+      dedupeKey: `${accountId}:lesson_reading:${lesson.lesson_id}`,
+      payload: {
+        lessonId: lesson.lesson_id,
+        slug: lesson.slug,
+        titleEn: lesson.title_en,
+      },
+    });
+    await markDownloadedLessonReadingLocally(accountId, lesson.slug);
+    await requestBackgroundSync();
+    setLesson((prev) => ({
+      ...prev,
+      reading_completed: true,
+      progress_status:
+        prev.progress_status === "completed" ? "completed" : "in_progress",
+    }));
+    setOfflineQueuedMsg(
+      isBn
+        ? "অফলাইনে সংরক্ষিত হয়েছে — ইন্টারনেটে পুনরায় যুক্ত হলে স্বয়ংক্রিয়ভাবে সিঙ্ক হবে।"
+        : "Saved offline — reading completion will sync automatically when you reconnect.",
+    );
+    return true;
+  }
+
   async function handleMarkReading() {
     setErrorMsg(null);
+    setOfflineQueuedMsg(null);
     setMarkingRead(true);
+    const previousLesson = lesson;
     try {
+      if (
+        !onMarkReading &&
+        typeof navigator !== "undefined" &&
+        navigator.onLine === false
+      ) {
+        const queued = await queueReadingOffline();
+        if (queued) return;
+      }
+
+      // Optimistic reading state update with exact snapshot rollback on failure
+      setLesson((prev) => ({
+        ...prev,
+        reading_completed: true,
+        progress_status:
+          prev.progress_status === "completed" ? "completed" : "in_progress",
+      }));
+
       const updated = onMarkReading
         ? await onMarkReading(lesson.lesson_id)
         : await markLessonReadingComplete(accessToken, lesson.lesson_id);
       setLesson(updated);
       router.refresh();
     } catch (err) {
+      if (
+        !onMarkReading &&
+        (err instanceof BackendUnavailableError ||
+          (typeof navigator !== "undefined" && navigator.onLine === false))
+      ) {
+        const queued = await queueReadingOffline();
+        if (queued) return;
+      }
+      setLesson(previousLesson);
       setErrorMsg(
         err instanceof Error ? err.message : "Could not save reading progress.",
       );
@@ -88,6 +170,18 @@ export function LessonViewer({
 
   async function handleRunExercise() {
     setErrorMsg(null);
+    if (
+      !onRunExercise &&
+      typeof navigator !== "undefined" &&
+      navigator.onLine === false
+    ) {
+      setErrorMsg(
+        isBn
+          ? "কোড রান করার জন্য ইন্টারনেট সংযোগ প্রয়োজন। আপনি অফলাইনে লেসনটি পড়া চালিয়ে যেতে পারেন।"
+          : "Code execution requires an internet connection. You can continue studying this lesson offline.",
+      );
+      return;
+    }
     setRunning(true);
     try {
       const res = onRunExercise
@@ -107,7 +201,7 @@ export function LessonViewer({
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : "Guided exercise execution failed on sandbox.",
+          : "The exercise could not run. Please try again.",
       );
     } finally {
       setRunning(false);
@@ -172,6 +266,12 @@ export function LessonViewer({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <LessonOfflineButton
+            accessToken={accessToken}
+            slug={lesson.slug}
+            lessonDetail={lesson}
+            compact
+          />
           <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600">
             <Clock className="h-4 w-4" aria-hidden="true" />
             <span>{lesson.estimated_minutes} min</span>
@@ -243,7 +343,40 @@ export function LessonViewer({
 
       {/* Main Split: Concept & Interactive Examples vs Real Judge0 Guided Exercise */}
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Left: Concept Explanation + Examples */}
+        {/* Left: Step-Card Lesson Player (behind FF_LESSON_PLAYER) or Classic Full-Page View */}
+        {isFeatureEnabled("FF_LESSON_PLAYER") &&
+        parseLessonSteps(isBn ? lesson.content_bn_md : lesson.content_en_md)
+          .useStepPlayer ? (
+          <div className="min-w-0 space-y-4 lg:col-span-6">
+            <LessonPlayer
+              skillSlug={lesson.skill_slug}
+              contentEnMd={lesson.content_en_md}
+              contentBnMd={lesson.content_bn_md}
+              learningObjectives={lesson.learning_objectives}
+              interactiveExamples={lesson.interactive_examples}
+              estimatedMinutes={lesson.estimated_minutes}
+              lang={lang}
+              readingCompleted={lesson.reading_completed}
+              markingRead={markingRead}
+              onCompleteReading={handleMarkReading}
+              onStartTest={() => {
+                guidedExerciseRef.current?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "start",
+                });
+              }}
+            />
+            {offlineQueuedMsg ? (
+              <p
+                role="status"
+                aria-live="polite"
+                className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900"
+              >
+                {offlineQueuedMsg}
+              </p>
+            ) : null}
+          </div>
+        ) : (
         <article className="min-w-0 space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
@@ -305,11 +438,21 @@ export function LessonViewer({
             </div>
           ) : null}
 
+          {offlineQueuedMsg ? (
+            <p
+              role="status"
+              aria-live="polite"
+              className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900"
+            >
+              {offlineQueuedMsg}
+            </p>
+          ) : null}
+
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
             <p className="text-[11px] text-slate-500">
               {isBn
-                ? "পড়া শেষ করলে Skill Graph-এ 'Introduced' হিসেবে সংরক্ষিত হবে; সম্পূর্ণ করতে ডানপাশের Judge0 অনুশীলন পাস করো।"
-                : "Marking reading complete records 'Introduced' only—pass the Judge0 guided exercise to complete this lesson."}
+                ? "পড়া শেষ করলে দক্ষতার ম্যাপে 'শুরু হয়েছে' হিসেবে সংরক্ষিত হবে; সম্পূর্ণ করতে ডানপাশের অনুশীলন পাস করো।"
+                : "Reading is only the first half. Pass the practice exercise to finish this lesson."}
             </p>
             <button
               type="button"
@@ -332,18 +475,20 @@ export function LessonViewer({
             </button>
           </div>
         </article>
+        )}
 
         {/* Right: Guided Practice Exercise + Real Judge0 Execution */}
         <section
-          aria-label="Guided Judge0 practice"
+          ref={guidedExerciseRef}
+          aria-label="Guided practice"
           className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-6"
         >
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-slate-900">
                 {isBn
-                  ? "নির্দেশিত প্র্যাকটিস (আসল Judge0 এক্সিকিউশন)"
-                  : "Guided Exercise (Real Judge0 Execution)"}
+                  ? "নির্দেশিত প্র্যাকটিস (বিচ্ছিন্ন স্যান্ডবক্স এক্সিকিউশন)"
+                  : "Guided Exercise (your code really runs)"}
               </h2>
               <Badge variant="teal">Skill: {lesson.skill_slug}</Badge>
             </div>
@@ -381,7 +526,7 @@ export function LessonViewer({
                   ) : (
                     <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  <span>{running ? "Running Sandbox..." : "Run Guided Exercise"}</span>
+                  <span>{running ? "Running..." : "Run Guided Exercise"}</span>
                 </button>
               </div>
             </div>
@@ -446,7 +591,7 @@ export function LessonViewer({
                         ? "Engine: OnlineCompiler Cloud"
                         : runResult.execution_provider === "piston"
                           ? "Engine: Piston Fallback"
-                          : "Engine: Judge0 CE"}
+                          : "Your code really ran"}
                     </Badge>
                   ) : null}
                 </div>
@@ -545,7 +690,7 @@ export function LessonViewer({
                       href="/student"
                       className="tf-btn-press inline-flex min-h-[40px] items-center rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
                     >
-                      View Updated Skill Graph &amp; Next Recommendation →
+                      See my progress and next step →
                     </Link>
                   </div>
                 </div>

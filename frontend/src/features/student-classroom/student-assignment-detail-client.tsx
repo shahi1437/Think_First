@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import {
   AlertCircle,
   ArrowLeft,
@@ -56,6 +57,7 @@ export function StudentAssignmentDetailClient({
   problemsById,
   usePlainEditor = false,
 }: StudentAssignmentDetailClientProps) {
+  const tx = useTx();
   const [detail, setDetail] =
     useState<StudentAssignmentDetailView>(initialDetail);
   const [activeProblemId, setActiveProblemId] = useState<string>(
@@ -278,7 +280,7 @@ export function StudentAssignmentDetailClient({
           className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:underline"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to My Assignments</span>
+          <span>{tx("Back to My Assignments")}</span>
         </Link>
 
         <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
@@ -298,12 +300,10 @@ export function StudentAssignmentDetailClient({
               >
                 {detail.assignment.workflow_status.replaceAll("_", " ")}
               </Badge>
-              <Badge variant="neutral">
-                Attempts: {detail.assignment.attempts_used} /{" "}
+              <Badge variant="neutral">{tx("Attempts:")}{" "}{detail.assignment.attempts_used} /{" "}
                 {detail.assignment.max_attempts}
               </Badge>
-              <Badge variant="indigo">
-                Max Marks: {detail.assignment.max_marks}
+              <Badge variant="indigo">{tx("Max Marks:")}{" "}{detail.assignment.max_marks}
               </Badge>
             </div>
             <h1 className="mt-1.5 text-2xl font-bold text-slate-900">
@@ -318,16 +318,15 @@ export function StudentAssignmentDetailClient({
 
           <div className="text-right text-xs text-slate-500">
             <p className="inline-flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5" />
-              Due:{" "}
+              <Clock className="h-3.5 w-3.5" />{tx("Due:")}{" "}
               {detail.assignment.due_at
                 ? formatUtcDateTime(detail.assignment.due_at)
-                : "No deadline"}
+                : tx("No deadline")}
             </p>
             <p className="mt-0.5">
               {detail.assignment.allow_ai_hints
-                ? `AI Mentor Hints Allowed (Limit: ${detail.assignment.hint_limit})`
-                : "Independent Mode (0 AI Hints)"}
+                ? `AI Helper Hints Allowed (Limit: ${detail.assignment.hint_limit})`
+                : tx("Independent Mode (0 AI Hints)")}
             </p>
           </div>
         </div>
@@ -341,12 +340,11 @@ export function StudentAssignmentDetailClient({
                 <span>
                   {detail.grade
                     ? `Instructor Grade (${detail.grade.status}): ${detail.grade.marks_awarded} / ${detail.grade.max_marks}`
-                    : "Instructor Feedback"}
+                    : tx("Instructor Feedback")}
                 </span>
               </p>
               {detail.grade ? (
-                <span className="text-slate-600">
-                  Graded by {detail.grade.graded_by_name}
+                <span className="text-slate-600">{tx("Graded by")}{" "}{detail.grade.graded_by_name}
                 </span>
               ) : null}
             </div>
@@ -372,8 +370,7 @@ export function StudentAssignmentDetailClient({
           <div
             role="alert"
             className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900"
-          >
-            Submission locked: {detail.submit_block_reason}
+          >{tx("Submission locked:")}{" "}{detail.submit_block_reason}
           </div>
         ) : null}
 
@@ -402,8 +399,7 @@ export function StudentAssignmentDetailClient({
                   : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
-              #{p.ordinal} {p.title} ({p.points} pts)
-            </button>
+              #{p.ordinal} {p.title} ({p.points}{" "}{tx("pts)")}</button>
           ))}
         </div>
       ) : null}
@@ -426,21 +422,15 @@ export function StudentAssignmentDetailClient({
 
             {activeProblem.examples.length > 0 ? (
               <div className="space-y-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Public Examples
-                </h3>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">{tx("Public Examples")}</h3>
                 {activeProblem.examples.map((ex, idx) => (
                   <div
                     key={idx}
                     className="rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-xs"
                   >
-                    <p className="text-[11px] font-semibold text-slate-500">
-                      Input:
-                    </p>
+                    <p className="text-[11px] font-semibold text-slate-500">{tx("Input:")}</p>
                     <pre className="text-slate-800">{ex.input}</pre>
-                    <p className="mt-1 text-[11px] font-semibold text-slate-500">
-                      Expected Output:
-                    </p>
+                    <p className="mt-1 text-[11px] font-semibold text-slate-500">{tx("Expected Output:")}</p>
                     <pre className="text-slate-800">{ex.output}</pre>
                   </div>
                 ))}
@@ -454,13 +444,12 @@ export function StudentAssignmentDetailClient({
               <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 px-4 py-2.5 text-xs text-white">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">
-                    {getLanguageDisplayName(activeLang)} · Monaco Workspace
-                  </span>
+                    {getLanguageDisplayName(activeLang)}{" "}{tx("· Monaco Workspace")}</span>
                   {availableVariants.length > 1 ? (
                     <select
                       id="student-assignment-language"
                       name="assignmentLanguage"
-                      aria-label="Assignment programming language"
+                      aria-label={tx("Assignment programming language")}
                       value={activeLang}
                       onChange={(e) => handleLanguageChange(e.target.value)}
                       className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs font-medium text-white focus:border-teal-400 focus:outline-none"
@@ -483,7 +472,7 @@ export function StudentAssignmentDetailClient({
                     onClick={() => void handleSaveRevision()}
                     className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 hover:bg-slate-800"
                   >
-                    {savingRevision ? "Saving..." : "Save Draft"}
+                    {savingRevision ? tx("Saving...") : tx("Save Draft")}
                   </button>
                   <button
                     type="button"
@@ -496,7 +485,7 @@ export function StudentAssignmentDetailClient({
                     ) : (
                       <Play className="h-3.5 w-3.5" />
                     )}
-                    <span>Run Public Tests</span>
+                    <span>{tx("Run Public Tests")}</span>
                   </button>
                   <button
                     type="button"
@@ -509,7 +498,7 @@ export function StudentAssignmentDetailClient({
                     ) : (
                       <Send className="h-3.5 w-3.5" />
                     )}
-                    <span>Submit Assignment to Judge0</span>
+                    <span>{tx("Submit Assignment")}</span>
                   </button>
                 </div>
               </div>
@@ -530,15 +519,13 @@ export function StudentAssignmentDetailClient({
                 <label
                   htmlFor="assignment-student-notes"
                   className="block text-xs font-semibold text-slate-700"
-                >
-                  Notes / Explanation for Teacher (Optional)
-                </label>
+                >{tx("Notes / Explanation for Teacher (Optional)")}</label>
                 <input
                   id="assignment-student-notes"
                   type="text"
                   value={studentNotes}
                   onChange={(e) => setStudentNotes(e.target.value)}
-                  placeholder="Describe your approach or how you resolved the teacher's revision request..."
+                  placeholder={tx("Describe your approach or how you resolved the teacher's revision request...")}
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900"
                 />
               </div>
@@ -551,36 +538,26 @@ export function StudentAssignmentDetailClient({
               >
                 <p className="flex items-center gap-1.5 font-bold">
                   <CheckCircle2 className="h-4 w-4 text-teal-700" />
-                  <span>
-                    Assignment Attempt #{lastAttempt.attempt_number} Recorded —
-                    Judge0 Verdict: {lastAttempt.verdict} (
-                    {lastAttempt.passed_tests}/{lastAttempt.total_tests} tests
-                    passed)
-                  </span>
+                  <span>{tx("Assignment Attempt #")}{lastAttempt.attempt_number}{" "}{tx("Recorded — Result:")}{" "}{lastAttempt.verdict} (
+                    {lastAttempt.passed_tests}/{lastAttempt.total_tests}{" "}{tx("tests passed)")}</span>
                 </p>
               </div>
             ) : null}
 
             {lastRunResult ? (
               <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
-                <p className="font-bold text-slate-900">
-                  Public Test Run: {lastRunResult.verdict} (
-                  {lastRunResult.passed_tests} / {lastRunResult.total_tests}{" "}
-                  public tests passed)
-                </p>
+                <p className="font-bold text-slate-900">{tx("Public Test Run:")}{" "}{lastRunResult.verdict} (
+                  {lastRunResult.passed_tests} / {lastRunResult.total_tests}{" "}{tx("public tests passed)")}</p>
               </div>
             ) : null}
 
             {/* Persisted Assignment Attempts History */}
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Submitted Assignment Attempts ({detail.attempts.length})
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">{tx("Submitted Assignment Attempts (")}{detail.attempts.length})
               </h3>
               <div className="mt-2.5 space-y-2 text-xs">
                 {detail.attempts.length === 0 ? (
-                  <p className="text-slate-500">
-                    No assignment attempts submitted yet.
-                  </p>
+                  <p className="text-slate-500">{tx("No assignment attempts submitted yet.")}</p>
                 ) : (
                   detail.attempts.map((att) => (
                     <div
@@ -588,8 +565,7 @@ export function StudentAssignmentDetailClient({
                       className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2"
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-slate-900">
-                          Attempt #{att.attempt_number}
+                        <span className="font-bold text-slate-900">{tx("Attempt #")}{att.attempt_number}
                         </span>
                         <Badge
                           variant={
@@ -599,7 +575,7 @@ export function StudentAssignmentDetailClient({
                           {att.verdict} ({att.passed_tests}/{att.total_tests})
                         </Badge>
                         {att.is_late ? (
-                          <Badge variant="amber">Late</Badge>
+                          <Badge variant="amber">{tx("Late")}</Badge>
                         ) : null}
                       </div>
                       <span className="text-[11px] text-slate-500">

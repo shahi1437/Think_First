@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { IdleRoutePrefetcher } from "@/components/idle-route-prefetcher";
 import { DashboardOpening } from "@/features/dashboard/dashboard-opening";
+import { ProfileCompletionCard } from "@/features/profile/profile-completion-card";
 import { DashboardSectionState } from "@/features/dashboard/dashboard-section-state";
 import { LearningDashboardClient } from "@/features/learning/learning-dashboard-client";
 import {
@@ -17,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 const learningLinks = [
   { href: "/student/lessons", label: "Open lessons" },
-  { href: "/student/problems", label: "Open Problem Bank" },
+  { href: "/student/problems", label: "Open Practice" },
 ];
 
 async function StudentProgress({
@@ -126,6 +128,10 @@ export default async function StudentDashboardPage({
 
   return (
     <div className="space-y-4">
+      <IdleRoutePrefetcher
+        routes={["/student/lessons", "/student/problems", "/student/daily-plan"]}
+      />
+      <ProfileCompletionCard accessToken={accessToken} userId={user.id} portal="student" />
       {params.error === "forbidden" ? (
         <div
           role="alert"

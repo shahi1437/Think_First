@@ -222,6 +222,7 @@ class LessonReadingCompleteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     reading_completed: bool = True
+    client_event_id: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class LessonExerciseRunRequest(BaseModel):
@@ -244,7 +245,7 @@ class LessonExerciseCaseResult(BaseModel):
 class LessonExerciseRunResponse(BaseModel):
     lesson_id: UUID
     language_slug: str = "python"
-    execution_provider: Literal["judge0", "piston"] = "judge0"
+    execution_provider: Literal["onlinecompiler", "judge0", "piston"] = "judge0"
     verdict: str
     passed_tests: int
     total_tests: int

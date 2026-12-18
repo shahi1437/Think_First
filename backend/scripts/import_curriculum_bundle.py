@@ -15,6 +15,10 @@ from app.core.database import get_db_manager
 from app.integrations.execution.router import ResilientExecutionClient
 from app.integrations.judge0.client import HttpJudge0Client
 from app.integrations.judge0.worker_client import WorkerQueueJudge0Client
+from app.integrations.onlinecompiler.client import (
+    HttpOnlineCompilerClient,
+    is_onlinecompiler_configured,
+)
 from app.integrations.piston.client import HttpPistonClient, is_piston_configured
 from app.repositories.admin import AdminRepository
 from app.repositories.identity import SQLAlchemyIdentityRepository, UserRecord
@@ -75,6 +79,9 @@ async def run_import(bundle_path: Path, *, admin_email: str | None = None) -> in
 
     settings = get_settings()
     db_manager = get_db_manager()
+    cloud_client = (
+        HttpOnlineCompilerClient(settings) if is_onlinecompiler_configured(settings) else None
+    )
     primary_client: Any = (
         WorkerQueueJudge0Client(settings)
         if settings.judge0_auth_mode == "worker_queue"
@@ -84,6 +91,7 @@ async def run_import(bundle_path: Path, *, admin_email: str | None = None) -> in
     judge0: Any = ResilientExecutionClient(
         primary=primary_client,
         fallback=piston_client,
+        cloud=cloud_client,
         settings=settings,
     )
 

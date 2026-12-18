@@ -159,13 +159,23 @@ The repository root includes [`render.yaml`](./render.yaml) wired directly to [`
 1. Open **Render Dashboard → New → Blueprint** (or **New → Web Service**).
 2. Connect GitHub repository `shahi1437/Think_First` and select branch **`develop`**.
 3. If creating manually (not via Blueprint), verify **Root Directory is blank / `.`**, **Runtime = Docker**, **Dockerfile Path = `infrastructure/docker/backend.Dockerfile`**, and **Health Check Path = `/health/ready`**.
-4. Enter all private environment variables listed in Section 7.1.
-5. Click **Deploy** and record the exact production URL returned by Render (e.g., `https://<actual-render-service>.onrender.com`).
-6. Verify backend health:
+4. For an **existing Blueprint service**, manually add `SUPABASE_SERVICE_ROLE_KEY` in **Render Dashboard → Service → Environment** before deploying this backend release. Render does not automatically add a newly declared `sync: false` variable to an existing service. Use the key for the same Supabase project as `SUPABASE_URL`; keep it server-only and never copy it to Vercel or a `NEXT_PUBLIC_*` variable.
+5. Enter all other private environment variables listed in Section 7.1. For a new service, configure every `sync: false` value before the first deployment.
+6. Click **Deploy** and record the exact production URL returned by Render (e.g., `https://<actual-render-service>.onrender.com`).
+7. Verify backend health:
    - `GET https://<actual-render-service>.onrender.com/health/live` -> `HTTP 200` `{"status":"ok",...}`
    - `GET https://<actual-render-service>.onrender.com/health/ready` -> `HTTP 200` `{"status":"ok","database":"ok",...}`
    - `GET https://<actual-render-service>.onrender.com/api/v1/meta` -> `HTTP 200` `{"environment":"production",...}`
    - `GET https://<actual-render-service>.onrender.com/docs` -> `HTTP 404` *(Swagger UI intentionally disabled in production)*
+
+### 5.3 Keeping the Free Render Backend Awake (Zero-Cost External Pinger)
+Render's free Web Service tier automatically spins down after 15 minutes of inactivity, which can cause a 20–50 second cold start for the next student who opens the app. While the Think_First frontend automatically displays a bilingual "server is waking up" banner and retries safe `GET` requests up to 6 times with exponential backoff, you can eliminate almost all cold starts for **$0/month** with a free external HTTP pinger:
+
+1. **Choose a free monitor:** Create a free account on [UptimeRobot](https://uptimerobot.com/) or [cron-job.org](https://cron-job.org/).
+2. **Target URL:** `GET https://<actual-render-service>.onrender.com/health/live`
+3. **Interval:** Every **10 minutes** (keeps the container warm inside Render's 15-minute idle threshold).
+4. **Why `/health/live` instead of `/health/ready`:** `/health/live` returns `200 OK` directly from FastAPI memory without opening a PostgreSQL connection, avoiding unnecessary database pool activity and keeping Supabase free-tier usage minimal.
+5. **Render Free Tier budget:** Render grants **750 free instance hours/month**, which covers one web service running continuously 24/7 (`24 × 31 = 744 hours`). If you run multiple free services in the same Render account, schedule the pinger only during active study hours (for example `06:00–24:00 Asia/Dhaka`).
 
 ---
 
@@ -208,6 +218,7 @@ Every variable below was audited directly against `backend/app/core/config.py` a
 | `LOG_LEVEL` | Yes | `INFO` | No |
 | `DATABASE_URL` | Yes | `postgresql+asyncpg://postgres.<ref>:<encoded_pw>@aws-0-<region>.pooler.supabase.com:5432/postgres` | **YES** |
 | `SUPABASE_URL` | Yes | `https://vsmrwfoqqjvomtjpypyv.supabase.co` | No |
+| `SUPABASE_SERVICE_ROLE_KEY` | Required for private profile-avatar uploads | Server-side Supabase service-role key; store only in Render secrets | **YES** |
 | `SUPABASE_JWT_AUDIENCE` | Yes | `authenticated` | No |
 | `CORS_ORIGINS` | Yes | `https://<your-vercel-domain>` (or JSON array `["https://..."]`; NEVER `*` or `localhost`) | No |
 | `JUDGE0_AUTH_MODE` | Yes | `rapidapi` (Option A) OR `auth_token` (Option B VPS) OR `auto` | No |

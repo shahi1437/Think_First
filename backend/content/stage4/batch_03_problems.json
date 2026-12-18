@@ -1,0 +1,909 @@
+{
+  "problems": [
+    {
+      "slug": "notebook-bundle-discount",
+      "title": "Notebook Bundle Discount",
+      "statement_md": "## English\nA stationery shop sells notebooks at `45` taka each. If a student buys `10` or more notebooks, they get a flat `50` taka discount on the total.\nGiven non-negative integer `qty`, print the final payable amount.\n\n**Hints:** Multiply `qty * 45`, then subtract `50` only if `qty >= 10`.\n\n---\n\n## বাংলা\nএকটি স্টেশনারি দোকানে প্রতিটি খাতা `45` টাকা। কেউ `10`টি বা তার বেশি খাতা কিনলে মোট বিলে `50` টাকা ছাড় পায়।\n`qty` দেওয়া থাকলে মোট কত টাকা দিতে হবে প্রিন্ট করো।\n\n**ইঙ্গিত:** `qty * 45` থেকে `qty >= 10` হলে `50` বিয়োগ করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": [
+        "arithmetic",
+        "conditions"
+      ],
+      "skills": [
+        "variables",
+        "input_output"
+      ],
+      "prerequisites": [
+        "programming_basics"
+      ],
+      "learning_objectives": [
+        "Compute linear cost and apply a conditional flat discount"
+      ],
+      "examples": [
+        {
+          "input": "10\n",
+          "output": "400",
+          "explanation": "10*45 - 50 = 400"
+        },
+        {
+          "input": "4\n",
+          "output": "180",
+          "explanation": "4*45 = 180 (no discount)"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "qty = int(input())\n# Print final bill\n",
+          "reference_solution": "qty = int(input())\ntotal = qty * 45\nif qty >= 10:\n    total -= 50\nprint(total)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "exact_10",
+          "input_data": "10\n",
+          "expected_output": "400",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "four_items",
+          "input_data": "4\n",
+          "expected_output": "180",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "zero_items",
+          "input_data": "0\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "nine_items",
+          "input_data": "9\n",
+          "expected_output": "405",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "fifteen_items",
+          "input_data": "15\n",
+          "expected_output": "625",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "hundred_items",
+          "input_data": "100\n",
+          "expected_output": "4450",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "minutes-to-hours-clock",
+      "title": "Study Minutes to Hours and Minutes",
+      "statement_md": "## English\nGiven total study time in non-negative integer `minutes`, print two integers `hours remaining_minutes` separated by a space.\n\n**Hints:** Use `minutes // 60` and `minutes % 60`.\n\n---\n\n## বাংলা\nমোট পড়াশোনার সময় `minutes` (অঋণাত্মক পূর্ণসংখ্যা) দেওয়া থাকবে। স্পেস দিয়ে `hours remaining_minutes` প্রিন্ট করো।\n\n**ইঙ্গিত:** `minutes // 60` এবং `minutes % 60` ব্যবহার করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": [
+        "arithmetic",
+        "modulo"
+      ],
+      "skills": [
+        "variables",
+        "input_output"
+      ],
+      "prerequisites": [
+        "programming_basics"
+      ],
+      "learning_objectives": [
+        "Convert total minutes into hours and remaining minutes"
+      ],
+      "examples": [
+        {
+          "input": "135\n",
+          "output": "2 15",
+          "explanation": "135 min = 2 hours 15 min"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "m = int(input())\n# Print hours and remaining minutes\n",
+          "reference_solution": "m = int(input())\nprint(m // 60, m % 60)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "two_hr_15",
+          "input_data": "135\n",
+          "expected_output": "2 15",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "exact_hour",
+          "input_data": "120\n",
+          "expected_output": "2 0",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "zero_min",
+          "input_data": "0\n",
+          "expected_output": "0 0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "under_hour",
+          "input_data": "45\n",
+          "expected_output": "0 45",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "one_day",
+          "input_data": "1440\n",
+          "expected_output": "24 0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "odd_large",
+          "input_data": "503\n",
+          "expected_output": "8 23",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "celsius-to-fahrenheit-int",
+      "title": "Weather Temperature Converter",
+      "statement_md": "## English\nConvert an integer temperature `C` in Celsius to Fahrenheit using integer floor division: `F = (C * 9) // 5 + 32`.\nPrint `F`.\n\n**Hints:** Multiply by `9` before dividing by `5`.\n\n---\n\n## বাংলা\nসেলসিয়াস তাপমাত্রা `C` (পূর্ণসংখ্যা) দেওয়া থাকলে ফারেনহাইটে রূপান্তর করো: `F = (C * 9) // 5 + 32`।\n`F` প্রিন্ট করো।\n\n**ইঙ্গিত:** আগে `9` দিয়ে গুণ করে তারপর `5` দিয়ে ভাগ (`//`) করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": [
+        "arithmetic",
+        "variables"
+      ],
+      "skills": [
+        "variables",
+        "input_output"
+      ],
+      "prerequisites": [
+        "programming_basics"
+      ],
+      "learning_objectives": [
+        "Apply operator precedence correctly in integer formulas"
+      ],
+      "examples": [
+        {
+          "input": "0\n",
+          "output": "32",
+          "explanation": "0 C = 32 F"
+        },
+        {
+          "input": "100\n",
+          "output": "212",
+          "explanation": "100 C = 212 F"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "c = int(input())\n# Print Fahrenheit integer\n",
+          "reference_solution": "c = int(input())\nprint((c * 9) // 5 + 32)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "freezing",
+          "input_data": "0\n",
+          "expected_output": "32",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "boiling",
+          "input_data": "100\n",
+          "expected_output": "212",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "dhaka_summer",
+          "input_data": "35\n",
+          "expected_output": "95",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "non_multiple",
+          "input_data": "37\n",
+          "expected_output": "98",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "negative_temp",
+          "input_data": "-10\n",
+          "expected_output": "14",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "minus_40",
+          "input_data": "-40\n",
+          "expected_output": "-40",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "book-pages-days-needed",
+      "title": "Days to Finish a Storybook",
+      "statement_md": "## English\nA storybook has `pages` pages (`>= 0`) and you read `daily` pages per day (`>= 1`). Print the **minimum number of days** needed to finish the whole book (ceiling division).\n\n**Hints:** `(pages + daily - 1) // daily` computes ceiling division without floats.\n\n---\n\n## বাংলা\nএকটি গল্পের বইয়ে `pages`টি পাতা আছে (`>= 0`) এবং তুমি প্রতিদিন `daily` পাতা পড়ো (`>= 1`)। পুরো বই শেষ করতে **সর্বনিম্ন কত দিন** লাগবে প্রিন্ট করো।\n\n**ইঙ্গিত:** `(pages + daily - 1) // daily` দিয়ে ফ্লোট ছাড়াই সিলিং ভাগ করা যায়।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": [
+        "arithmetic",
+        "ceiling_division"
+      ],
+      "skills": [
+        "variables",
+        "input_output"
+      ],
+      "prerequisites": [
+        "variables"
+      ],
+      "learning_objectives": [
+        "Compute exact integer ceiling division safely"
+      ],
+      "examples": [
+        {
+          "input": "25\n10\n",
+          "output": "3",
+          "explanation": "10 + 10 + 5 = 3 days"
+        },
+        {
+          "input": "20\n10\n",
+          "output": "2",
+          "explanation": "Exact 2 days"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "pages = int(input())\ndaily = int(input())\n# Print minimum days\n",
+          "reference_solution": "pages = int(input())\ndaily = int(input())\nprint((pages + daily - 1) // daily)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "remainder_day",
+          "input_data": "25\n10\n",
+          "expected_output": "3",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "exact_days",
+          "input_data": "20\n10\n",
+          "expected_output": "2",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "zero_pages",
+          "input_data": "0\n5\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "one_page",
+          "input_data": "1\n10\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "one_per_day",
+          "input_data": "7\n1\n",
+          "expected_output": "7",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "large_book",
+          "input_data": "1001\n100\n",
+          "expected_output": "11",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "initials-name-badge",
+      "title": "Student Name Initials Generator",
+      "statement_md": "## English\nGiven a student's full name on one line (one or more space-separated words), print the **uppercase initials** joined by dots (e.g., `rafiq ahmed` -> `R.A`).\n\n**Hints:** Split with `input().split()`, take `w[0].upper()` for each word, and join with `'.'`.\n\n---\n\n## বাংলা\nএক লাইনে শিক্ষার্থীর পূর্ণ নাম দেওয়া থাকবে। প্রতিটি শব্দের প্রথম অক্ষর বড় হাতের করে ডট (`.`) দিয়ে যুক্ত করে প্রিন্ট করো (যেমন `rafiq ahmed` -> `R.A`)।\n\n**ইঙ্গিত:** `input().split()` দিয়ে শব্দ আলাদা করে `w[0].upper()` নিয়ে `'.'.join(...)` করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": [
+        "strings",
+        "splitting"
+      ],
+      "skills": [
+        "variables",
+        "input_output"
+      ],
+      "prerequisites": [
+        "variables"
+      ],
+      "learning_objectives": [
+        "Split whitespace-separated words and format uppercase initials"
+      ],
+      "examples": [
+        {
+          "input": "rafiq ahmed\n",
+          "output": "R.A",
+          "explanation": "First letters R and A"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "name = input()\n# Print uppercase initials joined by '.'\n",
+          "reference_solution": "words = input().split()\nprint('.'.join(w[0].upper() for w in words))\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "two_words",
+          "input_data": "rafiq ahmed\n",
+          "expected_output": "R.A",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "three_words",
+          "input_data": "md hasan ali\n",
+          "expected_output": "M.H.A",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "single_word",
+          "input_data": "nusrat\n",
+          "expected_output": "N",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "extra_spaces",
+          "input_data": "  tanvir   islam  \n",
+          "expected_output": "T.I",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "already_upper",
+          "input_data": "A B C\n",
+          "expected_output": "A.B.C",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "four_words",
+          "input_data": "sadia afrin mim khan\n",
+          "expected_output": "S.A.M.K",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "phone-number-masker",
+      "title": "Privacy Phone Number Masker",
+      "statement_md": "## English\nGiven a phone number string of length `>= 4`, replace all digits except the **last 4 characters** with `*` and print the masked string.\n\n**Hints:** `'*' * (len(s) - 4) + s[-4:]`.\n\n---\n\n## বাংলা\nকমপক্ষে ৪ অক্ষরের একটি ফোন নম্বর দেওয়া থাকবে। **শেষ ৪টি অক্ষর** ছাড়া আগের সব অক্ষর `*` দিয়ে ঢেকে প্রিন্ট করো।\n\n**ইঙ্গিত:** `'*' * (len(s) - 4) + s[-4:]` ব্যবহার করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": [
+        "strings",
+        "slicing"
+      ],
+      "skills": [
+        "variables",
+        "indexing"
+      ],
+      "prerequisites": [
+        "variables"
+      ],
+      "learning_objectives": [
+        "Use negative string slicing and string repetition"
+      ],
+      "examples": [
+        {
+          "input": "01712345678\n",
+          "output": "*******5678",
+          "explanation": "First 7 masked, last 4 visible"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "phone = input().strip()\n# Print masked phone\n",
+          "reference_solution": "phone = input().strip()\nprint('*' * (len(phone) - 4) + phone[-4:])\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "bd_mobile",
+          "input_data": "01712345678\n",
+          "expected_output": "*******5678",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "exact_four",
+          "input_data": "1234\n",
+          "expected_output": "1234",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "five_digits",
+          "input_data": "98765\n",
+          "expected_output": "*8765",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "ten_digits",
+          "input_data": "0190000111\n",
+          "expected_output": "******0111",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "with_spaces_trim",
+          "input_data": "  01811223344  \n",
+          "expected_output": "*******3344",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "eight_digits",
+          "input_data": "55667788\n",
+          "expected_output": "****7788",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "rectangle-garden-fence",
+      "title": "School Garden Fence and Area",
+      "statement_md": "## English\nGiven integer `length` and `width` of a rectangular school garden on separate lines, print two integers separated by a space: `perimeter area`.\n\n**Hints:** Perimeter is `2 * (length + width)` and area is `length * width`.\n\n---\n\n## বাংলা\nএকটি আয়তাকার স্কুল বাগানের দৈর্ঘ্য `length` ও প্রস্থ `width` দুই লাইনে দেওয়া থাকবে। স্পেস দিয়ে `perimeter area` প্রিন্ট করো।\n\n**ইঙ্গিত:** পরিসীমা `2 * (length + width)` এবং ক্ষেত্রফল `length * width`।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": [
+        "arithmetic",
+        "geometry"
+      ],
+      "skills": [
+        "variables",
+        "input_output"
+      ],
+      "prerequisites": [
+        "programming_basics"
+      ],
+      "learning_objectives": [
+        "Compute perimeter and area from two integer dimensions"
+      ],
+      "examples": [
+        {
+          "input": "5\n3\n",
+          "output": "16 15",
+          "explanation": "2*(5+3)=16, 5*3=15"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "length = int(input())\nwidth = int(input())\n# Print: perimeter area\n",
+          "reference_solution": "length = int(input())\nwidth = int(input())\nprint(2 * (length + width), length * width)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "five_by_three",
+          "input_data": "5\n3\n",
+          "expected_output": "16 15",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "square_four",
+          "input_data": "4\n4\n",
+          "expected_output": "16 16",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "unit_one",
+          "input_data": "1\n1\n",
+          "expected_output": "4 1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "thin_strip",
+          "input_data": "20\n1\n",
+          "expected_output": "42 20",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "large_field",
+          "input_data": "100\n50\n",
+          "expected_output": "300 5000",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "seven_by_nine",
+          "input_data": "7\n9\n",
+          "expected_output": "32 63",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "swap-ends-word",
+      "title": "Swap First and Last Character",
+      "statement_md": "## English\nGiven a non-empty word on one line, swap its **first** and **last** characters and print the result. If the word has length `1`, print it unchanged.\n\n**Hints:** Check `len(w) <= 1`, otherwise `w[-1] + w[1:-1] + w[0]`.\n\n---\n\n## বাংলা\nএক লাইনে একটি শব্দ দেওয়া থাকবে। শব্দটির **প্রথম ও শেষ অক্ষর** অদলবদল করে প্রিন্ট করো। দৈর্ঘ্য `1` হলে যা আছে তাই প্রিন্ট করো।\n\n**ইঙ্গিত:** `len(w) <= 1` হলে `w`, নাহলে `w[-1] + w[1:-1] + w[0]`।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "strings",
+        "slicing"
+      ],
+      "skills": [
+        "indexing",
+        "conditions"
+      ],
+      "prerequisites": [
+        "variables"
+      ],
+      "learning_objectives": [
+        "Slice strings safely including single-character edge case"
+      ],
+      "examples": [
+        {
+          "input": "code\n",
+          "output": "eodc",
+          "explanation": "c and e swapped"
+        },
+        {
+          "input": "a\n",
+          "output": "a",
+          "explanation": "Single char stays a"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "word = input().strip()\n# Print word with first and last chars swapped\n",
+          "reference_solution": "word = input().strip()\nif len(word) <= 1:\n    print(word)\nelse:\n    print(word[-1] + word[1:-1] + word[0])\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "four_char",
+          "input_data": "code\n",
+          "expected_output": "eodc",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "single_char",
+          "input_data": "a\n",
+          "expected_output": "a",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "two_chars",
+          "input_data": "ab\n",
+          "expected_output": "ba",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "same_ends",
+          "input_data": "level\n",
+          "expected_output": "level",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "long_word",
+          "input_data": "bangladesh\n",
+          "expected_output": "hangladesb",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "three_chars",
+          "input_data": "cat\n",
+          "expected_output": "tac",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "snack-share-equal-split",
+      "title": "Tiffin Cost Split With Rounding",
+      "statement_md": "## English\nA group of `friends` (`>= 1`) splits a tiffin bill of `bill` taka (`>= 0`) equally. Each friend pays at least `bill // friends` taka, and the first `bill % friends` friends pay `1` extra taka so the exact bill is covered.\nPrint two integers: `max_share min_share`.\n\n**Hints:** If `bill % friends == 0`, both are `bill // friends`; otherwise `max_share` is `min_share + 1`.\n\n---\n\n## বাংলা\n`friends` জন বন্ধু (`>= 1`) মিলে `bill` টাকা (`>= 0`) টিফিন বিল ভাগ করে দেবে। বাকি টাকা থাকলে প্রথম কয়েকজন `1` টাকা বেশি দেবে।\nস্পেস দিয়ে `max_share min_share` প্রিন্ট করো।\n\n**ইঙ্গিত:** `bill % friends == 0` হলে দুটিই সমান, নাহলে `max_share = min_share + 1`।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "arithmetic",
+        "modulo"
+      ],
+      "skills": [
+        "variables",
+        "conditions"
+      ],
+      "prerequisites": [
+        "variables"
+      ],
+      "learning_objectives": [
+        "Reason about fair integer remainder distribution"
+      ],
+      "examples": [
+        {
+          "input": "100\n3\n",
+          "output": "34 33",
+          "explanation": "Shares are 34, 33, 33"
+        },
+        {
+          "input": "90\n3\n",
+          "output": "30 30",
+          "explanation": "Exact split 30, 30, 30"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "bill = int(input())\nfriends = int(input())\n# Print: max_share min_share\n",
+          "reference_solution": "bill = int(input())\nfriends = int(input())\nlow = bill // friends\nhigh = low + (1 if bill % friends else 0)\nprint(high, low)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "uneven_100_3",
+          "input_data": "100\n3\n",
+          "expected_output": "34 33",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "even_90_3",
+          "input_data": "90\n3\n",
+          "expected_output": "30 30",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "zero_bill",
+          "input_data": "0\n4\n",
+          "expected_output": "0 0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "one_friend",
+          "input_data": "75\n1\n",
+          "expected_output": "75 75",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "bill_less_than_friends",
+          "input_data": "2\n5\n",
+          "expected_output": "1 0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "large_uneven",
+          "input_data": "501\n10\n",
+          "expected_output": "51 50",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "digital-clock-add-minutes",
+      "title": "24-Hour Clock After Adding Minutes",
+      "statement_md": "## English\nGiven starting time `H M` (`0 <= H <= 23`, `0 <= M <= 59`) on line 1 and non-negative integer `add_min` on line 2, print the resulting 24-hour time formatted as `HH:MM` (zero-padded).\n\n**Hints:** Convert to total minutes `(H * 60 + M + add_min) % 1440`, then extract hours and minutes.\n\n---\n\n## বাংলা\nপ্রথম লাইনে শুরুর সময় `H M` (২৪ ঘণ্টার ঘড়ি) এবং দ্বিতীয় লাইনে `add_min` মিনিট দেওয়া থাকবে। যোগ করার পর সময় `HH:MM` (দুই অঙ্কে শূন্যসহ) প্রিন্ট করো।\n\n**ইঙ্গিত:** মোট মিনিট `(H * 60 + M + add_min) % 1440` বের করে ঘণ্টা ও মিনিট আলাদা করো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "modulo",
+        "formatting"
+      ],
+      "skills": [
+        "variables",
+        "input_output"
+      ],
+      "prerequisites": [
+        "variables"
+      ],
+      "learning_objectives": [
+        "Wrap 24-hour clock arithmetic across midnight using modulo 1440"
+      ],
+      "examples": [
+        {
+          "input": "23 45\n30\n",
+          "output": "00:15",
+          "explanation": "Wraps past midnight to 00:15"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "h, m = map(int, input().split())\nadd_min = int(input())\n# Print HH:MM\n",
+          "reference_solution": "h, m = map(int, input().split())\nadd_min = int(input())\ntotal = (h * 60 + m + add_min) % 1440\nprint(f'{total // 60:02d}:{total % 60:02d}')\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "wrap_midnight",
+          "input_data": "23 45\n30\n",
+          "expected_output": "00:15",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "same_day",
+          "input_data": "9 5\n50\n",
+          "expected_output": "09:55",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "add_zero",
+          "input_data": "0 0\n0\n",
+          "expected_output": "00:00",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "multi_day_wrap",
+          "input_data": "10 20\n2885\n",
+          "expected_output": "10:25",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "exact_midnight",
+          "input_data": "22 0\n120\n",
+          "expected_output": "00:00",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "single_digit_pad",
+          "input_data": "1 2\n3\n",
+          "expected_output": "01:05",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

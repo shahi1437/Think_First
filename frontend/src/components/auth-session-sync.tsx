@@ -3,12 +3,14 @@
 import { QueryClientContext } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useContext, useEffect, useRef } from "react";
+import { clearServiceWorkerRuntimeCache } from "@/components/pwa/pwa-provider";
 import {
   AUTH_LOGOUT_CHANNEL,
   AUTH_LOGOUT_STORAGE_KEY,
   clearClientAuthCaches,
 } from "@/lib/auth/auth-helpers";
 import { clearApiClientTokenCache } from "@/lib/api-client";
+import { clearOfflineStoreForLogout } from "@/lib/pwa/offline-store";
 import { PORTAL_LOGIN_PATHS } from "@/lib/auth/roles";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -41,6 +43,8 @@ export function AuthSessionSync({ activeRole }: AuthSessionSyncProps) {
       queryClient?.clear();
       clearApiClientTokenCache();
       clearClientAuthCaches();
+      clearServiceWorkerRuntimeCache();
+      void clearOfflineStoreForLogout();
       const target =
         reason === "expired" ? `${loginPath}?error=session_expired` : "/login";
       router.replace(target);

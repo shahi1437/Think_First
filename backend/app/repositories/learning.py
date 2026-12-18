@@ -522,6 +522,17 @@ class LearningRepository:
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
+    async def list_diagnostic_questions_by_ids(
+        self, question_ids: list[UUID]
+    ) -> dict[UUID, DiagnosticQuestion]:
+        """Batch-fetch public DiagnosticQuestion records without loading private answer keys."""
+        unique_ids = list(dict.fromkeys(question_ids))
+        if not unique_ids:
+            return {}
+        stmt = select(DiagnosticQuestion).where(DiagnosticQuestion.id.in_(unique_ids))
+        rows = (await self._session.execute(stmt)).scalars().all()
+        return {q.id: q for q in rows}
+
     async def list_student_diagnostic_sessions(
         self, *, student_id: UUID, limit: int = 10, language_slug: str | None = None
     ) -> list[DiagnosticSession]:

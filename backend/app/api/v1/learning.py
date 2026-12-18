@@ -150,7 +150,7 @@ async def get_student_dashboard_bundle(
         already_synced_evidence=True,
         preloaded_skill_graph=dashboard.skill_graph,
     )
-    dna_profile = await dna_service.compute_and_persist_profile(
+    dna_profile = await dna_service.get_profile_for_read(
         current_user,
         language_slug=dashboard.language_slug,
         track_status=dashboard.track_status,
@@ -162,6 +162,7 @@ async def get_student_dashboard_bundle(
         track_status=dashboard.track_status,
         skill_graph=dashboard.skill_graph,
         retention_overview=retention_overview,
+        include_history=False,
     )
     enrolled_classes = await course_service.list_student_courses(current_user)
     student_assignments = await assignment_service.list_student_assignments(
@@ -242,11 +243,15 @@ async def get_lesson_detail(
 )
 async def mark_lesson_reading_complete(
     lesson_id: UUID,
-    _payload: LessonReadingCompleteRequest,
+    payload: LessonReadingCompleteRequest,
     current_user: UserRecord = Depends(get_current_user),
     service: LessonsAndTracksService = Depends(get_lessons_and_tracks_service),
 ) -> LessonDetailView:
-    return await service.mark_reading_complete(user=current_user, lesson_id=lesson_id)
+    return await service.mark_reading_complete(
+        user=current_user,
+        lesson_id=lesson_id,
+        client_event_id=payload.client_event_id,
+    )
 
 
 @phase5_learning_router.post(

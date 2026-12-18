@@ -1,0 +1,937 @@
+{
+  "problems": [
+    {
+      "slug": "debug-early-return-search",
+      "title": "Debug: Find Target Index in List",
+      "statement_md": "## English\nWrite/fix `find_index(nums, target)` to return the **first 0-based index** of `target` in `nums`, or `-1` if not found.\nThe starter code returns `-1` inside the loop on the very first mismatch! Fix the `return -1` placement.\n\n**Hints:** Move `return -1` **outside** the `for` loop.\n\n---\n\n## বাংলা\n`find_index(nums, target)` ফাংশনটি তালিকায় `target`-এর প্রথম ইনডেক্স অথবা না থাকলে `-1` রিটার্ন করবে। স্টার্টার কোডে প্রথম অমিলেই `-1` রিটার্ন করে দেয়! এটি ঠিক করো।\n\n**ইঙ্গিত:** `return -1` লুপের **বাইরে** সরাও।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "debugging",
+      "topics": [
+        "functions",
+        "loops",
+        "debugging"
+      ],
+      "skills": [
+        "functions",
+        "debugging_basics"
+      ],
+      "prerequisites": [
+        "functions"
+      ],
+      "learning_objectives": [
+        "Avoid premature return inside a search loop"
+      ],
+      "examples": [
+        {
+          "input": "4 7 2 9\n2\n",
+          "output": "2",
+          "explanation": "2 is at index 2"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "def find_index(nums: list[int], target: int) -> int:\n    for i, val in enumerate(nums):\n        if val == target:\n            return i\n        else:\n            return -1\n    return -1\n\nnums = list(map(int, input().split()))\ntarget = int(input())\nprint(find_index(nums, target))\n",
+          "reference_solution": "def find_index(nums: list[int], target: int) -> int:\n    for i, val in enumerate(nums):\n        if val == target:\n            return i\n    return -1\n\nnums = list(map(int, input().split()))\ntarget = int(input())\nprint(find_index(nums, target))\n",
+          "buggy_starter_code": "def find_index(nums: list[int], target: int) -> int:\n    for i, val in enumerate(nums):\n        if val == target:\n            return i\n        else:\n            return -1\n    return -1\n\nnums = list(map(int, input().split()))\ntarget = int(input())\nprint(find_index(nums, target))\n",
+          "debugging_prompt": "Why does searching for 2 in [4, 7, 2, 9] return -1 immediately?",
+          "expected_bug_summary": "Returns -1 on the first non-matching element instead of waiting until the loop finishes.",
+          "expected_failure_category": "early_return_in_loop"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "found_middle",
+          "input_data": "4 7 2 9\n2\n",
+          "expected_output": "2",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "not_found",
+          "input_data": "4 7 2 9\n5\n",
+          "expected_output": "-1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "found_first",
+          "input_data": "4 7 2 9\n4\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "found_last",
+          "input_data": "4 7 2 9\n9\n",
+          "expected_output": "3",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "duplicate_returns_first",
+          "input_data": "1 3 3 3\n3\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "negative_target",
+          "input_data": "-5 -2 0\n-2\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "debug-string-int-concat",
+      "title": "Debug: Sum Two Input Numbers",
+      "statement_md": "## English\nGiven two integers on separate lines, print their numeric sum. The starter code concatenates them as strings (`'12' + '8' = '128'`)! Fix the type conversion.\n\n**Hints:** Convert both inputs with `int(...)`.\n\n---\n\n## বাংলা\nদুই লাইনে দুটি সংখ্যা দেওয়া থাকবে, তাদের যোগফল প্রিন্ট করতে হবে। স্টার্টার কোডে স্ট্রিং যোগ হয়ে `'12' + '8' = '128'` হচ্ছে! ঠিক করো।\n\n**ইঙ্গিত:** `int()` দিয়ে পূর্ণসংখ্যায় রূপান্তর করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "debugging",
+      "topics": [
+        "variables",
+        "types",
+        "debugging"
+      ],
+      "skills": [
+        "variables",
+        "debugging_basics"
+      ],
+      "prerequisites": [
+        "variables"
+      ],
+      "learning_objectives": [
+        "Fix string concatenation vs integer addition type bugs"
+      ],
+      "examples": [
+        {
+          "input": "12\n8\n",
+          "output": "20",
+          "explanation": "12 + 8 = 20, not 128"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "a = input()\nb = input()\nprint(a + b)\n",
+          "reference_solution": "a = int(input())\nb = int(input())\nprint(a + b)\n",
+          "buggy_starter_code": "a = input()\nb = input()\nprint(a + b)\n",
+          "debugging_prompt": "Why does 12 and 8 print 128 instead of 20?",
+          "expected_bug_summary": "input() returns strings, so + concatenates text instead of adding integers.",
+          "expected_failure_category": "string_concat_instead_of_int_add"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "positive_pair",
+          "input_data": "12\n8\n",
+          "expected_output": "20",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "negative_pair",
+          "input_data": "-5\n3\n",
+          "expected_output": "-2",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "zeros",
+          "input_data": "0\n0\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "large_ints",
+          "input_data": "1000\n2500\n",
+          "expected_output": "3500",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "both_neg",
+          "input_data": "-10\n-20\n",
+          "expected_output": "-30",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "single_digits",
+          "input_data": "4\n5\n",
+          "expected_output": "9",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "debug-off-by-one-slice",
+      "title": "Debug: Last Element IndexError",
+      "statement_md": "## English\nGiven space-separated integers on one line, print the **sum of the first and last elements** (if there is 1 element, print `2 * nums[0]`). The starter code crashes with `IndexError` because it accesses `nums[len(nums)]`! Fix it.\n\n**Hints:** The last valid index is `len(nums) - 1` (or `nums[-1]`).\n\n---\n\n## বাংলা\nএক লাইনে কয়েকটি সংখ্যা দেওয়া থাকবে। **প্রথম ও শেষ সংখ্যার যোগফল** প্রিন্ট করতে হবে। স্টার্টার কোড `nums[len(nums)]` অ্যাক্সেস করায় `IndexError` দেয়! ঠিক করো।\n\n**ইঙ্গিত:** শেষ ইনডেক্স হলো `len(nums) - 1` বা `nums[-1]`।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "debugging",
+      "topics": [
+        "indexing",
+        "debugging"
+      ],
+      "skills": [
+        "indexing",
+        "debugging_basics"
+      ],
+      "prerequisites": [
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Eliminate IndexError caused by 1-based vs 0-based list length"
+      ],
+      "examples": [
+        {
+          "input": "3 5 7\n",
+          "output": "10",
+          "explanation": "3 + 7 = 10"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "nums = list(map(int, input().split()))\nprint(nums[0] + nums[len(nums)])\n",
+          "reference_solution": "nums = list(map(int, input().split()))\nprint(nums[0] + nums[-1])\n",
+          "buggy_starter_code": "nums = list(map(int, input().split()))\nprint(nums[0] + nums[len(nums)])\n",
+          "debugging_prompt": "Why does nums[len(nums)] raise IndexError?",
+          "expected_bug_summary": "0-based lists have valid indices 0..len(nums)-1, so len(nums) is out of bounds.",
+          "expected_failure_category": "index_out_of_bounds"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "three_nums",
+          "input_data": "3 5 7\n",
+          "expected_output": "10",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "single_num",
+          "input_data": "6\n",
+          "expected_output": "12",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "negatives",
+          "input_data": "-4 2 -6\n",
+          "expected_output": "-10",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "two_nums",
+          "input_data": "10 20\n",
+          "expected_output": "30",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "zeros",
+          "input_data": "0 5 0\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "five_nums",
+          "input_data": "1 2 3 4 5\n",
+          "expected_output": "6",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "debug-zero-product-init",
+      "title": "Debug: Product of Non-Zero Numbers",
+      "statement_md": "## English\nGiven space-separated integers on one line (at least one non-zero), print the **product of all non-zero integers**. The starter code initializes `prod = 0`, so it always prints `0`! Fix it.\n\n**Hints:** The multiplicative identity is `1`, not `0`.\n\n---\n\n## বাংলা\nএক লাইনে কয়েকটি সংখ্যা দেওয়া থাকবে। সব অশূন্য সংখ্যার **গুণফল** প্রিন্ট করো। স্টার্টার কোডে `prod = 0` থাকায় সবসময় `0` প্রিন্ট হয়! ঠিক করো।\n\n**ইঙ্গিত:** গুণের শুরু `1` দিয়ে করতে হয়।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "debugging",
+      "topics": [
+        "loops",
+        "initialization",
+        "debugging"
+      ],
+      "skills": [
+        "loops",
+        "debugging_basics"
+      ],
+      "prerequisites": [
+        "loops"
+      ],
+      "learning_objectives": [
+        "Initialize product accumulators to 1 instead of 0"
+      ],
+      "examples": [
+        {
+          "input": "2 0 3 4\n",
+          "output": "24",
+          "explanation": "2 * 3 * 4 = 24"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "nums = list(map(int, input().split()))\nprod = 0\nfor x in nums:\n    if x != 0:\n        prod *= x\nprint(prod)\n",
+          "reference_solution": "nums = list(map(int, input().split()))\nprod = 1\nfor x in nums:\n    if x != 0:\n        prod *= x\nprint(prod)\n",
+          "buggy_starter_code": "nums = list(map(int, input().split()))\nprod = 0\nfor x in nums:\n    if x != 0:\n        prod *= x\nprint(prod)\n",
+          "debugging_prompt": "Why does prod always stay 0?",
+          "expected_bug_summary": "Multiplying by initial prod = 0 absorbs every factor into 0.",
+          "expected_failure_category": "wrong_accumulator_init"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "with_zero",
+          "input_data": "2 0 3 4\n",
+          "expected_output": "24",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "single_neg",
+          "input_data": "0 -5 0\n",
+          "expected_output": "-5",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "two_negs",
+          "input_data": "-2 -3 0\n",
+          "expected_output": "6",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "all_ones",
+          "input_data": "1 1 1\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "no_zeros",
+          "input_data": "3 5 2\n",
+          "expected_output": "30",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "three_negs",
+          "input_data": "-2 -2 -2\n",
+          "expected_output": "-8",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "debug-mutating-list-iteration",
+      "title": "Debug: Remove All Odd Numbers",
+      "statement_md": "## English\nGiven space-separated integers on one line, keep only the **even numbers** in order and print them space-separated (or `EMPTY` if none). The starter code calls `nums.remove(x)` while iterating over `nums`, skipping adjacent odd numbers! Fix it.\n\n**Hints:** Build a new list `[x for x in nums if x % 2 == 0]` instead of mutating during iteration.\n\n---\n\n## বাংলা\nএক লাইনে কয়েকটি সংখ্যা দেওয়া থাকবে। শুধু **জোড় সংখ্যাগুলো** রাখো (না থাকলে `EMPTY`)। স্টার্টার কোডে লুপের ভেতর `remove()` করায় পরের বিজোড় সংখ্যা বাদ পড়ে যায়! ঠিক করো।\n\n**ইঙ্গিত:** লুপে লিস্ট না বদলে নতুন লিস্ট বানাও।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "debugging",
+      "topics": [
+        "lists",
+        "loops",
+        "debugging"
+      ],
+      "skills": [
+        "indexing",
+        "debugging_basics"
+      ],
+      "prerequisites": [
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Avoid mutating a list while iterating over it"
+      ],
+      "examples": [
+        {
+          "input": "1 3 4 5 7 8\n",
+          "output": "4 8",
+          "explanation": "Only 4 and 8 are even"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "nums = list(map(int, input().split()))\nfor x in nums:\n    if x % 2 != 0:\n        nums.remove(x)\nprint(' '.join(map(str, nums)) if nums else 'EMPTY')\n",
+          "reference_solution": "nums = list(map(int, input().split()))\nevens = [x for x in nums if x % 2 == 0]\nprint(' '.join(map(str, evens)) if evens else 'EMPTY')\n",
+          "buggy_starter_code": "nums = list(map(int, input().split()))\nfor x in nums:\n    if x % 2 != 0:\n        nums.remove(x)\nprint(' '.join(map(str, nums)) if nums else 'EMPTY')\n",
+          "debugging_prompt": "Why do some odd numbers like 3 and 7 survive in [1, 3, 4, 5, 7, 8]?",
+          "expected_bug_summary": "Removing items from a list while iterating shifts indices and skips the next element.",
+          "expected_failure_category": "mutating_list_during_iteration"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "consecutive_odds",
+          "input_data": "1 3 4 5 7 8\n",
+          "expected_output": "4 8",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "all_odds",
+          "input_data": "1 3 5 7\n",
+          "expected_output": "EMPTY",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "all_evens",
+          "input_data": "2 4 6\n",
+          "expected_output": "2 4 6",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "zeros_and_neg_evens",
+          "input_data": "-3 -2 0 1 3\n",
+          "expected_output": "-2 0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "single_odd",
+          "input_data": "9\n",
+          "expected_output": "EMPTY",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "single_even",
+          "input_data": "0\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "debug-mutable-default-arg",
+      "title": "Debug: Independent Group Rosters",
+      "statement_md": "## English\nGiven `N` lines of `<group_name> <student_name>`, create separate lists per group using `add_member(name, roster=None)` and print each group's count in order of first appearance (`group: count`). The starter code uses `roster=[]` as a default argument, sharing one list across all groups! Fix it.\n\n**Hints:** Use `roster=None` and initialize `if roster is None: roster = []`.\n\n---\n\n## বাংলা\n`N` লাইনে `<group> <student>` দেওয়া থাকবে। প্রতিটি গ্রুপের সদস্য সংখ্যা `<group>: <count>` আকারে প্রিন্ট করতে হবে। স্টার্টার কোডে ডিফল্ট আর্গুমেন্ট `roster=[]` শেয়ার হয়ে যাচ্ছে! ঠিক করো।\n\n**ইঙ্গিত:** `roster=None` দিয়ে ভেতরে `roster = []` বানাও।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "debugging",
+      "topics": [
+        "functions",
+        "mutable_defaults",
+        "debugging"
+      ],
+      "skills": [
+        "functions",
+        "debugging_basics"
+      ],
+      "prerequisites": [
+        "functions"
+      ],
+      "learning_objectives": [
+        "Eliminate Python mutable default argument state leakage"
+      ],
+      "examples": [
+        {
+          "input": "3\nA Rafi\nB Lima\nA Sara\n",
+          "output": "A: 2\nB: 1",
+          "explanation": "Group A has 2, Group B has 1"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "def add_member(student: str, roster: list[str] = []) -> list[str]:\n    roster.append(student)\n    return roster\n\nn = int(input())\ngroups: dict[str, list[str]] = {}\nfor _ in range(n):\n    g, s = input().split()\n    if g not in groups:\n        groups[g] = add_member(s)\n    else:\n        add_member(s, groups[g])\nfor g, members in groups.items():\n    print(f'{g}: {len(members)}')\n",
+          "reference_solution": "def add_member(student: str, roster: list[str] | None = None) -> list[str]:\n    if roster is None:\n        roster = []\n    roster.append(student)\n    return roster\n\nn = int(input())\ngroups: dict[str, list[str]] = {}\nfor _ in range(n):\n    g, s = input().split()\n    if g not in groups:\n        groups[g] = add_member(s)\n    else:\n        add_member(s, groups[g])\nfor g, members in groups.items():\n    print(f'{g}: {len(members)}')\n",
+          "buggy_starter_code": "def add_member(student: str, roster: list[str] = []) -> list[str]:\n    roster.append(student)\n    return roster\n\nn = int(input())\ngroups: dict[str, list[str]] = {}\nfor _ in range(n):\n    g, s = input().split()\n    if g not in groups:\n        groups[g] = add_member(s)\n    else:\n        add_member(s, groups[g])\nfor g, members in groups.items():\n    print(f'{g}: {len(members)}')\n",
+          "debugging_prompt": "Why do Group A and Group B both report 3 members on the sample input?",
+          "expected_bug_summary": "Mutable default list [] is created once at function definition and shared across calls.",
+          "expected_failure_category": "mutable_default_argument"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "two_groups",
+          "input_data": "3\nA Rafi\nB Lima\nA Sara\n",
+          "expected_output": "A: 2\nB: 1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "three_groups",
+          "input_data": "4\nX a\nY b\nZ c\nY d\n",
+          "expected_output": "X: 1\nY: 2\nZ: 1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "single_group",
+          "input_data": "2\nG1 u1\nG1 u2\n",
+          "expected_output": "G1: 2",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "five_distinct",
+          "input_data": "5\nA 1\nB 2\nC 3\nD 4\nE 5\n",
+          "expected_output": "A: 1\nB: 1\nC: 1\nD: 1\nE: 1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "one_line",
+          "input_data": "1\nSolo Me\n",
+          "expected_output": "Solo: 1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "interleaved",
+          "input_data": "4\nRed a\nBlue b\nRed c\nBlue d\n",
+          "expected_output": "Red: 2\nBlue: 2",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "debug-case-sensitive-word-count",
+      "title": "Debug: Case-Insensitive Word Match",
+      "statement_md": "## English\nCount how many words on line 2 match the target word on line 1, **ignoring letter case**. The starter code compares raw strings without lowercasing. Fix it.\n\n**Hints:** Normalize both `target` and each word with `.lower()`.\n\n---\n\n## বাংলা\nপ্রথম লাইনের লক্ষ্য শব্দটি দ্বিতীয় লাইনের বাক্যে (বড়/ছোট হাতের অক্ষর নির্বিশেষে) কতবার আছে তা গুনো। স্টার্টার কোড কেস-সেন্সিটিভ তুলনা করছে! ঠিক করো।\n\n**ইঙ্গিত:** দুটোকেই `.lower()` করে তুলনা করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "debugging",
+      "topics": [
+        "strings",
+        "debugging"
+      ],
+      "skills": [
+        "loops",
+        "debugging_basics"
+      ],
+      "prerequisites": [
+        "loops"
+      ],
+      "learning_objectives": [
+        "Normalize string casing before equality checks"
+      ],
+      "examples": [
+        {
+          "input": "python\nPython is fun and PYTHON works\n",
+          "output": "2",
+          "explanation": "Matches Python and PYTHON"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "target = input().strip()\nwords = input().split()\nprint(sum(1 for w in words if w == target))\n",
+          "reference_solution": "target = input().strip().lower()\nwords = input().split()\nprint(sum(1 for w in words if w.lower() == target))\n",
+          "buggy_starter_code": "target = input().strip()\nwords = input().split()\nprint(sum(1 for w in words if w == target))\n",
+          "debugging_prompt": "Why does 'python' find 0 matches in 'Python is fun and PYTHON works'?",
+          "expected_bug_summary": "Direct == comparison is case-sensitive and misses 'Python' and 'PYTHON'.",
+          "expected_failure_category": "case_sensitive_comparison"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "mixed_case",
+          "input_data": "python\nPython is fun and PYTHON works\n",
+          "expected_output": "2",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "no_match",
+          "input_data": "java\nPython C++ Rust\n",
+          "expected_output": "0",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "upper_target",
+          "input_data": "CODE\ncode Code CODE coDe\n",
+          "expected_output": "4",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "partial_not_match",
+          "input_data": "cat\ncatalog cat CAT scatter\n",
+          "expected_output": "2",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "single_word",
+          "input_data": "Hi\nhi\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "all_exact",
+          "input_data": "a\na a a\n",
+          "expected_output": "3",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "debug-binary-search-infinite-loop",
+      "title": "Debug: Binary Search Mid Update",
+      "statement_md": "## English\nGiven a sorted ascending list of integers on line 1 and `target` on line 2, print the 0-based index of `target` (or `-1`). The starter code sets `lo = mid` instead of `lo = mid + 1` and `hi = mid - 1`, causing an infinite loop! Fix it.\n\n**Hints:** Always shrink bounds strictly past `mid`: `lo = mid + 1` and `hi = mid - 1`.\n\n---\n\n## বাংলা\nসাজানো তালিকায় বাইনারি সার্চ করে `target`-এর ইনডেক্স (বা `-1`) বের করতে হবে। স্টার্টার কোডে `lo = mid` লেখায় ইনফিনিট লুপে আটকে যায়! ঠিক করো।\n\n**ইঙ্গিত:** `lo = mid + 1` এবং `hi = mid - 1` ব্যবহার করো।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "debugging",
+      "topics": [
+        "binary_search",
+        "loops",
+        "debugging"
+      ],
+      "skills": [
+        "indexing",
+        "debugging_basics"
+      ],
+      "prerequisites": [
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Maintain strict loop termination invariants in binary search"
+      ],
+      "examples": [
+        {
+          "input": "1 3 5 7 9\n7\n",
+          "output": "3",
+          "explanation": "7 is at index 3"
+        },
+        {
+          "input": "1 3 5 7 9\n4\n",
+          "output": "-1",
+          "explanation": "4 is absent"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "arr = list(map(int, input().split()))\ntarget = int(input())\nlo, hi = 0, len(arr) - 1\nans = -1\nwhile lo <= hi:\n    mid = (lo + hi) // 2\n    if arr[mid] == target:\n        ans = mid\n        break\n    elif arr[mid] < target:\n        lo = mid\n    else:\n        hi = mid\nprint(ans)\n",
+          "reference_solution": "arr = list(map(int, input().split()))\ntarget = int(input())\nlo, hi = 0, len(arr) - 1\nans = -1\nwhile lo <= hi:\n    mid = (lo + hi) // 2\n    if arr[mid] == target:\n        ans = mid\n        break\n    elif arr[mid] < target:\n        lo = mid + 1\n    else:\n        hi = mid - 1\nprint(ans)\n",
+          "buggy_starter_code": "arr = list(map(int, input().split()))\ntarget = int(input())\nlo, hi = 0, len(arr) - 1\nans = -1\nwhile lo <= hi:\n    mid = (lo + hi) // 2\n    if arr[mid] == target:\n        ans = mid\n        break\n    elif arr[mid] < target:\n        lo = mid\n    else:\n        hi = mid\nprint(ans)\n",
+          "debugging_prompt": "Why does searching for a missing number like 4 time out forever?",
+          "expected_bug_summary": "Setting lo = mid or hi = mid fails to shrink the search window when hi - lo <= 1.",
+          "expected_failure_category": "binary_search_infinite_loop"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "found_7",
+          "input_data": "1 3 5 7 9\n7\n",
+          "expected_output": "3",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "missing_4",
+          "input_data": "1 3 5 7 9\n4\n",
+          "expected_output": "-1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "found_first",
+          "input_data": "2 4 6 8\n2\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "found_last",
+          "input_data": "2 4 6 8\n8\n",
+          "expected_output": "3",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "below_min",
+          "input_data": "10 20 30\n5\n",
+          "expected_output": "-1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "above_max",
+          "input_data": "10 20 30\n40\n",
+          "expected_output": "-1",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "debug-print-vs-return",
+      "title": "Debug: Function Returns None",
+      "statement_md": "## English\nFix `square_sum(a, b)` so it **returns** `a*a + b*b` instead of printing it and returning `None`. The caller prints `square_sum(a, b) * 2`.\n\n**Hints:** Replace `print(...)` inside `square_sum` with `return ...`.\n\n---\n\n## বাংলা\n`square_sum(a, b)` ফাংশনটি `a*a + b*b` **রিটার্ন** করবে। স্টার্টার কোডে `print` করায় `None * 2` হয়ে `TypeError` দিচ্ছে! ঠিক করো।\n\n**ইঙ্গিত:** ফাংশনের ভেতর `print`-এর বদলে `return` লেখো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "debugging",
+      "topics": [
+        "functions",
+        "return_values",
+        "debugging"
+      ],
+      "skills": [
+        "functions",
+        "debugging_basics"
+      ],
+      "prerequisites": [
+        "functions"
+      ],
+      "learning_objectives": [
+        "Distinguish return values from console print side effects"
+      ],
+      "examples": [
+        {
+          "input": "3 4\n",
+          "output": "50",
+          "explanation": "(9 + 16) * 2 = 50"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "def square_sum(a: int, b: int) -> int:\n    print(a * a + b * b)\n\na, b = map(int, input().split())\nprint(square_sum(a, b) * 2)\n",
+          "reference_solution": "def square_sum(a: int, b: int) -> int:\n    return a * a + b * b\n\na, b = map(int, input().split())\nprint(square_sum(a, b) * 2)\n",
+          "buggy_starter_code": "def square_sum(a: int, b: int) -> int:\n    print(a * a + b * b)\n\na, b = map(int, input().split())\nprint(square_sum(a, b) * 2)\n",
+          "debugging_prompt": "Why does square_sum(a, b) * 2 raise TypeError: unsupported operand type(s) for *: 'NoneType' and 'int'?",
+          "expected_bug_summary": "Function calls print() instead of returning the value, so it implicitly returns None.",
+          "expected_failure_category": "print_instead_of_return"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "three_four",
+          "input_data": "3 4\n",
+          "expected_output": "50",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "zero_five",
+          "input_data": "0 5\n",
+          "expected_output": "50",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "negatives",
+          "input_data": "-2 -3\n",
+          "expected_output": "26",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "zeros",
+          "input_data": "0 0\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "ones",
+          "input_data": "1 1\n",
+          "expected_output": "4",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "ten_two",
+          "input_data": "10 2\n",
+          "expected_output": "208",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "debug-shallow-copy-grid",
+      "title": "Debug: Independent 2D Grid Rows",
+      "statement_md": "## English\nCreate an `N x N` grid of zeros, set `grid[r][c] = 1` for a single given cell `r c`, and print the total number of `1`s in the entire grid (must always be `1`). The starter code creates the grid with `[[0] * n] * n`, which aliases every row so setting one cell modifies ALL rows! Fix it.\n\n**Hints:** Use `[[0] * n for _ in range(n)]`.\n\n---\n\n## বাংলা\nএকটি `N x N` শূন্য গ্রিডে শুধু `(r, c)` ঘরে `1` বসিয়ে পুরো গ্রিডে মোট `1`-এর সংখ্যা প্রিন্ট করতে হবে। স্টার্টার কোডে `[[0] * n] * n` লেখায় সব সারি একসাথে বদলে যাচ্ছে! ঠিক করো।\n\n**ইঙ্গিত:** `[[0] * n for _ in range(n)]` ব্যবহার করো।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "debugging",
+      "topics": [
+        "lists",
+        "aliasing",
+        "debugging"
+      ],
+      "skills": [
+        "indexing",
+        "debugging_basics"
+      ],
+      "prerequisites": [
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Avoid list-multiplication row aliasing in 2D arrays"
+      ],
+      "examples": [
+        {
+          "input": "3 1 2\n",
+          "output": "1",
+          "explanation": "Only cell (1, 2) should be 1"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "n, r, c = map(int, input().split())\ngrid = [[0] * n] * n\ngrid[r][c] = 1\nprint(sum(sum(row) for row in grid))\n",
+          "reference_solution": "n, r, c = map(int, input().split())\ngrid = [[0] * n for _ in range(n)]\ngrid[r][c] = 1\nprint(sum(sum(row) for row in grid))\n",
+          "buggy_starter_code": "n, r, c = map(int, input().split())\ngrid = [[0] * n] * n\ngrid[r][c] = 1\nprint(sum(sum(row) for row in grid))\n",
+          "debugging_prompt": "Why does setting grid[1][2] = 1 produce 3 ones instead of 1?",
+          "expected_bug_summary": "[[0] * n] * n creates n references to the same inner row list.",
+          "expected_failure_category": "shallow_row_aliasing"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "grid_3",
+          "input_data": "3 1 2\n",
+          "expected_output": "1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "grid_5",
+          "input_data": "5 0 0\n",
+          "expected_output": "1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "grid_1",
+          "input_data": "1 0 0\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "grid_4_corner",
+          "input_data": "4 3 3\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "grid_2",
+          "input_data": "2 1 0\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "grid_10",
+          "input_data": "10 5 5\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

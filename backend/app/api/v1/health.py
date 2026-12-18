@@ -10,9 +10,11 @@ meta_router = APIRouter(tags=["Meta"])
 
 @health_router.get("/health/live", response_model=HealthLiveResponse)
 async def health_live(
+    response: Response,
     settings: Settings = Depends(get_settings),
 ) -> HealthLiveResponse:
     """Process liveness endpoint."""
+    response.headers["Cache-Control"] = "no-store"
     return HealthLiveResponse(
         status="ok",
         service=settings.app_name,
@@ -36,6 +38,7 @@ async def health_ready(
     db_manager: DatabaseManager = Depends(get_db_manager),
 ) -> HealthReadyResponse:
     """Readiness endpoint verifying real PostgreSQL connectivity."""
+    response.headers["Cache-Control"] = "no-store"
     db_ok = await db_manager.check_health()
     if not db_ok:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE

@@ -1,21 +1,31 @@
+import asyncio
 import ipaddress
 import re
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 import structlog
 from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.health import health_router
+from app.api.v1.profiles import process_pending_profile_avatar_cleanup_batch
 from app.api.v1.router import api_v1_router
 from app.core.config import IPNetwork, Settings, get_settings
-from app.core.database import get_db_manager
-from app.core.errors import register_exception_handlers
+from app.core.database import (
+    begin_request_sql_metrics,
+    end_request_sql_metrics,
+    get_db_manager,
+)
+from app.core.errors import AppError, register_exception_handlers
+from app.core.http_client import close_shared_http_client, init_shared_http_client
 from app.core.logging import configure_logging, get_logger
+from app.core.monitoring import init_error_reporting
 from app.core.rate_limit import InMemorySlidingWindowRateLimiter
 from app.schemas.common import ErrorResponse
 from app.services.execution.cloud_worker import (
@@ -34,6 +44,23 @@ _MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 logger = get_logger(__name__)
 
 
+async def _run_profile_avatar_cleanup_worker(settings: Settings) -> None:
+    while True:
+        try:
+            await process_pending_profile_avatar_cleanup_batch(settings)
+        except (SQLAlchemyError, TimeoutError) as exc:
+            logger.error(
+                "profile_avatar_cleanup_worker_database_failure",
+                error_type=type(exc).__name__,
+            )
+        except AppError as exc:
+            logger.warning(
+                "profile_avatar_cleanup_worker_unavailable",
+                error_code=exc.code,
+            )
+        await asyncio.sleep(60)
+
+
 def _apply_security_headers(response: Response, *, path: str, is_production: bool = False) -> None:
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
@@ -48,6 +75,9 @@ def _apply_security_headers(response: Response, *, path: str, is_production: boo
         )
     if path.startswith("/api/"):
         response.headers.setdefault("Cache-Control", "no-store")
+        response.headers.setdefault(
+            "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"
+        )
 
 
 def _parse_ip(raw: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
@@ -114,11 +144,18 @@ def _extract_client_ip(
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = getattr(app.state, "settings", None) or get_settings()
+    app.state.http_client = await init_shared_http_client()
     embedded_worker: EmbeddedExecutionWorker | None = None
     cloud_consumer: CloudExecutionConsumer | None = None
+    profile_avatar_cleanup_task: asyncio.Task[None] | None = None
     if settings.app_env != "test":
         embedded_worker = start_embedded_worker_if_enabled(settings=settings)
         cloud_consumer = start_cloud_consumer_if_configured(settings=settings)
+        if settings.supabase_url and settings.supabase_service_role_key:
+            profile_avatar_cleanup_task = asyncio.create_task(
+                _run_profile_avatar_cleanup_worker(settings),
+                name="profile-avatar-cleanup",
+            )
     prod_issues = settings.validate_production_readiness()
     if prod_issues:
         logger.warning("production_config_warnings", warnings=prod_issues)
@@ -129,14 +166,20 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         environment=settings.app_env,
         embedded_worker_active=embedded_worker is not None,
         cloud_consumer_active=cloud_consumer is not None,
+        profile_avatar_cleanup_active=profile_avatar_cleanup_task is not None,
     )
     try:
         yield
     finally:
+        if profile_avatar_cleanup_task is not None:
+            profile_avatar_cleanup_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await profile_avatar_cleanup_task
         if cloud_consumer is not None:
             await stop_cloud_consumer(cloud_consumer)
         if embedded_worker is not None:
             await stop_embedded_worker(embedded_worker)
+        await close_shared_http_client()
         await get_db_manager().dispose()
         logger.info("application_shutdown")
 
@@ -145,6 +188,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """Construct and configure the FastAPI application instance."""
     resolved_settings = settings or get_settings()
     configure_logging(resolved_settings.log_level)
+    init_error_reporting(resolved_settings)
 
     app = FastAPI(
         title=resolved_settings.app_name,
@@ -182,22 +226,37 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         content_length_raw = request.headers.get("Content-Length")
         if content_length_raw is not None:
             try:
-                if int(content_length_raw) > max_bytes:
-                    payload = ErrorResponse(
-                        code="PAYLOAD_TOO_LARGE",
-                        message="Request body exceeds maximum allowed size.",
-                        details={"max_bytes": max_bytes},
-                        request_id=request_id,
-                    )
-                    resp = JSONResponse(
-                        status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-                        content=payload.model_dump(),
-                    )
-                    resp.headers["X-Request-ID"] = request_id
-                    _apply_security_headers(resp, path=path, is_production=is_prod)
-                    return resp
+                content_length = int(content_length_raw.strip())
             except ValueError:
-                pass
+                content_length = -1
+            if content_length < 0:
+                payload = ErrorResponse(
+                    code="INVALID_CONTENT_LENGTH",
+                    message="Invalid Content-Length header.",
+                    details={},
+                    request_id=request_id,
+                )
+                resp = JSONResponse(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    content=payload.model_dump(),
+                )
+                resp.headers["X-Request-ID"] = request_id
+                _apply_security_headers(resp, path=path, is_production=is_prod)
+                return resp
+            if content_length > max_bytes:
+                payload = ErrorResponse(
+                    code="PAYLOAD_TOO_LARGE",
+                    message="Request body exceeds maximum allowed size.",
+                    details={"max_bytes": max_bytes},
+                    request_id=request_id,
+                )
+                resp = JSONResponse(
+                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                    content=payload.model_dump(),
+                )
+                resp.headers["X-Request-ID"] = request_id
+                _apply_security_headers(resp, path=path, is_production=is_prod)
+                return resp
         elif request.method in _MUTATING_METHODS:
             # Enforce body-size limit even for Transfer-Encoding: chunked payloads (CR-38).
             received = 0
@@ -226,15 +285,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             (request.method in _MUTATING_METHODS and path.startswith("/api/v1/"))
             or (
                 request.method == "GET"
-                and normalized_path == "/api/v1/users/teacher-invitations/inspect"
+                and normalized_path
+                in {
+                    "/api/v1/users/teacher-invitations/inspect",
+                    "/api/v1/users/me/profile/avatar",
+                }
             )
         )
-        if should_rate_limit:
+        if should_rate_limit or normalized_path == "/api/v1/demo/run":
             client_ip = _extract_client_ip(
                 request,
                 settings=resolved_settings,
                 trusted_networks=trusted_proxy_networks,
             )
+            request.state.client_ip = client_ip
+        if should_rate_limit:
             if normalized_path == "/api/v1/student/classes/join":
                 decision = join_limiter.check(
                     f"join:{client_ip}",
@@ -279,10 +344,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 return resp
 
         start = time.perf_counter()
-        response = await call_next(request)
+        sql_metrics, sql_token = begin_request_sql_metrics()
+        try:
+            response = await call_next(request)
+        finally:
+            end_request_sql_metrics(sql_token)
         duration_ms = round((time.perf_counter() - start) * 1000, 2)
+        db_ms = round(sql_metrics.db_ms, 2)
+        sql_queries = sql_metrics.query_count
 
         response.headers["X-Request-ID"] = request_id
+        response.headers["Server-Timing"] = (
+            f'app;dur={duration_ms}, db;dur={db_ms};desc="q={sql_queries}"'
+        )
         _apply_security_headers(response, path=path, is_production=is_prod)
         logger.info(
             "http_request",
@@ -290,6 +364,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             path=path,
             status_code=response.status_code,
             duration_ms=duration_ms,
+            db_ms=db_ms,
+            sql_queries=sql_queries,
         )
         if duration_ms >= resolved_settings.slow_request_threshold_ms:
             logger.warning(
@@ -301,15 +377,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         return response
 
-    # Register CORSMiddleware AFTER request_context_middleware so Starlette runs it
-    # outermost and early 413/429 responses include valid CORS headers (CR-38).
+    # Compress JSON payloads >= 1 KiB while keeping CORSMiddleware outermost so
+    # preflight and early 400/413/429 responses always carry valid CORS headers.
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=resolved_settings.cors_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
-        expose_headers=["X-Request-ID", "Retry-After"],
+        expose_headers=["X-Request-ID", "Retry-After", "Server-Timing"],
     )
 
     register_exception_handlers(app)

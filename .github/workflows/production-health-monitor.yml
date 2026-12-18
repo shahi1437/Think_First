@@ -1,0 +1,58 @@
+name: Production Health & Uptime Monitor
+
+on:
+  schedule:
+    # Free synthetic production check every 30 minutes
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-health-check:
+    name: Verify Live Production Frontend & Backend Health
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check Render Backend Liveness & Readiness
+        run: |
+          set -euo pipefail
+          # Allow up to 60s for Render free-tier cold start
+          LIVE_CODE=$(curl -sS -o /tmp/live.json -w "%{http_code}" --max-time 60 \
+            https://codementor-ai-backend-6sbr.onrender.com/health/live)
+          echo "GET /health/live -> HTTP $LIVE_CODE"
+          test "$LIVE_CODE" -eq 200
+
+          READY_HEADERS=$(mktemp)
+          READY_CODE=$(curl -sS -D "$READY_HEADERS" -o /tmp/ready.json -w "%{http_code}" --max-time 60 \
+            https://codementor-ai-backend-6sbr.onrender.com/health/ready)
+          echo "GET /health/ready -> HTTP $READY_CODE"
+          cat /tmp/ready.json
+          test "$READY_CODE" -eq 200
+          grep -q '"database":"ok"' /tmp/ready.json
+          grep -qi '^server-timing:' "$READY_HEADERS"
+
+      - name: Check Vercel Frontend, Strict CSP, Manifest & Service Worker
+        run: |
+          set -euo pipefail
+          HOME_HEADERS=$(mktemp)
+          HOME_CODE=$(curl -sS -D "$HOME_HEADERS" -o /dev/null -w "%{http_code}" --max-time 30 \
+            https://think-first-pi.vercel.app/)
+          echo "GET / -> HTTP $HOME_CODE"
+          test "$HOME_CODE" -eq 200
+          grep -qi '^content-security-policy:' "$HOME_HEADERS"
+          if grep -qi "unsafe-eval" "$HOME_HEADERS"; then
+            echo "ERROR: unsafe-eval detected in production CSP!"
+            exit 1
+          fi
+
+          MANIFEST_CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 20 \
+            https://think-first-pi.vercel.app/manifest.webmanifest)
+          echo "GET /manifest.webmanifest -> HTTP $MANIFEST_CODE"
+          test "$MANIFEST_CODE" -eq 200
+
+          SW_CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 20 \
+            https://think-first-pi.vercel.app/sw.js)
+          echo "GET /sw.js -> HTTP $SW_CODE"
+          test "$SW_CODE" -eq 200

@@ -304,4 +304,116 @@ describe("CodingWorkspace", () => {
     });
     expect(screen.getByRole("button", { name: /Run Code/i })).not.toBeDisabled();
   });
+
+  it("displays Cloud Runner Online copy and preserves student draft on cloud unavailability", async () => {
+    const queuedCloudSub: SubmissionResponse = {
+      id: "22222222-2222-2222-2222-222222222222",
+      problem_id: debugProblem.problem_id,
+      problem_version_id: debugProblem.version_id,
+      language_slug: "python",
+      submission_kind: "run",
+      source_code: "print(42)",
+      prediction_text: null,
+      explanation_text: null,
+      status: "queued",
+      verdict: "pending",
+      passed_tests: 0,
+      total_tests: 1,
+      runtime_ms: null,
+      memory_kb: null,
+      execution_provider: "onlinecompiler",
+      execution_evidence: {},
+      results: [],
+      created_at: new Date().toISOString(),
+    };
+    const completedCloudSub: SubmissionResponse = {
+      ...queuedCloudSub,
+      status: "completed",
+      verdict: "accepted",
+      passed_tests: 1,
+      results: [
+        {
+          ordinal: 1,
+          name: "Small positive range",
+          is_hidden: false,
+          verdict: "accepted",
+          input_data: "3 5",
+          expected_output: "12",
+          stdout: "12\n",
+          stderr: null,
+          compile_output: null,
+          runtime_ms: 35,
+          memory_kb: 16200,
+        },
+      ],
+    };
+
+    const cloudStatus: ExecutionAvailability = {
+      mode: "cloud_onlinecompiler",
+      available: true,
+      worker_online: false,
+      active_workers: 0,
+      queue_depth: 0,
+      last_heartbeat_at: null,
+      primary_provider: "onlinecompiler",
+      cloud_available: true,
+      cloud_readiness_state: "healthy",
+      cloud_quota_remaining: 99973,
+      cloud_monthly_limit: 100000,
+      pc_independent: true,
+      message: "Cloud code execution (OnlineCompiler.io) is verified healthy.",
+    };
+
+    const executeSpy = vi.fn().mockResolvedValueOnce(queuedCloudSub);
+    const pollSpy = vi.fn().mockResolvedValueOnce(completedCloudSub);
+
+    render(
+      <CodingWorkspace
+        accessToken="token-123"
+        problem={debugProblem}
+        initialSubmissions={[]}
+        initialRevisions={[]}
+        initialExecutionStatus={cloudStatus}
+        usePlainEditor
+        onExecuteCode={executeSpy}
+        onPollSubmission={pollSpy}
+      />,
+    );
+
+    expect(screen.getByText("Cloud Runner Online")).toBeInTheDocument();
+
+    const editor = screen.getByRole("textbox", { name: /^Code editor$/i });
+    fireEvent.change(editor, { target: { value: "print(42) # student draft" } });
+    fireEvent.click(screen.getByRole("button", { name: /Run Code/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Queued for OnlineCompiler Cloud")).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByText(/Queued for local Judge0 runner/i),
+    ).not.toBeInTheDocument();
+
+    await waitFor(
+      () => {
+        expect(screen.getByText("Completed")).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
+
+    // Ensure student draft is preserved intact if a subsequent infrastructure error occurs
+    executeSpy.mockRejectedValueOnce(
+      new ApiClientError(
+        "Cloud execution provider is temporarily rate-limited.",
+        429,
+        "EXECUTION_RATE_LIMITED",
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Run Code/i }));
+    await waitFor(() => {
+      expect(
+        screen.getByText(/temporarily rate-limited/i),
+      ).toBeInTheDocument();
+    });
+    expect(editor).toHaveValue("print(42) # student draft");
+  });
 });

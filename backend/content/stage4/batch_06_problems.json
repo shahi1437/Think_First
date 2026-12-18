@@ -1,0 +1,893 @@
+{
+  "problems": [
+    {
+      "slug": "second-highest-distinct-score",
+      "title": "Runner-Up Distinct Score",
+      "statement_md": "## English\nGiven space-separated integer scores on one line, print the **second highest distinct** score, or `NONE` if all scores are identical.\n\n**Hints:** Deduplicate with `sorted(set(nums), reverse=True)` and check `len >= 2`.\n\n---\n\n## বাংলা\nএক লাইনে কয়েকটি নম্বর দেওয়া থাকবে। **দ্বিতীয় সর্বোচ্চ স্বতন্ত্র (distinct)** নম্বরটি প্রিন্ট করো; সব নম্বর সমান হলে `NONE` প্রিন্ট করো।\n\n**ইঙ্গিত:** `sorted(set(nums), reverse=True)` করে দৈর্ঘ্য `>= 2` কি না দেখো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "lists",
+        "sets",
+        "sorting"
+      ],
+      "skills": [
+        "indexing",
+        "loops"
+      ],
+      "prerequisites": [
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Deduplicate before selecting rank-order values"
+      ],
+      "examples": [
+        {
+          "input": "10 20 20 15\n",
+          "output": "15",
+          "explanation": "Distinct sorted: 20, 15, 10 -> 15"
+        },
+        {
+          "input": "5 5 5\n",
+          "output": "NONE",
+          "explanation": "Only one distinct value"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "nums = list(map(int, input().split()))\n# Print second highest distinct score or NONE\n",
+          "reference_solution": "vals = sorted(set(map(int, input().split())), reverse=True)\nprint(vals[1] if len(vals) >= 2 else 'NONE')\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "duplicate_top",
+          "input_data": "10 20 20 15\n",
+          "expected_output": "15",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "all_equal",
+          "input_data": "5 5 5\n",
+          "expected_output": "NONE",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "negatives",
+          "input_data": "-5 -1 -10 -1\n",
+          "expected_output": "-5",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "two_distinct",
+          "input_data": "3 9\n",
+          "expected_output": "3",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "single_item",
+          "input_data": "42\n",
+          "expected_output": "NONE",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "many_scores",
+          "input_data": "100 90 80 100 95 95\n",
+          "expected_output": "95",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "rotate-list-right-by-k",
+      "title": "Circular Shift Playlist Right by K",
+      "statement_md": "## English\nGiven space-separated song IDs on line 1 and non-negative integer `K` on line 2, rotate the list **to the right by `K` steps** and print space-separated.\n\n**Hints:** Reduce `K = K % len(items)` first so large `K` works cleanly.\n\n---\n\n## বাংলা\nপ্রথম লাইনে গানের ID তালিকা এবং দ্বিতীয় লাইনে `K` দেওয়া থাকবে। তালিকাটি **ডানদিকে `K` ঘর ঘুরিয়ে** স্পেস দিয়ে প্রিন্ট করো।\n\n**ইঙ্গিত:** আগে `K = K % len(items)` বের করে নাও।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "lists",
+        "slicing",
+        "modulo"
+      ],
+      "skills": [
+        "indexing"
+      ],
+      "prerequisites": [
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Rotate lists safely when K exceeds list length"
+      ],
+      "examples": [
+        {
+          "input": "1 2 3 4 5\n2\n",
+          "output": "4 5 1 2 3",
+          "explanation": "Shifted right by 2"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "items = input().split()\nk = int(input())\n# Print rotated list\n",
+          "reference_solution": "items = input().split()\nk = int(input()) % len(items)\nres = items[-k:] + items[:-k] if k else items\nprint(' '.join(res))\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "shift_2",
+          "input_data": "1 2 3 4 5\n2\n",
+          "expected_output": "4 5 1 2 3",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "shift_zero",
+          "input_data": "1 2 3\n0\n",
+          "expected_output": "1 2 3",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "shift_over_len",
+          "input_data": "10 20 30\n7\n",
+          "expected_output": "30 10 20",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "shift_exact_len",
+          "input_data": "a b c d\n4\n",
+          "expected_output": "a b c d",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "single_elem",
+          "input_data": "99\n5\n",
+          "expected_output": "99",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "shift_by_1",
+          "input_data": "1 2 3 4\n1\n",
+          "expected_output": "4 1 2 3",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "remove-adjacent-duplicates",
+      "title": "Collapse Consecutive Duplicate Logs",
+      "statement_md": "## English\nGiven space-separated tokens on one line, remove **only consecutive duplicates** (keeping the first occurrence of each run) and print the remaining tokens separated by spaces.\n\n**Hints:** Compare each token with `result[-1]`.\n\n---\n\n## বাংলা\nএক লাইনে কয়েকটি শব্দ দেওয়া থাকবে। শুধু **পাশাপাশি থাকা ডুপ্লিকেট** বাদ দিয়ে বাকিগুলো স্পেস দিয়ে প্রিন্ট করো।\n\n**ইঙ্গিত:** প্রতিটি শব্দ `result[-1]`-এর সাথে তুলনা করো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "lists",
+        "deduplication"
+      ],
+      "skills": [
+        "indexing",
+        "loops"
+      ],
+      "prerequisites": [
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Collapse adjacent duplicates while preserving later non-adjacent repeats"
+      ],
+      "examples": [
+        {
+          "input": "a a b b b a c c\n",
+          "output": "a b a c",
+          "explanation": "Only adjacent duplicates removed"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "tokens = input().split()\n# Print tokens with adjacent duplicates collapsed\n",
+          "reference_solution": "tokens = input().split()\nres = []\nfor t in tokens:\n    if not res or res[-1] != t:\n        res.append(t)\nprint(' '.join(res))\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "reappearing_token",
+          "input_data": "a a b b b a c c\n",
+          "expected_output": "a b a c",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "all_same",
+          "input_data": "x x x x\n",
+          "expected_output": "x",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "no_duplicates",
+          "input_data": "1 2 3 4\n",
+          "expected_output": "1 2 3 4",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "single_token",
+          "input_data": "hi\n",
+          "expected_output": "hi",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "alternating",
+          "input_data": "on off on off\n",
+          "expected_output": "on off on off",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "pairs",
+          "input_data": "p p q q p p\n",
+          "expected_output": "p q p",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "prefix-sum-range-queries",
+      "title": "Fast Prefix-Sum Range Queries",
+      "statement_md": "## English\nGiven space-separated integers `arr` on line 1, integer `Q` on line 2, and `Q` lines of 0-based inclusive ranges `L R`, print the sum of `arr[L..R]` for each query.\n\n**Hints:** Build `pref[i+1] = pref[i] + arr[i]`; then sum of `[L..R]` is `pref[R + 1] - pref[L]`.\n\n---\n\n## বাংলা\nপ্রথম লাইনে সংখ্যা তালিকা `arr`, দ্বিতীয় লাইনে `Q`, এবং পরের `Q` লাইনে `L R` (0-based inclusive) দেওয়া থাকবে। প্রতিটির জন্য `arr[L..R]`-এর যোগফল প্রিন্ট করো।\n\n**ইঙ্গিত:** প্রিফিক্স সাম অ্যারে `pref` বানিয়ে `pref[R + 1] - pref[L]` ব্যবহার করো।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": [
+        "lists",
+        "prefix_sum"
+      ],
+      "skills": [
+        "indexing",
+        "loops"
+      ],
+      "prerequisites": [
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Precompute prefix sums for O(1) inclusive range queries"
+      ],
+      "examples": [
+        {
+          "input": "2 4 6 8\n2\n0 2\n1 3\n",
+          "output": "12\n18",
+          "explanation": "2+4+6=12 and 4+6+8=18"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "arr = list(map(int, input().split()))\nq = int(input())\n# Answer each L R query\n",
+          "reference_solution": "arr = list(map(int, input().split()))\npref = [0]\nfor x in arr:\n    pref.append(pref[-1] + x)\nq = int(input())\nfor _ in range(q):\n    l, r = map(int, input().split())\n    print(pref[r + 1] - pref[l])\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "two_queries",
+          "input_data": "2 4 6 8\n2\n0 2\n1 3\n",
+          "expected_output": "12\n18",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "single_elem_query",
+          "input_data": "5 -3 7\n2\n1 1\n0 2\n",
+          "expected_output": "-3\n9",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "all_negative",
+          "input_data": "-1 -2 -3 -4\n2\n0 3\n2 3\n",
+          "expected_output": "-10\n-7",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "single_item_arr",
+          "input_data": "100\n1\n0 0\n",
+          "expected_output": "100",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "zeros",
+          "input_data": "0 0 5 0\n2\n0 1\n0 3\n",
+          "expected_output": "0\n5",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "four_queries",
+          "input_data": "1 2 3 4 5\n4\n0 0\n0 4\n2 4\n1 2\n",
+          "expected_output": "1\n15\n12\n5",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "count-local-peaks",
+      "title": "Hilltop Sensor Local Peaks",
+      "statement_md": "## English\nGiven space-separated elevation integers on one line, count how many elements are **strictly greater than both their left and right neighbors** (first and last elements cannot be local peaks).\n\n**Hints:** Loop `i` from `1` to `len(a) - 2` and check `a[i] > a[i-1] and a[i] > a[i+1]`.\n\n---\n\n## বাংলা\nএক লাইনে উচ্চতার সংখ্যা দেওয়া থাকবে। কতটি উপাদান **তার বাম ও ডান উভয় প্রতিবেশীর চেয়ে বড়** তা গুনো (প্রথম ও শেষ উপাদান ধরা যাবে না)।\n\n**ইঙ্গিত:** `1` থেকে `len(a) - 2` পর্যন্ত লুপ চালাও।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "lists",
+        "neighbors",
+        "indexing"
+      ],
+      "skills": [
+        "indexing",
+        "loops"
+      ],
+      "prerequisites": [
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Avoid IndexError at list boundaries when comparing neighbors"
+      ],
+      "examples": [
+        {
+          "input": "1 5 2 8 8 3 9 4\n",
+          "output": "2",
+          "explanation": "Peaks at 5 and 9 (8==8 is not strict)"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "a = list(map(int, input().split()))\n# Print count of strict local peaks\n",
+          "reference_solution": "a = list(map(int, input().split()))\ncnt = 0\nfor i in range(1, len(a) - 1):\n    if a[i] > a[i - 1] and a[i] > a[i + 1]:\n        cnt += 1\nprint(cnt)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "mixed_with_plateau",
+          "input_data": "1 5 2 8 8 3 9 4\n",
+          "expected_output": "2",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "short_list",
+          "input_data": "10 20\n",
+          "expected_output": "0",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "single_item",
+          "input_data": "5\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "zigzag",
+          "input_data": "1 3 2 4 1 5 0\n",
+          "expected_output": "3",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "strictly_increasing",
+          "input_data": "1 2 3 4 5\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "negative_peaks",
+          "input_data": "-10 -2 -5 -1 -8\n",
+          "expected_output": "2",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "merge-two-sorted-rolls",
+      "title": "Merge Two Sorted Roll Lists",
+      "statement_md": "## English\nGiven two sorted ascending lists of integers on line 1 and line 2 (either line may be empty), merge them into one sorted ascending list and print space-separated.\n\n**Hints:** Use two indices `i` and `j`, advancing whichever element is smaller.\n\n---\n\n## বাংলা\nদুই লাইনে দুটি ছোট থেকে বড় সাজানো সংখ্যার তালিকা দেওয়া থাকবে। দুটিকে মিলিয়ে একটি সাজানো তালিকা স্পেস দিয়ে প্রিন্ট করো।\n\n**ইঙ্গিত:** দুটি ইনডেক্স `i` ও `j` দিয়ে ছোট সংখ্যাটি আগে নাও।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "lists",
+        "two_pointers",
+        "sorting"
+      ],
+      "skills": [
+        "indexing",
+        "loops"
+      ],
+      "prerequisites": [
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Merge two sorted lists cleanly including empty-list cases"
+      ],
+      "examples": [
+        {
+          "input": "1 4 7\n2 4 9\n",
+          "output": "1 2 4 4 7 9",
+          "explanation": "Merged in ascending order"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "a = list(map(int, input().split()))\nb = list(map(int, input().split()))\n# Print merged ascending list\n",
+          "reference_solution": "import sys\nlines = sys.stdin.read().splitlines()\na = list(map(int, lines[0].split())) if len(lines) > 0 and lines[0].strip() else []\nb = list(map(int, lines[1].split())) if len(lines) > 1 and lines[1].strip() else []\ni = j = 0\nout = []\nwhile i < len(a) and j < len(b):\n    if a[i] <= b[j]:\n        out.append(a[i]); i += 1\n    else:\n        out.append(b[j]); j += 1\nout.extend(a[i:])\nout.extend(b[j:])\nprint(' '.join(map(str, out)))\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "standard_merge",
+          "input_data": "1 4 7\n2 4 9\n",
+          "expected_output": "1 2 4 4 7 9",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "disjoint_ranges",
+          "input_data": "1 2 3\n10 20\n",
+          "expected_output": "1 2 3 10 20",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "negatives",
+          "input_data": "-5 -1\n-3 0 2\n",
+          "expected_output": "-5 -3 -1 0 2",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "second_empty",
+          "input_data": "3 5 7\n\n",
+          "expected_output": "3 5 7",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "first_empty",
+          "input_data": "\n2 4\n",
+          "expected_output": "2 4",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "duplicates",
+          "input_data": "2 2\n2 2 2\n",
+          "expected_output": "2 2 2 2 2",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "matrix-diagonal-sum",
+      "title": "Square Grid Main and Anti Diagonal Sum",
+      "statement_md": "## English\nGiven `N` (`1 <= N <= 20`) followed by an `N x N` grid of integers, print the sum of all cells on the **main diagonal** (`r == c`) OR the **anti-diagonal** (`r + c == N - 1`), counting the center cell **only once** when `N` is odd.\n\n**Hints:** For each row `r`, add `grid[r][r]`, and add `grid[r][N - 1 - r]` only if `r != N - 1 - r`.\n\n---\n\n## বাংলা\n`N` এবং একটি `N x N` ম্যাট্রিক্স দেওয়া থাকবে। মূল কর্ণ (`r == c`) ও বিপরীত কর্ণের (`r + c == N - 1`) সব উপাদানের যোগফল প্রিন্ট করো (বিজোড় `N`-এ মাঝের ঘর একবারই গুনবে)।\n\n**ইঙ্গিত:** `r != N - 1 - r` হলেই বিপরীত কর্ণের ঘর যোগ করো।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": [
+        "matrix",
+        "indexing",
+        "loops"
+      ],
+      "skills": [
+        "indexing",
+        "loops"
+      ],
+      "prerequisites": [
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Index 2D grids without double-counting the odd center intersection"
+      ],
+      "examples": [
+        {
+          "input": "3\n1 2 3\n4 5 6\n7 8 9\n",
+          "output": "25",
+          "explanation": "1+5+9 + 3+7 = 25 (5 counted once)"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "n = int(input())\ngrid = [list(map(int, input().split())) for _ in range(n)]\n# Print combined diagonal sum\n",
+          "reference_solution": "n = int(input())\ngrid = [list(map(int, input().split())) for _ in range(n)]\ntotal = 0\nfor r in range(n):\n    total += grid[r][r]\n    if r != n - 1 - r:\n        total += grid[r][n - 1 - r]\nprint(total)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "odd_3x3",
+          "input_data": "3\n1 2 3\n4 5 6\n7 8 9\n",
+          "expected_output": "25",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "even_2x2",
+          "input_data": "2\n1 2\n3 4\n",
+          "expected_output": "10",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "single_1x1",
+          "input_data": "1\n7\n",
+          "expected_output": "7",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "negatives_3x3",
+          "input_data": "3\n-1 0 -2\n0 -5 0\n-3 0 -4\n",
+          "expected_output": "-15",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "zeros_4x4",
+          "input_data": "4\n1 0 0 1\n0 1 1 0\n0 1 1 0\n1 0 0 1\n",
+          "expected_output": "8",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "mixed_3x3",
+          "input_data": "3\n10 1 2\n3 20 4\n5 6 30\n",
+          "expected_output": "67",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "sliding-window-max-sales",
+      "title": "Best K-Day Shop Sales Window",
+      "statement_md": "## English\nGiven space-separated daily sales integers on line 1 and integer `K` (`1 <= K <= len(sales)`) on line 2, print the **maximum sum of any `K` consecutive days**.\n\n**Hints:** Compute the first window sum `sum(sales[:K])`, then slide by adding `sales[i]` and subtracting `sales[i - K]`.\n\n---\n\n## বাংলা\nপ্রথম লাইনে প্রতিদিনের বিক্রির তালিকা এবং দ্বিতীয় লাইনে `K` দেওয়া থাকবে। টানা `K` দিনের **সর্বোচ্চ মোট বিক্রি** প্রিন্ট করো।\n\n**ইঙ্গিত:** প্রথম `K` দিনের যোগফল নিয়ে প্রতিটি ধাপে নতুন দিন যোগ ও পুরোনো দিন বিয়োগ করো।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": [
+        "sliding_window",
+        "lists"
+      ],
+      "skills": [
+        "indexing",
+        "loops"
+      ],
+      "prerequisites": [
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Compute fixed-size sliding window maximum sum in O(N) including negatives"
+      ],
+      "examples": [
+        {
+          "input": "10 20 5 30 15\n2\n",
+          "output": "45",
+          "explanation": "30 + 15 = 45"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "sales = list(map(int, input().split()))\nk = int(input())\n# Print maximum sum of K consecutive days\n",
+          "reference_solution": "sales = list(map(int, input().split()))\nk = int(input())\nwin = sum(sales[:k])\nbest = win\nfor i in range(k, len(sales)):\n    win += sales[i] - sales[i - k]\n    if win > best:\n        best = win\nprint(best)\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "window_2",
+          "input_data": "10 20 5 30 15\n2\n",
+          "expected_output": "45",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "all_negative",
+          "input_data": "-5 -2 -8 -1\n2\n",
+          "expected_output": "-7",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "k_equals_len",
+          "input_data": "3 4 5\n3\n",
+          "expected_output": "12",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "k_equals_1",
+          "input_data": "4 9 2 7\n1\n",
+          "expected_output": "9",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "peak_at_start",
+          "input_data": "50 40 1 1 1\n2\n",
+          "expected_output": "90",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "window_3",
+          "input_data": "2 -1 5 3 -2 4 1\n3\n",
+          "expected_output": "7",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "missing-roll-number-finder",
+      "title": "Find Missing Roll Number in 1..N",
+      "statement_md": "## English\nA class has students numbered `1` to `N`, but exactly **one student is absent**. Given `N` on line 1 and `N - 1` space-separated present roll numbers on line 2, print the missing roll number.\n\n**Hints:** Expected sum is `N * (N + 1) // 2`; subtract `sum(present)`.\n\n---\n\n## বাংলা\nএকটি ক্লাসে `1` থেকে `N` পর্যন্ত রোল নম্বর আছে, কিন্তু ঠিক **একজন অনুপস্থিত**। প্রথম লাইনে `N` এবং দ্বিতীয় লাইনে `N - 1`টি রোল নম্বর দেওয়া থাকবে। অনুপস্থিত রোল নম্বরটি প্রিন্ট করো।\n\n**ইঙ্গিত:** মোট যোগফল `N * (N + 1) // 2` থেকে উপস্থিত রোলগুলোর যোগফল বিয়োগ করো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "math",
+        "lists"
+      ],
+      "skills": [
+        "variables",
+        "loops"
+      ],
+      "prerequisites": [
+        "loops"
+      ],
+      "learning_objectives": [
+        "Use arithmetic series sum formula for O(N) time and O(1) extra space"
+      ],
+      "examples": [
+        {
+          "input": "5\n1 5 2 4\n",
+          "output": "3",
+          "explanation": "Expected sum 15 - 12 = 3"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "n = int(input())\npresent = list(map(int, input().split()))\n# Print the missing roll number\n",
+          "reference_solution": "n = int(input())\npresent = list(map(int, input().split())) if n > 1 else []\nprint(n * (n + 1) // 2 - sum(present))\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "missing_3",
+          "input_data": "5\n1 5 2 4\n",
+          "expected_output": "3",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "missing_1",
+          "input_data": "4\n2 3 4\n",
+          "expected_output": "1",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "missing_last",
+          "input_data": "4\n1 2 3\n",
+          "expected_output": "4",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "n_is_2",
+          "input_data": "2\n1\n",
+          "expected_output": "2",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "n_is_1",
+          "input_data": "1\n\n",
+          "expected_output": "1",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "ten_students",
+          "input_data": "10\n10 8 7 6 5 4 3 2 1\n",
+          "expected_output": "9",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "slug": "move-zeros-preserve-order",
+      "title": "Push Empty Slots to End",
+      "statement_md": "## English\nGiven space-separated integers on one line, move all `0` values to the **end** while preserving the relative order of all non-zero integers, and print space-separated.\n\n**Hints:** Collect `[x for x in a if x != 0]` plus `[0] * a.count(0)`.\n\n---\n\n## বাংলা\nএক লাইনে কয়েকটি পূর্ণসংখ্যা দেওয়া থাকবে। সব `0` সংখ্যাকে **শেষে** পাঠিয়ে দাও, কিন্তু অশূন্য সংখ্যাগুলোর ক্রম অপরিবর্তিত রাখো।\n\n**ইঙ্গিত:** অশূন্য সংখ্যাগুলো আলাদা করে শেষে `0`গুলো জুড়ে দাও।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": [
+        "lists",
+        "filtering"
+      ],
+      "skills": [
+        "indexing",
+        "loops"
+      ],
+      "prerequisites": [
+        "indexing"
+      ],
+      "learning_objectives": [
+        "Partition elements stably while preserving original non-zero order"
+      ],
+      "examples": [
+        {
+          "input": "0 3 0 1 5\n",
+          "output": "3 1 5 0 0",
+          "explanation": "Non-zeros stay 3 1 5, zeros move to end"
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "nums = list(map(int, input().split()))\n# Print list with zeros moved to the end\n",
+          "reference_solution": "nums = list(map(int, input().split()))\nres = [x for x in nums if x != 0] + [0] * nums.count(0)\nprint(' '.join(map(str, res)))\n"
+        }
+      ],
+      "test_cases": [
+        {
+          "ordinal": 1,
+          "name": "mixed_zeros",
+          "input_data": "0 3 0 1 5\n",
+          "expected_output": "3 1 5 0 0",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 2,
+          "name": "all_zeros",
+          "input_data": "0 0 0\n",
+          "expected_output": "0 0 0",
+          "is_hidden": false,
+          "weight": 1
+        },
+        {
+          "ordinal": 3,
+          "name": "no_zeros",
+          "input_data": "4 -2 7\n",
+          "expected_output": "4 -2 7",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 4,
+          "name": "negatives_and_zeros",
+          "input_data": "0 -5 0 -1 2\n",
+          "expected_output": "-5 -1 2 0 0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 5,
+          "name": "single_zero",
+          "input_data": "0\n",
+          "expected_output": "0",
+          "is_hidden": true,
+          "weight": 1
+        },
+        {
+          "ordinal": 6,
+          "name": "zeros_already_end",
+          "input_data": "9 8 0 0\n",
+          "expected_output": "9 8 0 0",
+          "is_hidden": true,
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

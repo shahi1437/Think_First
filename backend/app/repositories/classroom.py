@@ -468,6 +468,26 @@ class ClassroomRepository:
         )
         return list(res.scalars().all())
 
+    async def list_pending_grading_submissions_for_assignments(
+        self, assignment_ids: list[UUID]
+    ) -> list[tuple[AssignmentSubmission, str | None]]:
+        """Single-query batch load of submitted/resubmitted assignment rows + latest verdict."""
+        if not assignment_ids:
+            return []
+        res = await self._session.execute(
+            select(AssignmentSubmission, AssignmentAttempt.verdict)
+            .outerjoin(
+                AssignmentAttempt,
+                AssignmentAttempt.id == AssignmentSubmission.latest_attempt_id,
+            )
+            .where(
+                AssignmentSubmission.assignment_id.in_(assignment_ids),
+                AssignmentSubmission.status.in_(("submitted", "resubmitted")),
+            )
+            .order_by(desc(AssignmentSubmission.updated_at))
+        )
+        return [(row[0], str(row[1]) if row[1] is not None else None) for row in res.all()]
+
     async def list_submissions_for_student(
         self, *, student_id: UUID, assignment_ids: list[UUID]
     ) -> dict[UUID, AssignmentSubmission]:
@@ -726,10 +746,12 @@ class ClassroomRepository:
         )
         return list(res.scalars().all())
 
-    async def list_attempts_for_courses(self, course_ids: list[UUID]) -> list[AssignmentAttempt]:
+    async def list_attempts_for_courses(
+        self, course_ids: list[UUID], *, student_id: UUID | None = None
+    ) -> list[AssignmentAttempt]:
         if not course_ids:
             return []
-        res = await self._session.execute(
+        stmt = (
             select(AssignmentAttempt)
             .options(
                 load_only(
@@ -741,8 +763,10 @@ class ClassroomRepository:
                 )
             )
             .where(AssignmentAttempt.course_id.in_(course_ids))
-            .order_by(desc(AssignmentAttempt.submitted_at))
         )
+        if student_id is not None:
+            stmt = stmt.where(AssignmentAttempt.student_id == student_id)
+        res = await self._session.execute(stmt.order_by(desc(AssignmentAttempt.submitted_at)))
         return list(res.scalars().all())
 
     async def count_misconceptions_for_students(

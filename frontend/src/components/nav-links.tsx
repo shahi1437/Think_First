@@ -6,8 +6,10 @@ import {
   ClipboardCheck,
   ClipboardList,
   Code2,
-  Dna,
+  Database,
+  ChartNoAxesColumn,
   FileCheck2,
+  Flag,
   History,
   Layers,
   LayoutDashboard,
@@ -15,6 +17,7 @@ import {
   Menu,
   RotateCcw,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Users,
   X,
@@ -22,9 +25,44 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { LogoutButton } from "@/components/logout-button";
+import type { MessageKey } from "@/i18n";
+import { useT } from "@/i18n/provider";
 import { PORTAL_LABELS, PORTAL_PATHS } from "@/lib/auth/roles";
+import { isFeatureEnabled } from "@/lib/feature-flags";
+import { useLowData } from "@/lib/low-data";
+import { useOptionalRouter } from "@/lib/use-optional-router";
 import type { RoleName } from "@/types/identity";
+
+const HREF_TO_I18N_KEY: Record<string, MessageKey> = {
+  "/student": "nav.home",
+  "/student/lessons": "nav.lessons",
+  "/student/problems": "nav.problemBank",
+  "/student/classes": "nav.classes",
+  "/student/assignments": "nav.assignments",
+  "/student/daily-plan": "nav.dailyPlan",
+  "/student/diagnostic": "nav.diagnostic",
+  "/student/dna": "nav.learningDna",
+  "/student/retention": "nav.retention",
+  "/student/history": "nav.history",
+  "/student/settings": "nav.settings",
+  "/student/profile": "nav.profile",
+  "/student/community": "nav.community",
+  "/teacher": "nav.home",
+  "/teacher/classes": "nav.classes",
+  "/teacher/assignments": "nav.assignments",
+  "/teacher/profile": "nav.profile",
+  "/admin": "nav.adminOverview",
+  "/admin/problems": "nav.adminProblems",
+  "/admin/curriculum": "nav.adminCurriculum",
+  "/admin/diagnostics": "nav.adminDiagnostics",
+  "/admin/audit": "nav.adminAudit",
+  "/admin/reports": "nav.adminReports",
+  "/admin/operations": "nav.adminOperations",
+  "/admin/security": "nav.adminSecurity",
+  "/admin/profile": "nav.profile",
+};
 
 export interface AppNavLink {
   href: string;
@@ -50,10 +88,13 @@ function getNavIcon(href: string): LucideIcon {
   if (href.includes("/lessons") || href.includes("/curriculum")) return BookOpen;
   if (href.includes("/diagnostic")) return ClipboardCheck;
   if (href.includes("/problems")) return Code2;
-  if (href.includes("/dna")) return Dna;
+  if (href.includes("/dna")) return ChartNoAxesColumn;
   if (href.includes("/retention")) return RotateCcw;
   if (href.includes("/history")) return History;
   if (href.includes("/settings")) return Settings;
+  if (href === "/admin/reports") return Flag;
+  if (href === "/admin/security") return ShieldAlert;
+  if (href === "/admin/operations") return Database;
   if (href.includes("/audit")) return ShieldCheck;
   if (href.includes("/review")) return FileCheck2;
   return Layers;
@@ -90,7 +131,49 @@ export function NavLinks({
   layout = "topbar",
 }: NavLinksProps) {
   const pathname = usePathname() ?? "";
+  const router = useOptionalRouter();
+  const { lowData } = useLowData();
+  const prefetchedRef = useRef<Set<string>>(new Set());
+  const { isBn, tHint } = useT();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const handleIntentPrefetch = useCallback(
+    (href: string) => {
+      if (lowData || typeof window === "undefined") return;
+      if (isNavLinkActive(pathname, href) || prefetchedRef.current.has(href)) {
+        return;
+      }
+      if (typeof navigator !== "undefined") {
+        if (navigator.onLine === false) return;
+        const nav = navigator as Navigator & {
+          connection?: { saveData?: boolean };
+        };
+        if (nav.connection?.saveData) return;
+      }
+      prefetchedRef.current.add(href);
+      try {
+        router?.prefetch(href);
+      } catch {
+        // Best-effort prefetch on user intent
+      }
+    },
+    [lowData, pathname, router],
+  );
+
+  function renderNavLabel(item: AppNavLink) {
+    if (!isBn) return <span>{item.label}</span>;
+    const key = HREF_TO_I18N_KEY[item.href];
+    if (!key) return <span>{item.label}</span>;
+    const { primary, hint } = tHint(key);
+    return (
+      <span className="inline-flex flex-wrap items-baseline gap-1">
+        <span>{primary}</span>
+        {hint ? (
+          <span className="text-[11px] font-normal opacity-65">· {hint}</span>
+        ) : null}
+      </span>
+    );
+  }
   const [pendingNav, setPendingNav] = useState<{
     from: string;
     to: string;
@@ -135,6 +218,7 @@ export function NavLinks({
                       <Link
                         key={portal}
                         href={PORTAL_PATHS[portal]}
+                        prefetch={false}
                         onClick={() => handleNavClick(PORTAL_PATHS[portal])}
                         aria-current={isActivePortal ? "true" : undefined}
                         className={`rounded-md px-2 py-1.5 text-center text-xs font-semibold transition-colors ${isActivePortal
@@ -169,6 +253,9 @@ export function NavLinks({
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={false}
+                    onMouseEnter={() => handleIntentPrefetch(item.href)}
+                    onTouchStart={() => handleIntentPrefetch(item.href)}
                     onClick={() => handleNavClick(item.href)}
                     aria-current={active ? "page" : undefined}
                     aria-busy={isPending || undefined}
@@ -189,7 +276,7 @@ export function NavLinks({
                           }`}
                         aria-hidden="true"
                       />
-                      <span>{item.label}</span>
+                      {renderNavLabel(item)}
                     </span>
                     {isPending ? (
                       <Loader2
@@ -201,29 +288,36 @@ export function NavLinks({
                 );
               })}
             </nav>
+            <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
+              <LogoutButton />
+            </div>
           </div>
         </div>
 
-        {/* Mobile Compact Bar & Collapsible Drawer */}
-        <div className="relative border-b border-slate-200 bg-white px-4 py-2.5 md:hidden">
+        {/* Mobile Compact Bar & Collapsible Drawer (replaced by MobileBottomNav on student/teacher when FF_BOTTOM_NAV is on) */}
+        {!(
+          isFeatureEnabled("FF_BOTTOM_NAV") &&
+          (activeRole === "student" || activeRole === "teacher")
+        ) ? (
+        <div className="relative border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-[#0b1221] md:hidden">
           {pendingHref ? (
             <div
               aria-hidden="true"
-              className="absolute inset-x-0 top-0 h-0.5 bg-teal-600"
+              className="absolute inset-x-0 top-0 h-0.5 bg-teal-600 dark:bg-indigo-400"
             />
           ) : null}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold capitalize text-slate-700">
+              <span className="text-sm font-semibold capitalize text-slate-700 dark:text-slate-200">
                 {PORTAL_LABELS[activeRole]} Navigation
               </span>
               {pendingHref ? (
                 <span
                   role="status"
-                  className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800"
+                  className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800 dark:bg-teal-950/60 dark:text-teal-200"
                 >
                   <Loader2
-                    className="h-3 w-3 animate-spin text-teal-600"
+                    className="h-3 w-3 animate-spin text-teal-600 dark:text-teal-300"
                     aria-hidden="true"
                   />
                   <span>Loading…</span>
@@ -237,7 +331,7 @@ export function NavLinks({
               aria-label={
                 mobileOpen ? "Close navigation menu" : "Open navigation menu"
               }
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
             >
               {mobileOpen ? (
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -251,15 +345,15 @@ export function NavLinks({
           {mobileOpen ? (
             <nav
               aria-label="Mobile navigation"
-              className="tf-drawer-enter mt-3 flex flex-col gap-1 border-t border-slate-200 pt-3"
+              className="tf-drawer-enter mt-3 flex flex-col gap-1 border-t border-slate-200 pt-3 dark:border-slate-800"
             >
               {showPortalSwitcher ? (
                 <div
                   role="group"
                   aria-label="Mobile portal switcher"
-                  className="mb-2 flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-3"
+                  className="mb-2 flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-3 dark:border-slate-800"
                 >
-                  <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     Portal:
                   </span>
                   {portals.map((portal) => {
@@ -268,6 +362,7 @@ export function NavLinks({
                       <Link
                         key={portal}
                         href={PORTAL_PATHS[portal]}
+                        prefetch={false}
                         onClick={() => handleNavClick(PORTAL_PATHS[portal])}
                         aria-current={isActivePortal ? "true" : undefined}
                         className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${isActivePortal
@@ -275,8 +370,8 @@ export function NavLinks({
                               ? "bg-indigo-600 text-white"
                               : portal === "teacher"
                                 ? "bg-teal-600 text-white"
-                                : "bg-[#0b1221] text-white"
-                            : "border border-slate-300 text-slate-700 hover:bg-slate-100"
+                                : "bg-[#0b1221] text-white dark:bg-indigo-600 dark:text-white"
+                            : "border border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                           }`}
                       >
                         {PORTAL_LABELS[portal]}
@@ -294,23 +389,25 @@ export function NavLinks({
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={false}
+                    onTouchStart={() => handleIntentPrefetch(item.href)}
                     onClick={() => handleNavClick(item.href)}
                     aria-current={active ? "page" : undefined}
                     className={`flex items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-[15px] font-medium transition ${active
-                        ? "bg-[#0b1221] text-white"
-                        : "text-slate-700 hover:bg-slate-100"
+                        ? "bg-[#0b1221] text-white dark:bg-indigo-600 dark:text-white"
+                        : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
                       }`}
                   >
                     <span className="flex items-center gap-3">
                       <Icon
-                        className={`h-4 w-4 ${active ? "text-teal-300" : "text-slate-400"}`}
+                        className={`h-4 w-4 ${active ? "text-teal-300 dark:text-indigo-100" : "text-slate-500 dark:text-slate-400"}`}
                         aria-hidden="true"
                       />
-                      <span>{item.label}</span>
+                      {renderNavLabel(item)}
                     </span>
                     {isPending ? (
                       <Loader2
-                        className="h-4 w-4 animate-spin text-teal-600"
+                        className="h-4 w-4 animate-spin text-teal-600 dark:text-indigo-300"
                         aria-hidden="true"
                       />
                     ) : null}
@@ -320,6 +417,7 @@ export function NavLinks({
             </nav>
           ) : null}
         </div>
+        ) : null}
       </>
     );
   }
