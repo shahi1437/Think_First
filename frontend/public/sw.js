@@ -206,7 +206,7 @@ self.addEventListener("fetch", (event) => {
   if (isProtectedOrAuthPath(url.pathname)) {
     if (request.mode === "navigate") {
       event.respondWith(
-        fetch(request).catch(async () => {
+        // A private navigation must not fall back to the browser HTTP cache.\n        // Firefox can otherwise reuse a cached redirect during offline navigation.\n        (self.navigator.onLine === false\n          ? Promise.reject(new Error("Offline"))\n          : fetch(request, { cache: "no-store" })\n        ).catch(async () => {
           const fallback = await caches.match("/offline");
           if (fallback) return fallback;
           return new Response(
