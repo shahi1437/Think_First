@@ -113,6 +113,7 @@ test.describe("Universal PWA, Offline IndexedDB & Responsive Security E2E", () =
 
     // Reload once under SW control so public shell is cached via Network-First
     await page.reload({ waitUntil: "networkidle" });
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
 
     // Confirm CacheStorage NEVER contains protected portal or auth paths
     const cachedUrls = await page.evaluate(async () => {

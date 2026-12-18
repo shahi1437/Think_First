@@ -108,6 +108,10 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
       .getByRole("button", { name: /Start Level Test/i })
       .click();
 
+    // Wait for the actual rendered question after the start/answer API resolves.
+    const activeQuestion = page.getByTestId("active-diagnostic-question");
+    const done = page.getByText(/Level Test done. Here is your path/i);
+    await expect(activeQuestion).toBeVisible({ timeout: 20_000 });
     // Answer every adaptive question (MCQs + real Judge0 stretch execution checks) until completed
     for (let step = 0; step < 15; step++) {
       const doneVisible = await page
@@ -115,13 +119,12 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
         .isVisible();
       if (doneVisible) break;
 
-      const heading = page.locator("h2").first();
+      const heading = activeQuestion.getByRole("heading", { level: 2 });
       await expect(heading).toBeVisible({ timeout: 20_000 });
       const promptText = (await heading.textContent()) || "";
 
-      const isCodeExec = await page
-        .getByText("Real code check", { exact: true })
-        .isVisible();
+      const isCodeExec =
+        (await activeQuestion.getAttribute("data-question-type")) === "code_execution";
 
       if (isCodeExec) {
         await expect(page.locator(".monaco-editor").first()).toBeVisible({
@@ -155,7 +158,7 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
         }
       }
 
-      await Promise.all([
+      const [answerResponse] = await Promise.all([
         page.waitForResponse(
           (resp) =>
             resp.url().includes("/diagnostics/sessions/") &&
@@ -165,6 +168,20 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
         ),
         page.getByRole("button", { name: /Submit Answer/i }).click(),
       ]);
+      const updated = (await answerResponse.json()) as {
+        status: string;
+        current_question?: { id: string } | null;
+      };
+      if (updated.status === "completed") {
+        await expect(done).toBeVisible({ timeout: 20_000 });
+        break;
+      }
+      expect(updated.current_question?.id).toBeTruthy();
+      await expect(activeQuestion).toHaveAttribute(
+        "data-question-id",
+        updated.current_question!.id,
+        { timeout: 20_000 },
+      );
     }
 
     // 4. Verify Evidence-Based Track Placement & 8-Domain Summary

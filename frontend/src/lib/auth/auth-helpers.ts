@@ -4,6 +4,16 @@ import type { RoleName } from "@/types/identity";
 export const AUTH_LOGOUT_CHANNEL = "thinkfirst-auth-sync";
 export const AUTH_LOGOUT_STORAGE_KEY = "thinkfirst:auth:logout-at";
 
+// Tab-local only: after the server confirms deletion, that tab owns navigation
+// to the public deletion receipt. Other tabs must still redirect to login.
+let accountDeletionRedirectPending = false;
+export function setAccountDeletionRedirectPending(pending: boolean): void {
+  accountDeletionRedirectPending = pending;
+}
+export function isAccountDeletionRedirectPending(): boolean {
+  return accountDeletionRedirectPending;
+}
+
 const VALID_PORTALS: ReadonlySet<string> = new Set([
   "student",
   "teacher",

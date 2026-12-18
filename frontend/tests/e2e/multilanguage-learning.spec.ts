@@ -76,6 +76,8 @@ test.describe("Phase 3 Multi-Language Learning & Progress Isolation E2E", () => 
       page.getByText(/JavaScript Guided Lessons \(10 Topics\)/i),
     ).toBeVisible({ timeout: 15_000 });
 
+    // The tab is optimistic; wait for its persisted selection and router refresh.
+    await expect(page.getByText(/Switch anytime — all progress stays saved per language/i)).toBeVisible();
     // 5. Open JavaScript lessons catalog and verify 10 JS lessons
     await page.goto("/student/lessons");
     await expect(
@@ -134,6 +136,7 @@ test.describe("Phase 3 Multi-Language Learning & Progress Isolation E2E", () => 
       "aria-selected",
       "true",
     );
+    await expect(page.getByText(/Switch anytime — all progress stays saved per language/i)).toBeVisible();
     await page.goto("/student/lessons");
     await expect(
       page.getByRole("heading", { name: /C Guided Lessons/i }),

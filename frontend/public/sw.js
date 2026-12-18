@@ -212,10 +212,11 @@ self.addEventListener("fetch", (event) => {
           ? Promise.reject(new Error("Offline"))
           : fetch(request, { cache: "no-store" })
         ).catch(async () => {
-          const fallback = await caches.match("/offline");
-          if (fallback) return fallback;
+          // Do not hydrate Next's cached /offline route at a different private URL:
+          // its router may redirect to login, particularly in Firefox. Return a
+          // standalone, non-cacheable, public fallback for protected navigations.
           return new Response(
-            "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Offline · Think_First</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a;padding:2rem;line-height:1.6}html.dark body{background:#070d1a;color:#f1f5f9}@media(prefers-color-scheme:dark){html:not(.light) body{background:#070d1a;color:#f1f5f9}}</style><script>(function(){try{var t=localStorage.getItem('tf-theme');if(t==='dark')document.documentElement.classList.add('dark');else if(t==='light')document.documentElement.classList.add('light');}catch(e){}})();</script></head><body><h1>You are offline</h1><p>Reconnect to access protected Think_First portals.</p></body></html>",
+            "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Offline · Think_First</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a;padding:2rem;line-height:1.6}html.dark body{background:#070d1a;color:#f1f5f9}@media(prefers-color-scheme:dark){html:not(.light) body{background:#070d1a;color:#f1f5f9}}</style><script>(function(){try{var t=localStorage.getItem('tf-theme');if(t==='dark')document.documentElement.classList.add('dark');else if(t==='light')document.documentElement.classList.add('light');}catch(e){}})();</script></head><body><h1>You are offline</h1><h2>Requires Internet Connection</h2><p>Reconnect to access protected Think_First portals.</p><p><a href='/offline'>Open offline lessons</a></p></body></html>",
             {
               status: 503,
               headers: {
