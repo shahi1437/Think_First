@@ -16,6 +16,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
+          python-version: "3.8"
+      - name: Validate all 540 cases on real Python 3.8 before live writes
+        run: python scripts/ops/verify_stage4_python38.py
+      - uses: actions/setup-python@v5
+        with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/requirements-dev.lock.txt
