@@ -6,10 +6,9 @@ on:
     paths:
       - ".github/workflows/e2e.yml"
       - ".github/workflows/extended-qa.yml"
-      - "frontend/**"
-      - "backend/**"
+      - "frontend/playwright.extended.config.ts"
       - "scripts/perf/**"
-      - "supabase/**"
+  # The two-hour suite is intentionally opt-in for routine feature changes.
   workflow_dispatch:
 
 permissions:
