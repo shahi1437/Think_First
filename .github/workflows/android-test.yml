@@ -1,0 +1,95 @@
+name: Android Test APK
+
+# A debug build that needs no signing key. It is installed and opened in an emulator before
+# anybody gets it. A manual run also publishes it as a pre-release for phones.
+on:
+  push:
+    branches: ["v2/**"]
+    paths: ["mobile/**", ".github/workflows/android-test.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+        with:
+          # The default also asks for "tools", which Google has removed.
+          packages: "platform-tools"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('mobile/package-lock.json') }}
+
+      - name: Build
+        working-directory: mobile
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          # Without Firebase settings this plugin closes the app as soon as it is used.
+          [ -n "$GOOGLE_SERVICES_JSON_BASE64" ] || npm uninstall --no-audit --no-fund @capacitor/push-notifications
+          npm run prepare:assets
+          npx cap add android
+          npm run assets:generate
+          npx cap sync android
+          node scripts/style-android.mjs
+          [ -z "$GOOGLE_SERVICES_JSON_BASE64" ] || echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+          cd android
+          # The library server sometimes answers "too many requests".
+          for wait in 60 120 0; do
+            ./gradlew --no-daemon assembleDebug && break
+            [ "$wait" -gt 0 ] || exit 1
+            sleep "$wait"
+          done
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/think-first-test.apk"
+          ls -l "$GITHUB_WORKSPACE/think-first-test.apk"
+
+      - name: Allow the emulator to use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Open it in an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          # The Google image restarts its own services after boot and takes the app down with them.
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: bash mobile/scripts/emulator-check.sh think-first-test.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: think-first-test-apk
+          path: |
+            think-first-test.apk
+            screen-*.png
+
+      - name: Publish for phones
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-test --yes --cleanup-tag 2>/dev/null || true
+          gh release create android-test think-first-test.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Think First for Android (test)" \
+            --notes "Test build for trying the app on a phone. Not signed for the Play Store. Remove it before installing a newer test build."

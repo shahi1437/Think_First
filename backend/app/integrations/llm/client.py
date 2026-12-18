@@ -16,6 +16,7 @@ from typing import Any, Literal
 import httpx
 
 from app.core.config import Settings
+from app.core.http_client import shared_http_client
 from app.core.logging import get_logger
 from app.core.pii_redaction import redact_pii_and_secrets
 from app.schemas.mentor import (
@@ -593,10 +594,11 @@ class SocraticLLMClient:
 
         if self._settings.llm_provider == "openai":
             base = (self._settings.llm_base_url or "https://api.openai.com/v1").rstrip("/")
-            async with httpx.AsyncClient(timeout=self._settings.llm_timeout_seconds) as client:
+            async with shared_http_client(timeout=self._settings.llm_timeout_seconds) as client:
                 resp = await client.post(
                     f"{base}/chat/completions",
                     headers={"Authorization": f"Bearer {self._settings.llm_api_key}"},
+                    timeout=self._settings.llm_timeout_seconds,
                     json={
                         "model": self._settings.llm_model,
                         "response_format": {"type": "json_object"},
@@ -638,12 +640,23 @@ class SocraticLLMClient:
                 },
             }
             headers = {"x-goog-api-key": self._settings.llm_api_key or ""}
-            async with httpx.AsyncClient(timeout=self._settings.llm_timeout_seconds) as client:
+            async with shared_http_client(timeout=self._settings.llm_timeout_seconds) as client:
                 gemini_resp: httpx.Response | None = None
-                for attempt in range(2):
-                    gemini_resp = await client.post(url, headers=headers, json=payload)
-                    if gemini_resp.status_code in (429, 503) and attempt == 0:
-                        await asyncio.sleep(0.8)
+                for attempt in range(3):
+                    try:
+                        gemini_resp = await client.post(
+                            url,
+                            headers=headers,
+                            json=payload,
+                            timeout=self._settings.llm_timeout_seconds,
+                        )
+                    except (httpx.ConnectError, httpx.ReadTimeout):
+                        if attempt < 2:
+                            await asyncio.sleep(0.8 * (attempt + 1))
+                            continue
+                        raise
+                    if gemini_resp.status_code in (429, 503) and attempt < 2:
+                        await asyncio.sleep(0.8 * (attempt + 1))
                         continue
                     gemini_resp.raise_for_status()
                     break
@@ -665,9 +678,10 @@ class SocraticLLMClient:
 
         if self._settings.llm_provider == "ollama":
             base = (self._settings.llm_base_url or "http://127.0.0.1:11434").rstrip("/")
-            async with httpx.AsyncClient(timeout=self._settings.llm_timeout_seconds) as client:
+            async with shared_http_client(timeout=self._settings.llm_timeout_seconds) as client:
                 resp = await client.post(
                     f"{base}/api/chat",
+                    timeout=self._settings.llm_timeout_seconds,
                     json={
                         "model": self._settings.llm_model,
                         "format": "json",

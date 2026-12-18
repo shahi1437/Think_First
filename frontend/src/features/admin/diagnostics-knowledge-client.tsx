@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/staff-phrases";
 import {
   AlertCircle,
   Brain,
@@ -46,6 +47,7 @@ export function DiagnosticsKnowledgeClient({
   initialQuestions,
   initialKnowledgeDocs,
 }: DiagnosticsKnowledgeClientProps) {
+  const tx = useTx();
   const [questions, setQuestions] =
     useState<AdminDiagnosticQuestionDetail[]>(initialQuestions);
   const [docs, setDocs] =
@@ -268,17 +270,9 @@ export function DiagnosticsKnowledgeClient({
   return (
     <div className="space-y-6">
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
-          Assessment &amp; RAG Knowledge Governance
-        </p>
-        <h1 className="mt-1 text-2xl font-bold text-slate-900">
-          Diagnostic Bank &amp; Approved Mentor Knowledge Base
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Private diagnostic answer keys &amp; hidden execution checks stay
-          strictly isolated under Admin RLS. Only approved RAG documents are
-          retrievable by the Socratic Mentor.
-        </p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">{tx("Assessment & RAG Knowledge Governance")}</p>
+        <h1 className="mt-1 text-2xl font-bold text-slate-900">{tx("Diagnostic Bank & Approved Mentor Knowledge Base")}</h1>
+        <p className="mt-1 text-sm text-slate-600">{tx("Private diagnostic answer keys & hidden execution checks stay strictly isolated under Admin RLS. Only approved RAG documents are retrievable by the AI Helper.")}</p>
       </section>
 
       {errorMsg ? (
@@ -305,14 +299,14 @@ export function DiagnosticsKnowledgeClient({
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
           <Brain className="h-4 w-4 text-indigo-600" />
-          <span>Diagnostic Question Bank ({questions.length})</span>
+          <span>{tx("Diagnostic Question Bank (")}{questions.length})</span>
         </h2>
 
         <div className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:grid-cols-4">
           <input
             id="diag-question-slug"
             name="diagSlug"
-            aria-label="Diagnostic question slug"
+            aria-label={tx("Diagnostic question slug")}
             type="text"
             autoComplete="off"
             value={qSlug}
@@ -323,7 +317,7 @@ export function DiagnosticsKnowledgeClient({
           <select
             id="diag-domain-slug"
             name="diagDomainSlug"
-            aria-label="Diagnostic domain"
+            aria-label={tx("Diagnostic domain")}
             value={domainSlug}
             onChange={(e) => setDomainSlug(e.target.value)}
             className="rounded-lg border border-slate-300 bg-white px-2.5 py-2"
@@ -337,21 +331,21 @@ export function DiagnosticsKnowledgeClient({
           <select
             id="diag-difficulty"
             name="diagDifficulty"
-            aria-label="Diagnostic difficulty"
+            aria-label={tx("Diagnostic difficulty")}
             value={qDiff}
             onChange={(e) =>
               setQDiff(e.target.value as "foundation" | "core" | "stretch")
             }
             className="rounded-lg border border-slate-300 bg-white px-2.5 py-2"
           >
-            <option value="foundation">foundation</option>
-            <option value="core">core</option>
-            <option value="stretch">stretch</option>
+            <option value="foundation">{tx("foundation")}</option>
+            <option value="core">{tx("core")}</option>
+            <option value="stretch">{tx("stretch")}</option>
           </select>
           <select
             id="diag-question-type"
             name="diagQuestionType"
-            aria-label="Diagnostic question type"
+            aria-label={tx("Diagnostic question type")}
             value={qType}
             onChange={(e) =>
               setQType(e.target.value as "mcq" | "code_execution")
@@ -365,7 +359,7 @@ export function DiagnosticsKnowledgeClient({
           <input
             id="diag-skill-slug"
             name="diagSkillSlug"
-            aria-label="Diagnostic skill slug"
+            aria-label={tx("Diagnostic skill slug")}
             type="text"
             autoComplete="off"
             value={skillSlug}
@@ -376,45 +370,45 @@ export function DiagnosticsKnowledgeClient({
           <input
             id="diag-prompt-en"
             name="diagPromptEn"
-            aria-label="Diagnostic prompt (English)"
+            aria-label={tx("Diagnostic prompt (English)")}
             type="text"
             autoComplete="off"
             value={promptEn}
             onChange={(e) => setPromptEn(e.target.value)}
-            placeholder="Prompt (English)"
+            placeholder={tx("Prompt (English)")}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 sm:col-span-2"
           />
           <input
             id="diag-prompt-bn"
             name="diagPromptBn"
-            aria-label="Diagnostic prompt (Bangla)"
+            aria-label={tx("Diagnostic prompt (Bangla)")}
             type="text"
             autoComplete="off"
             value={promptBn}
             onChange={(e) => setPromptBn(e.target.value)}
-            placeholder="Prompt (বাংলা)"
+            placeholder={tx("Prompt (বাংলা)")}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2"
           />
           <input
             id="diag-explanation-en"
             name="diagExplanationEn"
-            aria-label="Private answer explanation (English)"
+            aria-label={tx("Private answer explanation (English)")}
             type="text"
             autoComplete="off"
             value={explanationEn}
             onChange={(e) => setExplanationEn(e.target.value)}
-            placeholder="Private Answer Explanation (EN)"
+            placeholder={tx("Private Answer Explanation (EN)")}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 sm:col-span-2"
           />
           <input
             id="diag-explanation-bn"
             name="diagExplanationBn"
-            aria-label="Private answer explanation (Bangla)"
+            aria-label={tx("Private answer explanation (Bangla)")}
             type="text"
             autoComplete="off"
             value={explanationBn}
             onChange={(e) => setExplanationBn(e.target.value)}
-            placeholder="Private Answer Explanation (বাংলা)"
+            placeholder={tx("Private Answer Explanation (বাংলা)")}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2"
           />
           {qType === "mcq" ? (
@@ -424,10 +418,10 @@ export function DiagnosticsKnowledgeClient({
                 name="diagOptAEn"
                 type="text"
                 autoComplete="off"
-                aria-label="Option A (English)"
+                aria-label={tx("Option A (English)")}
                 value={optAEn}
                 onChange={(e) => setOptAEn(e.target.value)}
-                placeholder="Option A (EN)"
+                placeholder={tx("Option A (EN)")}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2"
               />
               <input
@@ -435,10 +429,10 @@ export function DiagnosticsKnowledgeClient({
                 name="diagOptABn"
                 type="text"
                 autoComplete="off"
-                aria-label="Option A (Bangla)"
+                aria-label={tx("Option A (Bangla)")}
                 value={optABn}
                 onChange={(e) => setOptABn(e.target.value)}
-                placeholder="Option A (বাংলা)"
+                placeholder={tx("Option A (বাংলা)")}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2"
               />
               <input
@@ -446,10 +440,10 @@ export function DiagnosticsKnowledgeClient({
                 name="diagOptBEn"
                 type="text"
                 autoComplete="off"
-                aria-label="Option B (English)"
+                aria-label={tx("Option B (English)")}
                 value={optBEn}
                 onChange={(e) => setOptBEn(e.target.value)}
-                placeholder="Option B (EN)"
+                placeholder={tx("Option B (EN)")}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2"
               />
               <input
@@ -457,10 +451,10 @@ export function DiagnosticsKnowledgeClient({
                 name="diagOptBBn"
                 type="text"
                 autoComplete="off"
-                aria-label="Option B (Bangla)"
+                aria-label={tx("Option B (Bangla)")}
                 value={optBBn}
                 onChange={(e) => setOptBBn(e.target.value)}
-                placeholder="Option B (বাংলা)"
+                placeholder={tx("Option B (বাংলা)")}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2"
               />
               <input
@@ -468,10 +462,10 @@ export function DiagnosticsKnowledgeClient({
                 name="diagOptCEn"
                 type="text"
                 autoComplete="off"
-                aria-label="Option C (English)"
+                aria-label={tx("Option C (English)")}
                 value={optCEn}
                 onChange={(e) => setOptCEn(e.target.value)}
-                placeholder="Option C (EN)"
+                placeholder={tx("Option C (EN)")}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2"
               />
               <input
@@ -479,23 +473,23 @@ export function DiagnosticsKnowledgeClient({
                 name="diagOptCBn"
                 type="text"
                 autoComplete="off"
-                aria-label="Option C (Bangla)"
+                aria-label={tx("Option C (Bangla)")}
                 value={optCBn}
                 onChange={(e) => setOptCBn(e.target.value)}
-                placeholder="Option C (বাংলা)"
+                placeholder={tx("Option C (বাংলা)")}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2"
               />
               <select
                 id="diag-correct-opt"
                 name="diagCorrectOption"
-                aria-label="Correct MCQ option"
+                aria-label={tx("Correct MCQ option")}
                 value={correctOpt}
                 onChange={(e) => setCorrectOpt(e.target.value)}
                 className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 sm:col-span-2"
               >
-                <option value="a">Correct Option: A</option>
-                <option value="b">Correct Option: B</option>
-                <option value="c">Correct Option: C</option>
+                <option value="a">{tx("Correct Option: A")}</option>
+                <option value="b">{tx("Correct Option: B")}</option>
+                <option value="c">{tx("Correct Option: C")}</option>
               </select>
             </>
           ) : (
@@ -503,34 +497,34 @@ export function DiagnosticsKnowledgeClient({
               <input
                 id="diag-starter-code"
                 name="diagStarterCode"
-                aria-label="Diagnostic starter code"
+                aria-label={tx("Diagnostic starter code")}
                 type="text"
                 autoComplete="off"
                 value={starterCode}
                 onChange={(e) => setStarterCode(e.target.value)}
-                placeholder="Starter code"
+                placeholder={tx("Starter code")}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono sm:col-span-2"
               />
               <input
                 id="diag-eval-stdin"
                 name="diagEvalStdin"
-                aria-label="Diagnostic evaluation stdin"
+                aria-label={tx("Diagnostic evaluation stdin")}
                 type="text"
                 autoComplete="off"
                 value={testIn}
                 onChange={(e) => setTestIn(e.target.value)}
-                placeholder="Eval stdin"
+                placeholder={tx("Eval stdin")}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono"
               />
               <input
                 id="diag-eval-stdout"
                 name="diagEvalStdout"
-                aria-label="Diagnostic evaluation expected stdout"
+                aria-label={tx("Diagnostic evaluation expected stdout")}
                 type="text"
                 autoComplete="off"
                 value={testOut}
                 onChange={(e) => setTestOut(e.target.value)}
-                placeholder="Eval expected stdout"
+                placeholder={tx("Eval expected stdout")}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono"
               />
             </>
@@ -541,9 +535,7 @@ export function DiagnosticsKnowledgeClient({
               disabled={busyKey !== null || !qSlug.trim() || !promptEn.trim()}
               onClick={() => void handleCreateDiagnostic(false)}
               className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold"
-            >
-              Save Draft
-            </button>
+            >{tx("Save Draft")}</button>
             <button
               type="button"
               disabled={busyKey !== null || !qSlug.trim() || !promptEn.trim()}
@@ -551,7 +543,7 @@ export function DiagnosticsKnowledgeClient({
               className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3.5 py-1.5 font-semibold text-white"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Publish Diagnostic Item</span>
+              <span>{tx("Publish Diagnostic Item")}</span>
             </button>
           </div>
         </div>
@@ -593,7 +585,7 @@ export function DiagnosticsKnowledgeClient({
                     ) : (
                       <FlaskConical className="h-3 w-3" />
                     )}
-                    <span>Judge0 Check</span>
+                    <span>{tx("Judge0 Check")}</span>
                   </button>
                 ) : null}
                 {q.status !== "published" ? (
@@ -601,19 +593,15 @@ export function DiagnosticsKnowledgeClient({
                     type="button"
                     disabled={busyKey !== null}
                     onClick={() => void handleDiagStatus(q.id, "published")}
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
-                  >
-                    Publish
-                  </button>
+                    className="rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  >{tx("Publish")}</button>
                 ) : (
                   <button
                     type="button"
                     disabled={busyKey !== null}
                     onClick={() => void handleDiagStatus(q.id, "archived")}
                     className="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 disabled:opacity-50"
-                  >
-                    Archive
-                  </button>
+                  >{tx("Archive")}</button>
                 )}
               </div>
             </div>
@@ -625,14 +613,14 @@ export function DiagnosticsKnowledgeClient({
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
           <Database className="h-4 w-4 text-teal-600" />
-          <span>Approved Mentor RAG Knowledge Base ({docs.length})</span>
+          <span>{tx("Approved Mentor RAG Knowledge Base (")}{docs.length})</span>
         </h2>
 
         <div className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:grid-cols-3">
           <input
             id="rag-doc-slug"
             name="ragDocSlug"
-            aria-label="Knowledge document slug"
+            aria-label={tx("Knowledge document slug")}
             type="text"
             autoComplete="off"
             value={kSlug}
@@ -643,18 +631,18 @@ export function DiagnosticsKnowledgeClient({
           <input
             id="rag-doc-title"
             name="ragDocTitle"
-            aria-label="Knowledge document title"
+            aria-label={tx("Knowledge document title")}
             type="text"
             autoComplete="off"
             value={kTitle}
             onChange={(e) => setKTitle(e.target.value)}
-            placeholder="Document Title"
+            placeholder={tx("Document Title")}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2"
           />
           <select
             id="rag-doc-language"
             name="ragDocLanguage"
-            aria-label="RAG document programming language"
+            aria-label={tx("RAG document programming language")}
             value={kLangSlug}
             onChange={(e) => setKLangSlug(e.target.value)}
             className="rounded-lg border border-slate-300 bg-white px-2.5 py-2"
@@ -668,44 +656,44 @@ export function DiagnosticsKnowledgeClient({
           <input
             id="rag-doc-topic"
             name="ragDocTopic"
-            aria-label="Knowledge document topic"
+            aria-label={tx("Knowledge document topic")}
             type="text"
             autoComplete="off"
             value={kTopic}
             onChange={(e) => setKTopic(e.target.value)}
-            placeholder="Topic (e.g. recursion, graphs)"
+            placeholder={tx("Topic (e.g. recursion, graphs)")}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2"
           />
           <input
             id="rag-doc-errors-csv"
             name="ragDocErrorsCsv"
-            aria-label="Error taxonomy codes CSV"
+            aria-label={tx("Error taxonomy codes CSV")}
             type="text"
             autoComplete="off"
             value={kErrorsCsv}
             onChange={(e) => setKErrorsCsv(e.target.value)}
-            placeholder="Error taxonomy codes CSV"
+            placeholder={tx("Error taxonomy codes CSV")}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2"
           />
           <input
             id="rag-doc-source"
             name="ragDocSource"
-            aria-label="Source attribution"
+            aria-label={tx("Source attribution")}
             type="text"
             autoComplete="off"
             value={kSource}
             onChange={(e) => setKSource(e.target.value)}
-            placeholder="Source attribution"
+            placeholder={tx("Source attribution")}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2"
           />
           <textarea
             id="rag-doc-content-md"
             name="ragDocContentMd"
-            aria-label="Conceptual explanation in Markdown"
+            aria-label={tx("Conceptual explanation in Markdown")}
             rows={3}
             value={kContentMd}
             onChange={(e) => setKContentMd(e.target.value)}
-            placeholder="Conceptual explanation in Markdown (no hidden test keys)"
+            placeholder={tx("Conceptual explanation in Markdown (no hidden test keys)")}
             className="rounded-lg border border-slate-300 bg-white p-2 sm:col-span-3"
           />
           <div className="flex justify-end gap-2 sm:col-span-3">
@@ -714,17 +702,13 @@ export function DiagnosticsKnowledgeClient({
               disabled={busyKey !== null || !kSlug.trim() || !kContentMd.trim()}
               onClick={() => void handleUpsertKnowledge("draft")}
               className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold"
-            >
-              Save Draft
-            </button>
+            >{tx("Save Draft")}</button>
             <button
               type="button"
               disabled={busyKey !== null || !kSlug.trim() || !kContentMd.trim()}
               onClick={() => void handleUpsertKnowledge("approved")}
-              className="rounded-lg bg-teal-600 px-3.5 py-1.5 font-semibold text-white"
-            >
-              Approve &amp; Index pgvector
-            </button>
+              className="rounded-lg bg-teal-700 px-3.5 py-1.5 font-semibold text-white hover:bg-teal-800"
+            >{tx("Approve & Index pgvector")}</button>
           </div>
         </div>
 
@@ -743,12 +727,10 @@ export function DiagnosticsKnowledgeClient({
                   </Badge>
                   <Badge variant="indigo">{doc.topic}</Badge>
                   <span className="font-mono text-[11px] text-slate-500">
-                    {doc.slug} · {doc.chunk_count} chunk(s)
-                  </span>
+                    {doc.slug} · {doc.chunk_count}{" "}{tx("chunk(s)")}</span>
                 </div>
                 <p className="mt-1 font-bold text-slate-900">{doc.title}</p>
-                <p className="text-[11px] text-slate-500">
-                  Source: {doc.source_name} v{doc.source_version}
+                <p className="text-[11px] text-slate-500">{tx("Source:")}{" "}{doc.source_name} v{doc.source_version}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -759,10 +741,8 @@ export function DiagnosticsKnowledgeClient({
                     onClick={() =>
                       void handleKnowledgeStatus(doc.id, "approved")
                     }
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
-                  >
-                    Approve
-                  </button>
+                    className="rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  >{tx("Approve")}</button>
                 ) : (
                   <button
                     type="button"
@@ -771,9 +751,7 @@ export function DiagnosticsKnowledgeClient({
                       void handleKnowledgeStatus(doc.id, "archived")
                     }
                     className="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 disabled:opacity-50"
-                  >
-                    Archive
-                  </button>
+                  >{tx("Archive")}</button>
                 )}
               </div>
             </div>

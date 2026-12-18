@@ -9,7 +9,10 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
+import { useTx } from "@/i18n/phrases";
 import { usePwa } from "@/components/pwa/pwa-provider";
+import { isCapacitorNative } from "@/lib/pwa/capacitor-bridge";
 import { getInstallInstructions } from "@/lib/pwa/platform";
 
 export type InstallButtonVariant = "hero" | "navbar" | "mobile" | "section";
@@ -22,7 +25,7 @@ interface InstallAppButtonProps {
 }
 
 const VARIANT_CLASSES: Record<InstallButtonVariant, string> = {
-  hero: "tf-btn-press inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-teal-400/40 bg-teal-500/15 px-5 py-2.5 text-sm font-semibold text-teal-100 transition-colors hover:border-teal-300/70 hover:bg-teal-500/25 sm:text-base",
+  hero: "tf-btn-press inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-teal-600/40 bg-teal-50 px-5 py-2.5 text-sm font-semibold text-teal-900 transition-colors hover:border-teal-600 hover:bg-teal-100 dark:border-teal-400/40 dark:bg-teal-500/15 dark:text-teal-100 dark:hover:border-teal-300/70 dark:hover:bg-teal-500/25 sm:text-base",
   navbar:
     "tf-btn-press inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-teal-400/35 bg-teal-500/10 px-3 py-1.5 text-sm font-medium text-teal-200 transition-colors hover:border-teal-300/60 hover:bg-teal-500/20 hover:text-white",
   mobile:
@@ -47,6 +50,7 @@ export function InstallAppButton({
   const [modalOpen, setModalOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const titleId = useId();
+  const tx = useTx();
 
   useEffect(() => {
     if (!modalOpen) return;
@@ -58,6 +62,10 @@ export function InstallAppButton({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [modalOpen]);
+
+  if (isCapacitorNative()) {
+    return null;
+  }
 
   if (isInstalled) {
     if (!showInstalledBadge) {
@@ -114,7 +122,7 @@ export function InstallAppButton({
           className={`${VARIANT_CLASSES[variant]} ${className}`.trim()}
         >
           <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Install Think First</span>
+          <span>{tx("Install Think First")}</span>
         </button>
 
         {statusMessage && (variant === "hero" || variant === "section") ? (
@@ -137,7 +145,7 @@ export function InstallAppButton({
         ) : null}
       </div>
 
-      {modalOpen ? (
+      {modalOpen ? createPortal(
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
           role="presentation"
@@ -164,17 +172,17 @@ export function InstallAppButton({
                     id={titleId}
                     className="text-base font-semibold tracking-tight text-slate-950 dark:text-white"
                   >
-                    {instructions.title}
+                    {tx(instructions.title)}
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                    {instructions.subtitle}
+                    {tx(instructions.subtitle)}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                aria-label="Close installation instructions"
+                aria-label={tx("Close installation instructions")}
                 className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -190,7 +198,7 @@ export function InstallAppButton({
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-600 font-mono text-xs font-semibold text-white">
                     {index + 1}
                   </span>
-                  <span className="leading-relaxed">{step}</span>
+                  <span className="leading-relaxed">{tx(step)}</span>
                 </li>
               ))}
             </ol>
@@ -199,15 +207,16 @@ export function InstallAppButton({
               <div className="mt-4 flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3.5 py-2.5 text-xs text-indigo-900 dark:border-indigo-800/60 dark:bg-indigo-950/50 dark:text-indigo-200">
                 <Share className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
-                  Safari Tip: Look for the Share icon at the bottom (iPhone) or
-                  top-right toolbar (iPad).
+                  {tx(
+                    "Share is at the bottom of Safari. On newer iPhones it can be inside the ••• button.",
+                  )}
                 </span>
               </div>
             ) : null}
 
             {instructions.note ? (
               <p className="mt-4 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                {instructions.note}
+                {tx(instructions.note)}
               </p>
             ) : null}
 
@@ -218,7 +227,7 @@ export function InstallAppButton({
                 ) : (
                   <Laptop className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
-                <span>Standalone app · Works across devices</span>
+                <span>{tx("Opens like an app, full screen")}</span>
               </div>
               <button
                 type="button"
@@ -228,11 +237,12 @@ export function InstallAppButton({
                 }}
                 className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-500"
               >
-                Got it
+                {tx("Got it")}
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </>
   );

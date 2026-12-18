@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, Eye, EyeOff, Loader2, RefreshCw } from "lucide-react";
 import Link from "next/link";
@@ -8,6 +9,7 @@ import { useContext, useEffect, useRef, useState, useTransition } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { clearServiceWorkerRuntimeCache } from "@/components/pwa/pwa-provider";
 import {
   ApiClientError,
   BackendUnavailableError,
@@ -15,6 +17,7 @@ import {
   fetchCurrentUser,
   verifyLoginPortal,
 } from "@/lib/api-client";
+import { pruneOfflineStoreForAccount } from "@/lib/pwa/offline-store";
 import {
   buildAuthCallbackUrl,
   clearClientAuthCaches,
@@ -103,6 +106,12 @@ export function formatAuthError(rawMessage: string, portal?: RoleName): string {
   return rawMessage;
 }
 
+const SIGN_IN_LABELS: Record<RoleName, string> = {
+  student: "Sign in as Student",
+  teacher: "Sign in as Teacher",
+  admin: "Sign in as Admin",
+};
+
 export function LoginForm({
   portal,
   nextPath,
@@ -110,6 +119,7 @@ export function LoginForm({
   initialSuggestedPortal,
   onAuthenticate,
 }: LoginFormProps) {
+  const tx = useTx();
   const router = useRouter();
   const queryClient = useContext(QueryClientContext);
   const [isNavigating, startNavigation] = useTransition();
@@ -259,6 +269,8 @@ export function LoginForm({
     queryClient?.clear();
     clearApiClientTokenCache();
     clearClientAuthCaches();
+    clearServiceWorkerRuntimeCache();
+    void pruneOfflineStoreForAccount(user.id);
     const target = portal
       ? resolvePostLoginRedirect(
           user.roles,
@@ -625,9 +637,7 @@ export function LoginForm({
         ? "instructor@university.edu"
         : "student@university.edu";
 
-  const buttonLabel = portal
-    ? `Sign in as ${PORTAL_LABELS[portal]}`
-    : "Sign in";
+  const buttonLabel = tx(portal ? SIGN_IN_LABELS[portal] : "Sign in");
 
   return (
     <form
@@ -663,16 +673,14 @@ export function LoginForm({
               className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
               aria-hidden="true"
             />
-            <span>{serverError}</span>
+            <span>{tx(serverError)}</span>
           </div>
           {suggestedPortal ? (
             <div className="pl-6">
               <Link
                 href={PORTAL_LOGIN_PATHS[suggestedPortal]}
                 className="text-xs font-semibold text-rose-800 underline hover:text-rose-950 dark:text-rose-300 dark:hover:text-rose-100"
-              >
-                Open {PORTAL_LABELS[suggestedPortal]} Login →
-              </Link>
+              >{tx("Open")}{" "}{PORTAL_LABELS[suggestedPortal]}{" "}{tx("Login →")}</Link>
             </div>
           ) : null}
           {pendingVerificationToken && portal ? (
@@ -690,8 +698,8 @@ export function LoginForm({
                   aria-hidden="true"
                 />
                 {retryingVerification
-                  ? "Checking permissions..."
-                  : "Retry permission check"}
+                  ? tx("Checking permissions...")
+                  : tx("Retry permission check")}
               </button>
               <button
                 type="button"
@@ -700,9 +708,7 @@ export function LoginForm({
                   void switchLoginAccount();
                 }}
                 className="rounded-lg px-2 py-1.5 text-xs font-semibold text-rose-800 underline hover:text-rose-950 disabled:opacity-60 dark:text-rose-300 dark:hover:text-rose-100"
-              >
-                Use a different account
-              </button>
+              >{tx("Use a different account")}</button>
             </div>
           ) : null}
           {unconfirmedEmail ? (
@@ -720,8 +726,8 @@ export function LoginForm({
                   aria-hidden="true"
                 />
                 {resendingConfirmation
-                  ? "Sending confirmation email..."
-                  : "Resend confirmation email"}
+                  ? tx("Sending confirmation email...")
+                  : tx("Resend confirmation email")}
               </button>
               {resendFeedback ? (
                 <p className="text-xs text-slate-700 dark:text-slate-300">
@@ -734,19 +740,14 @@ export function LoginForm({
       ) : null}
 
       {secondsLeft > 0 ? (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
-          Login temporarily paused for {secondsLeft}s due to repeated failed
-          attempts.
-        </p>
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">{tx("Login temporarily paused for")}{" "}{secondsLeft}{tx("s due to repeated failed attempts.")}</p>
       ) : null}
 
       <div>
         <label
           htmlFor="login-email"
           className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-        >
-          Email address
-        </label>
+        >{tx("Email address")}</label>
         <input
           id="login-email"
           type="email"
@@ -757,7 +758,7 @@ export function LoginForm({
         />
         {errors.email ? (
           <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-            {errors.email.message}
+            {tx(errors.email.message ?? "")}
           </p>
         ) : null}
       </div>
@@ -767,17 +768,13 @@ export function LoginForm({
           <label
             htmlFor="login-password"
             className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-          >
-            Password
-          </label>
+          >{tx("Password")}</label>
           <Link
             href={
               portal ? `/forgot-password?portal=${portal}` : "/forgot-password"
             }
             className="text-xs font-medium text-blue-700 hover:underline dark:text-blue-400"
-          >
-            Forgot password?
-          </Link>
+          >{tx("Forgot password?")}</Link>
         </div>
         <div className="relative mt-1.5">
           <input
@@ -786,14 +783,14 @@ export function LoginForm({
             autoComplete="current-password"
             {...register("password")}
             className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-4 pr-11 text-base text-slate-900 placeholder:text-slate-400 transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 dark:focus:ring-blue-400/20 sm:text-sm"
-            placeholder="Enter your password"
+            placeholder={tx("Enter your password")}
           />
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            aria-label="Toggle visibility"
+            aria-label={tx("Toggle visibility")}
             aria-pressed={showPassword}
-            title={showPassword ? "Hide password" : "Show password"}
+            title={showPassword ? tx("Hide password") : tx("Show password")}
             className="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
           >
             {showPassword ? (
@@ -805,7 +802,7 @@ export function LoginForm({
         </div>
         {errors.password ? (
           <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
-            {errors.password.message}
+            {tx(errors.password.message ?? "")}
           </p>
         ) : null}
       </div>
@@ -822,35 +819,23 @@ export function LoginForm({
       >
         {isSubmitting || isNavigating ? (
           <>
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Signing in...
-          </>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{tx("Signing in...")}</>
         ) : (
           buttonLabel
         )}
       </button>
 
       {!portal || portal === "student" ? (
-        <p className="text-center text-sm text-slate-600 dark:text-slate-400">
-          New to Think_First?{" "}
+        <p className="text-center text-sm text-slate-600 dark:text-slate-400">{tx("New to Think_First?")}{" "}
           <Link
             href="/register"
             className="font-semibold text-blue-700 hover:underline dark:text-blue-400"
-          >
-            Create student account
-          </Link>
+          >{tx("Create student account")}</Link>
         </p>
       ) : portal === "teacher" ? (
-        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
-          Teacher accounts are provisioned and approved by an authorized
-          platform administrator. Public self-registration is disabled for
-          instructor roles.
-        </p>
+        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">{tx("Teacher accounts are provisioned and approved by an authorized platform administrator. Public self-registration is disabled for instructor roles.")}</p>
       ) : (
-        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
-          Restricted institutional portal. Only accounts with verified Admin
-          privileges are permitted to sign in here.
-        </p>
+        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">{tx("Restricted institutional portal. Only accounts with verified Admin privileges are permitted to sign in here.")}</p>
       )}
     </form>
   );

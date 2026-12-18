@@ -188,6 +188,22 @@ class MentorRepository:
             stmt = stmt.where(KnowledgeDocument.status == "approved")
         return list((await self._session.execute(stmt)).scalars().all())
 
+    async def list_knowledge_documents_with_chunk_counts(
+        self, *, approved_only: bool = False
+    ) -> list[tuple[KnowledgeDocument, int]]:
+        """List knowledge docs with SQL chunk counts without loading chunk text/embeddings."""
+        chunk_count_col = func.count(KnowledgeChunk.id).label("chunk_count")
+        stmt = (
+            select(KnowledgeDocument, chunk_count_col)
+            .outerjoin(KnowledgeChunk, KnowledgeChunk.document_id == KnowledgeDocument.id)
+            .group_by(KnowledgeDocument.id)
+            .order_by(KnowledgeDocument.topic.asc(), KnowledgeDocument.title.asc())
+        )
+        if approved_only:
+            stmt = stmt.where(KnowledgeDocument.status == "approved")
+        rows = (await self._session.execute(stmt)).all()
+        return [(row[0], int(row[1] or 0)) for row in rows]
+
     async def update_knowledge_status(
         self, *, document_id: UUID, new_status: str, actor_id: UUID
     ) -> KnowledgeDocument | None:
@@ -572,6 +588,69 @@ class MentorRepository:
             if row.verification_link_id not in latest_by_link:
                 latest_by_link[row.verification_link_id] = row
         return latest_by_link
+
+    async def list_verified_independent_attempts_with_context(
+        self,
+        *,
+        student_id: UUID,
+        language_slug: str,
+        limit: int = 25,
+    ) -> list[tuple[VerificationAttempt, str]]:
+        """Single-query batch load of verified independent transfer attempts with skill_focus."""
+        stmt = (
+            select(VerificationAttempt, VerificationLink.skill_focus)
+            .join(
+                VerificationLink,
+                VerificationLink.id == VerificationAttempt.verification_link_id,
+            )
+            .outerjoin(
+                Submission,
+                Submission.id == VerificationAttempt.transfer_submission_id,
+            )
+            .where(
+                VerificationAttempt.student_id == student_id,
+                VerificationAttempt.outcome == "verified_independent",
+                func.coalesce(Submission.language_slug, "python") == language_slug,
+            )
+            .order_by(VerificationAttempt.created_at.desc())
+            .limit(limit)
+        )
+        rows = (await self._session.execute(stmt)).all()
+        return [(row[0], str(row[1])) for row in rows]
+
+    async def list_zero_hint_accepted_submissions_with_skills(
+        self,
+        *,
+        student_id: UUID,
+        language_slug: str,
+        limit: int = 30,
+    ) -> list[tuple[Submission, list[str], list[str]]]:
+        """Batch-load accepted full submits with zero AI hints used on that problem."""
+        hint_exists = (
+            select(HintEvent.id)
+            .join(MentorSession, MentorSession.id == HintEvent.session_id)
+            .where(
+                HintEvent.student_id == student_id,
+                MentorSession.problem_id == Submission.problem_id,
+            )
+            .exists()
+        )
+        stmt = (
+            select(Submission, ProblemVersion.skills, ProblemVersion.topics)
+            .join(ProblemVersion, ProblemVersion.id == Submission.problem_version_id)
+            .where(
+                Submission.student_id == student_id,
+                Submission.language_slug == language_slug,
+                Submission.submission_kind == "submit",
+                Submission.verdict == "accepted",
+                Submission.total_tests > 0,
+                ~hint_exists,
+            )
+            .order_by(Submission.created_at.desc())
+            .limit(limit)
+        )
+        rows = (await self._session.execute(stmt)).all()
+        return [(row[0], list(row[1] or []), list(row[2] or [])) for row in rows]
 
     async def save_verification_attempt(
         self,

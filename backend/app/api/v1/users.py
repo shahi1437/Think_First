@@ -1,13 +1,17 @@
-from fastapi import APIRouter, Depends, Query, Request
+from typing import Any
+
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.deps import get_current_user, get_identity_service, require_roles
+from app.core.config import Settings, get_settings
 from app.core.database import get_db_session
 from app.models.identity import AuditLog
 from app.models.mentor import LearningEvent
 from app.repositories.identity import UserRecord
 from app.schemas.identity import (
+    AccountDeletionRequest,
     MlDataConsentResponse,
     MlDataConsentUpdateRequest,
     OnboardingSubmitRequest,
@@ -19,6 +23,8 @@ from app.schemas.identity import (
     UserMeResponse,
     UserPreferencesUpdate,
 )
+from app.services.account_deletion import AccountDeletionService
+from app.services.account_export import AccountExportService
 from app.services.identity.service import IdentityService
 
 ML_DATA_CONSENT_EVENT_TYPE = "ml_data_consent_updated"
@@ -35,6 +41,28 @@ async def get_users_me(
 ) -> UserMeResponse:
     """Return the authenticated user's profile, DB-backed roles, and preferences."""
     return await service.get_me(current_user)
+
+
+@users_router.post("/me/delete", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_users_me(
+    payload: AccountDeletionRequest,
+    current_user: UserRecord = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_settings),
+) -> None:
+    """Permanently delete the signed-in student's account after a password check."""
+    await AccountDeletionService(session, settings).delete(
+        current_user, payload.password.get_secret_value()
+    )
+
+
+@users_router.get("/me/export")
+async def export_users_me(
+    current_user: UserRecord = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, Any]:
+    """Return a copy of the signed-in person's own data."""
+    return await AccountExportService(session).export(current_user)
 
 
 @users_router.post("/me/verify-portal", response_model=UserMeResponse)

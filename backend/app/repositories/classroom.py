@@ -468,6 +468,26 @@ class ClassroomRepository:
         )
         return list(res.scalars().all())
 
+    async def list_pending_grading_submissions_for_assignments(
+        self, assignment_ids: list[UUID]
+    ) -> list[tuple[AssignmentSubmission, str | None]]:
+        """Single-query batch load of submitted/resubmitted assignment rows + latest verdict."""
+        if not assignment_ids:
+            return []
+        res = await self._session.execute(
+            select(AssignmentSubmission, AssignmentAttempt.verdict)
+            .outerjoin(
+                AssignmentAttempt,
+                AssignmentAttempt.id == AssignmentSubmission.latest_attempt_id,
+            )
+            .where(
+                AssignmentSubmission.assignment_id.in_(assignment_ids),
+                AssignmentSubmission.status.in_(("submitted", "resubmitted")),
+            )
+            .order_by(desc(AssignmentSubmission.updated_at))
+        )
+        return [(row[0], str(row[1]) if row[1] is not None else None) for row in res.all()]
+
     async def list_submissions_for_student(
         self, *, student_id: UUID, assignment_ids: list[UUID]
     ) -> dict[UUID, AssignmentSubmission]:

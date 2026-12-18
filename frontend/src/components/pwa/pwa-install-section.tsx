@@ -83,7 +83,7 @@ export function PwaInstallSection() {
                 />
                 <span>
                   Zero app-store friction—same secure account, RBAC portals, and
-                  real sandbox execution.
+                  real code runs.
                 </span>
               </li>
             </ul>

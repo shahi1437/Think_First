@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/staff-phrases";
 import {
   AlertCircle,
   Archive,
@@ -32,6 +33,7 @@ export function TeacherAssignmentReviewClient({
   accessToken,
   initialDetail,
 }: TeacherAssignmentReviewClientProps) {
+  const tx = useTx();
   const [detail, setDetail] =
     useState<TeacherAssignmentDetailView>(initialDetail);
   const [selectedSubId, setSelectedSubId] = useState<string | null>(
@@ -139,7 +141,7 @@ export function TeacherAssignmentReviewClient({
           className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:underline"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to Assignments</span>
+          <span>{tx("Back to Assignments")}</span>
         </Link>
 
         <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
@@ -159,8 +161,7 @@ export function TeacherAssignmentReviewClient({
               >
                 {detail.assignment.status}
               </Badge>
-              <Badge variant="indigo">
-                Max Marks: {detail.assignment.max_marks} · Max Attempts:{" "}
+              <Badge variant="indigo">{tx("Max Marks:")}{" "}{detail.assignment.max_marks}{" "}{tx("· Max Attempts:")}{" "}
                 {detail.assignment.max_attempts}
               </Badge>
             </div>
@@ -168,7 +169,7 @@ export function TeacherAssignmentReviewClient({
               {detail.assignment.title}
             </h1>
             <p className="mt-1 text-xs text-slate-600">
-              {detail.instructions_md || "No instructions provided."}
+              {detail.instructions_md || tx("No instructions provided.")}
             </p>
           </div>
 
@@ -181,7 +182,7 @@ export function TeacherAssignmentReviewClient({
                 className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-500"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                <span>Publish Assignment</span>
+                <span>{tx("Publish Assignment")}</span>
               </button>
             ) : null}
             {detail.assignment.status !== "archived" ? (
@@ -192,7 +193,7 @@ export function TeacherAssignmentReviewClient({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Archive className="h-3.5 w-3.5" />
-                <span>Archive</span>
+                <span>{tx("Archive")}</span>
               </button>
             ) : null}
           </div>
@@ -209,8 +210,7 @@ export function TeacherAssignmentReviewClient({
                 #{p.ordinal} {p.title}
               </span>{" "}
               <span className="text-slate-500">
-                (v{p.version_number} · {p.mode} · {p.points} pts)
-              </span>
+                (v{p.version_number} · {p.mode} · {p.points}{" "}{tx("pts)")}</span>
             </div>
           ))}
         </div>
@@ -228,15 +228,12 @@ export function TeacherAssignmentReviewClient({
 
       {/* Submissions Roster & Grading Workspace */}
       {detail.submissions.length === 0 ? (
-        <section className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500">
-          No student submissions recorded for this assignment yet.
-        </section>
+        <section className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500">{tx("No student submissions recorded for this assignment yet.")}</section>
       ) : (
         <section className="grid gap-6 lg:grid-cols-12">
           {/* Left: Student Submissions List */}
           <div className="space-y-2.5 lg:col-span-4">
-            <h2 className="text-sm font-bold text-slate-900">
-              Student Submissions ({detail.submissions.length})
+            <h2 className="text-sm font-bold text-slate-900">{tx("Student Submissions (")}{detail.submissions.length})
             </h2>
             {detail.submissions.map((sub) => {
               const isSelected =
@@ -273,14 +270,14 @@ export function TeacherAssignmentReviewClient({
                     {sub.student_email}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center justify-between text-xs text-slate-600">
-                    <span>Attempts: {sub.attempts_used}</span>
+                    <span>{tx("Attempts:")}{" "}{sub.attempts_used}</span>
                     {sub.grade ? (
                       <span className="font-bold text-teal-800">
                         {sub.grade.marks_awarded} / {sub.grade.max_marks} (
                         {sub.grade.status})
                       </span>
                     ) : (
-                      <span>Not graded</span>
+                      <span>{tx("Not graded")}</span>
                     )}
                   </div>
                 </button>
@@ -294,15 +291,12 @@ export function TeacherAssignmentReviewClient({
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-base font-bold text-slate-900">
-                      Reviewing: {activeSub.student_name}
+                    <h2 className="text-base font-bold text-slate-900">{tx("Reviewing:")}{" "}{activeSub.student_name}
                     </h2>
-                    <p className="text-xs text-slate-500">
-                      Workflow Status:{" "}
+                    <p className="text-xs text-slate-500">{tx("Workflow Status:")}{" "}
                       <span className="font-semibold text-slate-800">
                         {activeSub.status}
-                      </span>{" "}
-                      · Attempts Used: {activeSub.attempts_used}
+                      </span>{" "}{tx("· Attempts Used:")}{" "}{activeSub.attempts_used}
                       {activeSub.is_late ? " · LATE SUBMISSION" : ""}
                     </p>
                   </div>
@@ -313,11 +307,9 @@ export function TeacherAssignmentReviewClient({
                           ? "teal"
                           : "amber"
                       }
-                    >
-                      Judge0: {inspectedAttempt.verdict} (
+                    >{tx("Result:")}{" "}{inspectedAttempt.verdict} (
                       {inspectedAttempt.passed_tests}/
-                      {inspectedAttempt.total_tests} tests)
-                    </Badge>
+                      {inspectedAttempt.total_tests}{" "}{tx("tests)")}</Badge>
                   ) : null}
                 </div>
 
@@ -339,8 +331,7 @@ export function TeacherAssignmentReviewClient({
                               ? "border-indigo-600 bg-indigo-600 text-white"
                               : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
                           }`}
-                        >
-                          Attempt #{att.attempt_number}
+                        >{tx("Attempt #")}{att.attempt_number}
                           {linkedProblem ? ` · #${linkedProblem.ordinal} ${linkedProblem.title}` : ""}
                           {" · "}
                           {att.language_slug.toUpperCase()} ({att.passed_tests}/
@@ -353,9 +344,7 @@ export function TeacherAssignmentReviewClient({
 
                 {inspectedAttempt ? (
                   <div className="mt-4 space-y-2">
-                    <p className="text-xs font-semibold text-slate-700">
-                      Submitted Source Code (Attempt #
-                      {inspectedAttempt.attempt_number} ·{" "}
+                    <p className="text-xs font-semibold text-slate-700">{tx("Submitted Source Code (Attempt #")}{inspectedAttempt.attempt_number} ·{" "}
                       {inspectedAttempt.language_slug.toUpperCase()} ·{" "}
                       {formatUtcDateTime(inspectedAttempt.submitted_at)})
                     </p>
@@ -364,7 +353,7 @@ export function TeacherAssignmentReviewClient({
                     </pre>
                     {inspectedAttempt.student_notes ? (
                       <p className="rounded-lg bg-slate-50 p-2.5 text-xs text-slate-700">
-                        <strong>Student Notes:</strong>{" "}
+                        <strong>{tx("Student Notes:")}</strong>{" "}
                         {inspectedAttempt.student_notes}
                       </p>
                     ) : null}
@@ -378,8 +367,7 @@ export function TeacherAssignmentReviewClient({
                       <label
                         htmlFor="grade-marks"
                         className="block text-xs font-semibold text-slate-700"
-                      >
-                        Marks Awarded (Max: {detail.assignment.max_marks})
+                      >{tx("Marks Awarded (Max:")}{" "}{detail.assignment.max_marks})
                       </label>
                       <input
                         id="grade-marks"
@@ -398,16 +386,13 @@ export function TeacherAssignmentReviewClient({
                     <label
                       htmlFor="grade-feedback"
                       className="block text-xs font-semibold text-slate-700"
-                    >
-                      Written Teacher Feedback (required when requesting
-                      revision)
-                    </label>
+                    >{tx("Written Teacher Feedback (required when requesting revision)")}</label>
                     <textarea
                       id="grade-feedback"
                       rows={3}
                       value={feedback}
                       onChange={(e) => setFeedback(e.target.value)}
-                      placeholder="Write constructive feedback on logic, edge cases, and code quality..."
+                      placeholder={tx("Write constructive feedback on logic, edge cases, and code quality...")}
                       className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs text-slate-900"
                     />
                   </div>
@@ -420,8 +405,8 @@ export function TeacherAssignmentReviewClient({
                       className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       {gradingAction === "save_draft"
-                        ? "Saving Draft..."
-                        : "Save Draft Grade"}
+                        ? tx("Saving Draft...")
+                        : tx("Save Draft Grade")}
                     </button>
                     <button
                       type="button"
@@ -430,8 +415,8 @@ export function TeacherAssignmentReviewClient({
                       className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-500"
                     >
                       {gradingAction === "request_revision"
-                        ? "Requesting..."
-                        : "Request Revision"}
+                        ? tx("Requesting...")
+                        : tx("Request Revision")}
                     </button>
                     <button
                       type="button"
@@ -444,7 +429,7 @@ export function TeacherAssignmentReviewClient({
                       ) : (
                         <Send className="h-3.5 w-3.5" />
                       )}
-                      <span>Publish Grade &amp; Feedback</span>
+                      <span>{tx("Publish Grade & Feedback")}</span>
                     </button>
                   </div>
                 </div>
@@ -453,12 +438,11 @@ export function TeacherAssignmentReviewClient({
               {/* Feedback & Immutable Grading Audit Trail */}
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Feedback History ({activeSub.feedback.length})
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">{tx("Feedback History (")}{activeSub.feedback.length})
                   </h3>
                   <div className="mt-2.5 space-y-2 text-xs">
                     {activeSub.feedback.length === 0 ? (
-                      <p className="text-slate-500">No feedback posted yet.</p>
+                      <p className="text-slate-500">{tx("No feedback posted yet.")}</p>
                     ) : (
                       activeSub.feedback.map((f) => (
                         <div
@@ -481,13 +465,12 @@ export function TeacherAssignmentReviewClient({
                 <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                   <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
                     <History className="h-3.5 w-3.5" />
-                    <span>
-                      Grading Audit Trail ({activeSub.audit_events.length})
+                    <span>{tx("Grading Audit Trail (")}{activeSub.audit_events.length})
                     </span>
                   </h3>
                   <div className="mt-2.5 space-y-2 text-xs">
                     {activeSub.audit_events.length === 0 ? (
-                      <p className="text-slate-500">No audit events yet.</p>
+                      <p className="text-slate-500">{tx("No audit events yet.")}</p>
                     ) : (
                       activeSub.audit_events.map((ev) => (
                         <div

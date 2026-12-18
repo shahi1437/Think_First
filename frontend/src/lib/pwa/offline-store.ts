@@ -400,6 +400,64 @@ export async function getOfflineStorageUsage(
 }
 
 /**
+ * Security invariant: When a user logs in on a shared browser without first signing out
+ * the previous account, remove any offline lessons or queued sync events owned by other accounts
+ * while preserving the newly authenticated user's own offline items.
+ */
+export async function pruneOfflineStoreForAccount(
+  activeAccountId: string,
+): Promise<void> {
+  if (!activeAccountId || !isIndexedDbAvailable()) return;
+  try {
+    const db = await openOfflineDb();
+    let pruned = false;
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction([LESSONS_STORE, QUEUE_STORE], "readwrite");
+      const lessonsStore = tx.objectStore(LESSONS_STORE);
+      const queueStore = tx.objectStore(QUEUE_STORE);
+
+      const lessonCursorReq = lessonsStore.openCursor();
+      lessonCursorReq.onsuccess = () => {
+        const cursor = lessonCursorReq.result;
+        if (!cursor) return;
+        const val = cursor.value as OfflineDownloadedLesson;
+        if (val.accountId !== activeAccountId) {
+          cursor.delete();
+          pruned = true;
+        }
+        cursor.continue();
+      };
+
+      const queueCursorReq = queueStore.openCursor();
+      queueCursorReq.onsuccess = () => {
+        const cursor = queueCursorReq.result;
+        if (!cursor) return;
+        const val = cursor.value as OfflineProgressEvent;
+        if (val.accountId !== activeAccountId) {
+          cursor.delete();
+          pruned = true;
+        }
+        cursor.continue();
+      };
+
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onabort = () => {
+        db.close();
+        reject(tx.error ?? new Error("Failed to prune offline storage."));
+      };
+    });
+    if (pruned) {
+      notifyStoreChanged();
+    }
+  } catch {
+    // Best-effort account isolation during login
+  }
+}
+
+/**
  * Security invariant: On logout or session expiry, remove user-scoped offline
  * downloads and queued learning events so shared devices never leak prior account state.
  */

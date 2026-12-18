@@ -11,7 +11,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
   BackendUnavailableError,
@@ -62,7 +62,10 @@ export function DailyPlanClient({
     initialWorkspace.active_plan.available_minutes,
   );
   const [regenerating, setRegenerating] = useState(false);
-  const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
+  const [updatingTaskIds, setUpdatingTaskIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const updatingTaskIdsRef = useRef<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
   const isBn = lang === "bn";
@@ -70,6 +73,7 @@ export function DailyPlanClient({
   const plan: DailyLearningPlanView = workspace.active_plan;
 
   async function handleRegenerate() {
+    if (regenerating) return;
     setError(null);
     setRegenerating(true);
     try {
@@ -122,17 +126,22 @@ export function DailyPlanClient({
   }
 
   async function handleToggleTask(taskId: string, nextStatus: DailyTaskStatus) {
+    if (updatingTaskIdsRef.current.has(taskId)) return;
+    const previousTaskStatus =
+      workspace.active_plan.tasks.find((t) => t.id === taskId)?.status ??
+      (nextStatus === "completed" ? "pending" : "completed");
+
     setError(null);
     setOfflineNotice(null);
-    setUpdatingTaskId(taskId);
-    const previousWorkspace = workspace;
+    updatingTaskIdsRef.current.add(taskId);
+    setUpdatingTaskIds(new Set(updatingTaskIdsRef.current));
     try {
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         const queued = await queueTaskOffline(taskId, nextStatus);
         if (queued) return;
       }
 
-      // Optimistic task status update with exact snapshot rollback on error
+      // Optimistic per-task status update (concurrent-safe functional rollback on error)
       setWorkspace((prev) => {
         const nextTasks = prev.active_plan.tasks.map((t) =>
           t.id === taskId ? { ...t, status: nextStatus } : t,
@@ -176,12 +185,29 @@ export function DailyPlanClient({
         const queued = await queueTaskOffline(taskId, nextStatus);
         if (queued) return;
       }
-      setWorkspace(previousWorkspace);
+      // Roll back ONLY this failed task without clobbering concurrent toggles
+      setWorkspace((prev) => {
+        const revertedTasks = prev.active_plan.tasks.map((t) =>
+          t.id === taskId ? { ...t, status: previousTaskStatus } : t,
+        );
+        const completedTasks = revertedTasks.filter(
+          (t) => t.status === "completed",
+        ).length;
+        return {
+          ...prev,
+          active_plan: {
+            ...prev.active_plan,
+            tasks: revertedTasks,
+            completed_tasks: completedTasks,
+          },
+        };
+      });
       setError(
         err instanceof Error ? err.message : "Could not update task status.",
       );
     } finally {
-      setUpdatingTaskId(null);
+      updatingTaskIdsRef.current.delete(taskId);
+      setUpdatingTaskIds(new Set(updatingTaskIdsRef.current));
     }
   }
 
@@ -202,7 +228,7 @@ export function DailyPlanClient({
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-teal-700">
               <Calendar className="h-4 w-4" aria-hidden="true" />
               <span>
-                {isBn ? "অ্যাডাপ্টিভ দৈনিক পরিকল্পনা" : "Adaptive Daily Learning Plan"}
+                {isBn ? "আজকের কাজ" : "Today's tasks"}
               </span>
             </p>
             <h1 className="mt-1.5 text-2xl font-bold text-slate-900 sm:text-3xl">
@@ -306,10 +332,10 @@ export function DailyPlanClient({
       </section>
 
       {/* Active Plan Task List */}
-      <section aria-label="Daily Plan Tasks" className="space-y-3">
+      <section aria-label="Today’s Tasks Tasks" className="space-y-3">
         {plan.tasks.map((task) => {
           const isDone = task.status === "completed";
-          const isBusy = updatingTaskId === task.id;
+          const isBusy = updatingTaskIds.has(task.id);
           return (
             <article
               key={task.id}

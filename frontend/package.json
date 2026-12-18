@@ -6,6 +6,8 @@
     "node": "22.x"
   },
   "scripts": {
+    "postinstall": "node scripts/copy-monaco.mjs",
+    "prebuild": "node scripts/copy-monaco.mjs",
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",

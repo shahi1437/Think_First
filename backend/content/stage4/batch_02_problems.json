@@ -1,0 +1,432 @@
+{
+  "problems": [
+    {
+      "slug": "mango-box-remainder",
+      "title": "Rajshahi Mango Box Packing",
+      "statement_md": "## English\nA Rajshahi orchard packs fresh mangoes into boxes that hold **exactly `K` mangoes** each.\nGiven two integers `total_mangoes` (`>= 0`) and `K` (`>= 1`) on separate lines, print two integers separated by a space: the number of **full boxes** and the number of **leftover mangoes**.\n\n**Hints:**\n- Use integer division `//` for full boxes and modulo `%` for leftovers.\n\n---\n\n## বাংলা\nরাজশাহীর একটি বাগানে প্রতিটি বাক্সে **ঠিক `K`টি করে আম** প্যাক করা হয়।\nদুই লাইনে দুটি পূর্ণসংখ্যা `total_mangoes` (`>= 0`) এবং `K` (`>= 1`) দেওয়া থাকবে। স্পেস দিয়ে দুটি সংখ্যা প্রিন্ট করো: **পূর্ণ বাক্সের সংখ্যা** এবং **অবশিষ্ট আমের সংখ্যা**।\n\n**ইঙ্গিত:**\n- পূর্ণ বাক্সের জন্য `//` এবং অবশিষ্ট আমের জন্য `%` ব্যবহার করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": ["arithmetic", "modulo", "variables"],
+      "skills": ["variables", "input_output"],
+      "prerequisites": ["programming_basics"],
+      "learning_objectives": [
+        "Use integer floor division (//) and modulo (%) together",
+        "Format two space-separated outputs cleanly"
+      ],
+      "examples": [
+        {
+          "input": "25\n6\n",
+          "output": "4 1",
+          "explanation": "25 mangoes fill 4 boxes of 6 (24 mangoes) with 1 leftover."
+        },
+        {
+          "input": "12\n4\n",
+          "output": "3 0",
+          "explanation": "12 divides evenly by 4: 3 full boxes and 0 leftover."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "total_mangoes = int(input())\nk = int(input())\n# Print: full_boxes leftover\n",
+          "reference_solution": "total_mangoes = int(input())\nk = int(input())\nprint(total_mangoes // k, total_mangoes % k)\n"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "twenty_five_by_six", "input_data": "25\n6\n", "expected_output": "4 1", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "exact_division", "input_data": "12\n4\n", "expected_output": "3 0", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "zero_mangoes", "input_data": "0\n8\n", "expected_output": "0 0", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "fewer_than_one_box", "input_data": "5\n12\n", "expected_output": "0 5", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "box_size_one", "input_data": "17\n1\n", "expected_output": "17 0", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "large_harvest", "input_data": "1000\n24\n", "expected_output": "41 16", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "mobile-data-pack-alert",
+      "title": "Mobile Data Pack Status Alert",
+      "statement_md": "## English\nA student has a mobile internet pack with `remaining_mb` megabytes left (`>= 0`).\nPrint the alert message according to these rules:\n- `remaining_mb == 0`: print `Empty`\n- `1 <= remaining_mb < 100`: print `Low`\n- `100 <= remaining_mb < 500`: print `Medium`\n- `remaining_mb >= 500`: print `Plenty`\n\n**Hints:**\n- Check the boundaries carefully: `100` is `Medium`, and `500` is `Plenty`.\n\n---\n\n## বাংলা\nএকজন শিক্ষার্থীর মোবাইল ডেটা প্যাকে `remaining_mb` মেগাবাইট বাকি আছে (`>= 0`)।\nনিচের নিয়ম অনুযায়ী স্ট্যাটাস প্রিন্ট করো:\n- `remaining_mb == 0` হলে `Empty`\n- `1 <= remaining_mb < 100` হলে `Low`\n- `100 <= remaining_mb < 500` হলে `Medium`\n- `remaining_mb >= 500` হলে `Plenty`\n\n**ইঙ্গিত:**\n- সীমানাগুলো খেয়াল করো: `100` হলো `Medium`, আর `500` হলো `Plenty`।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": ["conditions", "ranges"],
+      "skills": ["conditions"],
+      "prerequisites": ["variables", "input_output"],
+      "learning_objectives": [
+        "Implement a 4-way conditional chain with exact boundary inequalities",
+        "Test exact edge values (0, 99, 100, 499, 500)"
+      ],
+      "examples": [
+        {
+          "input": "85\n",
+          "output": "Low",
+          "explanation": "85 MB is between 1 and 99 -> Low."
+        },
+        {
+          "input": "500\n",
+          "output": "Plenty",
+          "explanation": "500 MB meets >= 500 -> Plenty."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "remaining_mb = int(input())\n# Print Empty, Low, Medium, or Plenty\n",
+          "reference_solution": "remaining_mb = int(input())\nif remaining_mb == 0:\n    print('Empty')\nelif remaining_mb < 100:\n    print('Low')\nelif remaining_mb < 500:\n    print('Medium')\nelse:\n    print('Plenty')\n"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "low_85", "input_data": "85\n", "expected_output": "Low", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "exact_500", "input_data": "500\n", "expected_output": "Plenty", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "zero_empty", "input_data": "0\n", "expected_output": "Empty", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "boundary_99", "input_data": "99\n", "expected_output": "Low", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "boundary_100", "input_data": "100\n", "expected_output": "Medium", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "boundary_499", "input_data": "499\n", "expected_output": "Medium", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "savings-box-weekly-total",
+      "title": "Clay Savings Box Goal Checker",
+      "statement_md": "## English\nA student drops coins into a clay savings box (`মাটির ব্যাংক`) every day for `N` days.\nGiven a target amount `goal` on the first line, and space-separated daily savings on the second line, print:\n- The **1-based day number** on which the cumulative savings **first reaches or exceeds** `goal`, OR\n- `-1` if the total savings never reaches `goal`.\n\n**Hints:**\n- Keep a running `total` as you loop through the days with `enumerate(coins, start=1)`.\n- As soon as `total >= goal`, print the day and stop.\n\n---\n\n## বাংলা\nএকজন শিক্ষার্থী প্রতিদিন তার মাটির ব্যাংকে টাকা জমায়।\nপ্রথম লাইনে লক্ষ্যমাত্রা `goal` এবং দ্বিতীয় লাইনে প্রতিদিনের জমানো টাকা স্পেস দিয়ে আলাদা করে দেওয়া থাকবে।\n- যে দিনে (১ থেকে শুরু) মোট জমানো টাকা **প্রথমবার `goal`-এর সমান বা বেশি হয়**, সেই দিনের নম্বর প্রিন্ট করো।\n- পুরো সময় মিলেও `goal` না ছুঁলে `-1` প্রিন্ট করো।\n\n**ইঙ্গিত:**\n- লুপ চালিয়ে `total` যোগ করতে থাকো এবং `total >= goal` হলেই সেই দিনটি প্রিন্ট করে লুপ থামিয়ে দাও।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "coding",
+      "topics": ["loops", "prefix_sum", "early_exit"],
+      "skills": ["loops"],
+      "prerequisites": ["variables", "loops"],
+      "learning_objectives": [
+        "Accumulate a running sum and break early once a threshold is met",
+        "Return a sentinel value (-1) when a loop completes without matching"
+      ],
+      "examples": [
+        {
+          "input": "50\n15 20 15 10\n",
+          "output": "3",
+          "explanation": "Day 1: 15, Day 2: 35, Day 3: 50 (>= 50) -> reached on day 3."
+        },
+        {
+          "input": "100\n10 20 30\n",
+          "output": "-1",
+          "explanation": "Total is only 60, which never reaches 100."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "goal = int(input())\ncoins = list(map(int, input().split()))\n# Print the 1-based day goal is first reached, or -1\n",
+          "reference_solution": "goal = int(input())\ncoins = list(map(int, input().split()))\ntotal = 0\nans = -1\nfor day, amount in enumerate(coins, start=1):\n    total += amount\n    if total >= goal:\n        ans = day\n        break\nprint(ans)\n"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "exact_on_day_3", "input_data": "50\n15 20 15 10\n", "expected_output": "3", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "never_reached", "input_data": "100\n10 20 30\n", "expected_output": "-1", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "reached_day_1", "input_data": "25\n30 10 10\n", "expected_output": "1", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "reached_last_day", "input_data": "60\n10 10 10 30\n", "expected_output": "4", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "zeros_before_goal", "input_data": "10\n0 0 0 10 5\n", "expected_output": "4", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "single_day_short", "input_data": "10\n9\n", "expected_output": "-1", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "debug-leap-year-festival",
+      "title": "Debug: Leap Year Checker",
+      "statement_md": "## English\nA year is a **leap year** if:\n- It is divisible by `400`, OR\n- It is divisible by `4` **and NOT** divisible by `100`.\n\nGiven an integer `year`, print `Leap` or `Normal`.\nThe starter code gets century years like `1900` and `2000` wrong! Find and fix the condition.\n\n**Hints:**\n- Test with `1900` (should be `Normal`) and `2000` (should be `Leap`).\n\n---\n\n## বাংলা\nএকটি বছর **লিপ ইয়ার (`Leap`)** হবে যদি:\n- বছরটি `400` দিয়ে বিভাজ্য হয়, অথবা\n- বছরটি `4` দিয়ে বিভাজ্য হয় **কিন্তু `100` দিয়ে বিভাজ্য না হয়**।\n\nস্টার্টার কোডটি `1900` ও `2000`-এর মতো শতাব্দী বছরের ক্ষেত্রে ভুল উত্তর দেয়। শর্তটি ঠিক করো।\n\n**ইঙ্গিত:**\n- `1900` (উত্তর `Normal`) এবং `2000` (উত্তর `Leap`) দিয়ে কোডটি পরীক্ষা করো।",
+      "difficulty": "beginner",
+      "track_slug": "absolute_beginner",
+      "mode": "debugging",
+      "topics": ["conditions", "boolean_logic", "debugging"],
+      "skills": ["conditions", "debugging_basics"],
+      "prerequisites": ["conditions"],
+      "learning_objectives": [
+        "Debug compound boolean expressions involving divisibility exceptions",
+        "Verify century-year edge cases (1900 vs 2000)"
+      ],
+      "examples": [
+        {
+          "input": "2000\n",
+          "output": "Leap",
+          "explanation": "2000 is divisible by 400 -> Leap."
+        },
+        {
+          "input": "1900\n",
+          "output": "Normal",
+          "explanation": "1900 is divisible by 100 but not 400 -> Normal."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "year = int(input())\nif year % 4 == 0:\n    print('Leap')\nelse:\n    print('Normal')\n",
+          "buggy_starter_code": "year = int(input())\nif year % 4 == 0:\n    print('Leap')\nelse:\n    print('Normal')\n",
+          "debugging_prompt": "Why does 1900 print 'Leap' even though 1900 is divisible by 100 and not 400?",
+          "reference_solution": "year = int(input())\nif (year % 400 == 0) or (year % 4 == 0 and year % 100 != 0):\n    print('Leap')\nelse:\n    print('Normal')\n",
+          "expected_bug_summary": "Only checks year % 4 == 0 and ignores the century rule (% 100 != 0 unless % 400 == 0).",
+          "expected_failure_category": "missing_century_leap_condition"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "century_400_leap", "input_data": "2000\n", "expected_output": "Leap", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "century_100_normal", "input_data": "1900\n", "expected_output": "Normal", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "standard_leap", "input_data": "2024\n", "expected_output": "Leap", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "standard_normal", "input_data": "2025\n", "expected_output": "Normal", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "future_century_normal", "input_data": "2100\n", "expected_output": "Normal", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "future_400_leap", "input_data": "2400\n", "expected_output": "Leap", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "roll-number-reverse-roster",
+      "title": "Even-Position Reverse Roll Roster",
+      "statement_md": "## English\nA teacher has a list of student roll numbers on one line. To seat students in an alternate lab room, pick ONLY the roll numbers at **even 0-based indices** (`0, 2, 4, ...`) and print them in **reverse order**, separated by spaces.\n\n**Hints:**\n- Slice every second item with `rolls[0::2]`, then reverse with `[::-1]`.\n\n---\n\n## বাংলা\nএক লাইনে কয়েকজন শিক্ষার্থীর রোল নম্বর দেওয়া আছে। ল্যাবে বসানোর জন্য শুধু **জোড় 0-based ইনডেক্সের** (`0, 2, 4, ...`) রোল নম্বরগুলো বেছে নিয়ে **উল্টো ক্রমে** স্পেস দিয়ে প্রিন্ট করো।\n\n**ইঙ্গিত:**\n- `rolls[0::2]` দিয়ে জোড় ইনডেক্সের উপাদান নাও এবং `[::-1]` দিয়ে উল্টে দাও।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": ["lists", "slicing", "indexing"],
+      "skills": ["indexing", "loops"],
+      "prerequisites": ["loops", "indexing"],
+      "learning_objectives": [
+        "Select elements by 0-based index parity rather than element value parity",
+        "Reverse a filtered subsequence cleanly"
+      ],
+      "examples": [
+        {
+          "input": "101 102 103 104 105\n",
+          "output": "105 103 101",
+          "explanation": "Indices 0, 2, 4 hold 101, 103, 105; reversed -> 105 103 101."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "rolls = input().split()\n# Print even-indexed rolls in reverse order\n",
+          "reference_solution": "rolls = input().split()\npicked = rolls[0::2][::-1]\nprint(' '.join(picked))\n"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "five_rolls", "input_data": "101 102 103 104 105\n", "expected_output": "105 103 101", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "four_rolls", "input_data": "10 20 30 40\n", "expected_output": "30 10", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "single_roll", "input_data": "7\n", "expected_output": "7", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "two_rolls", "input_data": "11 22\n", "expected_output": "11", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "odd_values_at_even_indices", "input_data": "9 2 7 4 5 6\n", "expected_output": "5 7 9", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "seven_rolls", "input_data": "1 2 3 4 5 6 7\n", "expected_output": "7 5 3 1", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "bangla-vowel-tag-counter",
+      "title": "Case-Insensitive Vowel & Consonant Counter",
+      "statement_md": "## English\nGiven a single line of text (which may contain English letters, spaces, digits, and punctuation), count how many characters are **English vowels** (`a, e, i, o, u`, case-insensitive) and how many are **English consonants** (other ASCII letters `a-z`/`A-Z`). Ignore digits, spaces, and punctuation.\nPrint `vowels consonants` separated by a space.\n\n**Hints:**\n- Check `ch.isalpha()` and `ch.isascii()` first, then test `ch.lower() in 'aeiou'`.\n\n---\n\n## বাংলা\nএক লাইনের একটি টেক্সট দেওয়া থাকবে (যাতে ইংরেজি অক্ষর, স্পেস, সংখ্যা ও যতিচিহ্ন থাকতে পারে)। এতে মোট কতটি **ইংরেজি স্বরবর্ণ (vowel)** (`a, e, i, o, u` — বড় বা ছোট হাতের) এবং কতটি **ব্যঞ্জনবর্ণ (consonant)** আছে তা গুনো। সংখ্যা, স্পেস ও চিহ্ন বাদ দাও।\n`vowels consonants` আকারে প্রিন্ট করো।\n\n**ইঙ্গিত:**\n- প্রতিটি অক্ষরের জন্য `ch.isalpha()` যাচাই করো, তারপর `ch.lower() in 'aeiou'` দিয়ে আলাদা করো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "coding",
+      "topics": ["strings", "loops", "conditions"],
+      "skills": ["loops", "conditions"],
+      "prerequisites": ["loops", "conditions"],
+      "learning_objectives": [
+        "Filter alphabetic characters safely while ignoring spaces, digits, and punctuation",
+        "Handle uppercase and lowercase letters uniformly"
+      ],
+      "examples": [
+        {
+          "input": "Dhaka 2026!\n",
+          "output": "2 3",
+          "explanation": "Vowels: a, a (2). Consonants: D, h, k (3). Digits and ! are ignored."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "text = input()\n# Print: vowel_count consonant_count\n",
+          "reference_solution": "text = input()\nvowels = 0\nconsonants = 0\nfor ch in text:\n    if ch.isascii() and ch.isalpha():\n        if ch.lower() in 'aeiou':\n            vowels += 1\n        else:\n            consonants += 1\nprint(vowels, consonants)\n"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "dhaka_2026", "input_data": "Dhaka 2026!\n", "expected_output": "2 3", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "all_vowels_mixed_case", "input_data": "AEiou\n", "expected_output": "5 0", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "only_digits_and_symbols", "input_data": "12345 !@#\n", "expected_output": "0 0", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "sentence_with_spaces", "input_data": "Think First Code Smart\n", "expected_output": "5 14", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "only_consonants", "input_data": "Rhythm\n", "expected_output": "0 6", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "uppercase_mix", "input_data": "PYTHON-3.12\n", "expected_output": "1 5", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "debug-average-quiz-score",
+      "title": "Debug: Quiz Average Without Lowest",
+      "statement_md": "## English\nA course drops the **single lowest** quiz score before computing the integer floor average of the remaining scores (at least 2 scores are given on one line).\nFor example, for `[10, 8, 8, 6]`, dropping one `6` leaves `[10, 8, 8]` -> sum `26 // 3 = 8`.\n\nThe starter code has a bug when the **minimum score appears more than once** (it drops ALL copies of the minimum!). Fix the function `trimmed_average(scores)`.\n\n**Hints:**\n- Test with `5 5 10`: dropping ONE `5` leaves `[5, 10]` -> `(5 + 10) // 2 = 7`, NOT `10`!\n- Using `(sum(scores) - min(scores)) // (len(scores) - 1)` drops exactly one minimum.\n\n---\n\n## বাংলা\nএকটি কোর্সে কুইজের গড় (integer floor average) বের করার আগে **মাত্র একটি সর্বনিম্ন নম্বর** বাদ দেওয়া হয় (কমপক্ষে ২টি নম্বর দেওয়া থাকবে)।\nস্টার্টার কোডে একটি বাগ আছে—সর্বনিম্ন নম্বর একাধিকবার থাকলে সেটি **সবগুলোই** বাদ দিয়ে দেয়! `trimmed_average(scores)` ফাংশনটি ঠিক করো।\n\n**ইঙ্গিত:**\n- `5 5 10` ইনপুটে একটি `5` বাদ দিলে `[5, 10]` থাকে -> `(5 + 10) // 2 = 7`।\n- `(sum(scores) - min(scores)) // (len(scores) - 1)` ব্যবহার করো।",
+      "difficulty": "basic",
+      "track_slug": "basic_university",
+      "mode": "debugging",
+      "topics": ["functions", "lists", "debugging"],
+      "skills": ["functions", "debugging_basics"],
+      "prerequisites": ["functions", "loops"],
+      "learning_objectives": [
+        "Spot duplicate-value filtering bugs in list comprehensions",
+        "Remove exactly one minimum element safely in O(N)"
+      ],
+      "examples": [
+        {
+          "input": "10 8 8 6\n",
+          "output": "8",
+          "explanation": "Drop one 6 -> (10 + 8 + 8) // 3 = 8."
+        },
+        {
+          "input": "5 5 10\n",
+          "output": "7",
+          "explanation": "Drop ONE 5 -> (5 + 10) // 2 = 7."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "def trimmed_average(scores: list[int]) -> int:\n    low = min(scores)\n    kept = [s for s in scores if s != low]\n    return sum(kept) // len(kept)\n\nnums = list(map(int, input().split()))\nprint(trimmed_average(nums))\n",
+          "buggy_starter_code": "def trimmed_average(scores: list[int]) -> int:\n    low = min(scores)\n    kept = [s for s in scores if s != low]\n    return sum(kept) // len(kept)\n\nnums = list(map(int, input().split()))\nprint(trimmed_average(nums))\n",
+          "debugging_prompt": "What happens on '5 5 10' and on '8 8 8'? Why does it crash or return the wrong answer?",
+          "reference_solution": "def trimmed_average(scores: list[int]) -> int:\n    return (sum(scores) - min(scores)) // (len(scores) - 1)\n\nnums = list(map(int, input().split()))\nprint(trimmed_average(nums))\n",
+          "expected_bug_summary": "Filters out ALL occurrences of min(scores) instead of dropping a single copy, causing wrong average on duplicate lows and ZeroDivisionError when all scores are equal.",
+          "expected_failure_category": "duplicate_min_removal_and_zero_division"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "unique_lowest", "input_data": "10 8 8 6\n", "expected_output": "8", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "duplicate_lowest", "input_data": "5 5 10\n", "expected_output": "7", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "all_equal_scores", "input_data": "8 8 8\n", "expected_output": "8", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "two_scores_only", "input_data": "4 10\n", "expected_output": "10", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "zeros_and_hundred", "input_data": "0 0 100\n", "expected_output": "50", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "five_scores_mixed", "input_data": "12 15 12 18 20\n", "expected_output": "16", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "electricity-slab-bill",
+      "title": "Household Electricity Slab Bill",
+      "statement_md": "## English\nA household electricity bill is calculated in **progressive unit slabs**:\n- First `50` units (`1..50`): `4` taka/unit\n- Next `100` units (`51..150`): `6` taka/unit\n- Next `150` units (`151..300`): `8` taka/unit\n- Above `300` units: `10` taka/unit\n- Plus a fixed meter charge of `50` taka (even if `units == 0`).\n\nGiven a non-negative integer `units`, write `compute_bill(units)` and print the total bill in taka.\n\n**Hints:**\n- Break the units into slab chunks (`min(rem, slab_size)`) or use `if/elif` with cumulative slab bases (`50*4=200`, `100*6=600`, `150*8=1200`).\n- Do not forget the `+ 50` fixed meter charge!\n\n---\n\n## বাংলা\nবাসার বিদ্যুৎ বিল নিচের **ধাপ (slab)** অনুযায়ী হিসাব করা হয়:\n- প্রথম `50` ইউনিট (`1..50`): প্রতি ইউনিট `4` টাকা\n- পরের `100` ইউনিট (`51..150`): প্রতি ইউনিট `6` টাকা\n- পরের `150` ইউনিট (`151..300`): প্রতি ইউনিট `8` টাকা\n- `300` ইউনিটের বেশি হলে: প্রতি ইউনিট `10` টাকা\n- সাথে ফিক্সড মিটার চার্জ `50` টাকা (`units == 0` হলেও যোগ হবে)।\n\nঅঋণাত্মক পূর্ণসংখ্যা `units` দেওয়া থাকলে মোট বিল প্রিন্ট করো।\n\n**ইঙ্গিত:**\n- প্রতিটি ধাপের ইউনিট আলাদা করে গুণ করে যোগ করো এবং শেষে `50` টাকা মিটার চার্জ যোগ করতে ভুলো না।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": ["functions", "tiered_rates", "conditions"],
+      "skills": ["functions", "conditions"],
+      "prerequisites": ["conditions", "functions"],
+      "learning_objectives": [
+        "Implement multi-slab progressive billing cleanly inside a function",
+        "Account for fixed base fees on zero-usage inputs"
+      ],
+      "examples": [
+        {
+          "input": "75\n",
+          "output": "400",
+          "explanation": "50*4 + 25*6 + 50 (meter) = 200 + 150 + 50 = 400 taka."
+        },
+        {
+          "input": "0\n",
+          "output": "50",
+          "explanation": "0 units still pays the 50 taka fixed meter charge."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "def compute_bill(units: int) -> int:\n    # Return total electricity bill including 50 taka meter charge\n    return 50\n\nprint(compute_bill(int(input())))\n",
+          "reference_solution": "def compute_bill(units: int) -> int:\n    bill = 50\n    if units <= 50:\n        return bill + units * 4\n    bill += 50 * 4\n    if units <= 150:\n        return bill + (units - 50) * 6\n    bill += 100 * 6\n    if units <= 300:\n        return bill + (units - 150) * 8\n    bill += 150 * 8\n    return bill + (units - 300) * 10\n\nprint(compute_bill(int(input())))\n"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "slab_2_75_units", "input_data": "75\n", "expected_output": "400", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "zero_units", "input_data": "0\n", "expected_output": "50", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "exact_50", "input_data": "50\n", "expected_output": "250", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "exact_150", "input_data": "150\n", "expected_output": "850", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "exact_300", "input_data": "300\n", "expected_output": "2050", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "above_300_340", "input_data": "340\n", "expected_output": "2450", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "canteen-queue-longest-wait",
+      "title": "Canteen Queue Maximum Wait Time",
+      "statement_md": "## English\nAt a college canteen with **1 counter**, `N` students arrive in non-decreasing order of `arrival_time`. Each student `i` needs `service_time` minutes at the counter.\nIf the counter is free when a student arrives, they are served immediately (`wait = 0`). Otherwise they wait until the previous student finishes.\n\nGiven `N` on the first line, followed by `N` lines of `arrival_time service_time`, print the **maximum waiting time** experienced by any student.\n\n**Hints:**\n- Track `counter_free_at = 0`.\n- For each student: `start = max(arrival, counter_free_at)`, `wait = start - arrival`, and `counter_free_at = start + service`.\n\n---\n\n## বাংলা\nকলেজ ক্যান্টিনে **১টি কাউন্টার** আছে। `N` জন শিক্ষার্থী ক্রমানুসারে (`arrival_time`) আসে এবং প্রত্যেকের অর্ডার নিতে `service_time` মিনিট লাগে।\nকাউন্টার খালি থাকলে অপেক্ষা `0`; নাহলে আগের জনের কাজ শেষ হওয়া পর্যন্ত অপেক্ষা করতে হয়।\nপ্রথম লাইনে `N` এবং পরের `N` লাইনে `arrival_time service_time` দেওয়া থাকবে। যেকোনো শিক্ষার্থীর **সর্বোচ্চ অপেক্ষার সময়** প্রিন্ট করো।\n\n**ইঙ্গিত:**\n- `start = max(arrival, counter_free_at)`, `wait = start - arrival`, এবং `counter_free_at = start + service` হিসাব করো।",
+      "difficulty": "intermediate",
+      "track_slug": "intermediate",
+      "mode": "coding",
+      "topics": ["simulation", "queues", "loops"],
+      "skills": ["indexing", "loops"],
+      "prerequisites": ["loops", "indexing"],
+      "learning_objectives": [
+        "Simulate a single-server FIFO queue with idle gaps",
+        "Compute per-item waiting time as max(0, free_at - arrival)"
+      ],
+      "examples": [
+        {
+          "input": "3\n0 5\n2 4\n10 3\n",
+          "output": "3",
+          "explanation": "Student 1: wait 0 (0..5). Student 2: arrives 2, served 5..9 -> wait 3. Student 3: arrives 10, counter free -> wait 0. Max = 3."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "n = int(input())\n# Print maximum waiting time\n",
+          "reference_solution": "n = int(input())\nfree_at = 0\nmax_wait = 0\nfor _ in range(n):\n    arr, srv = map(int, input().split())\n    start = arr if arr > free_at else free_at\n    wait = start - arr\n    if wait > max_wait:\n        max_wait = wait\n    free_at = start + srv\nprint(max_wait)\n"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "three_students_with_gap", "input_data": "3\n0 5\n2 4\n10 3\n", "expected_output": "3", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "zero_students", "input_data": "0\n", "expected_output": "0", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "no_waiting_all_spaced", "input_data": "3\n0 3\n5 2\n10 4\n", "expected_output": "0", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "all_arrive_together", "input_data": "4\n1 3\n1 4\n1 2\n1 5\n", "expected_output": "9", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "two_busy_bursts", "input_data": "5\n0 4\n1 4\n2 4\n20 10\n21 2\n", "expected_output": "9", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "single_student", "input_data": "1\n7 5\n", "expected_output": "0", "is_hidden": true, "weight": 1}
+      ]
+    },
+    {
+      "slug": "exam-room-seat-scheduler",
+      "title": "Maximum Non-Overlapping Lab Bookings",
+      "statement_md": "## English\nA single computer lab has `N` booking requests, each with a `start` and `end` minute (`0 <= start < end <= 1440`).\nTwo bookings do NOT overlap if one ends at or before the other starts (`prev_end <= next_start`).\n\nGiven `N` on the first line, followed by `N` lines of `start end`, print the **maximum number of non-overlapping bookings** the lab can accept.\n\n**Hints:**\n- Sort all bookings by **earliest `end` time** (not by start time or duration!).\n- Greedily pick a booking whenever `start >= last_end`.\n\n---\n\n## বাংলা\nএকটি কম্পিউটার ল্যাবের জন্য `N`টি বুকিং অনুরোধ আছে, প্রতিটির `start` ও `end` মিনিট দেওয়া আছে (`0 <= start < end <= 1440`)।\nএকটি সেশন শেষ হওয়ার সময় পরেরটির শুরুর সময়ের সমান বা কম হলে (`prev_end <= next_start`) কোনো সংঘর্ষ নেই।\nপ্রথম লাইনে `N` এবং পরের `N` লাইনে `start end` দেওয়া থাকবে। ল্যাবটি **সর্বোচ্চ কতটি সংঘর্ষহীন বুকিং** গ্রহণ করতে পারবে তা প্রিন্ট করো।\n\n**ইঙ্গিত:**\n- সব বুকিংকে **সবচেয়ে আগে শেষ হওয়ার (`end`) সময়** অনুযায়ী সাজাও এবং `start >= last_end` হলে সেটি বেছে নাও।",
+      "difficulty": "advanced",
+      "track_slug": "advanced",
+      "mode": "coding",
+      "topics": ["greedy", "sorting", "intervals"],
+      "skills": ["functions", "indexing", "loops"],
+      "prerequisites": ["functions", "indexing", "loops"],
+      "learning_objectives": [
+        "Apply earliest-finish-time greedy interval scheduling",
+        "Distinguish why sorting by start time fails compared to sorting by end time"
+      ],
+      "examples": [
+        {
+          "input": "4\n10 100\n15 30\n30 50\n50 80\n",
+          "output": "3",
+          "explanation": "Pick (15,30), (30,50), (50,80) -> 3 bookings (skipping the long 10..100 booking)."
+        }
+      ],
+      "time_limit_ms": 2000,
+      "memory_limit_kb": 262144,
+      "variants": [
+        {
+          "language_slug": "python",
+          "starter_code": "def max_bookings(intervals: list[tuple[int, int]]) -> int:\n    # Return maximum non-overlapping bookings\n    return 0\n\nn = int(input())\nintervals = []\nfor _ in range(n):\n    s, e = map(int, input().split())\n    intervals.append((s, e))\nprint(max_bookings(intervals))\n",
+          "reference_solution": "def max_bookings(intervals: list[tuple[int, int]]) -> int:\n    ordered = sorted(intervals, key=lambda pair: (pair[1], pair[0]))\n    count = 0\n    last_end = -1\n    for start, end in ordered:\n        if start >= last_end:\n            count += 1\n            last_end = end\n    return count\n\nn = int(input())\nintervals = []\nfor _ in range(n):\n    s, e = map(int, input().split())\n    intervals.append((s, e))\nprint(max_bookings(intervals))\n"
+        }
+      ],
+      "test_cases": [
+        {"ordinal": 1, "name": "long_interval_trap", "input_data": "4\n10 100\n15 30\n30 50\n50 80\n", "expected_output": "3", "is_hidden": false, "weight": 1},
+        {"ordinal": 2, "name": "zero_requests", "input_data": "0\n", "expected_output": "0", "is_hidden": false, "weight": 1},
+        {"ordinal": 3, "name": "all_mutually_overlapping", "input_data": "3\n10 50\n20 60\n30 40\n", "expected_output": "1", "is_hidden": true, "weight": 1},
+        {"ordinal": 4, "name": "touching_endpoints", "input_data": "4\n0 10\n10 20\n20 30\n30 40\n", "expected_output": "4", "is_hidden": true, "weight": 1},
+        {"ordinal": 5, "name": "unsorted_mixed", "input_data": "5\n60 90\n10 40\n35 55\n50 70\n85 100\n", "expected_output": "3", "is_hidden": true, "weight": 1},
+        {"ordinal": 6, "name": "shortest_duration_trap", "input_data": "3\n0 10\n8 12\n10 20\n", "expected_output": "2", "is_hidden": true, "weight": 1}
+      ]
+    }
+  ]
+}

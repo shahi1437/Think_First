@@ -32,6 +32,7 @@ frontend/out/
 frontend/coverage/
 frontend/playwright-report/
 frontend/test-results/
+frontend/public/monaco/
 npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*

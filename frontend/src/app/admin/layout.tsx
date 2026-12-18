@@ -21,7 +21,7 @@ export default async function AdminLayout({
   } catch (err) {
     if (err instanceof BackendUnavailableError) {
       return (
-        <main className="min-h-screen bg-[#f7f8fa]">
+        <main className="min-h-screen bg-[#f7f8fa] text-slate-900 dark:bg-[#070d1a] dark:text-slate-100">
           <ServiceUnavailableState title="Admin Console Temporarily Unavailable" />
         </main>
       );
@@ -36,10 +36,13 @@ export default async function AdminLayout({
       activeRole="admin"
       navLinks={[
         { href: "/admin", label: "Overview" },
-        { href: "/admin/problems", label: "Problem Studio" },
-        { href: "/admin/curriculum", label: "Curriculum & Lessons" },
-        { href: "/admin/diagnostics", label: "Diagnostics & RAG" },
-        { href: "/admin/audit", label: "Users & Audit" },
+        { href: "/admin/problems", label: "Create Problems" },
+        { href: "/admin/curriculum", label: "Manage Lessons" },
+        { href: "/admin/diagnostics", label: "Tests & AI Sources" },
+        { href: "/admin/audit", label: "Users & Activity Log" },
+        { href: "/admin/reports", label: "Reports" },
+        { href: "/admin/security", label: "Security & Logins" },
+        { href: "/admin/operations", label: "System Status" },
       ]}
     >
       {children}

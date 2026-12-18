@@ -51,13 +51,13 @@ const STATE_BADGE: Record<
     border: "border-teal-200 bg-teal-50/40",
   },
   transferred: {
-    labelEn: "Transferred",
-    labelBn: "ট্রান্সফার প্রমাণিত",
+    labelEn: "Can do alone",
+    labelBn: "একা পেরেছ",
     variant: "emerald",
     border: "border-emerald-300 bg-emerald-50/60",
   },
   retained: {
-    labelEn: "Retained",
+    labelEn: "Remembered",
     labelBn: "দীর্ঘমেয়াদী",
     variant: "emerald",
     border: "border-emerald-400 bg-emerald-50",
@@ -97,7 +97,7 @@ export function SkillGraphPanel({
 
   return (
     <section
-      aria-label="Prerequisite-aware Skill Graph"
+      aria-label="Skill Map"
       className="tf-animate-enter space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
       lang={language}
     >
@@ -107,14 +107,14 @@ export function SkillGraphPanel({
             <GitBranch className="h-5 w-5 text-indigo-600" aria-hidden="true" />
             <h2 className="text-xl font-bold text-slate-900">
               {isBn
-                ? "দক্ষতা গ্রাফ (Prerequisite Skill Graph)"
-                : "Prerequisite-Aware Skill Graph"}
+                ? "দক্ষতার ম্যাপ"
+                : "Skill Map"}
             </h2>
           </div>
           <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
             {isBn
-              ? "প্রতিটি ধাপ কেবল আসল Judge0 এক্সিকিউশন, ডায়াগনস্টিক ও ট্রান্সফার প্রমাণের ভিত্তিতে আপডেট হয়—কোনো বানানো শতাংশ নয়।"
-              : "Every state reflects direct diagnostic, Judge0 execution, or transfer evidence—Introduced is not mastery, and Retained requires later re-verification."}
+              ? "প্রতিটি ধাপ কেবল তোমার চালানো কোড, লেভেল টেস্ট ও একা চেষ্টা প্রমাণের ভিত্তিতে আপডেট হয়—কোনো বানানো শতাংশ নয়।"
+              : "Each skill moves up only when your own code proves it. Reading a lesson is a start, and remembering it later is the final step."}
           </p>
         </div>
 
@@ -178,12 +178,12 @@ export function SkillGraphPanel({
                         : `${node.evidence_count} evidence record${node.evidence_count === 1 ? "" : "s"}`}
                     </p>
                     {node.prerequisites.length > 0 ? (
-                      <div className="mt-2 flex flex-wrap items-center gap-1 text-[10px] text-slate-500">
+                      <div className="mt-2 flex flex-wrap items-center gap-1 text-[10px] text-slate-600 dark:text-slate-300">
                         <span className="font-semibold">Prereqs:</span>
                         {node.prerequisites.map((p) => (
                           <span
                             key={p}
-                            className="rounded bg-white/90 px-1.5 py-0.5 text-slate-700 ring-1 ring-slate-200"
+                            className="rounded bg-white/90 px-1.5 py-0.5 text-slate-700 ring-1 ring-slate-200 dark:bg-slate-800/90 dark:text-slate-200 dark:ring-slate-600"
                           >
                             {titleBySlug.get(p) ?? p}
                           </span>

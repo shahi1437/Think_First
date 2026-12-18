@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support";
 
 const SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321";
@@ -48,7 +48,7 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
     await page.waitForURL("**/student");
 
     // 3. Open Debugging Problem (`Debug: Inclusive Range Sum`)
-    await page.getByRole("link", { name: /Problem Bank/i }).first().click();
+    await page.getByRole("link", { name: /Practice/i }).first().click();
     await page.waitForURL("**/student/problems");
     const debugCard = page
       .locator("article")
@@ -61,9 +61,9 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
     });
 
     // 4. Verify Transfer Check is initially LOCKED
-    await page.getByRole("button", { name: /^Transfer Check$/i }).click();
+    await page.getByRole("button", { name: /^Solo Challenge$/i }).click();
     await expect(
-      page.getByText(/Independent Transfer Verification \(Locked\)/i),
+      page.getByText(/Solo Challenge \(Locked\)/i),
     ).toBeVisible();
 
     // 5. Run buggy starter code on real Judge0 -> Wrong Answer (0/2)
@@ -75,19 +75,22 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
 
     // 6. Open Socratic AI Mentor -> Run real ML Diagnosis + pgvector RAG citations + Progressive Hint 1
     await page
-      .getByRole("button", { name: /Ask Socratic AI Mentor/i })
+      .getByRole("button", { name: /Ask AI Helper/i })
       .click();
     await page.getByRole("button", { name: /Start AI Diagnosis/i }).click();
 
-    await expect(page.getByText(/ML Error Diagnosis/i)).toBeVisible({
+    await expect(page.getByText(/What Went Wrong/i)).toBeVisible({
       timeout: 35_000,
     });
     await expect(
       page.getByText(/Loop Boundary Error/i).first(),
     ).toBeVisible();
-    await expect(
-      page.getByText(/Live LLM/i).first(),
-    ).toBeVisible();
+    // Without an LLM key the UI must say plainly that it used the fallback.
+    const mentorMode =
+      process.env.E2E_EXPECT_LIVE_LLM === "true"
+        ? /Live LLM/i
+        : /Built-in hints \(AI is offline\)/i;
+    await expect(page.getByText(mentorMode).first()).toBeVisible();
     await expect(
       page.getByText(/Verified Knowledge Citations/i),
     ).toBeVisible();
@@ -102,7 +105,10 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
     await expect(page.getByText(/Progressive Hints \(1 \/ 3 used\)/i)).toBeVisible();
 
     // 7. Switch to Bangla and send a student reasoning turn -> verify real Bangla Gemini reply
-    await page.getByRole("button", { name: "বাংলা" }).click();
+    await page
+      .getByRole("group", { name: "Explanation language" })
+      .getByRole("button", { name: "বাংলা" })
+      .click();
     await expect(page.getByText(/তোমার ধারণা বা ট্রেস/i)).toBeVisible();
     await page
       .locator("#mentor-student-reply")
@@ -120,7 +126,11 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
       turns: Array<{ message_text: string; provider_mode: string }>;
     };
     const latestTurn = turnPayload.turns[turnPayload.turns.length - 1];
-    expect(latestTurn.provider_mode).toBe("live_llm");
+    expect(latestTurn.provider_mode).toBe(
+      process.env.E2E_EXPECT_LIVE_LLM === "true"
+        ? "live_llm"
+        : "deterministic_fallback",
+    );
     expect(/[\u0980-\u09ff]/.test(latestTurn.message_text)).toBeTruthy();
 
     // 8. Student fixes code in Monaco Editor and submits -> Real Judge0 Accepted (5/5)
@@ -150,16 +160,16 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
 
     // 9. Transfer Challenge automatically unlocks -> Open Transfer Check & solve independently
     const transferTab = page.getByRole("button", {
-      name: /Transfer Check \(Unlocked\)/i,
+      name: /Solo Challenge \(Unlocked\)/i,
     });
     await expect(transferTab).toBeVisible({ timeout: 15_000 });
     await transferTab.click();
 
     await expect(
-      page.getByText(/Transfer Challenge: Inclusive Step Range Sum/i),
+      page.getByText("Inclusive Step Range Sum", { exact: true }).first(),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-      page.getByText(/Zero-Hint Independent Check \(0 hints\)/i),
+      page.getByText(/No-hint check \(0 hints\)/i),
     ).toBeVisible();
 
     // Wait for Transfer Monaco Editor model (2nd model mounted)
@@ -205,22 +215,22 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
         "Used range(start, end + 1, step) so end is included whenever it lands on the step.",
       );
     await page
-      .getByRole("button", { name: /Submit Independent Verification/i })
+      .getByRole("button", { name: /Check my answer/i })
       .click();
 
     // 10. Assert factual Judge0-backed Independent Verification persisted
     await expect(
-      page.getByText(/Verified Independent Understanding/i),
+      page.getByText(/You solved it on your own/i),
     ).toBeVisible({ timeout: 45_000 });
-    await expect(page.getByText(/5 \/ 5 Judge0 tests/i)).toBeVisible();
+    await expect(page.getByText(/5 \/ 5 tests passed/i)).toBeVisible();
 
     // 11. Reload page and verify persisted transfer outcome survives reload
     await page.reload();
     await page
-      .getByRole("button", { name: /Transfer Check \(Unlocked\)/i })
+      .getByRole("button", { name: /Solo Challenge \(Unlocked\)/i })
       .click();
     await expect(
-      page.getByText(/Verified Independent Understanding/i),
+      page.getByText(/You solved it on your own/i),
     ).toBeVisible({ timeout: 15_000 });
 
     // 12. Verify zero horizontal overflow across Desktop (1280px), Tablet (768px), and Mobile (390px)
@@ -237,7 +247,7 @@ test.describe("Phase 4 Complete Live Intelligent Debugging & Transfer Verificati
     }
 
     // Verify Mobile ARIA tabs including Mentor & Transfer
-    await expect(page.getByRole("tab", { name: "Mentor" })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Transfer" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "AI Helper" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Solo" })).toBeVisible();
   });
 });

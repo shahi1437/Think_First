@@ -1,0 +1,29 @@
+name: Live check (temporary)
+on:
+  push:
+    branches: ["ops/v2-database-step"]
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - run: |
+          F=https://think-first-pi.vercel.app
+          for i in $(seq 20); do curl -fsS "$F/manifest.webmanifest" | grep -q "login?source=pwa" && break; sleep 20; done
+          echo "CHECK start $(curl -fsS $F/manifest.webmanifest | grep -oE '"start_url": *"[^"]*"')"
+          echo "CHECK splash $(curl -s -o /dev/null -w '%{http_code}' $F/icons/splash/1179x2556.png) bar $(curl -fsS $F/login | grep -oE 'apple-mobile-web-app-status-bar-style" content="[^"]*"')"
+          U=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7]" | head -1 | grep -oE '[0-9A-F-]{36}')
+          echo "CHECK device $(xcrun simctl list devices available | grep "$U")"
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null
+          sleep 60
+          open_page() { for t in 1 2 3 4 5; do xcrun simctl openurl "$U" "$1" && return 0; sleep 30; done; return 1; }
+          open_page "$F/login"; sleep 40
+          n=0
+          for p in /login /register / ; do
+            n=$((n+1)); open_page "$F$p"; sleep 25
+            xcrun simctl io "$U" screenshot "s$n.png" > /dev/null 2>&1
+            sips -Z 900 -s format jpeg -s formatOptions 55 "s$n.png" --out "s$n.jpg" > /dev/null
+            echo "SHOT-ios$n-BEGIN"; base64 -i "s$n.jpg" | fold -w 160; echo "SHOT-ios$n-END"
+          done

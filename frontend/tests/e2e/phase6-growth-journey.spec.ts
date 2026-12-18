@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support";
 
 const SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321";
@@ -48,13 +48,22 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
     await page.waitForURL("**/student");
 
     // Verify Phase 6 Growth Hub cards are integrated directly into Student Dashboard
-    await expect(page.getByText(/Adaptive Daily Plan/i).first()).toBeVisible();
-    await expect(page.getByText(/Learning DNA/i).first()).toBeVisible();
-    await expect(page.getByText(/Retention Verification/i).first()).toBeVisible();
+    await expect(page.getByText(/Today’s Tasks/i).first()).toBeVisible();
+    await expect(page.getByText(/My Skills/i).first()).toBeVisible();
+    await expect(page.getByText(/Quick Review/i).first()).toBeVisible();
     await expect(page.getByText(/Persistent History/i).first()).toBeVisible();
 
     // 3. Complete Lesson 1 (`intro-to-programming`) with real Judge0 execution to generate real evidence
     await page.goto("/student/lessons/intro-to-programming");
+    const nextStepBtn = page.getByRole("button", { name: /^Next$/i });
+    for (let step = 0; step < 12; step++) {
+      if (await page.getByRole("button", { name: /Mark Reading Complete/i }).isVisible()) break;
+      if (await nextStepBtn.isVisible()) {
+        await nextStepBtn.click();
+      } else {
+        break;
+      }
+    }
     await page.getByRole("button", { name: /Mark Reading Complete/i }).click();
     await expect(page.getByText(/Reading Completed/i)).toBeVisible({
       timeout: 15_000,
@@ -95,7 +104,7 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
     });
 
     // 4. Open Learning DNA -> verify 6 dimensions & Bangla toggle
-    await page.getByRole("link", { name: /^Learning DNA$/i }).first().click();
+    await page.getByRole("link", { name: /^My Skills$/i }).first().click();
     await page.waitForURL("**/student/dna");
     await expect(
       page.getByRole("heading", { name: /Code Tracing & Prediction/i }),
@@ -104,17 +113,23 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
       page.getByRole("heading", { name: /Python Implementation/i }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: /Long-Term Retention/i }),
+      page.getByRole("heading", { name: /Remembering/i }),
     ).toBeVisible();
 
-    await page.getByRole("button", { name: "বাংলা" }).click();
+    await page
+      .getByRole("group", { name: "My Skills language" })
+      .getByRole("button", { name: "বাংলা" })
+      .click();
     await expect(
       page.getByRole("heading", { name: /কোড ট্রেসিং ও পূর্বাভাস/i }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "English" }).click();
+    await page
+      .getByRole("group", { name: "My Skills language" })
+      .getByRole("button", { name: "English" })
+      .click();
 
     // 5. Open Adaptive Daily Plan -> complete first task -> regenerate v2 with 30m budget
-    await page.getByRole("link", { name: /^Daily Plan$/i }).first().click();
+    await page.getByRole("link", { name: /^Today’s Tasks$/i }).first().click();
     await page.waitForURL("**/student/daily-plan");
     await expect(page.getByText(/v1 · 0\//i)).toBeVisible();
 
@@ -135,7 +150,7 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
     await expect(page.getByText(/v2 · 0\//i)).toBeVisible({ timeout: 15_000 });
 
     // 6. Open Persistent Learning History -> verify persisted Lesson & Daily Plan events + search
-    await page.getByRole("link", { name: /^History$/i }).first().click();
+    await page.getByRole("link", { name: /^Past Work$/i }).first().click();
     await page.waitForURL("**/student/history");
     await expect(
       page.getByText(/Your Complete Learning Timeline/i).first(),
@@ -153,21 +168,21 @@ test.describe("Phase 6 Complete Adaptive Growth E2E (Learning DNA, Daily Plan, H
     // 7. Open Retention Verification -> verify honest CR-26 invariant:
     //    guided lesson alone does not prematurely schedule a 24h retention check until
     //    independent verification (zero-hint Problem Bank solve or Transfer Challenge).
-    await page.getByRole("link", { name: /^Retention$/i }).first().click();
+    await page.getByRole("link", { name: /^Quick Review$/i }).first().click();
     await page.waitForURL("**/student/retention");
     await expect(
       page.getByRole("heading", {
-        name: /Prove Long-Term Retention with Delayed Judge0 Checks/i,
+        name: /See what you still remember/i,
       }),
     ).toBeVisible();
     await expect(
-      page.getByText(/No retention checks scheduled yet/i),
+      page.getByText(/No reviews scheduled yet/i),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: /Scheduled Retention Checks/i }),
+      page.getByRole("heading", { name: /Upcoming reviews/i }),
     ).toHaveCount(0);
     await expect(
-      page.getByText(/at least 24 hours after initial verification/i),
+      page.getByText(/at least 24 hours after you first proved it/i),
     ).toBeVisible();
 
     // 8. Responsive overflow check across Desktop (1280px), Tablet (768px), Mobile (390px)

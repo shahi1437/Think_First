@@ -7,7 +7,9 @@ from uuid import UUID
 
 from fastapi import status
 
+from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.ttl_cache import public_catalog_cache
 from app.integrations.judge0.client import Judge0Client
 from app.models.learning import Lesson, LessonProgress, LessonVersion
 from app.repositories.identity import IdentityRepository, UserRecord
@@ -99,8 +101,21 @@ class LessonsAndTracksService:
         self, user: UserRecord, *, active_override: str | None = None
     ) -> LanguageProgressOverview:
         active_lang = resolve_user_language(user, active_override)
-        languages = await self._problem_repo.list_languages(enabled_only=True)
-        lesson_totals = await self._learning_repo.count_published_lessons_by_language()
+        use_cache = get_settings().app_env != "test"
+        languages = public_catalog_cache.get("languages:enabled") if use_cache else None
+        if languages is None:
+            languages = await self._problem_repo.list_languages(enabled_only=True)
+            if use_cache:
+                public_catalog_cache.set("languages:enabled", languages, ttl_seconds=300.0)
+        lesson_totals = (
+            public_catalog_cache.get("lessons:published_counts_by_language") if use_cache else None
+        )
+        if lesson_totals is None:
+            lesson_totals = await self._learning_repo.count_published_lessons_by_language()
+            if use_cache:
+                public_catalog_cache.set(
+                    "lessons:published_counts_by_language", lesson_totals, ttl_seconds=300.0
+                )
         completed_counts = await self._learning_repo.count_completed_lessons_by_language(user.id)
         diag_counts = await self._learning_repo.count_completed_diagnostics_by_language(user.id)
         enrollments = await self._learning_repo.list_track_enrollments(user.id)
@@ -159,7 +174,12 @@ class LessonsAndTracksService:
         completed_diag_override: bool | None = None,
     ) -> StudentTrackStatus:
         lang = resolve_user_language(user, language_slug)
-        tracks = await self._learning_repo.list_tracks()
+        use_cache = get_settings().app_env != "test"
+        tracks = public_catalog_cache.get("tracks:all") if use_cache else None
+        if tracks is None:
+            tracks = await self._learning_repo.list_tracks()
+            if use_cache:
+                public_catalog_cache.set("tracks:all", tracks, ttl_seconds=300.0)
         enrollment = await self._learning_repo.get_track_enrollment(user.id, language_slug=lang)
         if completed_diag_override is not None:
             completed_diag = completed_diag_override
@@ -207,7 +227,12 @@ class LessonsAndTracksService:
         self, *, user: UserRecord, track_slug: TrackSlug, language_slug: str | None = None
     ) -> StudentTrackStatus:
         lang = resolve_user_language(user, language_slug)
-        tracks = await self._learning_repo.list_tracks()
+        use_cache = get_settings().app_env != "test"
+        tracks = public_catalog_cache.get("tracks:all") if use_cache else None
+        if tracks is None:
+            tracks = await self._learning_repo.list_tracks()
+            if use_cache:
+                public_catalog_cache.set("tracks:all", tracks, ttl_seconds=300.0)
         if not any(t.slug == track_slug for t in tracks):
             raise AppError(
                 code="TRACK_NOT_FOUND",

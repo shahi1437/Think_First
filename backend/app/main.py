@@ -17,9 +17,15 @@ from app.api.v1.health import health_router
 from app.api.v1.profiles import process_pending_profile_avatar_cleanup_batch
 from app.api.v1.router import api_v1_router
 from app.core.config import IPNetwork, Settings, get_settings
-from app.core.database import get_db_manager
+from app.core.database import (
+    begin_request_sql_metrics,
+    end_request_sql_metrics,
+    get_db_manager,
+)
 from app.core.errors import AppError, register_exception_handlers
+from app.core.http_client import close_shared_http_client, init_shared_http_client
 from app.core.logging import configure_logging, get_logger
+from app.core.monitoring import init_error_reporting
 from app.core.rate_limit import InMemorySlidingWindowRateLimiter
 from app.schemas.common import ErrorResponse
 from app.services.execution.cloud_worker import (
@@ -138,6 +144,7 @@ def _extract_client_ip(
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = getattr(app.state, "settings", None) or get_settings()
+    app.state.http_client = await init_shared_http_client()
     embedded_worker: EmbeddedExecutionWorker | None = None
     cloud_consumer: CloudExecutionConsumer | None = None
     profile_avatar_cleanup_task: asyncio.Task[None] | None = None
@@ -172,6 +179,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
             await stop_cloud_consumer(cloud_consumer)
         if embedded_worker is not None:
             await stop_embedded_worker(embedded_worker)
+        await close_shared_http_client()
         await get_db_manager().dispose()
         logger.info("application_shutdown")
 
@@ -180,6 +188,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """Construct and configure the FastAPI application instance."""
     resolved_settings = settings or get_settings()
     configure_logging(resolved_settings.log_level)
+    init_error_reporting(resolved_settings)
 
     app = FastAPI(
         title=resolved_settings.app_name,
@@ -283,12 +292,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 }
             )
         )
-        if should_rate_limit:
+        if should_rate_limit or normalized_path == "/api/v1/demo/run":
             client_ip = _extract_client_ip(
                 request,
                 settings=resolved_settings,
                 trusted_networks=trusted_proxy_networks,
             )
+            request.state.client_ip = client_ip
+        if should_rate_limit:
             if normalized_path == "/api/v1/student/classes/join":
                 decision = join_limiter.check(
                     f"join:{client_ip}",
@@ -333,11 +344,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 return resp
 
         start = time.perf_counter()
-        response = await call_next(request)
+        sql_metrics, sql_token = begin_request_sql_metrics()
+        try:
+            response = await call_next(request)
+        finally:
+            end_request_sql_metrics(sql_token)
         duration_ms = round((time.perf_counter() - start) * 1000, 2)
+        db_ms = round(sql_metrics.db_ms, 2)
+        sql_queries = sql_metrics.query_count
 
         response.headers["X-Request-ID"] = request_id
-        response.headers["Server-Timing"] = f"app;dur={duration_ms}"
+        response.headers["Server-Timing"] = (
+            f'app;dur={duration_ms}, db;dur={db_ms};desc="q={sql_queries}"'
+        )
         _apply_security_headers(response, path=path, is_production=is_prod)
         logger.info(
             "http_request",
@@ -345,6 +364,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             path=path,
             status_code=response.status_code,
             duration_ms=duration_ms,
+            db_ms=db_ms,
+            sql_queries=sql_queries,
         )
         if duration_ms >= resolved_settings.slow_request_threshold_ms:
             logger.warning(

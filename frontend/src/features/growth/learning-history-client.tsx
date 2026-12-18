@@ -34,15 +34,15 @@ const CATEGORIES: Array<{
 }> = [
   { value: "", labelEn: "All Events", labelBn: "সব ইভেন্ট" },
   { value: "lesson", labelEn: "Lessons", labelBn: "লেসন" },
-  { value: "diagnostic", labelEn: "Diagnostics", labelBn: "ডায়াগনস্টিক" },
+  { value: "diagnostic", labelEn: "Level Tests", labelBn: "লেভেল টেস্ট" },
   { value: "submission", labelEn: "Code Runs", labelBn: "কোড রান" },
   { value: "revision", labelEn: "Revisions", labelBn: "রিভিশন" },
-  { value: "mentor", labelEn: "AI Mentor", labelBn: "AI মেন্টর" },
+  { value: "mentor", labelEn: "AI Helper", labelBn: "AI সহকারী" },
   { value: "hint", labelEn: "Hints", labelBn: "হিন্ট" },
-  { value: "transfer", labelEn: "Transfer", labelBn: "ট্রান্সফার" },
-  { value: "skill", labelEn: "Skill Graph", labelBn: "স্কিল গ্রাফ" },
-  { value: "daily_plan", labelEn: "Daily Plan", labelBn: "দৈনিক প্ল্যান" },
-  { value: "retention", labelEn: "Retention", labelBn: "রিটেনশন" },
+  { value: "transfer", labelEn: "Solo Challenge", labelBn: "একা চেষ্টা" },
+  { value: "skill", labelEn: "Skill Map", labelBn: "দক্ষতার ম্যাপ" },
+  { value: "daily_plan", labelEn: "Today’s Tasks", labelBn: "আজকের কাজ" },
+  { value: "retention", labelEn: "Quick Review", labelBn: "ঝালাই" },
 ];
 
 const CATEGORY_VARIANT: Record<
@@ -159,7 +159,7 @@ export function LearningHistoryClient({
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-700">
               <History className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
-                {isBn ? "দীর্ঘমেয়াদী শেখার ইতিহাস" : "Persistent Learning History"}
+                {isBn ? "আগের কাজ" : "Past Work"}
               </span>
             </p>
             <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900">
@@ -167,8 +167,8 @@ export function LearningHistoryClient({
             </h1>
             <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-slate-600">
               {isBn
-                ? "লেসন, ডায়াগনস্টিক, স্যান্ডবক্স ফলাফল, কোড রিভিশন, AI মেন্টর, হিন্ট, ট্রান্সফার, স্কিল পরিবর্তন ও রিটেনশন ইভেন্ট খুঁজুন।"
-                : "Search and filter every persisted lesson, diagnostic, sandbox verdict, code revision, AI Mentor turn, hint, transfer check, skill change, and retention verification."}
+                ? "লেসন, লেভেল টেস্ট, স্যান্ডবক্স ফলাফল, কোড রিভিশন, AI সহকারী, হিন্ট, একা চেষ্টা, স্কিল পরিবর্তন ও ঝালাই ইভেন্ট খুঁজুন।"
+                : "Search every lesson, test, code run, hint and review you have done."}
             </p>
           </div>
 
@@ -228,7 +228,7 @@ export function LearningHistoryClient({
                 aria-label={isBn ? "ইতিহাস অনুসন্ধান" : "Search learning history"}
                 placeholder={
                   isBn
-                    ? "দক্ষতা, লেসন, প্রবলেম, Judge0 বা ফলাফল দিয়ে খুঁজুন..."
+                    ? "দক্ষতা, লেসন, সমস্যা বা ফলাফল দিয়ে খুঁজুন..."
                     : "Search by problem, skill, lesson, verdict, or ML diagnosis..."
                 }
                 className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
@@ -385,7 +385,7 @@ export function LearningHistoryClient({
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
             {isBn
               ? "এই ফিল্টারে এখনো কোনো ইভেন্ট পাওয়া যায়নি।"
-              : "No learning events match this filter yet. Complete a lesson, diagnostic, or Judge0 submission to populate your timeline."}
+              : "No learning events match this filter yet. Finish a lesson, take a Level Test or submit code to see it here."}
           </div>
         ) : (
           history.items.map((item) => (

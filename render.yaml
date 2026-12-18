@@ -85,3 +85,23 @@ services:
         sync: false
       - key: TRUSTED_PROXY_HOPS
         value: "1"
+      # V2 Free Push Notifications (VAPID Web Push + optional FCM v1 + Cron Reminder Secret)
+      # One long random secret. The public key is worked out from it.
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        value: https://think-first-pi.vercel.app
+      - key: FCM_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: REMINDER_CRON_SECRET
+        sync: false
+      - key: PUSH_DAILY_MAX_PER_USER
+        value: "3"
+      # Optional error reporting (Sentry free plan). Leave empty to keep it off.
+      - key: SENTRY_DSN
+        sync: false
+      # V2 Public Demo Sandbox Quota Guardrails
+      - key: DEMO_IP_RATE_LIMIT_PER_10M
+        value: "5"
+      - key: DEMO_GLOBAL_DAILY_CAP
+        value: "150"

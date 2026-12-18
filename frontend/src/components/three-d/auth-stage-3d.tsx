@@ -2,6 +2,7 @@
 
 import { CheckCircle2, Code2, Cpu, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useLowData } from "@/lib/low-data";
 
 interface AuthStage3DProps {
   accent?: "teal" | "indigo" | "slate";
@@ -9,12 +10,12 @@ interface AuthStage3DProps {
 
 const STAGE_CONTENT = {
   teal: {
-    tag: "Student Sandbox",
+    tag: "Student Practice",
     file: "verify_mastery.py",
     lines: [
       "predict_output(code)   # think first",
-      "run_sandbox(tests)     # Judge0 CE",
-      "diagnose_and_hint()    # Socratic AI",
+      "run_sandbox(tests)     # runs your code",
+      "diagnose_and_hint()    # AI Helper",
     ],
     badge: "5 Languages · Isolated Tests",
   },
@@ -23,7 +24,7 @@ const STAGE_CONTENT = {
     file: "assignment_policy.ts",
     lines: [
       "pinProblemVersion(v1)  // immutable",
-      "evaluateAttempts()     // Judge0 CE",
+      "evaluateAttempts()     // runs your code",
       "publishAuditGrade()    // RLS locked",
     ],
     badge: "Verified Roster & Audit Trail",
@@ -41,12 +42,15 @@ const STAGE_CONTENT = {
 } as const;
 
 export function AuthStage3D({ accent = "indigo" }: AuthStage3DProps) {
+  const { lowData } = useLowData();
   const ref = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const [paused, setPaused] = useState(false);
   const [allowMotion, setAllowMotion] = useState(false);
   const cfg = STAGE_CONTENT[accent];
+
+  const effectiveAllowMotion = allowMotion && !lowData;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -95,10 +99,10 @@ export function AuthStage3D({ accent = "indigo" }: AuthStage3DProps) {
       document.removeEventListener("visibilitychange", onVis);
       obs?.disconnect();
     };
-  }, []);
+  }, [lowData]);
 
   function onMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (!allowMotion || paused || !ref.current) return;
+    if (!effectiveAllowMotion || paused || !ref.current) return;
     const rect = ref.current.getBoundingClientRect();
     const rx = Number((-((e.clientY - rect.top) / rect.height - 0.5) * 6).toFixed(2));
     const ry = Number((((e.clientX - rect.left) / rect.width - 0.5) * 7).toFixed(2));

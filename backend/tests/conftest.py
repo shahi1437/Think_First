@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 
 import pytest
@@ -5,7 +6,16 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from app.core.config import Settings
+from app.core.http_client import close_shared_http_client
 from app.main import create_app
+
+
+@pytest.fixture(autouse=True)
+async def _close_shared_http_pool_after_test() -> AsyncIterator[None]:
+    """Ensure pooled httpx.AsyncClient closes cleanly before pytest tears down the loop."""
+    yield
+    await close_shared_http_client()
+    await asyncio.sleep(0.05)
 
 
 class StubDatabaseManager:

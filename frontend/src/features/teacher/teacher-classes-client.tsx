@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/staff-phrases";
 import {
   AlertCircle,
   Archive,
@@ -23,6 +24,7 @@ export function TeacherClassesClient({
   accessToken,
   initialClasses,
 }: TeacherClassesClientProps) {
+  const tx = useTx();
   const [classes, setClasses] = useState<CourseSummaryView[]>(initialClasses);
   const [code, setCode] = useState("");
   const [title, setTitle] = useState("");
@@ -85,23 +87,14 @@ export function TeacherClassesClient({
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
-              Classroom &amp; Course Management
-            </p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">
-              My Classes
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Create authorized courses, generate high-entropy invitation codes,
-              and manage student rosters.
-            </p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">{tx("Classroom & Course Management")}</p>
+            <h1 className="mt-1 text-2xl font-bold text-slate-900">{tx("My Classes")}</h1>
+            <p className="mt-1 text-sm text-slate-600">{tx("Create authorized courses, generate high-entropy invitation codes, and manage student rosters.")}</p>
           </div>
           <Link
             href="/teacher/assignments"
             className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
-          >
-            Go to Assignments
-          </Link>
+          >{tx("Go to Assignments")}</Link>
         </div>
 
         <form
@@ -112,9 +105,7 @@ export function TeacherClassesClient({
             <label
               htmlFor="class-code"
               className="block text-xs font-semibold text-slate-700"
-            >
-              Course Code
-            </label>
+            >{tx("Course Code")}</label>
             <input
               id="class-code"
               type="text"
@@ -123,7 +114,7 @@ export function TeacherClassesClient({
               maxLength={32}
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              placeholder="e.g. CSE101-A"
+              placeholder={tx("e.g. CSE101-A")}
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
             />
           </div>
@@ -132,9 +123,7 @@ export function TeacherClassesClient({
             <label
               htmlFor="class-title"
               className="block text-xs font-semibold text-slate-700"
-            >
-              Class Title
-            </label>
+            >{tx("Class Title")}</label>
             <input
               id="class-title"
               type="text"
@@ -143,7 +132,7 @@ export function TeacherClassesClient({
               maxLength={160}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Structured Programming Lab"
+              placeholder={tx("e.g. Structured Programming Lab")}
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
             />
           </div>
@@ -152,15 +141,13 @@ export function TeacherClassesClient({
             <label
               htmlFor="class-term"
               className="block text-xs font-semibold text-slate-700"
-            >
-              Academic Term
-            </label>
+            >{tx("Academic Term")}</label>
             <input
               id="class-term"
               type="text"
               value={term}
               onChange={(e) => setTerm(e.target.value)}
-              placeholder="e.g. Fall 2026"
+              placeholder={tx("e.g. Fall 2026")}
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
             />
           </div>
@@ -169,15 +156,13 @@ export function TeacherClassesClient({
             <label
               htmlFor="class-desc"
               className="block text-xs font-semibold text-slate-700"
-            >
-              Description
-            </label>
+            >{tx("Description")}</label>
             <input
               id="class-desc"
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Brief overview of lab objectives and grading..."
+              placeholder={tx("Brief overview of lab objectives and grading...")}
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
             />
           </div>
@@ -186,9 +171,7 @@ export function TeacherClassesClient({
             <label
               htmlFor="class-policy"
               className="block text-xs font-semibold text-slate-700"
-            >
-              Enrollment Policy
-            </label>
+            >{tx("Enrollment Policy")}</label>
             <select
               id="class-policy"
               value={enrollmentPolicy}
@@ -197,12 +180,8 @@ export function TeacherClassesClient({
               }
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
             >
-              <option value="open_with_code">
-                Auto-Enroll with Invite Code
-              </option>
-              <option value="approval_required">
-                Require Teacher Approval
-              </option>
+              <option value="open_with_code">{tx("Auto-Enroll with Invite Code")}</option>
+              <option value="approval_required">{tx("Require Teacher Approval")}</option>
             </select>
           </div>
 
@@ -219,7 +198,7 @@ export function TeacherClassesClient({
                 onChange={(e) => setAllowLeave(e.target.checked)}
                 className="rounded border-slate-300"
               />
-              <span>Allow students to leave this class independently</span>
+              <span>{tx("Allow students to leave this class independently")}</span>
             </label>
 
             <button
@@ -232,7 +211,7 @@ export function TeacherClassesClient({
               ) : (
                 <Plus className="h-3.5 w-3.5" />
               )}
-              <span>Create Class</span>
+              <span>{tx("Create Class")}</span>
             </button>
           </div>
         </form>
@@ -248,7 +227,7 @@ export function TeacherClassesClient({
         ) : null}
       </section>
 
-      <section aria-label="Teacher classes list" className="grid gap-4 md:grid-cols-2">
+      <section aria-label={tx("Teacher classes list")} className="grid gap-4 md:grid-cols-2">
         {classes.map((c) => (
           <article
             key={c.id}
@@ -265,8 +244,8 @@ export function TeacherClassesClient({
                   </Badge>
                   <Badge variant="indigo">
                     {c.enrollment_policy === "open_with_code"
-                      ? "Invite Code"
-                      : "Approval Required"}
+                      ? tx("Invite Code")
+                      : tx("Approval Required")}
                   </Badge>
                 </div>
               </div>
@@ -274,15 +253,13 @@ export function TeacherClassesClient({
                 {c.title}
               </h2>
               <p className="mt-1 text-xs text-slate-600">
-                {c.description || "No description provided."}
+                {c.description || tx("No description provided.")}
               </p>
               <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-600">
                 <span className="inline-flex items-center gap-1 font-semibold">
                   <Users className="h-3.5 w-3.5 text-indigo-600" />
-                  {c.active_students_count} active · {c.pending_students_count}{" "}
-                  pending
-                </span>
-                <span>{c.assignments_count} assignment(s)</span>
+                  {c.active_students_count}{" "}{tx("active ·")}{" "}{c.pending_students_count}{" "}{tx("pending")}</span>
+                <span>{c.assignments_count}{" "}{tx("assignment(s)")}</span>
               </div>
             </div>
 
@@ -294,14 +271,14 @@ export function TeacherClassesClient({
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Archive className="h-3.5 w-3.5" />
-                <span>{c.status === "active" ? "Archive" : "Restore"}</span>
+                <span>{c.status === "active" ? tx("Archive") : tx("Restore")}</span>
               </button>
 
               <Link
                 href={`/teacher/classes/${c.id}`}
                 className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"
               >
-                <span>Manage Class &amp; Roster</span>
+                <span>{tx("Manage Class & Roster")}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>

@@ -16,7 +16,19 @@
 const CACHE_PREFIX = "tf-pwa-";
 const SHELL_CACHE = `${CACHE_PREFIX}shell-v1`;
 const STATIC_CACHE = `${CACHE_PREFIX}static-v1`;
+const MAX_STATIC_CACHE_ENTRIES = 120;
 const ACTIVE_CACHES = new Set([SHELL_CACHE, STATIC_CACHE]);
+
+async function trimStaticCache(cache) {
+  try {
+    const keys = await cache.keys();
+    if (keys.length <= MAX_STATIC_CACHE_ENTRIES) return;
+    const excess = keys.length - MAX_STATIC_CACHE_ENTRIES;
+    await Promise.all(keys.slice(0, excess).map((req) => cache.delete(req)));
+  } catch {
+    // Best-effort bounded static cache eviction
+  }
+}
 
 const PRECACHE_URLS = [
   "/offline",
@@ -198,7 +210,7 @@ self.addEventListener("fetch", (event) => {
           const fallback = await caches.match("/offline");
           if (fallback) return fallback;
           return new Response(
-            "<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Offline · Think_First</title></head><body style='font-family:system-ui;background:#070d1a;color:#f8fafc;padding:2rem;'><h1>You are offline</h1><p>Reconnect to access protected Think_First portals.</p></body></html>",
+            "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Offline · Think_First</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a;padding:2rem;line-height:1.6}html.dark body{background:#070d1a;color:#f1f5f9}@media(prefers-color-scheme:dark){html:not(.light) body{background:#070d1a;color:#f1f5f9}}</style><script>(function(){try{var t=localStorage.getItem('tf-theme');if(t==='dark')document.documentElement.classList.add('dark');else if(t==='light')document.documentElement.classList.add('light');}catch(e){}})();</script></head><body><h1>You are offline</h1><p>Reconnect to access protected Think_First portals.</p></body></html>",
             {
               status: 503,
               headers: {
@@ -224,6 +236,7 @@ self.addEventListener("fetch", (event) => {
         const networkResponse = await fetch(request);
         if (isSafeToCacheResponse(networkResponse)) {
           await cache.put(request, networkResponse.clone());
+          await trimStaticCache(cache);
         }
         return networkResponse;
       }),
@@ -281,4 +294,76 @@ self.addEventListener("fetch", (event) => {
       }),
     );
   }
+});
+
+// 8. Free Web Push Notifications (never weakens cache denylist above)
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "Think First",
+    body: "Open Think First to continue learning.",
+    href: "/student",
+    category: "system",
+  };
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === "object") {
+        payload = {
+          title: typeof parsed.title === "string" ? parsed.title.slice(0, 90) : payload.title,
+          body: typeof parsed.body === "string" ? parsed.body.slice(0, 180) : payload.body,
+          href:
+            typeof parsed.href === "string" &&
+            parsed.href.startsWith("/") &&
+            !parsed.href.startsWith("//")
+              ? parsed.href
+              : "/student",
+          category: typeof parsed.category === "string" ? parsed.category : "system",
+        };
+      }
+    } catch {
+      // Fall back to safe default text if push payload is not JSON
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/icons/icon-192x192.png",
+      badge: "/icons/icon-192x192.png",
+      tag: `tf-${payload.category}`,
+      data: { href: payload.href },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const rawHref =
+    event.notification &&
+    event.notification.data &&
+    typeof event.notification.data.href === "string"
+      ? event.notification.data.href
+      : "/student";
+  const safeHref =
+    rawHref.startsWith("/") && !rawHref.startsWith("//") ? rawHref : "/student";
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clientList) => {
+        for (const client of clientList) {
+          if (client.url.startsWith(self.location.origin) && "focus" in client) {
+            client.focus();
+            if ("navigate" in client) {
+              return client.navigate(safeHref);
+            }
+            return client;
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(safeHref);
+        }
+        return undefined;
+      }),
+  );
 });

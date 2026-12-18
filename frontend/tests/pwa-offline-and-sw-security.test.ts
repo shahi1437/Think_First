@@ -118,6 +118,9 @@ describe("Service Worker & Icon Asset Security Invariants", () => {
     expect(swSource).toContain('cacheControl.includes("private")');
     expect(swSource).toContain('response.headers.has("set-cookie")');
     expect(swSource).toContain('data.type === "CLEAR_RUNTIME_CACHES"');
+    expect(swSource).toContain('self.addEventListener("push"');
+    expect(swSource).toContain('self.addEventListener("notificationclick"');
+    expect(swSource).toContain('!rawHref.startsWith("//")');
   });
 
   it("includes all required Think_First branded PNG icons in public/icons", () => {

@@ -80,7 +80,7 @@ export function LearningDnaClient({
       setProfile(updated);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not refresh Learning DNA.",
+        err instanceof Error ? err.message : "Could not refresh My Skills.",
       );
     } finally {
       setRefreshing(false);
@@ -94,7 +94,7 @@ export function LearningDnaClient({
           <div className="min-w-0 flex-1">
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-700">
               <Dna className="h-4 w-4" aria-hidden="true" />
-              <span>{isBn ? "লার্নিং ডিএনএ প্রোফাইল" : "Evidence-Based Learning DNA"}</span>
+              <span>{isBn ? "আমার দক্ষতা" : "My Skills"}</span>
             </p>
             <h1 className="mt-1.5 text-2xl font-bold text-slate-900 sm:text-3xl">
               {isBn
@@ -109,7 +109,7 @@ export function LearningDnaClient({
           <div className="flex flex-wrap items-center gap-2">
             <div
               role="group"
-              aria-label="Learning DNA language"
+              aria-label="My Skills language"
               className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs"
             >
               <button
@@ -168,7 +168,7 @@ export function LearningDnaClient({
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              {isBn ? "সক্রিয় ট্র্যাক" : "Active Track"}
+              {isBn ? "সক্রিয় ট্র্যাক" : "Learning Path"}
             </p>
             <p className="mt-1 text-sm font-bold capitalize text-indigo-900">
               {profile.selected_track_slug.replaceAll("_", " ")}
@@ -176,7 +176,7 @@ export function LearningDnaClient({
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              {isBn ? "Judge0 সাবমিশন" : "Judge0 Executions"}
+              {isBn ? "কোড জমা" : "Code runs"}
             </p>
             <p className="mt-1 text-lg font-bold text-slate-900">
               {profile.source_counts.judge0_submissions ?? 0}
@@ -184,7 +184,7 @@ export function LearningDnaClient({
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              {isBn ? "স্বাধীন ট্রান্সফার" : "Transfer Attempts"}
+              {isBn ? "একা চেষ্টা" : "Solo Challenges"}
             </p>
             <p className="mt-1 text-lg font-bold text-slate-900">
               {profile.source_counts.transfer_attempts ?? 0}
@@ -192,7 +192,7 @@ export function LearningDnaClient({
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              {isBn ? "রিটেনশন যাচাই" : "Retention Checks"}
+              {isBn ? "ঝালাই" : "Quick Reviews"}
             </p>
             <p className="mt-1 text-lg font-bold text-slate-900">
               {profile.source_counts.retention_attempts ?? 0}
@@ -202,7 +202,7 @@ export function LearningDnaClient({
       </section>
 
       {/* 6 Core Learning DNA Dimensions */}
-      <section aria-label="Six Learning DNA Dimensions">
+      <section aria-label="Six skill areas">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {profile.dimensions.map((dim) => {
             const band = BAND_META[dim.evidence_band];
@@ -282,8 +282,8 @@ export function LearningDnaClient({
               ) : (
                 <p className="mt-1 text-slate-500">
                   {isBn
-                    ? "এখনো কোনো ডাইমেনশন যাচাইকৃত হয়নি — লেসন, Judge0 সাবমিশন বা ট্রান্সফার সম্পন্ন করো।"
-                    : "None verified yet — complete a guided lesson, Judge0 submission, or transfer challenge."}
+                    ? "এখনো কোনো ডাইমেনশন যাচাইকৃত হয়নি — লেসন, কোড জমা বা একা চেষ্টা সম্পন্ন করো।"
+                    : "Nothing proven yet. Finish a lesson, submit code or try a Solo Challenge."}
                 </p>
               )}
             </div>
@@ -308,8 +308,8 @@ export function LearningDnaClient({
             <Activity className="h-4 w-4 text-indigo-600" aria-hidden="true" />
             <span>
               {isBn
-                ? "Skill Graph অবস্থার সারসংক্ষেপ"
-                : "Authoritative Skill Graph Distribution"}
+                ? "দক্ষতার ম্যাপের সারসংক্ষেপ"
+                : "Skill Map summary"}
             </span>
           </h2>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -330,13 +330,13 @@ export function LearningDnaClient({
               href="/student/daily-plan"
               className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
             >
-              {isBn ? "দৈনিক পরিকল্পনা দেখো" : "Open Adaptive Daily Plan"}
+              {isBn ? "আজকের কাজ দেখো" : "Open Today’s Tasks"}
             </Link>
             <Link
               href="/student/retention"
               className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
-              {isBn ? "রিটেনশন যাচাই" : "Open Retention Verification"}
+              {isBn ? "ঝালাই" : "Open Quick Review"}
             </Link>
           </div>
         </div>

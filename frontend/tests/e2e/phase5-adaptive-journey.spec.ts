@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support";
 
 const SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321";
@@ -91,27 +91,27 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
     await page.waitForURL("**/student");
 
     await expect(
-      page.getByText(/Student Learning Workspace|Adaptive Learning Dashboard/i),
+      page.getByTestId("continue-learning-card"),
     ).toBeVisible();
     await expect(
-      page.getByText(/Prerequisite-Aware Skill Graph/i),
+      page.getByRole("heading", { name: "Skill Map" }),
     ).toBeVisible();
-    await expect(page.getByText(/Four Learning Tracks/i)).toBeVisible();
+    await expect(page.getByText(/Four Learning Paths/i)).toBeVisible();
 
     // 3. Open 8-Domain Adaptive Diagnostic from Dashboard Recommendation
     await page
-      .getByRole("link", { name: /Start 8-Domain Diagnostic/i })
+      .getByRole("link", { name: /Start Level Test/i })
       .click();
     await page.waitForURL("**/student/diagnostic");
 
     await page
-      .getByRole("button", { name: /Start Adaptive Diagnostic/i })
+      .getByRole("button", { name: /Start Level Test/i })
       .click();
 
     // Answer every adaptive question (MCQs + real Judge0 stretch execution checks) until completed
     for (let step = 0; step < 15; step++) {
       const doneVisible = await page
-        .getByText(/Diagnostic Completed — Evidence-Based Track Placement/i)
+        .getByText(/Level Test done. Here is your path/i)
         .isVisible();
       if (doneVisible) break;
 
@@ -120,7 +120,7 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
       const promptText = (await heading.textContent()) || "";
 
       const isCodeExec = await page
-        .getByText("Real Judge0 Execution Check", { exact: true })
+        .getByText("Real code check", { exact: true })
         .isVisible();
 
       if (isCodeExec) {
@@ -169,7 +169,7 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
 
     // 4. Verify Evidence-Based Track Placement & 8-Domain Summary
     await expect(
-      page.getByText(/Diagnostic Completed — Evidence-Based Track Placement/i),
+      page.getByText(/Level Test done. Here is your path/i),
     ).toBeVisible({ timeout: 45_000 });
     await expect(page.getByText(/Recommended Track:/i)).toBeVisible();
 
@@ -181,23 +181,36 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
       .click();
     await page.waitForURL("**/student/lessons");
     await expect(
-      page.getByText(/Introduction to Programming & Python Execution/i),
+      page
+        .getByTestId("lesson-mission-map")
+        .getByText(/Introduction to Programming & Python Execution/i),
     ).toBeVisible();
 
     const firstLessonCard = page
-      .locator("article")
+      .getByTestId("lesson-mission-map")
+      .getByRole("listitem")
       .filter({ hasText: "Introduction to Programming & Python Execution" });
     await firstLessonCard
-      .getByRole("link", { name: /Open Lesson & Practice/i })
+      .getByText(/Open Lesson & Practice/i)
       .click();
     await page.waitForURL("**/student/lessons/intro-to-programming");
 
     // Verify Bangla toggle works smoothly
-    await page.getByRole("button", { name: "বাংলা" }).click();
+    const lessonLangGroup = page.getByRole("group", { name: "Lesson language" });
+    await lessonLangGroup.getByRole("button", { name: "বাংলা" }).click();
     await expect(page.getByText(/প্রোগ্রামিং পরিচিতি/i)).toBeVisible();
-    await page.getByRole("button", { name: "English" }).click();
+    await lessonLangGroup.getByRole("button", { name: "English" }).click();
 
-    // Mark reading complete -> then solve guided exercise on REAL Judge0!
+    // Advance V2 LessonPlayer steps if active, then mark reading complete -> solve guided exercise on REAL Judge0!
+    const nextStepBtn = page.getByRole("button", { name: /^Next$/i });
+    for (let step = 0; step < 12; step++) {
+      if (await page.getByRole("button", { name: /Mark Reading Complete/i }).isVisible()) break;
+      if (await nextStepBtn.isVisible()) {
+        await nextStepBtn.click();
+      } else {
+        break;
+      }
+    }
     await page
       .getByRole("button", { name: /Mark Reading Complete/i })
       .click();
@@ -234,14 +247,14 @@ test.describe("Phase 5 Complete Adaptive Learning, Diagnostic, Lesson & Skill Gr
     // 6. Return to Dashboard -> Verify Updated Skill Graph, Completed Lesson & Next Recommendation
     await page
       .getByRole("link", {
-        name: /View Updated Skill Graph & Next Recommendation/i,
+        name: /See my progress and next step/i,
       })
       .click();
     await page.waitForURL("**/student");
 
     await expect(page.getByText(/^1 \/ (8|24)$/)).toBeVisible();
     await expect(page.getByText(/Recommended Next Steps/i)).toBeVisible();
-    await expect(page.getByText(/Backed by diagnostic evidence/i)).toBeVisible();
+    await expect(page.getByText(/from your Level Test/i)).toBeVisible();
 
     // 7. Responsive Zero Horizontal Overflow Check across Desktop (1280px), Tablet (768px), Mobile (390px)
     for (const [width, height] of [

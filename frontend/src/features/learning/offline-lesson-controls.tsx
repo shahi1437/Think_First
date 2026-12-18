@@ -253,7 +253,7 @@ export function OfflineLessonsManagerBar({
           href="/offline"
           className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
         >
-          Open Offline Library
+          Open Saved Lessons
         </Link>
       </div>
     </div>

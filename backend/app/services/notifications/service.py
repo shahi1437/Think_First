@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from fastapi import status
 
+from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.ttl_cache import notification_sync_throttle
 from app.repositories.classroom import ClassroomRepository
 from app.repositories.growth import GrowthRepository
 from app.repositories.identity import UserRecord
@@ -22,6 +24,9 @@ from app.schemas.notifications import (
     TeacherAnnouncementCreateRequest,
     TeacherAnnouncementResponse,
 )
+
+if TYPE_CHECKING:
+    from app.services.notifications.push_service import PushNotificationService
 
 
 def _to_item_view(row: Any) -> NotificationItemView:
@@ -67,10 +72,12 @@ class NotificationService:
         notification_repo: NotificationRepository,
         classroom_repo: ClassroomRepository | None = None,
         growth_repo: GrowthRepository | None = None,
+        push_service: PushNotificationService | None = None,
     ) -> None:
         self._repo = notification_repo
         self._classroom_repo = classroom_repo
         self._growth_repo = growth_repo
+        self._push_service = push_service
 
     async def _flush_upserts(self, pending_rows: list[dict[str, object]]) -> None:
         if not pending_rows:
@@ -262,11 +269,11 @@ class NotificationService:
                             "actor_user_id": None,
                             "recipient_role": "student",
                             "category": "ai_reminder",
-                            "title": f"Spaced retention check due: {sched.skill_slug}",
+                            "title": f"Quick Review ready: {sched.skill_slug}",
                             "body": (
                                 "24-hour spaced verification is ready for skill "
                                 f"'{sched.skill_slug}' ({sched.language_slug}). "
-                                "Pass without hints to verify retention."
+                                "Pass without hints to show you still remember."
                             ),
                             "href": "/student/retention",
                             "source_key": (
@@ -291,28 +298,61 @@ class NotificationService:
         assignments = await self._classroom_repo.list_assignments_for_courses(
             course_ids=course_ids, published_only=False
         )
+        if not assignments:
+            return
+        assignment_by_id = {asn.id: asn for asn in assignments}
         pending_rows: list[dict[str, object]] = []
-        for asn in assignments:
-            subs = await self._classroom_repo.list_submissions_for_assignment(assignment_id=asn.id)
-            for sub in subs:
-                if sub.status in ("submitted", "resubmitted"):
-                    latest_verdict = sub.attempts[0].verdict if sub.attempts else "pending"
-                    pending_rows.append(
-                        {
-                            "recipient_user_id": user.id,
-                            "actor_user_id": sub.student_id,
-                            "recipient_role": "teacher",
-                            "category": "submission_feedback",
-                            "title": f"Submission ready to grade: {asn.title}",
-                            "body": (
-                                f"A student {sub.status} attempt #{sub.attempts_used} "
-                                f"(latest verdict: {latest_verdict})."
-                            ),
-                            "href": f"/teacher/assignments/{asn.id}",
-                            "source_key": f"teacher:sub:{sub.id}:{sub.attempts_used}",
-                            "metadata": {"assignment_id": str(asn.id)},
-                        }
-                    )
+
+        batched_subs_loader = getattr(
+            self._classroom_repo, "list_pending_grading_submissions_for_assignments", None
+        )
+        if callable(batched_subs_loader):
+            pending_subs = await batched_subs_loader(list(assignment_by_id.keys()))
+            for sub, latest_verdict_raw in pending_subs:
+                asn = assignment_by_id.get(sub.assignment_id)
+                if asn is None:
+                    continue
+                latest_verdict = latest_verdict_raw or "pending"
+                pending_rows.append(
+                    {
+                        "recipient_user_id": user.id,
+                        "actor_user_id": sub.student_id,
+                        "recipient_role": "teacher",
+                        "category": "submission_feedback",
+                        "title": f"Submission ready to grade: {asn.title}",
+                        "body": (
+                            f"A student {sub.status} attempt #{sub.attempts_used} "
+                            f"(latest verdict: {latest_verdict})."
+                        ),
+                        "href": f"/teacher/assignments/{asn.id}",
+                        "source_key": f"teacher:sub:{sub.id}:{sub.attempts_used}",
+                        "metadata": {"assignment_id": str(asn.id)},
+                    }
+                )
+        else:
+            for asn in assignments:
+                subs = await self._classroom_repo.list_submissions_for_assignment(
+                    assignment_id=asn.id
+                )
+                for sub in subs:
+                    if sub.status in ("submitted", "resubmitted"):
+                        latest_verdict = sub.attempts[0].verdict if sub.attempts else "pending"
+                        pending_rows.append(
+                            {
+                                "recipient_user_id": user.id,
+                                "actor_user_id": sub.student_id,
+                                "recipient_role": "teacher",
+                                "category": "submission_feedback",
+                                "title": f"Submission ready to grade: {asn.title}",
+                                "body": (
+                                    f"A student {sub.status} attempt #{sub.attempts_used} "
+                                    f"(latest verdict: {latest_verdict})."
+                                ),
+                                "href": f"/teacher/assignments/{asn.id}",
+                                "source_key": f"teacher:sub:{sub.id}:{sub.attempts_used}",
+                                "metadata": {"assignment_id": str(asn.id)},
+                            }
+                        )
         bulk_upsert = getattr(self._repo, "bulk_upsert_notifications_by_source_key", None)
         if bulk_upsert is not None:
             await bulk_upsert(pending_rows)
@@ -339,10 +379,19 @@ class NotificationService:
                 status_code=status.HTTP_403_FORBIDDEN,
             )
 
+        should_throttle = get_settings().app_env != "test"
         if effective_role in (None, "student") and "student" in user.roles:
-            await self._sync_student_notifications(user)
+            sync_key = f"notif:student:{user.id}"
+            if not should_throttle or notification_sync_throttle.get(sync_key) is None:
+                await self._sync_student_notifications(user)
+                if should_throttle:
+                    notification_sync_throttle.set(sync_key, 1.0, ttl_seconds=60.0)
         if effective_role in (None, "teacher") and "teacher" in user.roles:
-            await self._sync_teacher_notifications(user)
+            sync_key = f"notif:teacher:{user.id}"
+            if not should_throttle or notification_sync_throttle.get(sync_key) is None:
+                await self._sync_teacher_notifications(user)
+                if should_throttle:
+                    notification_sync_throttle.set(sync_key, 1.0, ttl_seconds=60.0)
 
         rows, total, unread_count = await self._repo.list_notifications(
             recipient_user_id=user.id,
@@ -459,6 +508,20 @@ class NotificationService:
             for row in announcement_rows:
                 await self._repo.create_notification(**row)  # type: ignore[arg-type]
                 notified += 1
+
+        if self._push_service is not None and announcement_rows:
+            for row in announcement_rows[:200]:
+                recipient_id = row["recipient_user_id"]
+                if isinstance(
+                    recipient_id, UUID
+                ) and await self._push_service.may_push_announcement(recipient_id):
+                    await self._push_service.send_best_effort_to_user(
+                        user_id=recipient_id,
+                        title=f"[{course.code}] {clean_title}",
+                        body=clean_body,
+                        href="/student/classes",
+                        category="announcement",
+                    )
 
         return TeacherAnnouncementResponse(
             course_id=course.id,

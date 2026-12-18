@@ -12,7 +12,7 @@ Uses deterministic, auditable prerequisite rules — never fabricates AI persona
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from app.models.mentor import VerificationLink
@@ -170,14 +170,14 @@ class AdaptiveRecommendationService:
             is_gap = lsn.skill_slug in gap_skills
             cur_state = skill_state_map.get(lsn.skill_slug, "unobserved")
             reason_en = (
-                f"Diagnostic detected a gap in '{lsn.skill_slug.replace('_', ' ')}' "
+                f"Your Level Test found a gap in '{lsn.skill_slug.replace('_', ' ')}' "
                 f"(current skill state: {cur_state}). All prerequisites are satisfied."
                 if is_gap
                 else f"Next prerequisite-ready lesson in your {track_status.selected_track_slug.replace('_', ' ')} "
                 f"track (current skill state: {cur_state})."
             )
             reason_bn = (
-                f"ডায়াগনস্টিকে '{lsn.title_bn}' বিষয়ে ঘাটতি পাওয়া গেছে এবং পূর্বশর্ত সম্পন্ন হয়েছে।"
+                f"লেভেল টেস্টে '{lsn.title_bn}' বিষয়ে ঘাটতি পাওয়া গেছে। এই লেসনটা সেটা ঠিক করবে।"
                 if is_gap
                 else f"তোমার নির্বাচিত ট্র্যাকের পরবর্তী পূর্বশর্ত-সম্পন্ন লেসন: {lsn.title_bn}।"
             )
@@ -225,6 +225,21 @@ class AdaptiveRecommendationService:
             links_by_source = await self._mentor_repo.list_active_verification_links_by_source(
                 candidate_ids
             )
+        # Preload latest verification attempts in 1 batched query instead of N per-problem queries
+        attempts_by_link: dict[UUID, Any] | None = None
+        if unverified_transfer_source_ids is None:
+            needed_link_ids = [
+                links_by_source[prob.id][0].id
+                for prob, _ in candidate_problems
+                if prob.id in accepted_ids and prob.id in links_by_source
+            ]
+            batch_attempts = getattr(
+                self._mentor_repo, "list_latest_verification_attempts_by_links", None
+            )
+            if needed_link_ids and callable(batch_attempts):
+                attempts_by_link = await batch_attempts(
+                    student_id=user.id, verification_link_ids=needed_link_ids
+                )
         for prob, ver in candidate_problems:
             if len(recommendations) >= 4:
                 break
@@ -236,8 +251,12 @@ class AdaptiveRecommendationService:
                 if unverified_transfer_source_ids is not None:
                     needs_transfer = str(prob.id) in unverified_transfer_source_ids
                 else:
-                    latest_att = await self._mentor_repo.get_latest_verification_attempt(
-                        student_id=user.id, verification_link_id=link.id
+                    latest_att = (
+                        attempts_by_link.get(link.id)
+                        if attempts_by_link is not None
+                        else await self._mentor_repo.get_latest_verification_attempt(
+                            student_id=user.id, verification_link_id=link.id
+                        )
                     )
                     needs_transfer = (
                         latest_att is None or latest_att.outcome != "verified_independent"
@@ -251,12 +270,12 @@ class AdaptiveRecommendationService:
                             title=transfer_ver.title,
                             priority=priority,
                             reason_en=(
-                                f"You fixed '{ver.title}' on Judge0! Complete its unlocked zero-hint "
-                                "transfer challenge to advance your Skill Graph to Transferred."
+                                f"You fixed '{ver.title}'! Now try its Solo Challenge, without hints, "
+                                "to show you can do it alone."
                             ),
                             reason_bn=(
-                                f"তুমি '{ver.title}' Judge0-তে সমাধান করেছ! Skill Graph-এ Transferred "
-                                "অর্জনের জন্য হিন্ট ছাড়া নতুন ট্রান্সফার চ্যালেঞ্জটি সমাধান করো।"
+                                f"তুমি '{ver.title}' সমাধান করেছ! একাই পারো কি না দেখতে "
+                                "হিন্ট ছাড়া নতুন সমস্যাটা করো।"
                             ),
                             evidence_factors=[
                                 f"accepted_source:{prob.slug}",
@@ -280,13 +299,10 @@ class AdaptiveRecommendationService:
                             title=ver.title,
                             priority=priority,
                             reason_en=(
-                                f"Practice real Judge0 debugging with ML diagnosis & Socratic Mentor "
-                                f"on '{ver.title}' to build independent debugging evidence."
+                                f"Practise debugging with the AI Helper "
+                                f"on '{ver.title}' until you can do it alone."
                             ),
-                            reason_bn=(
-                                f"আসল Judge0, ML ডায়াগনোসিস এবং Socratic AI Mentor-এর সাহায্যে '{ver.title}' "
-                                "ডিবাগ করে স্বাধীন দক্ষতার প্রমাণ তৈরি করো।"
-                            ),
+                            reason_bn=(f"AI সহকারীর সাহায্যে '{ver.title}' ঠিক করো, যতক্ষণ না একাই পারো।"),
                             evidence_factors=[
                                 "unsolved_debugging_problem",
                                 f"track:{track_status.selected_track_slug}",
@@ -349,6 +365,19 @@ class AdaptiveRecommendationService:
         links_by_source = await self._mentor_repo.list_active_verification_links_by_source(
             candidate_ids
         )
+        needed_link_ids = [
+            links_by_source[prob.id][0].id
+            for prob, _ in candidate_problems
+            if prob.id in accepted_ids and prob.id in links_by_source
+        ]
+        batch_attempts = getattr(
+            self._mentor_repo, "list_latest_verification_attempts_by_links", None
+        )
+        attempts_by_link = (
+            await batch_attempts(student_id=user.id, verification_link_ids=needed_link_ids)
+            if needed_link_ids and callable(batch_attempts)
+            else None
+        )
 
         unlocked_transfers: list[TransferCandidate] = []
         unsolved_problems: list[PracticeProblemCandidate] = []
@@ -357,8 +386,12 @@ class AdaptiveRecommendationService:
                 link_tuple = links_by_source.get(prob.id)
                 if link_tuple is not None:
                     link, _, transfer_ver = link_tuple
-                    latest_att = await self._mentor_repo.get_latest_verification_attempt(
-                        student_id=user.id, verification_link_id=link.id
+                    latest_att = (
+                        attempts_by_link.get(link.id)
+                        if attempts_by_link is not None
+                        else await self._mentor_repo.get_latest_verification_attempt(
+                            student_id=user.id, verification_link_id=link.id
+                        )
                     )
                     if latest_att is None or latest_att.outcome != "verified_independent":
                         unlocked_transfers.append(

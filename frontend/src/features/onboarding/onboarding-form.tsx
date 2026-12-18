@@ -1,5 +1,6 @@
 "use client";
 
+import { useTx } from "@/i18n/phrases";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
@@ -39,6 +40,7 @@ export function OnboardingForm({
   initialUser,
   onSubmitValues,
 }: OnboardingFormProps) {
+  const tx = useTx();
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [savedUser, setSavedUser] = useState<UserMeResponse | null>(null);
@@ -136,15 +138,43 @@ export function OnboardingForm({
       className="space-y-6 rounded-3xl border border-slate-200 bg-white p-7 shadow-sm sm:p-10"
     >
       <div className="border-b border-slate-100 pb-5">
+        {mode === "onboarding" && (
+          <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">
+                3 Quick Steps · ৩টি সহজ ধাপ
+              </p>
+              <ol className="flex flex-wrap gap-2 text-xs font-semibold text-slate-700">
+                <li className="rounded-lg bg-white px-2.5 py-1 shadow-xs">
+                  1. Language · ভাষা
+                </li>
+                <li className="rounded-lg bg-white px-2.5 py-1 shadow-xs">
+                  2. Track · পথ
+                </li>
+                <li className="rounded-lg bg-white px-2.5 py-1 shadow-xs">
+                  3. Daily goal · দৈনিক লক্ষ্য
+                </li>
+              </ol>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/illustrations/onboarding-steps.svg"
+              alt={tx("Three quick onboarding steps illustration")}
+              width={160}
+              height={52}
+              className="h-auto w-40 shrink-0 rounded-xl"
+            />
+          </div>
+        )}
         <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">
           {mode === "onboarding"
-            ? "Personalize Your Study Plan"
-            : "Learning Preferences"}
+            ? tx("Personalize Your Study Plan")
+            : tx("Learning Preferences")}
         </h2>
         <p className="mt-1.5 text-sm leading-relaxed text-slate-600 sm:text-base">
           {mode === "onboarding"
-            ? "Choose your experience level, goal, and daily pace. You can update these settings anytime later."
-            : "Update your target programming language, daily study time, and explanation language."}
+            ? tx("Choose your experience level, goal, and daily pace. You can update these settings anytime later.")
+            : tx("Update your target programming language, daily study time, and explanation language.")}
         </p>
       </div>
 
@@ -157,7 +187,7 @@ export function OnboardingForm({
             className="mt-0.5 h-5 w-5 shrink-0 text-rose-600"
             aria-hidden="true"
           />
-          <span>{serverError}</span>
+          <span>{tx(serverError)}</span>
         </div>
       ) : null}
 
@@ -171,9 +201,8 @@ export function OnboardingForm({
             aria-hidden="true"
           />
           <div>
-            <p className="font-semibold">Preferences saved</p>
-            <p className="mt-1 text-sm text-emerald-900">
-              Recommended starting path:{" "}
+            <p className="font-semibold">{tx("Preferences saved")}</p>
+            <p className="mt-1 text-sm text-emerald-900">{tx("Recommended starting path:")}{" "}
               <span className="font-mono font-semibold">
                 {savedUser.preferences.recommended_entry_track}
               </span>
@@ -188,23 +217,19 @@ export function OnboardingForm({
           <label
             htmlFor="onboard-full-name"
             className="block text-sm font-semibold text-slate-800 sm:text-[15px]"
-          >
-            Full name
-          </label>
+          >{tx("Full name")}</label>
           <input
             id="onboard-full-name"
             type="text"
             disabled={mode === "settings"}
             {...register("full_name")}
             className={inputBaseClass}
-            placeholder="Enter your full name"
+            placeholder={tx("Enter your full name")}
           />
-          <p className="mt-1.5 text-[13px] text-slate-500">
-            Displayed on your student dashboard and class rosters.
-          </p>
+          <p className="mt-1.5 text-[13px] text-slate-500">{tx("Displayed on your student dashboard and class rosters.")}</p>
           {errors.full_name ? (
             <p className="mt-1 text-sm font-medium text-rose-600">
-              {errors.full_name.message}
+              {tx(errors.full_name.message ?? "")}
             </p>
           ) : null}
         </div>
@@ -213,46 +238,32 @@ export function OnboardingForm({
           <label
             htmlFor="onboard-experience"
             className="block text-sm font-semibold text-slate-800 sm:text-[15px]"
-          >
-            Programming experience
-          </label>
+          >{tx("Programming experience")}</label>
           <div className="relative">
             <select
               id="onboard-experience"
               {...register("programming_experience")}
               className={selectBaseClass}
             >
-              <option value="none">Absolute Beginner (No prior coding)</option>
-              <option value="beginner">
-                Beginner (Basic syntax / school level)
-              </option>
-              <option value="basic">
-                Basic (University CS/SWE/IT fundamentals)
-              </option>
-              <option value="intermediate">
-                Intermediate (Comfortable writing programs)
-              </option>
-              <option value="advanced">
-                Advanced (Strong algorithms &amp; engineering)
-              </option>
+              <option value="none">{tx("Absolute Beginner (No prior coding)")}</option>
+              <option value="beginner">{tx("Beginner (Basic syntax / school level)")}</option>
+              <option value="basic">{tx("Basic (University CS/SWE/IT fundamentals)")}</option>
+              <option value="intermediate">{tx("Intermediate (Comfortable writing programs)")}</option>
+              <option value="advanced">{tx("Advanced (Strong algorithms & engineering)")}</option>
             </select>
             <ChevronDown
               className="pointer-events-none absolute right-3.5 top-1/2 mt-1 h-4 w-4 -translate-y-1/2 text-slate-500"
               aria-hidden="true"
             />
           </div>
-          <p className="mt-1.5 text-[13px] text-slate-500">
-            Helps us suggest comfortable first lessons.
-          </p>
+          <p className="mt-1.5 text-[13px] text-slate-500">{tx("Helps us suggest comfortable first lessons.")}</p>
         </div>
 
         <div>
           <label
             htmlFor="onboard-language"
             className="block text-sm font-semibold text-slate-800 sm:text-[15px]"
-          >
-            Preferred programming language
-          </label>
+          >{tx("Preferred programming language")}</label>
           <div className="relative">
             <select
               id="onboard-language"
@@ -270,58 +281,39 @@ export function OnboardingForm({
               aria-hidden="true"
             />
           </div>
-          <p className="mt-1.5 text-[13px] text-slate-500">
-            Learn any of our 5 languages under one account with independent
-            progress per language.
-          </p>
+          <p className="mt-1.5 text-[13px] text-slate-500">{tx("Learn any of our 5 languages under one account with independent progress per language.")}</p>
         </div>
 
         <div>
           <label
             htmlFor="onboard-goal"
             className="block text-sm font-semibold text-slate-800 sm:text-[15px]"
-          >
-            Primary learning goal
-          </label>
+          >{tx("Primary learning goal")}</label>
           <div className="relative">
             <select
               id="onboard-goal"
               {...register("learning_goal")}
               className={selectBaseClass}
             >
-              <option value="school_fundamentals">
-                School programming fundamentals
-              </option>
-              <option value="university_coursework">
-                University CSE/SWE/IT coursework
-              </option>
-              <option value="debugging_mastery">
-                Independent debugging mastery
-              </option>
-              <option value="interview_prep">
-                Technical interview preparation
-              </option>
-              <option value="competitive_programming">
-                Algorithmic problem solving
-              </option>
+              <option value="school_fundamentals">{tx("School programming fundamentals")}</option>
+              <option value="university_coursework">{tx("University CSE/SWE/IT coursework")}</option>
+              <option value="debugging_mastery">{tx("Independent debugging mastery")}</option>
+              <option value="interview_prep">{tx("Technical interview preparation")}</option>
+              <option value="competitive_programming">{tx("Algorithmic problem solving")}</option>
             </select>
             <ChevronDown
               className="pointer-events-none absolute right-3.5 top-1/2 mt-1 h-4 w-4 -translate-y-1/2 text-slate-500"
               aria-hidden="true"
             />
           </div>
-          <p className="mt-1.5 text-[13px] text-slate-500">
-            Tailors your recommended practice focus.
-          </p>
+          <p className="mt-1.5 text-[13px] text-slate-500">{tx("Tailors your recommended practice focus.")}</p>
         </div>
 
         <div>
           <label
             htmlFor="onboard-minutes"
             className="block text-sm font-semibold text-slate-800 sm:text-[15px]"
-          >
-            Available daily practice time (minutes)
-          </label>
+          >{tx("Available daily practice time (minutes)")}</label>
           <input
             id="onboard-minutes"
             type="number"
@@ -331,12 +323,10 @@ export function OnboardingForm({
             {...register("daily_practice_minutes", { valueAsNumber: true })}
             className={inputBaseClass}
           />
-          <p className="mt-1.5 text-[13px] text-slate-500">
-            Choose between 10 and 240 minutes per day.
-          </p>
+          <p className="mt-1.5 text-[13px] text-slate-500">{tx("Choose between 10 and 240 minutes per day.")}</p>
           {errors.daily_practice_minutes ? (
             <p className="mt-1 text-sm font-medium text-rose-600">
-              {errors.daily_practice_minutes.message}
+              {tx(errors.daily_practice_minutes.message ?? "")}
             </p>
           ) : null}
         </div>
@@ -345,56 +335,44 @@ export function OnboardingForm({
           <label
             htmlFor="onboard-explanation-lang"
             className="block text-sm font-semibold text-slate-800 sm:text-[15px]"
-          >
-            Preferred explanation language
-          </label>
+          >{tx("Preferred explanation language")}</label>
           <div className="relative">
             <select
               id="onboard-explanation-lang"
               {...register("preferred_explanation_language")}
               className={selectBaseClass}
             >
-              <option value="en">English</option>
-              <option value="bn">Bangla (বাংলা)</option>
+              <option value="en">{tx("English")}</option>
+              <option value="bn">{tx("Bangla (বাংলা)")}</option>
             </select>
             <ChevronDown
               className="pointer-events-none absolute right-3.5 top-1/2 mt-1 h-4 w-4 -translate-y-1/2 text-slate-500"
               aria-hidden="true"
             />
           </div>
-          <p className="mt-1.5 text-[13px] text-slate-500">
-            Lessons and feedback can be read in English or Bangla.
-          </p>
+          <p className="mt-1.5 text-[13px] text-slate-500">{tx("Lessons and feedback can be read in English or Bangla.")}</p>
         </div>
 
         <div>
           <label
             htmlFor="onboard-start-pref"
             className="block text-sm font-semibold text-slate-800 sm:text-[15px]"
-          >
-            Preferred starting path
-          </label>
+          >{tx("Preferred starting path")}</label>
           <div className="relative">
             <select
               id="onboard-start-pref"
               {...register("starting_preference")}
               className={selectBaseClass}
             >
-              <option value="guided_beginner">
-                Start with guided foundation lessons
-              </option>
-              <option value="diagnostic_assessment">
-                Take the 8-area diagnostic skill check
-              </option>
+              <option value="guided_beginner">{tx("Start with guided foundation lessons")}</option>
+              <option value="diagnostic_assessment">{tx("Take the 8-area diagnostic skill check")}</option>
             </select>
             <ChevronDown
               className="pointer-events-none absolute right-3.5 top-1/2 mt-1 h-4 w-4 -translate-y-1/2 text-slate-500"
               aria-hidden="true"
             />
           </div>
-          <p className="mt-1.5 text-[13px] text-slate-500">
-            Begin step-by-step or check your current skill level first.
-          </p>
+          <p className="mt-1.5 text-[13px] text-slate-500">{tx("Begin step-by-step or check your current skill level first.")}</p>
         </div>
       </div>
 
@@ -407,11 +385,10 @@ export function OnboardingForm({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-semibold text-teal-950">
               {willRouteToDiagnostic
-                ? "Adaptive Entry Path: Direct to 8-Domain Diagnostic"
-                : "Gentle Beginner Entry Path: Guided Foundation Lessons First"}
+                ? tx("Next: your Level Test")
+                : tx("Gentle Beginner Entry Path: Guided Foundation Lessons First")}
             </p>
-            <span className="rounded-md border border-teal-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-teal-800">
-              Starting Difficulty: {recommendedDifficulty}
+            <span className="rounded-md border border-teal-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-teal-800">{tx("Starting Difficulty:")}{" "}{recommendedDifficulty}
             </span>
           </div>
           <p className="leading-relaxed text-slate-700">
@@ -421,7 +398,7 @@ export function OnboardingForm({
           </p>
           <ol className="grid gap-2 pt-1 text-xs sm:grid-cols-3">
             <li className="rounded-lg border border-slate-200 bg-white p-2.5">
-              <span className="font-semibold text-teal-800">1. Calibrate</span>
+              <span className="font-semibold text-teal-800">{tx("1. Calibrate")}</span>
               <p className="mt-0.5 text-slate-600">
                 {willRouteToDiagnostic
                   ? `Run ${selectedLang.toUpperCase()} 8-domain diagnostic`
@@ -429,22 +406,12 @@ export function OnboardingForm({
               </p>
             </li>
             <li className="rounded-lg border border-slate-200 bg-white p-2.5">
-              <span className="font-semibold text-teal-800">
-                2. Map Skill Graph
-              </span>
-              <p className="mt-0.5 text-slate-600">
-                Seeds Learning DNA &amp; Daily Plan ({selectedMinutes || 30}{" "}
-                min/day)
-              </p>
+              <span className="font-semibold text-teal-800">{tx("2. Map Skill Map")}</span>
+              <p className="mt-0.5 text-slate-600">{tx("Seeds My Skills & Today’s Tasks (")}{selectedMinutes || 30}{" "}{tx("min/day)")}</p>
             </li>
             <li className="rounded-lg border border-slate-200 bg-white p-2.5">
-              <span className="font-semibold text-teal-800">
-                3. Practice &amp; Verify
-              </span>
-              <p className="mt-0.5 text-slate-600">
-                Goal: {String(selectedGoal || "coursework").replaceAll("_", " ")}{" "}
-                with sandbox verification
-              </p>
+              <span className="font-semibold text-teal-800">{tx("3. Practice & Verify")}</span>
+              <p className="mt-0.5 text-slate-600">{tx("Goal:")}{" "}{String(selectedGoal || "coursework").replaceAll("_", " ")}{" "}{tx("checked by running your code")}</p>
             </li>
           </ol>
         </div>
@@ -459,15 +426,15 @@ export function OnboardingForm({
           {isSubmitting ? (
             <>
               <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-              <span>Saving your plan...</span>
+              <span>{tx("Saving your plan...")}</span>
             </>
           ) : mode === "onboarding" ? (
             <>
-              <span>Start My Learning Journey</span>
+              <span>{tx("Start My Learning Journey")}</span>
               <ArrowRight className="h-5 w-5" aria-hidden="true" />
             </>
           ) : (
-            <span>Save Preferences</span>
+            <span>{tx("Save Preferences")}</span>
           )}
         </button>
       </div>

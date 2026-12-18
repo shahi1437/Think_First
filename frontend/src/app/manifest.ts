@@ -6,8 +6,9 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Think_First (CodeMentor AI)",
     short_name: "Think First",
     description:
-      "Multi-language programming and debugging learning platform (Python, JavaScript, C, C++, Java) with isolated code execution, ML error diagnosis, Socratic AI mentoring, and offline lesson reading.",
-    start_url: "/?source=pwa",
+      "Multi-language programming and debugging learning platform (Python, JavaScript, C, C++, Java) with isolated code execution, error diagnosis, AI guidance, and offline lesson reading.",
+    // Someone who is signed in goes straight from here to their own home screen.
+    start_url: "/login?source=pwa",
     scope: "/",
     display: "standalone",
     display_override: ["window-controls-overlay", "standalone"],

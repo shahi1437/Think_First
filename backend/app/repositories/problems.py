@@ -196,6 +196,33 @@ class ProblemRepository:
             return None
         return row[0], row[1]
 
+    async def get_published_problems_by_ids(
+        self,
+        problem_ids: list[UUID],
+        *,
+        include_variants: bool = True,
+        include_test_cases: bool = False,
+    ) -> dict[UUID, tuple[Problem, ProblemVersion]]:
+        """Batch-fetch published problems by IDs without redundant per-problem queries."""
+        unique_ids = list(dict.fromkeys(problem_ids))
+        if not unique_ids:
+            return {}
+        stmt = (
+            select(Problem, ProblemVersion)
+            .join(ProblemVersion, Problem.current_published_version_id == ProblemVersion.id)
+            .where(
+                Problem.id.in_(unique_ids),
+                Problem.is_archived.is_(False),
+                ProblemVersion.status == "published",
+            )
+        )
+        if include_variants:
+            stmt = stmt.options(selectinload(ProblemVersion.variants))
+        if include_test_cases:
+            stmt = stmt.options(selectinload(ProblemVersion.test_cases))
+        rows = (await self._session.execute(stmt)).all()
+        return {row[0].id: (row[0], row[1]) for row in rows}
+
     async def get_problem_version_for_execution(
         self,
         *,

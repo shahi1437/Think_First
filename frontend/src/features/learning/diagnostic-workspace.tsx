@@ -172,19 +172,19 @@ export function DiagnosticWorkspace({
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
               {isBn
                 ? `${langLabel} অ্যাডাপ্টিভ অ্যাসেসমেন্ট`
-                : `${langLabel} Adaptive Entry Assessment`}
+                : `${langLabel} Level Test`}
             </h1>
           </div>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
             {isBn
-              ? `নতুনদের জন্য সংক্ষিপ্ত ৪-ডোমেইন প্রস্তুতি যাচাই অথবা অভিজ্ঞদের জন্য পূর্ণ ৮-ডোমেইন অ্যাডাপ্টিভ ডায়াগনস্টিক—কোনো অনুমানকৃত নম্বর নয়, সম্পূর্ণ বাস্তব প্রমাণে ট্র্যাক নির্ধারণ।`
-              : `Choose the 4-domain Short Readiness Check for beginners or the Full 8-Domain Adaptive Diagnostic with real sandbox execution checks—zero fabricated marks or IQ scores.`}
+              ? `নতুনদের জন্য সংক্ষিপ্ত ৪-ডোমেইন প্রস্তুতি যাচাই অথবা অভিজ্ঞদের জন্য পূর্ণ ৮-ডোমেইন অ্যাডাপ্টিভ লেভেল টেস্ট—কোনো অনুমানকৃত নম্বর নয়, সম্পূর্ণ বাস্তব প্রমাণে ট্র্যাক নির্ধারণ।`
+              : `Choose the 4-domain Quick Check for beginners or the Full Level Test where your code really runs. No made-up marks.`}
           </p>
         </div>
 
         <div
           role="group"
-          aria-label="Diagnostic language"
+          aria-label="Level Test language"
           className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-sm"
         >
           <button
@@ -226,7 +226,7 @@ export function DiagnosticWorkspace({
           </p>
           <p className="mt-1 text-teal-900">
             {isBn
-              ? `নিচে থেকে ${langLabel} অ্যাডাপ্টিভ ডায়াগনস্টিক শুরু করলে আমরা তোমার বাস্তব দক্ষতা অনুযায়ী সঠিক ট্র্যাক নির্ধারণ করে দেব।`
+              ? `নিচে থেকে ${langLabel} অ্যাডাপ্টিভ লেভেল টেস্ট শুরু করলে আমরা তোমার বাস্তব দক্ষতা অনুযায়ী সঠিক ট্র্যাক নির্ধারণ করে দেব।`
               : `Start your ${langLabel} adaptive diagnostic below to receive an evidence-based track placement, or switch to your dashboard anytime.`}
           </p>
         </div>
@@ -260,7 +260,7 @@ export function DiagnosticWorkspace({
             </span>
             {session.last_feedback.question_type === "code_execution" ? (
               <Badge variant="teal">
-                Sandbox: {session.last_feedback.passed_tests}/
+                Tests: {session.last_feedback.passed_tests}/
                 {session.last_feedback.total_tests} passed (
                 {session.last_feedback.execution_verdict})
               </Badge>
@@ -305,7 +305,7 @@ export function DiagnosticWorkspace({
               <h2 className="text-xl font-bold text-slate-900">
                 {isBn
                   ? `সংক্ষিপ্ত ${langLabel} প্রস্তুতি যাচাই (৪ ডোমেইন)`
-                  : `Short ${langLabel} Foundation Readiness Check`}
+                  : `Short ${langLabel} Quick Check`}
               </h2>
               <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
                 {isBn
@@ -346,7 +346,7 @@ export function DiagnosticWorkspace({
                 <span>
                   {isBn
                     ? "সংক্ষিপ্ত প্রস্তুতি যাচাই শুরু করো"
-                    : "Start Short Readiness Check"}
+                    : "Start Quick Check"}
                 </span>
               </button>
             </div>
@@ -373,13 +373,13 @@ export function DiagnosticWorkspace({
               </div>
               <h2 className="text-xl font-bold text-slate-900">
                 {isBn
-                  ? `পূর্ণ ৮-ডোমেইন ${langLabel} অ্যাডাপ্টিভ ডায়াগনস্টিক`
-                  : `Full 8-Domain ${langLabel} Adaptive Diagnostic`}
+                  ? `পূর্ণ ৮-ডোমেইন ${langLabel} অ্যাডাপ্টিভ লেভেল টেস্ট`
+                  : `Full 8-Domain ${langLabel} Level Test`}
               </h2>
               <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
                 {isBn
                   ? "অ্যাডাপ্টিভ ফলো-আপ এবং আসল স্যান্ডবক্স কোড এক্সিকিউশনসহ সব ৮টি ডোমেইনে দক্ষতা যাচাই করে চারটি ট্র্যাকের মধ্যে সঠিক অবস্থান নির্ধারণ করে।"
-                  : `Evaluates all 8 ${langLabel} domains with adaptive follow-ups and live sandbox coding checks to recommend Absolute Beginner, Basic University, Intermediate, or Advanced placement.`}
+                  : `Evaluates all 8 ${langLabel} domains with adaptive follow-ups and real coding checks to recommend Absolute Beginner, Basic University, Intermediate, or Advanced placement.`}
               </p>
               <div className="grid grid-cols-2 gap-2 pt-1">
                 {Object.entries(DOMAIN_LABELS).map(([slug, label]) => (
@@ -409,8 +409,8 @@ export function DiagnosticWorkspace({
                 )}
                 <span>
                   {isBn
-                    ? "ডায়াগনস্টিক অ্যাসেসমেন্ট শুরু করো"
-                    : "Start Adaptive Diagnostic"}
+                    ? "লেভেল টেস্ট অ্যাসেসমেন্ট শুরু করো"
+                    : "Start Level Test"}
                 </span>
               </button>
             </div>
@@ -424,8 +424,8 @@ export function DiagnosticWorkspace({
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={session.assessment_mode === "readiness" ? "teal" : "indigo"}>
                   {session.assessment_mode === "readiness"
-                    ? "Short Readiness Check"
-                    : "8-Domain Diagnostic"}
+                    ? "Quick Check"
+                    : "Level Test"}
                 </Badge>
                 <Badge variant="indigo">
                   {DOMAIN_LABELS[session.current_question.domain_slug] ??
@@ -439,7 +439,7 @@ export function DiagnosticWorkspace({
                 {session.current_question.question_type === "code_execution" ? (
                   <Badge variant="teal">
                     <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Real Judge0 Execution Check</span>
+                    <span>Real code check</span>
                   </Badge>
                 ) : null}
               </div>
@@ -485,7 +485,7 @@ export function DiagnosticWorkspace({
 
           {session.current_question.question_type === "mcq" ? (
             <fieldset className="space-y-3">
-              <legend className="sr-only">Diagnostic options</legend>
+              <legend className="sr-only">Level Test options</legend>
               {session.current_question.options.map((opt) => (
                 <label
                   key={opt.id}
@@ -512,7 +512,7 @@ export function DiagnosticWorkspace({
           ) : (
             <div className="overflow-hidden rounded-xl border border-slate-200">
               <div className="bg-slate-900 px-4 py-2.5 text-sm font-semibold text-slate-200">
-                {questionLangLabel} Execution Editor (Evaluated in Real Sandbox)
+                {questionLangLabel} Execution Editor (your code really runs)
               </div>
               <CodeEditor
                 language={questionMonacoLang}
@@ -545,7 +545,7 @@ export function DiagnosticWorkspace({
               <span>
                 {loading
                   ? session.current_question.question_type === "code_execution"
-                    ? "Running in Sandbox..."
+                    ? "Running..."
                     : "Evaluating..."
                   : "Submit Answer"}
               </span>
@@ -560,12 +560,12 @@ export function DiagnosticWorkspace({
               <Award className="h-7 w-7 text-emerald-600" aria-hidden="true" />
               <div>
                 <h2 className="text-xl font-bold text-slate-900">
-                  Diagnostic Completed — Evidence-Based Track Placement
+                  Level Test done. Here is your path
                 </h2>
                 <p className="text-sm text-slate-600">
                   {session.assessment_mode === "readiness"
-                    ? "Short Foundation Readiness Check · "
-                    : "Full 8-Domain Adaptive Diagnostic · "}
+                    ? "Quick Check · "
+                    : "Full Level Test · "}
                   Answered {session.answered_count} checks (including{" "}
                   {session.adaptive_followups_added} adaptive follow-ups)
                 </p>
@@ -616,7 +616,7 @@ export function DiagnosticWorkspace({
                 <p className="mt-1.5 text-slate-600">
                   Observed: <strong>{ev.observed_correct}</strong> /{" "}
                   <strong>{ev.observed_attempts}</strong>
-                  {ev.execution_verified ? " · Sandbox Execution Verified" : ""}
+                  {ev.execution_verified ? " · Checked by running your code" : ""}
                 </p>
                 <p className="mt-1 leading-relaxed text-slate-700">
                   {isBn ? ev.note_bn : ev.note_en}
@@ -642,7 +642,7 @@ export function DiagnosticWorkspace({
               href="/student"
               className="tf-btn-press inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500"
             >
-              <span>View Updated Skill Graph &amp; Recommendations</span>
+              <span>See my progress and next step</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
@@ -660,7 +660,7 @@ export function DiagnosticWorkspace({
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900">
             <History className="h-4 w-4 text-slate-500" aria-hidden="true" />
-            <span>Diagnostic Assessment History</span>
+            <span>Level Test history</span>
           </div>
           <ul className="divide-y divide-slate-100 text-xs">
             {history.map((item) => (

@@ -229,9 +229,9 @@ class VerifiedProgressService:
             estimated_diagnostic_sessions=completed_diagnostics,
             estimated_guided_skills_count=len(in_progress),
             methodology_note=(
-                "Verified achievements count only Judge0/Piston accepted executions, "
-                "zero-hint independent transfer checks, >=24h spaced retention checks, "
-                "and published instructor grades. Lesson readings, diagnostics, and guided "
+                "Verified achievements count only accepted code runs, "
+                "Solo Challenges passed without hints, Quick Reviews after 24 hours, "
+                "and published instructor grades. Lesson readings, Level Tests, and guided "
                 "skills are tracked separately as in-progress estimates."
             ),
         )

@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useLowData } from "@/lib/low-data";
 
 function HeroWorkspaceStaticFallback() {
   return (
@@ -30,7 +31,7 @@ function HeroWorkspaceStaticFallback() {
       </pre>
       <div className="mt-3 rounded-xl border border-indigo-500/30 bg-[#131f3b] p-3.5 text-xs text-slate-200">
         <p className="font-semibold text-indigo-200">
-          Socratic AI Mentor · Loop Boundary Error
+          AI Helper · Loop Boundary Error
         </p>
         <p className="mt-1 text-slate-300">
           When n = 5, which final integer does range(1, n) stop before reaching?
@@ -52,5 +53,9 @@ const LazyHeroWorkspace3D = dynamic(
 );
 
 export function HeroWorkspace3DLoader() {
+  const { lowData } = useLowData();
+  if (lowData) {
+    return <HeroWorkspaceStaticFallback />;
+  }
   return <LazyHeroWorkspace3D />;
 }

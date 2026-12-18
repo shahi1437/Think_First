@@ -243,7 +243,7 @@ class DebuggingTimelineService:
                         DebuggingTimelineStepView(
                             id=f"turn:{turn.id}",
                             step_kind="ai_hint",
-                            title=f"Socratic mentor guidance ({turn.provider_mode})",
+                            title=f"AI Helper guidance ({turn.provider_mode})",
                             detail=str(turn.message_text).replace("\n", " ").strip()[:240],
                             verdict_or_status=str(turn.state_after),
                             metadata={"provider_mode": str(turn.provider_mode)},

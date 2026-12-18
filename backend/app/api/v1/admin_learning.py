@@ -11,6 +11,7 @@ from app.api.v1.deps import (
     get_problem_service,
     require_roles,
 )
+from app.core.ttl_cache import invalidate_public_catalog_cache
 from app.repositories.identity import UserRecord
 from app.schemas.admin import (
     AdminCurriculumImportReport,
@@ -57,12 +58,14 @@ async def update_admin_track(
     service: AdminCurriculumService = Depends(get_admin_curriculum_service),
 ) -> LearningTrackView:
     request_id = getattr(request.state, "request_id", None)
-    return await service.update_track(
+    updated = await service.update_track(
         actor=admin,
         track_slug=track_slug,
         payload=payload,
         request_id=request_id,
     )
+    invalidate_public_catalog_cache()
+    return updated
 
 
 @admin_learning_router.get("/lessons", response_model=list[AdminLessonDetailView])
@@ -93,7 +96,9 @@ async def create_admin_lesson(
     admin: UserRecord = Depends(require_roles("admin")),
     service: LessonsAndTracksService = Depends(get_lessons_and_tracks_service),
 ) -> LessonSummaryView:
-    return await service.create_admin_lesson(admin=admin, payload=payload)
+    created = await service.create_admin_lesson(admin=admin, payload=payload)
+    invalidate_public_catalog_cache()
+    return created
 
 
 @admin_learning_router.patch(
@@ -108,12 +113,14 @@ async def update_admin_lesson_status(
     service: AdminCurriculumService = Depends(get_admin_curriculum_service),
 ) -> AdminLessonDetailView:
     request_id = getattr(request.state, "request_id", None)
-    return await service.update_lesson_status(
+    updated = await service.update_lesson_status(
         actor=admin,
         lesson_id=lesson_id,
         new_status=payload.status,
         request_id=request_id,
     )
+    invalidate_public_catalog_cache()
+    return updated
 
 
 @admin_learning_router.post(
