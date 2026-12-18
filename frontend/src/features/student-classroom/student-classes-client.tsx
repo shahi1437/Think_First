@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { joinStudentClass, leaveStudentClass } from "@/lib/api-client";
+import { useHydrated } from "@/lib/use-hydrated";
 import type { StudentEnrolledCourseView } from "@/types/classroom";
 
 interface StudentClassesClientProps {
@@ -25,6 +26,7 @@ export function StudentClassesClient({
   initialClasses,
 }: StudentClassesClientProps) {
   const tx = useTx();
+  const hydrated = useHydrated();
   const [classes, setClasses] =
     useState<StudentEnrolledCourseView[]>(initialClasses);
   const [inviteCode, setInviteCode] = useState("");
@@ -97,6 +99,7 @@ export function StudentClassesClient({
               name="inviteCode"
               type="text"
               autoComplete="off"
+              disabled={!hydrated || joining}
               required
               minLength={6}
               maxLength={40}
@@ -109,7 +112,7 @@ export function StudentClassesClient({
           </div>
           <button
             type="submit"
-            disabled={joining}
+            disabled={!hydrated || joining}
             className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
           >
             {joining ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
@@ -169,7 +172,7 @@ export function StudentClassesClient({
                   {c.allow_student_leave ? (
                     <button
                       type="button"
-                      disabled={leavingId === c.course_id}
+                      disabled={!hydrated || leavingId === c.course_id}
                       onClick={() => void handleLeave(c.course_id)}
                       className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
                     >

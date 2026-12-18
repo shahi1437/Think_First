@@ -219,7 +219,7 @@
         {
           "language_slug": "python",
           "starter_code": "s = input()\n# Print length of longest substring without repeating characters\n",
-          "reference_solution": "s = input()\nlast: dict[str, int] = {}\nleft = 0\nbest = 0\nfor right, ch in enumerate(s):\n    if ch in last and last[ch] >= left:\n        left = last[ch] + 1\n    last[ch] = right\n    if right - left + 1 > best:\n        best = right - left + 1\nprint(best)\n"
+          "reference_solution": "from __future__ import annotations\n\ns = input()\nlast: dict[str, int] = {}\nleft = 0\nbest = 0\nfor right, ch in enumerate(s):\n    if ch in last and last[ch] >= left:\n        left = last[ch] + 1\n    last[ch] = right\n    if right - left + 1 > best:\n        best = right - left + 1\nprint(best)\n"
         }
       ],
       "test_cases": [
@@ -580,7 +580,7 @@
         {
           "language_slug": "python",
           "starter_code": "temps = list(map(int, input().split()))\n# Print next higher temperature for each day or -1\n",
-          "reference_solution": "temps = list(map(int, input().split()))\nans = [-1] * len(temps)\nstack: list[int] = []\nfor i, t in enumerate(temps):\n    while stack and temps[stack[-1]] < t:\n        ans[stack.pop()] = t\n    stack.append(i)\nprint(' '.join(map(str, ans)))\n"
+          "reference_solution": "from __future__ import annotations\n\ntemps = list(map(int, input().split()))\nans = [-1] * len(temps)\nstack: list[int] = []\nfor i, t in enumerate(temps):\n    while stack and temps[stack[-1]] < t:\n        ans[stack.pop()] = t\n    stack.append(i)\nprint(' '.join(map(str, ans)))\n"
         }
       ],
       "test_cases": [
@@ -759,7 +759,7 @@
         {
           "language_slug": "python",
           "starter_code": "n, m = map(int, input().split())\n# Print number of connected clusters\n",
-          "reference_solution": "n, m = map(int, input().split())\nadj: list[list[int]] = [[] for _ in range(n)]\nfor _ in range(m):\n    u, v = map(int, input().split())\n    adj[u].append(v)\n    adj[v].append(u)\nvis = [False] * n\ncomps = 0\nfor i in range(n):\n    if not vis[i]:\n        comps += 1\n        stack = [i]\n        vis[i] = True\n        while stack:\n            cur = stack.pop()\n            for nxt in adj[cur]:\n                if not vis[nxt]:\n                    vis[nxt] = True\n                    stack.append(nxt)\nprint(comps)\n"
+          "reference_solution": "from __future__ import annotations\n\nn, m = map(int, input().split())\nadj: list[list[int]] = [[] for _ in range(n)]\nfor _ in range(m):\n    u, v = map(int, input().split())\n    adj[u].append(v)\n    adj[v].append(u)\nvis = [False] * n\ncomps = 0\nfor i in range(n):\n    if not vis[i]:\n        comps += 1\n        stack = [i]\n        vis[i] = True\n        while stack:\n            cur = stack.pop()\n            for nxt in adj[cur]:\n                if not vis[nxt]:\n                    vis[nxt] = True\n                    stack.append(nxt)\nprint(comps)\n"
         }
       ],
       "test_cases": [

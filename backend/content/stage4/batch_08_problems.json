@@ -133,7 +133,7 @@
         {
           "language_slug": "python",
           "starter_code": "s = input().strip()\n# Print first unique character or NONE\n",
-          "reference_solution": "s = input().strip()\nfreq: dict[str, int] = {}\nfor ch in s:\n    freq[ch] = freq.get(ch, 0) + 1\nans = 'NONE'\nfor ch in s:\n    if freq[ch] == 1:\n        ans = ch\n        break\nprint(ans)\n"
+          "reference_solution": "from __future__ import annotations\n\ns = input().strip()\nfreq: dict[str, int] = {}\nfor ch in s:\n    freq[ch] = freq.get(ch, 0) + 1\nans = 'NONE'\nfor ch in s:\n    if freq[ch] == 1:\n        ans = ch\n        break\nprint(ans)\n"
         }
       ],
       "test_cases": [
@@ -221,7 +221,7 @@
         {
           "language_slug": "python",
           "starter_code": "votes = input().split()\n# Print winning candidate\n",
-          "reference_solution": "votes = input().split()\ncounts: dict[str, int] = {}\nfor v in votes:\n    counts[v] = counts.get(v, 0) + 1\nwinner = min(counts.items(), key=lambda kv: (-kv[1], kv[0]))[0]\nprint(winner)\n"
+          "reference_solution": "from __future__ import annotations\n\nvotes = input().split()\ncounts: dict[str, int] = {}\nfor v in votes:\n    counts[v] = counts.get(v, 0) + 1\nwinner = min(counts.items(), key=lambda kv: (-kv[1], kv[0]))[0]\nprint(winner)\n"
         }
       ],
       "test_cases": [
@@ -309,7 +309,7 @@
         {
           "language_slug": "python",
           "starter_code": "m = int(input())\n# Build price dict and sum K shopping items\n",
-          "reference_solution": "m = int(input())\nprices: dict[str, int] = {}\nfor _ in range(m):\n    item, p = input().split()\n    prices[item] = int(p)\nk = int(input())\ntotal = 0\nfor _ in range(k):\n    item, qty = input().split()\n    total += prices.get(item, 0) * int(qty)\nprint(total)\n"
+          "reference_solution": "from __future__ import annotations\n\nm = int(input())\nprices: dict[str, int] = {}\nfor _ in range(m):\n    item, p = input().split()\n    prices[item] = int(p)\nk = int(input())\ntotal = 0\nfor _ in range(k):\n    item, qty = input().split()\n    total += prices.get(item, 0) * int(qty)\nprint(total)\n"
         }
       ],
       "test_cases": [
@@ -403,7 +403,7 @@
         {
           "language_slug": "python",
           "starter_code": "expr = input()\n# Print Balanced or Unbalanced\n",
-          "reference_solution": "expr = input()\npairs = {')': '(', ']': '[', '}': '{'}\nstack: list[str] = []\nok = True\nfor ch in expr:\n    if ch in '([{':\n        stack.append(ch)\n    elif ch in pairs:\n        if not stack or stack.pop() != pairs[ch]:\n            ok = False\n            break\nprint('Balanced' if ok and not stack else 'Unbalanced')\n"
+          "reference_solution": "from __future__ import annotations\n\nexpr = input()\npairs = {')': '(', ']': '[', '}': '{'}\nstack: list[str] = []\nok = True\nfor ch in expr:\n    if ch in '([{':\n        stack.append(ch)\n    elif ch in pairs:\n        if not stack or stack.pop() != pairs[ch]:\n            ok = False\n            break\nprint('Balanced' if ok and not stack else 'Unbalanced')\n"
         }
       ],
       "test_cases": [
@@ -496,7 +496,7 @@
         {
           "language_slug": "python",
           "starter_code": "prices = list(map(int, input().split()))\ntarget = int(input())\n# Print Yes or No\n",
-          "reference_solution": "prices = list(map(int, input().split()))\ntarget = int(input())\nseen: set[int] = set()\nfound = False\nfor p in prices:\n    if (target - p) in seen:\n        found = True\n        break\n    seen.add(p)\nprint('Yes' if found else 'No')\n"
+          "reference_solution": "from __future__ import annotations\n\nprices = list(map(int, input().split()))\ntarget = int(input())\nseen: set[int] = set()\nfound = False\nfor p in prices:\n    if (target - p) in seen:\n        found = True\n        break\n    seen.add(p)\nprint('Yes' if found else 'No')\n"
         }
       ],
       "test_cases": [
@@ -850,7 +850,7 @@
         {
           "language_slug": "python",
           "starter_code": "words = input().split()\n# Print length: count in ascending length order\n",
-          "reference_solution": "words = input().split()\nbuckets: dict[int, int] = {}\nfor w in words:\n    buckets[len(w)] = buckets.get(len(w), 0) + 1\nfor k in sorted(buckets):\n    print(f'{k}: {buckets[k]}')\n"
+          "reference_solution": "from __future__ import annotations\n\nwords = input().split()\nbuckets: dict[int, int] = {}\nfor w in words:\n    buckets[len(w)] = buckets.get(len(w), 0) + 1\nfor k in sorted(buckets):\n    print(f'{k}: {buckets[k]}')\n"
         }
       ],
       "test_cases": [
