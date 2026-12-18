@@ -105,15 +105,17 @@ async def _run_tier(
 
 
 async def main() -> None:
-    parser = argparse.ArgumentParser(description="Local-only load test (50 and 100 users)")
+    parser = argparse.ArgumentParser(description="Local-only load test (10/50/100/200 users)")
     parser.add_argument("--base-url", default="http://127.0.0.1:8199")
     parser.add_argument("--rounds", type=int, default=4)
+    parser.add_argument("--tiers", default="50,100")
     parser.add_argument("--token", default=None)
     args = parser.parse_args()
 
     _assert_localhost(args.base_url)
+    tiers = [int(t.strip()) for t in args.tiers.split(",") if t.strip()]
 
-    for tier in (50, 100):
+    for tier in tiers:
         res = await _run_tier(
             args.base_url,
             users=tier,
@@ -122,7 +124,7 @@ async def main() -> None:
         )
         print(
             f"[tier={tier:3d} users] reqs={res['total_requests']} wall={res['wall_seconds']}s "
-            f"rps={res['rps']} p50={res['p50_ms']}ms p95={res['p95_ms']}ms "
+            f"rps={res['rps']} avg={res['mean_ms']}ms p50={res['p50_ms']}ms p95={res['p95_ms']}ms "
             f"p99={res['p99_ms']}ms err={res['error_rate_pct']}% statuses={res['status_counts']}"
         )
 

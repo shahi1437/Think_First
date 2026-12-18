@@ -146,13 +146,13 @@ export function MilestoneShareCard({ data }: { data: ShareMilestoneCardData }) {
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-[#0b1221] to-indigo-950 p-5 text-white shadow-sm dark:border-slate-800">
-      <p className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
+    <div className="rounded-2xl border border-slate-700 bg-[#0b1221] bg-gradient-to-br from-[#0b1221] to-indigo-950 p-5 text-white shadow-sm dark:border-slate-800">
+      <p className="text-xs font-semibold uppercase tracking-wider text-indigo-200">
         Think First
       </p>
-      <h3 className="mt-2 text-lg font-bold leading-snug">{headline}</h3>
-      <p className="mt-1 text-sm text-slate-300">{safeName}</p>
-      <p className="mt-2 text-[11px] text-slate-400">
+      <h3 className="mt-2 text-lg font-bold leading-snug text-white">{headline}</h3>
+      <p className="mt-1 text-sm text-slate-100">{safeName}</p>
+      <p className="mt-2 text-xs text-slate-200">
         {isBn
           ? "কোনো ব্যক্তিগত তথ্য (ইমেইল/ফোন) কার্ডে যুক্ত হয় না।"
           : "No private data (email/phone) is ever included on this card."}
@@ -170,14 +170,14 @@ export function MilestoneShareCard({ data }: { data: ShareMilestoneCardData }) {
         <button
           type="button"
           onClick={handleDownload}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/70 px-3.5 py-2 text-xs font-semibold text-slate-100 transition hover:bg-slate-800"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
         >
           <Download className="h-4 w-4" aria-hidden="true" />
           <span>{isBn ? "PNG ডাউনলোড" : "Download PNG"}</span>
         </button>
       </div>
       {status ? (
-        <p role="status" className="mt-2 text-xs text-emerald-300">
+        <p role="status" className="mt-2 text-xs text-emerald-200">
           {status}
         </p>
       ) : null}

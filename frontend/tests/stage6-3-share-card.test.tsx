@@ -30,4 +30,21 @@ describe("Stage 6.3: Privacy-safe Milestone Share Card", () => {
     expect(screen.getByText("শিক্ষার্থী")).toBeInTheDocument();
     expect(screen.queryByText("private@example.com")).not.toBeInTheDocument();
   });
+
+  it("includes an opaque dark background fallback so WCAG 2.2 AA contrast passes in Light and Dark Mode", () => {
+    const { container } = render(
+      <I18nProvider initialLocale="en">
+        <MilestoneShareCard
+          data={{
+            kind: "streak",
+            displayName: "Nadia",
+            streakDays: 7,
+          }}
+        />
+      </I18nProvider>,
+    );
+    const card = container.firstElementChild;
+    expect(card?.className).toContain("bg-[#0b1221]");
+    expect(card?.innerHTML).not.toContain("text-slate-400");
+  });
 });
