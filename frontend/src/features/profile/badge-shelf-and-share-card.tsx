@@ -2,6 +2,7 @@
 
 import { Award, Download, Lock, Share2, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
+import { MilestoneShareCard } from "@/features/growth/milestone-share-card";
 import { useI18n } from "@/i18n/provider";
 import { fetchEngagementOverview } from "@/lib/api-client";
 import { isFeatureEnabled } from "@/lib/feature-flags";
@@ -266,6 +267,14 @@ export function BadgeShelfAndShareCard({
           </div>
         ))}
       </div>
+
+      <MilestoneShareCard
+        data={{
+          kind: "streak",
+          displayName,
+          streakDays: engagement.current_streak,
+        }}
+      />
     </section>
   );
 }

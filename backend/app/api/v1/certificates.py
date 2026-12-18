@@ -57,6 +57,36 @@ def _safe_recipient_name(full_name: str | None) -> str:
     return cleaned[:80]
 
 
+@certificates_router.get(
+    "",
+    response_model=list[CertificateView],
+    summary="List the authenticated student's issued completion certificates",
+)
+async def list_my_certificates(
+    user: UserRecord = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> list[CertificateView]:
+    rows = (
+        (
+            await session.execute(
+                text(
+                    """
+                SELECT id, verification_code, track_slug, language_slug,
+                       recipient_display_name, is_public, issued_at
+                FROM public.completion_certificates
+                WHERE user_id = :uid
+                ORDER BY issued_at DESC
+                """
+                ),
+                {"uid": str(user.id)},
+            )
+        )
+        .mappings()
+        .all()
+    )
+    return [CertificateView(**dict(row)) for row in rows]
+
+
 @certificates_router.post(
     "/issue",
     response_model=CertificateView,
