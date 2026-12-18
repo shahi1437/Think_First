@@ -47,14 +47,21 @@ export async function expectStreamingSettled(page: Page): Promise<void> {
     .toEqual([]);
 }
 
+const guardedPages = new WeakSet<Page>();
+const guardedContexts = new WeakSet<BrowserContext>();
+
 function settleAfterNavigation(page: Page): void {
+  if (guardedPages.has(page)) return;
+  guardedPages.add(page);
   const goto = page.goto.bind(page);
   const reload = page.reload.bind(page);
   const waitForURL = page.waitForURL.bind(page);
   const isHtml = (contentType?: string) => contentType?.includes("text/html");
 
-  page.goto = async (...args) => {
-    const response = await goto(...args);
+  page.goto = async (url, options) => {
+    // A late image/font or client-side redirect can abort the load event in
+    // Firefox. Wait for the HTML document and our React streaming guard instead.
+    const response = await goto(url, { waitUntil: "domcontentloaded", ...options });
     if (isHtml(response?.headers()["content-type"])) {
       await expectStreamingSettled(page);
     }
@@ -67,13 +74,15 @@ function settleAfterNavigation(page: Page): void {
     }
     return response;
   };
-  page.waitForURL = async (...args) => {
-    await waitForURL(...args);
+  page.waitForURL = async (url, options) => {
+    await waitForURL(url, { waitUntil: "domcontentloaded", ...options });
     await expectStreamingSettled(page);
   };
 }
 
 function watchContext(context: BrowserContext): void {
+  if (guardedContexts.has(context)) return;
+  guardedContexts.add(context);
   context.on("page", settleAfterNavigation);
 }
 
