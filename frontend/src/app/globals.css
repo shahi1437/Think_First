@@ -187,19 +187,32 @@ html.dark {
   html.dark .tf-portal-canvas [class~="bg-white/95"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-white/90"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-white/80"]:not([class*="dark:bg-"]),
-  html.dark .tf-portal-canvas [class~="bg-white/70"]:not([class*="dark:bg-"]) {
+  html.dark .tf-portal-canvas [class~="bg-white/70"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-white/60"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-white/50"]:not([class*="dark:bg-"]),
+  html.dark [role="dialog"] [class~="bg-white"]:not([class*="dark:bg-"]),
+  html.dark [role="dialog"][class~="bg-white"]:not([class*="dark:bg-"]) {
     background-color: var(--surface-card);
   }
 
   html.dark .tf-portal-canvas [class~="bg-[#f7f8fa]"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-[#f7f8fa]/70"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-slate-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-slate-50/40"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-slate-50/50"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-slate-50/60"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-slate-50/70"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-slate-50/80"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-slate-50/90"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-slate-100"]:not([class*="dark:bg-"]),
-  html.dark .tf-portal-canvas [class~="bg-slate-100/80"]:not([class*="dark:bg-"]) {
+  html.dark .tf-portal-canvas [class~="bg-slate-100/60"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-slate-100/70"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-slate-100/80"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-slate-100/90"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-gray-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-gray-100"]:not([class*="dark:bg-"]),
+  html.dark [role="dialog"] [class~="bg-slate-50"]:not([class*="dark:bg-"]),
+  html.dark [role="dialog"] [class~="bg-slate-100"]:not([class*="dark:bg-"]) {
     background-color: var(--surface-subtle);
   }
 
@@ -211,13 +224,16 @@ html.dark {
 
   /* Semantic pastel status surfaces (prevent white-on-pastel invisible text) */
   html.dark .tf-portal-canvas [class~="bg-indigo-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-indigo-50/25"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-indigo-50/40"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-indigo-50/50"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-indigo-50/60"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-indigo-50/70"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-indigo-50/80"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-indigo-50/90"]:not([class*="dark:bg-"]),
-  html.dark .tf-portal-canvas [class~="bg-indigo-100"]:not([class*="dark:bg-"]) {
+  html.dark .tf-portal-canvas [class~="bg-indigo-50/95"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-indigo-100"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-indigo-200/70"]:not([class*="dark:bg-"]) {
     background-color: var(--status-indigo-bg);
   }
 
@@ -240,6 +256,7 @@ html.dark {
   }
 
   html.dark .tf-portal-canvas [class~="bg-teal-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-teal-50/30"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-teal-50/40"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-teal-50/50"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-teal-50/60"]:not([class*="dark:bg-"]),
@@ -251,6 +268,7 @@ html.dark {
 
   html.dark .tf-portal-canvas [class~="bg-amber-50"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-amber-50/40"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-amber-50/50"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-amber-50/60"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-amber-50/70"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-amber-50/80"]:not([class*="dark:bg-"]),
@@ -261,6 +279,7 @@ html.dark {
   }
 
   html.dark .tf-portal-canvas [class~="bg-rose-50"]:not([class*="dark:bg-"]),
+  html.dark .tf-portal-canvas [class~="bg-rose-50/30"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-rose-50/60"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-rose-50/70"]:not([class*="dark:bg-"]),
   html.dark .tf-portal-canvas [class~="bg-rose-50/80"]:not([class*="dark:bg-"]),
@@ -302,11 +321,16 @@ html.dark {
   /* Neutral borders, dividers & rings */
   html.dark .tf-portal-canvas [class~="border-slate-100"]:not([class*="dark:border-"]),
   html.dark .tf-portal-canvas [class~="border-slate-200"]:not([class*="dark:border-"]),
-  html.dark .tf-portal-canvas [class~="border-[#D8E2DC]"]:not([class*="dark:border-"]) {
+  html.dark .tf-portal-canvas [class~="border-slate-200/80"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-slate-200/90"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-gray-200"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-[#D8E2DC]"]:not([class*="dark:border-"]),
+  html.dark [role="dialog"] [class~="border-slate-200"]:not([class*="dark:border-"]) {
     border-color: var(--border-subtle);
   }
 
-  html.dark .tf-portal-canvas [class~="border-slate-300"]:not([class*="dark:border-"]) {
+  html.dark .tf-portal-canvas [class~="border-slate-300"]:not([class*="dark:border-"]),
+  html.dark .tf-portal-canvas [class~="border-gray-300"]:not([class*="dark:border-"]) {
     border-color: var(--border-strong);
   }
 
@@ -360,18 +384,28 @@ html.dark {
   }
 
   /* Neutral text hierarchy */
+  html.dark .tf-portal-canvas [class~="text-black"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-gray-900"]:not([class*="dark:text-"]),
   html.dark .tf-portal-canvas [class~="text-slate-950"]:not([class*="dark:text-"]),
   html.dark .tf-portal-canvas [class~="text-slate-900"]:not([class*="dark:text-"]),
-  html.dark .tf-portal-canvas [class~="text-slate-800"]:not([class*="dark:text-"]) {
+  html.dark .tf-portal-canvas [class~="text-slate-800"]:not([class*="dark:text-"]),
+  html.dark [role="dialog"] [class~="text-slate-900"]:not([class*="dark:text-"]),
+  html.dark [role="dialog"] [class~="text-slate-800"]:not([class*="dark:text-"]) {
     color: var(--ink-primary);
   }
 
+  html.dark .tf-portal-canvas [class~="text-gray-700"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-gray-600"]:not([class*="dark:text-"]),
   html.dark .tf-portal-canvas [class~="text-slate-700"]:not([class*="dark:text-"]),
-  html.dark .tf-portal-canvas [class~="text-slate-600"]:not([class*="dark:text-"]) {
+  html.dark .tf-portal-canvas [class~="text-slate-600"]:not([class*="dark:text-"]),
+  html.dark [role="dialog"] [class~="text-slate-700"]:not([class*="dark:text-"]),
+  html.dark [role="dialog"] [class~="text-slate-600"]:not([class*="dark:text-"]) {
     color: var(--ink-secondary);
   }
 
-  html.dark .tf-portal-canvas [class~="text-slate-500"]:not([class*="dark:text-"]) {
+  html.dark .tf-portal-canvas [class~="text-gray-500"]:not([class*="dark:text-"]),
+  html.dark .tf-portal-canvas [class~="text-slate-500"]:not([class*="dark:text-"]),
+  html.dark [role="dialog"] [class~="text-slate-500"]:not([class*="dark:text-"]) {
     color: var(--ink-muted);
   }
 
@@ -445,6 +479,7 @@ html.dark {
   html.dark .tf-portal-canvas [class~="hover:bg-slate-50"]:hover:not([class*="dark:hover:bg-"]),
   html.dark .tf-portal-canvas [class~="hover:bg-slate-50/70"]:hover:not([class*="dark:hover:bg-"]),
   html.dark .tf-portal-canvas [class~="hover:bg-slate-100"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas [class~="hover:bg-slate-100/80"]:hover:not([class*="dark:hover:bg-"]),
   html.dark .tf-portal-canvas [class~="hover:bg-slate-200"]:hover:not([class*="dark:hover:bg-"]),
   html.dark .tf-portal-canvas [class~="hover:bg-slate-200/70"]:hover:not([class*="dark:hover:bg-"]) {
     background-color: var(--surface-hover);
@@ -452,6 +487,7 @@ html.dark {
 
   html.dark .tf-portal-canvas [class~="hover:bg-indigo-50"]:hover:not([class*="dark:hover:bg-"]),
   html.dark .tf-portal-canvas [class~="hover:bg-indigo-50/40"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas [class~="hover:bg-indigo-50/60"]:hover:not([class*="dark:hover:bg-"]),
   html.dark .tf-portal-canvas [class~="hover:bg-indigo-100"]:hover:not([class*="dark:hover:bg-"]) {
     background-color: rgba(79, 70, 229, 0.28);
   }
@@ -467,12 +503,14 @@ html.dark {
   }
 
   html.dark .tf-portal-canvas [class~="hover:bg-rose-50"]:hover:not([class*="dark:hover:bg-"]),
-  html.dark .tf-portal-canvas [class~="hover:bg-rose-100"]:hover:not([class*="dark:hover:bg-"]) {
+  html.dark .tf-portal-canvas [class~="hover:bg-rose-100"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas [class~="hover:bg-rose-100/60"]:hover:not([class*="dark:hover:bg-"]) {
     background-color: rgba(244, 63, 94, 0.25);
   }
 
   html.dark .tf-portal-canvas [class~="hover:bg-amber-50"]:hover:not([class*="dark:hover:bg-"]),
-  html.dark .tf-portal-canvas [class~="hover:bg-amber-100"]:hover:not([class*="dark:hover:bg-"]) {
+  html.dark .tf-portal-canvas [class~="hover:bg-amber-100"]:hover:not([class*="dark:hover:bg-"]),
+  html.dark .tf-portal-canvas [class~="hover:bg-amber-100/60"]:hover:not([class*="dark:hover:bg-"]) {
     background-color: rgba(245, 158, 11, 0.25);
   }
 

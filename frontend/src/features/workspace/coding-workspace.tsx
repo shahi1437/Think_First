@@ -21,6 +21,7 @@ import {
 } from "react";
 import { MentorPanel } from "@/features/mentor/mentor-panel";
 import { TransferVerificationPanel } from "@/features/verification/transfer-verification-panel";
+import { BrowserPythonRunner } from "@/features/workspace/browser-python-runner";
 import {
   CodeEditor,
   type CodeEditorHandle,
@@ -629,7 +630,7 @@ export function CodingWorkspace({
         <div className="min-w-0 space-y-4 lg:col-span-7">
           <section
             aria-label={tx("Code editor workspace")}
-            className={`overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm ${mobileTab === "editor" ? "block" : "hidden lg:block"}`}
+            className={`overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 ${mobileTab === "editor" ? "block" : "hidden lg:block"}`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-900 px-4 py-2.5 text-white">
               <div className="flex items-center gap-2">
@@ -781,11 +782,21 @@ export function CodingWorkspace({
               runningKind={runningKind}
               disabled={runningKind !== null || !code.trim()}
             />
+
+            {selectedLang === "python" ? (
+              <div className="border-t border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/60">
+                <BrowserPythonRunner
+                  code={code}
+                  stdin={customInputText}
+                  languageSlug={selectedLang}
+                />
+              </div>
+            ) : null}
           </section>
 
           <section
             aria-label={tx("Execution results, AI Helper, and verification")}
-            className={`rounded-xl border border-slate-200 bg-white shadow-sm ${
+            className={`rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 ${
               mobileTab === "results" ||
               mobileTab === "mentor" ||
               mobileTab === "verify"
@@ -793,20 +804,20 @@ export function CodingWorkspace({
                 : "hidden lg:block"
             }`}
           >
-            <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 px-3 pt-2 sm:px-4">
+            <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 px-3 pt-2 dark:border-slate-800 sm:px-4">
               {(
                 [
-                  ["results", "Execution Results"],
-                  ["custom", "Custom Input"],
-                  ["mentor", "AI Helper"],
+                  ["results", tx("Execution Results")],
+                  ["custom", tx("Custom Input")],
+                  ["mentor", tx("AI Helper")],
                   [
                     "verify",
                     transferChallenge?.unlocked
-                      ? "Solo Challenge (Unlocked)"
-                      : "Solo Challenge",
+                      ? tx("Solo Challenge (Unlocked)")
+                      : tx("Solo Challenge"),
                   ],
-                  ["submissions", `Submissions (${submissions.length})`],
-                  ["revisions", `Revisions (${revisions.length})`],
+                  ["submissions", `${tx("Submissions")} (${submissions.length})`],
+                  ["revisions", `${tx("Revisions")} (${revisions.length})`],
                 ] as const
               ).map(([tabKey, label]) => (
                 <button
@@ -815,8 +826,8 @@ export function CodingWorkspace({
                   onClick={() => setBottomTab(tabKey)}
                   className={`border-b-2 px-3 py-2 text-xs font-semibold transition ${
                     bottomTab === tabKey
-                      ? "border-indigo-600 text-indigo-700"
-                      : "border-transparent text-slate-500 hover:text-slate-800"
+                      ? "border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-300"
+                      : "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                   }`}
                 >
                   {label}
@@ -828,9 +839,9 @@ export function CodingWorkspace({
               {errorMessage ? (
                 <div
                   role="alert"
-                  className="mb-4 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900"
+                  className="mb-4 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-200"
                 >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
                   <span>{errorMessage}</span>
                 </div>
               ) : null}

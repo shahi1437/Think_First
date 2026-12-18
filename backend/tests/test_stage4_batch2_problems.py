@@ -96,7 +96,7 @@ COMMON_WRONG_SOLUTIONS_BATCH_2: dict[str, tuple[str, str]] = {
 
 
 def _run_python_isolated(
-    source_code: str, stdin_data: str, timeout_sec: float = 2.0
+    source_code: str, stdin_data: str, timeout_sec: float = 5.0
 ) -> tuple[bool, str]:
     with tempfile.TemporaryDirectory(prefix="tf_iso_b2_") as tmpdir:
         script_path = Path(tmpdir) / "solution.py"

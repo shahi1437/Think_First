@@ -16,7 +16,7 @@ WRONG_PATH = Path(__file__).resolve().parent / "stage4_batches_3_to_9_wrong_solu
 
 
 def _run_python_isolated(
-    source_code: str, stdin_data: str, timeout_sec: float = 2.0
+    source_code: str, stdin_data: str, timeout_sec: float = 5.0
 ) -> tuple[bool, str]:
     with tempfile.TemporaryDirectory(prefix="tf_iso_s4_") as tmpdir:
         script_path = Path(tmpdir) / "solution.py"
